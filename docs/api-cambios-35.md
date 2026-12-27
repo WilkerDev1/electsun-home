@@ -4,7 +4,7 @@ Sin migración. Todo es añadido: la app publicada funciona igual.
 
 | Ruta | Qué cambia |
 | --- | --- |
-| `GET /listas/alertas` | Filtros `provincia`, `tecnico` (id del técnico asignado al sistema) y `vencimientos` (`false`: sin garantías ni contratos por vencer). `opciones.provincia` dice cuántas hay de cada una. Al cliente, `tecnico` no le devuelve nada. |
+| `GET /listas/alertas` | Filtros `provincia`, `tecnico` (id del técnico asignado al sistema), `antes` (las que empezaron antes de ese momento) y `vencimientos` (`false`: sin garantías ni contratos por vencer). `opciones.provincia` dice cuántas hay de cada una. Al cliente, `tecnico` no le devuelve nada. |
 | `GET /listas/equipos` | Filtro `catalogo` (id del modelo). La respuesta trae `modelos`: de cada uno, en cuántos sistemas de los que ve esa cuenta está y cuántas unidades suman. No cambia con los filtros. |
 | `GET /flota` | `alertas` llega hasta 1000 para el técnico y la oficina (eran 50): el menú las cuenta y Alertas las enseña todas. El cliente sigue en 50. |
 | `GET /flota` | `sistemas[].averiado`: motivo y desde cuándo, si alguien lo marcó a mano. Al cliente no le llega ahí. |

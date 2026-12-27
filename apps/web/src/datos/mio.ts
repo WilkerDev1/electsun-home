@@ -7,14 +7,14 @@ import { NOMBRE_SOLICITUD } from './negocio.ts'
 import { elDia } from './papeles.ts'
 import { SISTEMAS } from './sistemas.ts'
 
-export interface MiSolicitud { id: string; sistema: string | null; que: string; detalle: string; cuando: string; estado: 'enviada' | 'condia' | 'atendida'; /** «Enviada», «Vamos el 4 ene», «Atendida». */ dice: string; visita: string | null }
+export interface MiSolicitud { id: string; /** El id de su sistema, y su nombre si tiene varios. */ de: string; sistema: string | null; que: string; detalle: string; cuando: string; estado: 'enviada' | 'condia' | 'atendida'; /** «Enviada», «Vamos el 4 ene», «Atendida». */ dice: string; visita: string | null }
 /** Las de todos sus sistemas, las abiertas primero. Nulo mientras no llega; si no va a llegar, por qué. */
 export function misSolicitudes(): MiSolicitud[] | string | null {
   const S = SISTEMAS.filter((s) => s.id), R: (Api.Solicitud & { de: string; nombre: string })[] = []; if (!S.length) return null
   for (const s of S) { const q = leer('solicitudes', { id: s.id }, 60_000); if (!q) return falloDe('solicitudes', { id: s.id })?.message ?? null; R.push(...q.map((x) => ({ ...x, de: s.id, nombre: s.nombre }))) }
   return R.sort((a, b) => +(a.estado === 'cerrada') - +(b.estado === 'cerrada') || b.creada.localeCompare(a.creada)).map((q) => {
     const v = q.visitaId ? leer('visitas', { id: q.de }, 5 * 60_000)?.find((z) => z.id === q.visitaId && z.estado !== 'cancelada') : undefined, abierta = q.estado !== 'cerrada', dia = v?.dia && !v.porConfirmar ? diaDe(v.dia) - hora.dia : null, van = v?.estado === 'en_curso'
-    return { id: q.id, sistema: S.length > 1 ? q.nombre : null, que: NOMBRE_SOLICITUD[q.tipo], detalle: q.detalle, cuando: conHora(deTs(q.creada, hora.zona), hora.dia), visita: v?.id ?? null, estado: !abierta ? 'atendida' as const : van || dia !== null ? 'condia' as const : 'enviada' as const,
+    return { id: q.id, de: q.de, sistema: S.length > 1 ? q.nombre : null, que: NOMBRE_SOLICITUD[q.tipo], detalle: q.detalle, cuando: conHora(deTs(q.creada, hora.zona), hora.dia), visita: v?.id ?? null, estado: !abierta ? 'atendida' as const : van || dia !== null ? 'condia' as const : 'enviada' as const,
       dice: !abierta ? 'Atendida' : van ? 'En curso' : dia !== null && dia >= 0 ? `Vamos ${elDia(dia)}` : 'Enviada' }
   })
 }

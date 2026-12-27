@@ -153,6 +153,8 @@ describe('las tablas', () => {
     expect(sin.filas.some(vence)).toBe(false)
     expect(solo.filas.every(vence)).toBe(true)
     expect(sin.totalFilas + solo.totalFilas).toBe(todas.totalFilas)
+    const orden = todas.filas.map((x) => x.alerta.desde).sort(), corte = orden[Math.floor(orden.length / 2)]!, previas = await lista<Api.PaginaAlertas>('alertas', admin, `?porPagina=200&antes=${encodeURIComponent(corte)}`)
+    expect(previas.totalFilas).toBe(orden.filter((d) => d < corte).length)
     // Preguntar por el técnico no le abre nada a un cliente.
     expect((await lista<Api.PaginaAlertas>('alertas', cliente, `?tecnico=${t1.id}`)).totalFilas).toBe(0)
   })

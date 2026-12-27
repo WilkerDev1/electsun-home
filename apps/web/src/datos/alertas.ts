@@ -106,10 +106,8 @@ export function alertasPasadas(f: Filtro, tandas = 1): Pasadas | string | null {
 /** Las veces anteriores que a ese sistema le pasó lo mismo. Nulo mientras no llega. */
 export function antesDe(s: Suceso): { L: { id: string; cuando: string; lapso: string }[]; total: number } | null {
   if (s.que === 'averiado') return { L: [], total: 0 }
-  const a = leer('listaAlertas', { consulta: { sistema: s.sistema, asunto: s.que, orden: '-desde', porPagina: 8 } }, 5 * 60_000); if (!a) return null
-  const L = a.filas.filter((q) => q.alerta.id !== s.id && Date.parse(q.alerta.desde) <= (s.desde ?? Infinity)); if (s.desde !== null && !a.filas.some((q) => q.alerta.id === s.id) && a.totalFilas > a.filas.length) return { L: [], total: 0 }
-  const despues = a.filas.filter((q) => Date.parse(q.alerta.desde) > (s.desde ?? Infinity)).length
-  return { L: L.slice(0, 5).map((q) => { const z = sucesoDe(q.sistemaId, q.sistema, q.alerta, null); return { id: z.id, cuando: z.cuando, lapso: z.lapso } }), total: Math.max(L.length, a.totalFilas - despues - (s.id.startsWith('s-') ? 0 : 1)) }
+  const a = leer('listaAlertas', { consulta: { sistema: s.sistema, asunto: s.que, orden: '-desde', porPagina: 5, ...(s.desde !== null && { antes: new Date(s.desde).toISOString() }) } }, 5 * 60_000)
+  return !a ? null : { L: a.filas.map((q) => { const z = sucesoDe(q.sistemaId, q.sistema, q.alerta, null); return { id: z.id, cuando: z.cuando, lapso: z.lapso } }), total: a.totalFilas }
 }
 /** Las lecturas del día en que empezó, para verlo dibujado. `desde` y `hasta`, en horas de ese día. */
 export function diaDeSuceso(s: Suceso): { dia: Dia; t: string; fin: number; desde: number; hasta: number } | null {

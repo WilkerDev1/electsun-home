@@ -38,6 +38,8 @@ export const ConsultaVisitas = z.strictObject({
 export const ConsultaAlertas = z.strictObject({
   ...comun, gravedad: Gravedad.optional(), abierta: z.stringbool().optional(), asunto: Asunto.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
   provincia: texto, tecnico: id.optional(),
+  /** Las que empezaron antes de ese momento. */
+  antes: z.iso.datetime().optional(),
   /** `false`: sin las de garantías y contratos por vencer, que tienen su propia lista. */
   vencimientos: z.stringbool().optional(),
 })

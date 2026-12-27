@@ -25,8 +25,13 @@ const TANDA = 100
 export function hechas(q: string, tandas = 1): { L: MiVisita[]; total: number; mas: boolean } | string | null {
   const yo = quien.yo?.id; if (!yo) return null
   const pide = (estado: 'cerrada' | 'pendiente_validacion', pagina: number) => ({ consulta: { tecnico: yo, estado, orden: '-programada', porPagina: TANDA, pagina, ...(q.trim() && { q: q.trim().slice(0, 100) }) } })
-  const r = leer('listaVisitas', pide('pendiente_validacion', 1), 60_000), a = leer('listaVisitas', pide('cerrada', 1), 60_000); if (!a || !r) return (falloDe('listaVisitas', pide('cerrada', 1)) ?? falloDe('listaVisitas', pide('pendiente_validacion', 1)))?.message ?? null
-  const F = [...a.filas], hay = Math.ceil(a.totalFilas / TANDA); let n = 1
-  while (n < Math.min(tandas, hay)) { const p = leer('listaVisitas', pide('cerrada', n + 1), 60_000); if (!p) break; F.push(...p.filas); n++ }
-  return { L: [...new Map([...r.filas, ...F].map((v) => [v.id, visitaDe(v)])).values()].sort((x, y) => y.ts - x.ts), total: a.totalFilas + r.totalFilas, mas: n < hay && n >= tandas }
+  // Las que esperan revisión y las cerradas, cada una con sus tandas: de cualquiera puede haber cientos.
+  const trae = (estado: 'cerrada' | 'pendiente_validacion') => {
+    const a = leer('listaVisitas', pide(estado, 1), 60_000); if (!a) return null
+    const F = [...a.filas], hay = Math.ceil(a.totalFilas / TANDA); let n = 1
+    while (n < Math.min(tandas, hay)) { const p = leer('listaVisitas', pide(estado, n + 1), 60_000); if (!p) break; F.push(...p.filas); n++ }
+    return { F, total: a.totalFilas, mas: n < hay && n >= tandas }
+  }
+  const r = trae('pendiente_validacion'), a = trae('cerrada'); if (!a || !r) return (falloDe('listaVisitas', pide('cerrada', 1)) ?? falloDe('listaVisitas', pide('pendiente_validacion', 1)))?.message ?? null
+  return { L: [...new Map([...r.F, ...a.F].map((v) => [v.id, visitaDe(v)])).values()].sort((x, y) => y.ts - x.ts), total: a.total + r.total, mas: r.mas || a.mas }
 }

@@ -3,12 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { alertasAhora, alertasPasadas, cuantasAlertas, junta, visitaPara, type Suceso } from '../src/datos/alertas.ts'
+import { alertasAhora, alertasPasadas, antesDe, cuantasAlertas, junta, visitaPara, type Suceso } from '../src/datos/alertas.ts'
 import { cuentasMenu } from '../src/datos/app.ts'
 import { modelos } from '../src/datos/catalogo.ts'
 import { visitasDe } from '../src/datos/flota.ts'
 import { linksFlota } from '../src/datos/links.ts'
-import { porHacer } from '../src/datos/misvisitas.ts'
+import { hechas, porHacer } from '../src/datos/misvisitas.ts'
 import { cuantoVence, porVencer } from '../src/datos/vencer.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
@@ -74,6 +74,13 @@ describe('Alertas', () => {
     entra('administrador', (f) => ({ ...f, alertas: f.alertas.filter((a) => a.sistemaId !== id), sistemas: f.sistemas.map((s) => (s.id === id ? { ...s, estado: 'falla' as const, averiado: null, situacion: { ...s.situacion, tono: 'urgente' as const, fraseCampo: 'Queda poca batería' } } : s)) }))
     expect(alertasAhora()!.flatMap((a) => a.S).filter((s) => s.sistema === id).map((s) => [s.que, s.titulo, s.gravedad])).toEqual([['bateria_baja', 'Queda poca batería', 'critica']])
   })
+  it('«Antes» pregunta por las de antes de esa, no por las últimas: una de hace meses no dice «es la primera vez»', () => {
+    const f = entra('administrador'), a = f.alertas[0]!, desde = Date.parse('2026-03-01T12:00:00Z'), s = sale({ sistema: a.sistemaId, que: 'apagon', desde })
+    const vieja = { sistemaId: a.sistemaId, sistema: a.sistema, provincia: null, alerta: { ...a.alerta, id: '00000000-0000-4000-8000-0000000000aa', asunto: 'apagon' as const, desde: '2026-02-01T12:00:00Z', hasta: '2026-02-01T13:00:00Z' } }
+    expect(antesDe(s)).toBeNull()
+    poner('listaAlertas', { consulta: { sistema: a.sistemaId, asunto: 'apagon', orden: '-desde', porPagina: 5, antes: '2026-03-01T12:00:00.000Z' } }, { filas: [vieja], totalFilas: 9 } as unknown as Api.PaginaAlertas)
+    expect([antesDe(s)!.total, antesDe(s)!.L.map((q) => q.lapso)]).toEqual([9, ['duró 1 h']])
+  })
   it('sin nada malo son cero líneas; sin haber llegado, no se sabe', () => {
     entra('administrador', (f) => ({ ...f, alertas: [], sistemas: f.sistemas.map((s) => ({ ...s, estado: 'bien', asunto: null })) as Api.Flota['sistemas'] })); expect(alertasAhora()).toEqual([])
     parar(); arrancar(quieta, { id: '00000000-0000-4000-8000-000000000002', nombre: 'Otra', correo: 'o@example.com', rol: 'tecnico' }); expect(alertasAhora()).toBeNull(); expect(cuantasAlertas()).toBe(0); expect(alertasPasadas({})).toBeNull()
@@ -90,6 +97,14 @@ describe('Por vencer', () => {
 })
 
 describe('lo demás', () => {
+  it('Visitas hechas: las que esperan revisión también van por tandas', () => {
+    const f = entra('tecnico'), v = visitasDe(f)[0]!, yo = '00000000-0000-4000-8000-000000000001'
+    const pon = (estado: 'cerrada' | 'pendiente_validacion', pagina: number, n: number, totalFilas: number) => poner('listaVisitas', { consulta: { tecnico: yo, estado, orden: '-programada', porPagina: 100, pagina } }, { filas: Array.from({ length: n }, (_, i) => ({ ...v, id: `${estado}-${pagina}-${i}`, estado })), totalFilas } as unknown as Api.PaginaVisitas)
+    pon('pendiente_validacion', 1, 100, 130); pon('cerrada', 1, 0, 0)
+    const a = hechas('') as Exclude<ReturnType<typeof hechas>, string | null>; expect([a.L.length, a.total, a.mas]).toEqual([100, 130, true])
+    pon('pendiente_validacion', 2, 30, 130)
+    const b = hechas('', 2) as typeof a; expect([b.L.length, b.mas]).toEqual([130, false])
+  })
   it('Links: uno por sistema que lo tenga, sin claves ni códigos, y sin saber la cola no es cero', () => {
     entra('tecnico', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.monitoreo ? { ...s, monitoreo: { ...s.monitoreo, enCola: null } } : s)) })); const L = linksFlota()!
     expect(L.length).toBeGreaterThan(0); expect(L.every((k) => k.cola === null)).toBe(true); expect(JSON.stringify(L.map(({ x: _, ...k }) => k))).not.toMatch(/clave|codigo|secreto|token/i)

@@ -306,6 +306,7 @@ export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): 
       igual(c.gravedad, (a) => a.gravedad), igual(c.asunto, (a) => a.asunto), igual(c.sistema, (a) => a.sistemaId),
       c.abierta !== undefined && ((a) => !a.hasta === c.abierta), igual(c.provincia, (a) => de(a).provincia),
       c.tecnico !== undefined && ((a) => asignados.has(a.sistemaId)),
+      c.antes !== undefined && ((a) => a.desde.getTime() < Date.parse(c.antes!)),
       c.vencimientos !== undefined && ((a) => (a.asunto === 'garantia' || a.asunto === 'contrato') === c.vencimientos),
       entre<F>(c.desde, c.hasta, (a) => diaLocal(a.desde, de(a).zonaHoraria)),
     ],
