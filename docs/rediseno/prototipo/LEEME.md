@@ -77,7 +77,7 @@ Usan el Playwright de `apps/app`. En la Legion van con tope: `systemd-run --user
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `clientes.ts` arma la lista y la ficha de cada cliente en un solo objeto. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos y lo que falta. **`corte.ts` es el único sitio con las reglas del corte**: sitios, orden, espera por modelo y qué se da por cero; cambiar una es cambiar un dato. `cliente.ts` ya tiene las cuentas de las pantallas del cliente; Ahorro y los papeles aún no existen |
+| `src/datos` | Simulador solar, tres sistemas de cliente, flota de 36, provincias. `clientes.ts` arma la lista y la ficha de cada cliente en un solo objeto. `inicio.ts` arma el inicio de escritorio según lo que hay en la casa. `negocio.ts` es la oficina: visitas, solicitudes, cotizaciones, facturas y contratos. `jornada.ts` calcula el día y `dicho.ts` lo que se le dijo al cliente, con las reglas de `packages/agenda`. `visita.ts` son los pasos y lo que falta. **`corte.ts` es el único sitio con las reglas del corte**: sitios, orden, espera por modelo y qué se da por cero; cambiar una es cambiar un dato. `cliente.ts` ya tiene las cuentas de las pantallas del cliente; Ahorro y los papeles aún no existen |
 | `src/escena` | Cielo, casa viva y luces por hora |
 | `src/graficas` | Día, pistas, balance, mapa, enjambre y el resto |
 | `src/pantallas` | Los tres inicios, en móvil y escritorio |

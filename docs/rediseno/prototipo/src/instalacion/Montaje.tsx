@@ -128,7 +128,9 @@ export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegi
       if (hebra) return q.k === ENTRA || q.k! > 0.9 ? entra(q.en) : enPts(hebra.pts, q.k!).q as P
       // Si cae bajo una cifra o un símbolo, se señala un poco más allá en el mismo cable.
       if (tr) { const k0 = Math.max(0.06, Math.min(0.94, q.k ?? 0.5)), en = (k: number) => enPts(tr.pts, k).q as P, tapado = (p: P) => R.lleno.some((c) => p[0] > c.x - 7 && p[0] < c.x + c.w + 7 && p[1] > c.y - 4 && p[1] < c.y + c.h + 4); if (tapado(en(k0))) for (let d = 0.02; d < 0.9; d += 0.02) for (const k of [k0 + d, k0 - d]) if (k > 0.03 && k < 0.97 && !tapado(en(k))) return en(k); return en(k0) }
-      if (t) { const u = t.m!.unidades[0] ?? { x: 0, y: 0, w: t.w, h: t.h }; return [t.x + u.x + u.w * Math.max(0.1, Math.min(0.9, q.k ?? 0.5)), t.y + u.y + u.h * Math.max(0.1, Math.min(0.92, q.j ?? 0.5))] }
+      if (t) { const u = t.m!.unidades[0] ?? { x: 0, y: 0, w: t.w, h: t.h }; const en = (k: number, j: number): P => [t.x + u.x + u.w * Math.max(0.1, Math.min(0.9, k)), t.y + u.y + u.h * Math.max(0.1, Math.min(0.92, j))], k0 = q.k ?? 0.5, j0 = q.j ?? 0.5
+        // En la pieza, lo mismo: si ahí va su cifra, un poco más arriba o más abajo.
+        const tapa = ([x, y]: P) => dentro.some((d) => Math.abs(x - d.x) < (d.w / 2 + 7) * zm && Math.abs(y - d.y) < (d.h / 2 + 7) * zm); return [0, 0.08, 0.16, 0.24, 0.32, 0.4].flatMap((d) => [en(k0, j0 + d), en(k0, j0 - d)]).find((p) => !tapa(p)) ?? en(k0, j0) }
       return [0, 0]
     }
     const P2 = coloca(marcas.map((q) => ({ id: `${q.n}`, ancla: ancla(q) as Punto, w: 36 * zm, h: 36 * zm, cable: q.en })), R.lleno, [...o.trazos.map((t) => ({ id: t.h.id, pts: t.pts as Punto[] })), ...o.mazo.map((m) => ({ id: m.id, pts: m.pts as Punto[] }))], o.w, o.h, 4 * zm)

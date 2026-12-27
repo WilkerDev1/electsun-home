@@ -23,6 +23,22 @@ export function acomoda(L: Pieza[]): Sitio[] {
   }
   return S
 }
+/**
+ * Cierra los huecos: la vecina que menos crece se estira hasta ellos, una columna o una fila cada vez, y las filas terminan en el mismo borde.
+ * Solo cambia lo que se ve. Lo guardado sigue siendo el orden y la talla.
+ */
+export function cierra(S: Sitio[]): Sitio[] {
+  const H = altoDe(S), R = S.map((s) => ({ ...s })), G = Array.from({ length: H }, () => new Uint8Array(COLS)), libre = (x: number, y: number, w: number, h: number) => { if (x < 0 || y < 0 || x + w > COLS || y + h > H) return false; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (G[j]![i]) return false; return true }, llena = (x: number, y: number, w: number, h: number) => { for (let j = y; j < y + h; j++) G[j]!.fill(1, x, x + w) }
+  for (const s of R) llena(s.x, s.y, s.w, s.h)
+  for (;;) {
+    let mejor: (() => void) | null = null, costo = Infinity
+    R.forEach((s, i) => {
+      const o = S[i]!, prueba = (dx: number, dy: number, x: number, y: number, w: number, h: number) => { if (!libre(x, y, w, h)) return; const nw = s.w + Math.abs(dx), nh = s.h + Math.abs(dy), c = Math.max(nw / o.w, 1) * Math.max(nh / o.h, 1) + (dy ? 0.02 : 0); if (c < costo) { costo = c; mejor = () => { llena(x, y, w, h); s.x = Math.min(s.x, x); s.y = Math.min(s.y, y); s.w = nw; s.h = nh } } }
+      prueba(1, 0, s.x + s.w, s.y, 1, s.h); prueba(-1, 0, s.x - 1, s.y, 1, s.h); prueba(0, 1, s.x, s.y + s.h, s.w, 1); prueba(0, -1, s.x, s.y - 1, s.w, 1)
+    })
+    if (!mejor) return R; (mejor as () => void)()
+  }
+}
 export const altoDe = (S: Sitio[]) => S.reduce((a, s) => Math.max(a, s.y + s.h), 0)
 export const mete = <T,>(L: T[], i: number, x: T) => [...L.slice(0, i), x, ...L.slice(i)]
 

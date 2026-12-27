@@ -1,5 +1,5 @@
 import { azar, balance, dia, duracion, en, ETA, horaDe, N, num, reloj, sol, suma } from './modelo.ts'
-import { pasosFicha } from './corte.ts'
+import { pasosFicha, REVISADO } from './corte.ts'
 import { calladoHace, diaFlota, estadoDe, FLOTA, kmEntre, linkDeItem, sistemaDe, vivoDe, type Item } from './flota.ts'
 import { TECNICOS } from './negocio.ts'
 import { lineaDe, nombreRed, porLinea, rangoCalle, redDe, type Red } from './red.ts'
@@ -22,15 +22,24 @@ export interface Revision { id: string; nombre: string; nota: Nota; v: number | 
 /**
  * Un paso de «Qué revisar». `corta`: abrir y bloquear antes de tocar. `cero`: comprobar que no queda tensión donde se va a tocar y, antes de separar un conector, que no pasa corriente por ese string. `mide`: lo que se revisa, el único que lleva número (`rot`).
  * `en`: cable donde va la marca; con «!» al final, el equipo. `peligro`: el valor que se espera encontrar puede matar.
+ * `mira`: se mira sin abrir ni tocar nada; es lo único que se enseña mientras un técnico no haya revisado el resto (`publica`).
  * Regla: ningún paso que abra un conector, un fusible, un borne o la batería va antes de su corte y su cero. La comprueba `pruebas/seguridad.test.ts`.
  */
 /** En vez de una fracción del cable: donde el string llega al inversor. */
 export const ENTRA = -1
 export type TipoPaso = 'corta' | 'cero' | 'mide'
-export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
+export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean; mira?: boolean }
 const pasos = (L: (Omit<Paso, 'n' | 'tipo' | 'rot'> & { tipo?: TipoPaso })[]): Paso[] => { let q = 0; return L.map((p, i) => ({ ...p, n: i + 1, tipo: p.tipo ?? 'mide', rot: !p.tipo || p.tipo === 'mide' ? String(++q) : p.tipo === 'cero' ? '0' : '' })) }
 const CANDADO = { id: 'candado', nombre: 'Candado', n: 1 }, GUANTES = { id: 'guantes', nombre: 'Guantes', n: 1 }
-export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'sinlink' | 'suelto'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number }[] }
+export interface Caso { titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'inversor' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'sinlink' | 'suelto'; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; /** Hay pasos guardados hasta que un técnico los revise. */ pendiente?: boolean; lleva: { id: string; nombre: string; n: number }[] }
+/**
+ * Lo que se enseña de un caso. Mientras `REVISADO` (`corte.ts`) sea nulo, solo lo que lleva `mira`: ni cortes, ni su orden, ni medidas con algo abierto, ni el candado en «Qué llevar».
+ * Va aquí y no en la pantalla para que la lista, el dibujo y la visita enseñen lo mismo. Un paso nuevo sin `mira` queda guardado. Se deshace solo al rellenar `REVISADO`.
+ */
+export function publica(c: Caso, revisado = REVISADO !== null): Caso {
+  if (revisado || c.pasos.every((p) => p.mira)) return c
+  return { ...c, pendiente: true, pasos: pasos(c.pasos.filter((p) => p.mira)), lleva: c.lleva.filter((q) => q.id !== CANDADO.id && q.id !== GUANTES.id) }
+}
 
 /** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
 export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
@@ -61,7 +70,7 @@ const dcs = (v: string, t: string, u?: string) => ({ v, t, u })
 export function casoInversor(x: Item, ahora: number): Caso {
   const s = sistemaDe(x), S = stringsDe(s), d = diaFlota(x, ahora), i = Math.round(ahora * 6), i0 = Math.round(9.67 * 6), perdido = suma(d.esperado.map((v, k) => (k >= i0 && k <= i ? v : 0))), red = redDe(x), ais = x.tipo === 'aislado'
   return { titulo: 'Inversor parado', desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'inversor', datos: [dcs(`≈ ${num(perdido, 0)}`, 'sin producir hoy', 'kWh'), dcs(`${num(Math.max(...S) * PANEL.voc * 0.97, 0)}`, 'en los paneles, sin corriente', 'V')], pasos: pasos([
-    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Código en la pantalla, y foto', espera: 'El de su manual' },
+    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Código en la pantalla, y foto', espera: 'El de su manual', mira: true },
     ...(ais ? [] : [{ en: 'calle', k: 0.4, que: 'Tensión en el breaker de entrada', espera: red?.origen === 'anotada' ? `${rangoCalle(red)!.bueno.join(' a ')} V` : 'Red sin anotar', peligro: true }]),
     { en: 's0', k: 0.97, que: 'Tensión de cada string', espera: `≈ ${num(Math.max(...S) * PANEL.voc * 0.97, 0)} V`, peligro: true },
     ...pasosFicha(['bornes_calle', 'mc4_1'], x, ENTRA),
@@ -71,10 +80,13 @@ export function casoInversor(x: Item, ahora: number): Caso {
 function casoSuelto(x: Item, ahora: number): Caso {
   const s = sistemaDe(x), red = calleDe(s, ahora, false, true), r = redDe(x), soc = en(diaFlota(x, ahora).soc, ahora) ?? 0
   return { titulo: 'Suelto de la calle', desde: reloj(ahora - s.suelto!), hace: duracion(s.suelto!), tono: 'sol', prueba: 'suelto', datos: [dcs(num(porLinea(r, red.tension), 0), lineaDe(r), 'V'), dcs(num(red.frecuencia, 2), 'en la calle', 'Hz'), dcs(num(soc, 0), 'en la batería', '%')], pasos: pasos([
-    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Alarmas del inversor', espera: 'Tensión o frecuencia de red' },
-    { en: 'inversor!', k: 0.5, j: 0.8, que: 'Límites de red en sus ajustes', espera: r?.origen === 'anotada' ? `Los de ${nombreRed(r)}, ${r.frecuenciaHz} Hz` : 'Red sin anotar' }]), lleva: [] }
+    { en: 'inversor!', k: 0.5, j: 0.3, que: 'Alarmas del inversor', espera: 'Tensión o frecuencia de red', mira: true },
+    { en: 'inversor!', k: 0.5, j: 0.8, que: 'Límites de red en sus ajustes', espera: r?.origen === 'anotada' ? `Los de ${nombreRed(r)}, ${r.frecuenciaHz} Hz` : 'Red sin anotar', mira: true }]), lleva: [] }
 }
-export function casoDe(x: Item, ahora: number): Caso | null {
+/** El problema abierto, con lo que se puede enseñar hoy. */
+export const casoDe = (x: Item, ahora: number, revisado?: boolean): Caso | null => { const c = casoEntero(x, ahora); return c && publica(c, revisado) }
+/** El caso con todos sus pasos, revisados o no. Las pantallas piden `casoDe`. */
+export function casoEntero(x: Item, ahora: number): Caso | null {
   const s = sistemaDe(x), d = diaFlota(x, ahora), i = Math.round(ahora * 6)
   if (x.sinLink) return { titulo: 'Sin monitoreo', desde: '', hace: '', tono: 'cal', prueba: 'sinlink', datos: [], pasos: [], lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }] }
   if (x.averia === 'inversor') return casoInversor(x, ahora)
@@ -94,15 +106,15 @@ export function casoDe(x: Item, ahora: number): Caso | null {
       ...pasosFicha(['bornes_calle', 'protector'], x, ENTRA), { en: 'calle', k: 0.4, que: 'Bornes del lado de la casa y protector', espera: 'Firmes, sin quemaduras', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] }
   }
   if (x.estado === 'sindatos') return { titulo: 'El Link dejó de responder', desde: '10:52 am', hace: duracion(Math.round(calladoHace(ahora) * 12) / 12), tono: 'cal', prueba: 'mudo', datos: [dcs(num(calladoHace(ahora) * 360, 0), 'lecturas por llegar'), dcs('-61', 'última señal', 'dBm')], antes: 'Se cayó también el 3 y el 8 de enero, 40 min', pasos: pasos([
-    { en: 'link!', k: 0.5, j: 1.75, que: 'Luz del Link', espera: 'Verde fija' }, { en: 'link!', k: 1.95, j: 0.3, que: 'Wi-Fi del cliente', espera: 'Mejor que −75 dBm' },
+    { en: 'link!', k: 0.5, j: 1.75, que: 'Luz del Link', espera: 'Verde fija', mira: true }, { en: 'link!', k: 1.95, j: 0.3, que: 'Wi-Fi del cliente', espera: 'Mejor que −75 dBm', mira: true },
     ...pasosFicha(['rs485'], x, ENTRA),
     { en: 'datos', k: 0.6, que: 'Cable RS485, A y B', espera: 'Continuidad', toca: true }]), lleva: [{ id: 'link', nombre: 'Electsun Link', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }, CANDADO, GUANTES] }
   if (x.nombre === 'Finca Constanza') { const t = lecturas(s, d, ahora, 'normal').bateriaTemp; return { titulo: `Batería a ${num(t, 0)} °C`, desde: '10:30 am', hace: duracion(Math.max(0.2, ahora - 10.5)), tono: 'sol', prueba: 'calor', datos: [dcs(num(45 - t, 0), 'para el límite', '°C'), dcs('+11', 'sobre la semana pasada', '°C')], pasos: pasos([
-    { en: 'bateria!', k: 0.5, que: 'Rejillas y espacio libre', espera: '15 cm por lado' }, { en: 'bateria', k: 0.9, que: 'Corriente de carga, con pinza', espera: 'Hasta 100 A' }, { en: 'bateria', k: 0.1, que: 'Bornes con cámara térmica, sin tocar', espera: 'Menos de 5 °C entre ellos' },
+    { en: 'bateria!', k: 0.5, que: 'Rejillas y espacio libre', espera: '15 cm por lado', mira: true }, { en: 'bateria', k: 0.9, que: 'Corriente de carga, con pinza', espera: 'Hasta 100 A' }, { en: 'bateria', k: 0.1, que: 'Bornes con cámara térmica, sin tocar', espera: 'Menos de 5 °C entre ellos' },
     ...pasosFicha(['apriete'], x, ENTRA),
     { en: 'bateria!', k: 0.5, j: 0.8, que: 'Apriete de los bornes, con llave aislada', espera: 'El par de su etiqueta', toca: true }]), lleva: [{ id: 'multimetro', nombre: 'Multímetro', n: 1 }, { id: 'pinza', nombre: 'Pinza', n: 1 }, CANDADO, GUANTES, { id: 'protector', nombre: 'Protector', n: 1 }] } }
   if (x.nombre === 'Casa Alma Rosa') return { titulo: 'Produce 18 % menos', desde: '9 ene', hace: '4 días', tono: 'sol', prueba: 'dias', datos: [dcs(num(diasDe(x, ahora).slice(-4).reduce((a, q) => a + q.e - q.v, 0), 0), 'perdidos en 4 días', 'kWh'), dcs('Parejos', 'los strings')], pasos: pasos([
-    { en: 's1!', k: 0.86, que: 'Sombra nueva sobre el techo', espera: 'Ninguna de 9 am a 4 pm' }, { en: 'inversor!', k: 0.5, j: 0.3, que: 'Límite de salida en la pantalla', espera: '100 %' },
+    { en: 's1!', k: 0.86, que: 'Sombra nueva sobre el techo', espera: 'Ninguna de 9 am a 4 pm', mira: true }, { en: 'inversor!', k: 0.5, j: 0.3, que: 'Límite de salida en la pantalla', espera: '100 %', mira: true },
     { en: 's0!', k: 0.86, que: 'Lavar un string, con el panel frío, y comparar', espera: '+5 % o más' }]), lleva: [{ id: 'cepillo', nombre: 'Lavado', n: 1 }, { id: 'multimetro', nombre: 'Multímetro', n: 1 }] }
   if (x.desde) return { titulo: 'Recién instalado', desde: reloj(x.desde), hace: duracion(ahora - x.desde), tono: 'bat', prueba: 'puesta', datos: [], pasos: [], lleva: [] }
   return null

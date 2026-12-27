@@ -130,6 +130,7 @@ El circuito va al centro y todo lo demás cuelga de él.
 - **Diagrama.** Se dibuja solo a partir de lo que hay instalado; lo cuenta la sección siguiente. Tocar un equipo abre su ficha al lado (móvil: en una hoja) sin perder el dibujo de vista.
 - **La falla se señala donde ocurre.** El paso de «Qué revisar» que se está mirando pone su número en la pieza o el cable del dibujo. Los demás están en la lista, en el orden en que conviene hacerlos. Cada paso dice qué valor esperar.
 - **Primero cortar, después tocar.** El orden es siempre el mismo: mirar y medir sin abrir nada, cortar con candado (cuadro oscuro con el interruptor abierto), comprobar 0 V donde se va a tocar (cuadro blanco con un 0) y solo entonces abrir. Cortar y comprobar no llevan número. Lo que se mide con tensión va antes del corte o dicho aparte. Donde el valor esperado puede matar va un triángulo ámbar y se dice en la fila. Una prueba (`pruebas/seguridad.test.ts`) no deja pasar un caso que se salte ese orden.
+- **Sin firma, el corte no sale.** Mientras `REVISADO` (`datos/corte.ts`) sea nulo, «Qué revisar» enseña solo lo que se mira sin abrir ni tocar nada y «Pendiente de revisar por un técnico». No salen los cortes, su orden, sus números, las medidas con algo abierto ni el candado y los guantes de «Qué llevar». Lo decide `publica()` en `datos/ficha.ts`, así que la lista y el dibujo no pueden decir cosas distintas. Cada paso que se puede enseñar lleva `mira`; uno nuevo sin esa marca queda guardado. Al rellenar `REVISADO` vuelve todo.
 - **Nada tapa una pieza, una cifra ni un texto.** En las tarjetas sale por construcción: el nombre y la cifra son parte de ellas y los cables las rodean. En el montaje, cada pastilla, símbolo y paso busca un sitio libre. Lo mide `herramientas/cajas.mjs`. En el mapa de la visita, que todavía usa el dibujo anterior, cada marca busca el hueco más cercano (`diagrama/coloca.ts`) y lo mide `visita.mjs cajas1 cajas2`.
 - **La cuenta cuadra.** `casa = 0,975 × (paneles + batería) + calle`: la pérdida del inversor se resta una vez y en el mismo sitio, así que el diagrama, el análisis y el inicio dan lo mismo. La batería es positiva cuando entrega.
 - **Diagnóstico.** Qué falla, desde cuándo, la gráfica que lo prueba, si ya pasó antes, qué revisar y qué llevar. Si no falla nada, la revisión automática enseña cada medida dentro de su rango.
@@ -307,7 +308,9 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 
 - Son 24 columnas y se guarda solo el orden y la talla de cada tarjeta. El sitio lo calcula `acomoda()`: el primer hueco donde cabe. Por eso no hay forma de solaparlas, y la misma lista sirve en otro ancho de ventana.
 - Cada tarjeta declara sus tallas, de una a cuatro, cada una diseñada. No se estira a una medida libre.
-- La composición de fábrica es la diseñada. Una tarjeta nueva del producto aparece en la galería, no en medio del tablero de nadie.
+- La composición de fábrica es la diseñada. En el inicio del cliente depende de la casa: `fabricaDe()` (`datos/inicio.ts`) recibe lo que hay (días leídos, batería, calle, Link, tarifa, plan, visita, papeles) y arma filas cerradas. Lo que no tiene nada que contar no sale o se junta en una tarjeta pequeña: sin tarifa, «¿A cuánto te sale el kWh?»; sin visitas ni papeles, «Pedir servicio».
+- **Sin huecos.** Fuera de «Personalizar», `cierra()` estira las tarjetas vecinas hasta cerrar el hueco que quede, con cualquier composición guardada. Es solo cómo se ve: el orden y la talla guardados no cambian.
+- Una tarjeta nueva del producto aparece en la galería, no en medio del tablero de nadie.
 
 **Móvil.** «Ordenar el inicio», al final de la página y en el menú: arrastrar por el asa, interruptor para esconder y «Original». Sin tallas.
 

@@ -5,7 +5,7 @@ import { Icono } from '../iconos'
 import { quieto, useAncho } from '../movimiento'
 import { BotonIcono } from '../ui/base'
 import { Galeria } from './Galeria'
-import { acomoda, altoDe, COLS, mete, puestoHacia, puestoPara, recoge, tallaCerca, type Pieza, type Rumbo, type Talla } from './rejilla.ts'
+import { acomoda, altoDe, cierra, COLS, mete, puestoHacia, puestoPara, recoge, tallaCerca, type Pieza, type Rumbo, type Talla } from './rejilla.ts'
 import type { PanelVivo, Tarjeta } from './usePanel'
 
 export const JUNTA = 12
@@ -44,7 +44,7 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
   const [ref, { w: ancho }] = useAncho<HTMLDivElement>(typeof innerWidth === 'undefined' ? 1200 : innerWidth - (innerWidth >= 1360 ? 288 : 112)), fila = useFila(), col = (ancho - (COLS - 1) * JUNTA) / COLS, pasoX = col + JUNTA, pasoY = fila + JUNTA, { T, editando } = p
   const [tira, tirar] = useState<{ id: string; i: number; t: number; que: 'mueve' | 'estira'; nueva: boolean; fuera: boolean } | null>(null), gesto = useRef<Gesto | null>(null), mandos = useRef(new Map<string, Mando>()), [dicho, decir] = useState(''), raf = useRef(0)
   const pieza = useCallback((id: string, t: number): Pieza => ({ id, ...T.get(id)!.tallas[t]! }), [T])
-  const L = useMemo(() => { if (!tira) return p.L; const r = p.L.filter((q) => q.id !== tira.id); return tira.fuera ? r : mete(r, tira.i, { id: tira.id, t: tira.t }) }, [p.L, tira]), S = useMemo(() => { const A = acomoda(L.map((q) => pieza(q.id, q.t))); return dobla && !editando ? recoge(A, dobla) : A }, [L, pieza, dobla, editando]), sitio = new Map(S.map((s) => [s.id, s]))
+  const L = useMemo(() => { if (!tira) return p.L; const r = p.L.filter((q) => q.id !== tira.id); return tira.fuera ? r : mete(r, tira.i, { id: tira.id, t: tira.t }) }, [p.L, tira]), S = useMemo(() => { const A = acomoda(L.map((q) => pieza(q.id, q.t))); if (editando) return A; const C = cierra(A); return dobla ? recoge(C, dobla) : C }, [L, pieza, dobla, editando]), sitio = new Map(S.map((s) => [s.id, s]))
   const px = (s: { x: number; y: number; w: number; h: number }) => { const x = Math.round(s.x * pasoX), y = Math.round(s.y * pasoY); return { x, y, w: Math.round((s.x + s.w) * pasoX - JUNTA) - x, h: Math.round((s.y + s.h) * pasoY - JUNTA) - y } }
   // Los cambios de ventana colocan de golpe; los de la persona, con muelle.
   const geo = `${ancho}|${fila}`, antes = useRef(geo), suave = antes.current === geo; useEffect(() => { antes.current = geo }, [geo])

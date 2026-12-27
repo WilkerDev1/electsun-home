@@ -4,6 +4,7 @@ import { muelles } from '../../../tokens'
 import { usar, useResumen, type Foco } from '../contexto'
 import { num } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
+import { fabricaDe, hayDe } from '../datos/inicio.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
 import { CasaViva } from '../escena/CasaViva'
 import { Chispa } from '../graficas/comun'
@@ -11,7 +12,6 @@ import { Pistas } from '../graficas/Pistas'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Panel } from '../panel/Panel'
-import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia } from '../ui/base'
 import { Escritorio } from '../ui/Escritorio'
@@ -51,7 +51,7 @@ function TablaEquipos({ corta, justa }: { corta?: boolean; justa?: boolean }) {
       <td><span className="fila" style={{ gap: 14 }}><span className={`t-img ${e.id === 'link' ? 'mar' : ''}`}><ImagenEquipo id={e.id} alto={56} /></span><span className="corta"><b>{e.cantidad > 1 ? `${e.cantidad} × ` : ''}{e.modelo}</b><small className="tinta2">{e.nombre === e.modelo ? e.marca : `${e.nombre}, ${e.marca}`}</small></span></span></td>
       <td className="cifra-s">{e.id === 'link' ? <span className="fila">{k.via}<Senal n={k.barras} t={18} /></span> : <Cifra v={r.v} dec={r.dec} u={r.u} />}</td>
       <td className="ancha">{x !== null && l ? <span className="t-lim"><i><em style={{ width: `${x * 100}%`, background: e.id === 'link' ? 'var(--bien)' : x > 1 ? 'var(--fallaViva)' : x > 0.92 ? 'var(--sol)' : 'var(--bien)' }} /></i><small className="tinta2">{num(l.v, l.dec > 1 ? 1 : l.dec)} de {num(g!.bueno[1], 0)} {l.u}</small></span> : <span className="tinta2">—</span>}</td>
-      {!corta && <td><span className="t-gar"><i style={{ ['--v' as string]: e.garantia / e.de }} />{num(e.garantia, 0)} años</span></td>}
+      {!corta && <td><span className="t-gar"><i style={{ ['--v' as string]: e.garantia / e.de }} />{num(e.garantia, 0)} {Math.round(e.garantia) === 1 ? 'año' : 'años'}</span></td>}
       <td><span className={`pildora ${mal(e.id) ? 'mal' : 'bien'}`}><Icono n={mal(e.id) ? 'alerta' : 'hecho'} t={15} />{mal(e.id) ? (e.id === 'link' ? 'Sin conexión' : 'Falla') : 'Bien'}</span></td></tr>) })}</tbody></table></div>
 }
 const PAPELES = [
@@ -72,9 +72,13 @@ function CeldaMejor() {
   const { sistema: s } = usar(), D = [...historiaDe(s).dias].sort((a, b) => b.pv - a.pv).slice(0, 5), top = D[0]!.pv
   return <div className="celda mejor"><div className="cabeza"><Insignia n="sol" de="soleada" a="galleta12" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Tus mejores días</h2></div><ol>{D.map((d) => <li key={d.k}><span className="etiqueta tinta2">{fechaHace(d.k, false)}</span><i><em style={{ width: `${(d.pv / top) * 100}%` }} /></i><b>{num(d.pv, 1)}</b></li>)}</ol></div>
 }
+/** Sin tarifa no hay ahorro que enseñar: se pide la tarifa, y ya. */
+function CeldaTarifa() { const { avisar } = usar(); return <button type="button" className="celda mar pide-t" onClick={() => irA(avisar, 'dinero', 'Ahorro')}><Insignia n="billete" de="galleta7" a="galleta12" t={44} fondo="var(--sol)" tinta="#2B1700" /><span className="crece"><b className="subtitulo">¿A cuánto te sale el kWh?</b><span className="etiqueta tinta2">Con eso sale tu ahorro</span></span><Icono n="derecha" t={20} /></button> }
+/** Una casa sin visitas ni papeles: una sola tarjeta para las dos cosas. */
+function CeldaServicio() { const { avisar } = usar(); return <button type="button" className="celda pide-t" onClick={() => irA(avisar, 'pedir', 'Pedir servicio')}><Insignia n="llave" de="cuadrado" a="galleta4" t={44} /><span className="crece"><b className="subtitulo">Pedir servicio</b><span className="etiqueta tinta2">Sin visitas ni papeles</span></span><Icono n="derecha" t={20} /></button> }
 /** Las tarjetas del cliente. La primera talla es la chica; la de fábrica se dice abajo. */
 const tarjetasDe = (s: Sistema): Tarjeta[] => {
-  const bat = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, E = 'Energía', D = 'Dinero', Q = 'Equipos', C = 'Clima', V = 'Servicio'
+  const h = hayDe(s), bat = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, E = 'Energía', D = 'Dinero', Q = 'Equipos', C = 'Clima', V = 'Servicio'
   return [
     { id: 'casa', nombre: 'Tu casa', n: 'casa', grupo: E, tallas: [{ w: 10, h: 7 }, { w: 14, h: 8 }, { w: 24, h: 9 }], pinta: () => <Casa /> },
     { id: 'ahora', nombre: 'Ahora mismo', n: 'pulso', grupo: E, tallas: [{ w: 6, h: 7 }, { w: 12, h: 4 }, { w: 24, h: 2 }], pinta: (m) => <Ahora t={m.t} /> },
@@ -83,32 +87,33 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
     { id: 'dia', nombre: 'El día', n: 'grafica', grupo: E, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 7 }], pinta: () => B(<Pistas libre />) },
     { id: 'generacion', nombre: 'Producción', n: 'sol', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 10, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<CeldaGeneracion libre />) },
     { id: 'calor', nombre: 'A qué hora produces más', n: 'reloj', grupo: E, tallas: [{ w: 8, h: 6 }, { w: 12, h: 7 }], pinta: () => B(<CeldaCalor libre />) },
+    ...(h.tarifa ? [] : [{ id: 'tarifa', nombre: 'Tu tarifa', n: 'billete', grupo: D, tallas: [{ w: 6, h: 2 }, { w: 8, h: 2 }], pinta: () => B(<CeldaTarifa />) } as Tarjeta]),
     { id: 'ahorro', nombre: 'Ahorro', n: 'billete', grupo: D, tallas: [{ w: 6, h: 4 }, { w: 8, h: 5 }], pinta: () => B(<CeldaAhorro libre />) },
     { id: 'retorno', nombre: 'Tu inversión', n: 'hoja', grupo: D, tallas: [{ w: 6, h: 2 }], pinta: () => B(<CeldaRetorno />, 'medio-v') },
     { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', grupo: Q, tallas: [{ w: 12, h: 7 }, { w: 16, h: 7 }, { w: 24, h: 7 }], pinta: (m) => B(<TablaEquipos corta={m.w < 640} justa={m.w < 610} />, 'rueda-v') },
     { id: 'salud', nombre: 'Salud del sistema', n: 'corazon', grupo: Q, tallas: [{ w: 8, h: 3 }, { w: 10, h: 4 }], pinta: (m) => B(<CeldaSalud aro={Math.min(148, m.h - 96)} />) },
     { id: 'link', nombre: 'Electsun Link', n: 'link', grupo: Q, tallas: [{ w: 8, h: 3 }, { w: 8, h: 5 }], pinta: (m) => B(<CeldaLink alto={Math.min(224, m.h - 48)} />) },
     { id: 'visita', nombre: 'Próxima visita', n: 'visita', grupo: V, tallas: [{ w: 8, h: 2 }], pinta: () => B(<CeldaVisita />) },
+    ...(h.visita || h.papeles ? [] : [{ id: 'servicio', nombre: 'Servicio', n: 'llave', grupo: V, tallas: [{ w: 8, h: 2 }], pinta: () => B(<CeldaServicio />) } as Tarjeta]),
     { id: 'contrato', nombre: 'Tu plan', n: 'documento', grupo: V, tallas: [{ w: 4, h: 2 }], pinta: () => B(<CeldaContrato />) },
     { id: 'independencia', nombre: 'Sin la calle', n: 'escudo', grupo: E, tallas: [{ w: 4, h: 2 }, { w: 6, h: 3 }], pinta: (m) => B(<CeldaIndependencia alto={m.t ? 118 : 66} />) },
     { id: 'propia', nombre: 'Energía propia', n: 'escudo', grupo: E, tallas: [{ w: 8, h: 4 }, { w: 12, h: 5 }], pinta: () => B(<CeldaPropia />) },
-    { id: 'clima', nombre: 'Clima', n: 'nube', grupo: C, tallas: [{ w: 7, h: 4 }, { w: 7, h: 6 }], pinta: (m) => B(<><CeldaClima />{m.t > 0 && <div className="cuatro"><CeldasClima /></div>}</>, 'arriba') },
-    { id: 'semana', nombre: 'Pronóstico de tu techo', n: 'sol', grupo: C, tallas: [{ w: 8, h: 6 }, { w: 12, h: 6 }], pinta: () => B(<CeldaSemana />) },
+    { id: 'clima', nombre: 'Clima', n: 'nube', grupo: C, tallas: [{ w: 7, h: 4 }, { w: 7, h: 6 }, { w: 10, h: 6 }], pinta: (m) => B(<><CeldaClima />{m.t > 0 && <div className="cuatro"><CeldasClima /></div>}</>, 'arriba') },
+    { id: 'semana', nombre: 'Pronóstico de tu techo', n: 'sol', grupo: C, tallas: [{ w: 8, h: 6 }, { w: 12, h: 6 }, { w: 17, h: 6 }], pinta: () => B(<CeldaSemana />) },
     { id: 'horas', nombre: 'El clima por horas', n: 'termometro', grupo: C, tallas: [{ w: 8, h: 2 }, { w: 14, h: 2 }], pinta: () => B(<CeldaHoras />) },
-    ...(red ? [{ id: 'calle', nombre: 'La calle', n: 'poste', grupo: E, tallas: [{ w: 9, h: 5 }, { w: 9, h: 6 }], pinta: (m) => B(<><CeldaCalle libre />{m.t > 0 && <div className="dos"><CeldaTension /></div>}</>, 'arriba') } as Tarjeta] : []),
+    ...(red ? [{ id: 'calle', nombre: 'La calle', n: 'poste', grupo: E, tallas: [{ w: 9, h: 5 }, { w: 9, h: 6 }, { w: 17, h: 6 }], pinta: (m) => B(<><CeldaCalle libre />{m.t > 0 && <div className="dos"><CeldaTension /></div>}</>, 'arriba') } as Tarjeta] : []),
     { id: 'co2', nombre: 'CO₂ que evitas', n: 'hoja', grupo: D, tallas: [{ w: 4, h: 2 }], pinta: () => B(<CeldaCO2 />) },
     { id: 'hoy', nombre: 'Hoy en números', n: 'rayo', grupo: E, tallas: [{ w: 8, h: 2 }], pinta: () => B(<div className="tres"><CeldasHoy /></div>) },
     { id: 'mejor', nombre: 'Tus mejores días', n: 'sol', grupo: E, tallas: [{ w: 6, h: 4 }, { w: 8, h: 4 }], pinta: () => B(<CeldaMejor />) },
-    { id: 'papeles', nombre: 'Servicio y papeles', n: 'factura', grupo: V, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 5 }], pinta: (m) => B(<Papeles justa={m.w < 610} />, 'rueda-v') },
+    { id: 'papeles', nombre: 'Servicio y papeles', n: 'factura', grupo: V, tallas: [{ w: 16, h: 3 }, { w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 5 }], pinta: (m) => B(<Papeles justa={m.w < 610} />, 'rueda-v') },
   ]
 }
-const FABRICA: Puesta[] = [['ahora', 0], ['casa', 0], ['bateria', 1], ['dia', 1], ['balance', 0], ['generacion', 1], ['calor', 0], ['ahorro', 0], ['retorno', 0], ['propia', 0], ['equipos', 1], ['salud', 0], ['visita', 0], ['contrato', 0], ['independencia', 0], ['clima', 1], ['semana', 0], ['calle', 1], ['papeles', 1], ['link', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 function Casa() {
   const { sistema: s, abrir, enfocar, foco } = usar()
   return <section className="t-casa" aria-label="Tu casa ahora"><EnElCielo /><CasaViva modo="panel" alAbrir={(f) => { const e = AEQUIPO[f]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }); else abrir(null) }} />{foco && <BotonIcono n="cerrar" nombre="Ver la casa entera (Esc)" className="t-alejar" onClick={() => { abrir(null); enfocar(null) }} />}</section>
 }
 export function ClienteEscritorio() {
-  const { sistema: s, panel, abrir, enfocar, estado } = usar(), cerrar = () => { abrir(null); enfocar(null) }, T = useMemo(() => tarjetasDe(s), [s]), P = usePanel(T, FABRICA)
+  const { sistema: s, panel, abrir, enfocar, estado } = usar(), cerrar = () => { abrir(null); enfocar(null) }, T = useMemo(() => tarjetasDe(s), [s]), F = useMemo(() => fabricaDe(hayDe(s)), [s]), P = usePanel(T, F)
   return <Escritorio titulo={s.nombre} panel={P}>
     {(estado !== 'normal' || s.suelto) && !P.editando && <div className="aviso-e"><AvisoEstado /></div>}
     <div className="tablero-p" onKeyDown={(e) => e.key === 'Escape' && !P.editando && cerrar()}>
