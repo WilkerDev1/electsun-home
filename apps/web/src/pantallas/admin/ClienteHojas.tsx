@@ -8,11 +8,11 @@ import { BotonIcono, Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
 import { rd, useNegocio } from './comun'
 
-type Abierta = { que: 'cliente'; id: string | null } | { que: 'acceso'; id: string } | null
+type Abierta = { que: 'cliente'; id: string | null; luego?: (id: string) => void } | { que: 'acceso'; id: string } | null
 let abierta: Abierta = null; const oyen = new Set<() => void>()
 const pon = (a: Abierta) => { abierta = a; oyen.forEach((f) => f()) }
-/** `null`: un cliente nuevo. */
-export const abreCliente = (id: string | null) => pon({ que: 'cliente', id })
+/** `null`: un cliente nuevo. `luego`: a dónde se sigue; si no, a su ficha. */
+export const abreCliente = (id: string | null, luego?: (id: string) => void) => pon({ que: 'cliente', id, luego })
 export const abreAcceso = (id: string) => pon({ que: 'acceso', id })
 
 export function HojasCliente() {
@@ -22,13 +22,13 @@ export function HojasCliente() {
 function Cual({ a, cerrar }: { a: NonNullable<Abierta>; cerrar: () => void }) {
   const S = useNegocio(), F = a.id ? fichaDeCliente(a.id, S, rd) : null
   if (a.id && !F) return <div className="cl-h"><Carga /></div>
-  return a.que === 'acceso' ? <Acceso F={F!} cerrar={cerrar} /> : <Datos F={F} cerrar={cerrar} />
+  return a.que === 'acceso' ? <Acceso F={F!} cerrar={cerrar} /> : <Datos F={F} cerrar={cerrar} luego={a.luego} />
 }
 
 const vacio = (): EntradaContacto => ({ nombre: '', que: '', telefono: '', correo: '', sistema: null })
 const deFicha = (F: FichaCliente): EntradaContacto[] => F.contactos.map((c) => ({ id: c.id, nombre: c.nombre, que: c.que ?? '', telefono: c.telefono ?? '', correo: c.correo ?? '', sistema: c.sistema }))
-function Datos({ F, cerrar }: { F: FichaCliente | null; cerrar: () => void }) {
-  const { ir, avisar, ver } = usar(), [nombre, escribir] = useState(F?.nombre ?? ''), [C, poner] = useState<EntradaContacto[]>(() => (F ? deFicha(F) : [vacio()])), [va, mandando] = useState(false), [mal, fallar] = useState<string | null>(null), mismo = useRef(!F || F.contactos[0]!.nombre === F.nombre)
+function Datos({ F, cerrar, luego }: { F: FichaCliente | null; cerrar: () => void; luego?: (id: string) => void }) {
+  const { ir, avisar } = usar(), [nombre, escribir] = useState(F?.nombre ?? ''), [C, poner] = useState<EntradaContacto[]>(() => (F ? deFicha(F) : [vacio()])), [va, mandando] = useState(false), [mal, fallar] = useState<string | null>(null), mismo = useRef(!F || F.contactos[0]!.nombre === F.nombre)
   const de = (i: number, k: keyof EntradaContacto, v: string) => poner((L) => L.map((c, j) => (j === i ? { ...c, [k]: v || (k === 'sistema' ? null : '') } : c)))
   // El contacto principal es el propio cliente mientras no se le ponga otro nombre.
   const vale = nombre.trim().length > 1 && C.every((c, i) => (i === 0 && !c.nombre.trim()) || c.nombre.trim().length > 1) && C.every((c) => !c.correo.trim() || correoVale(c.correo))
@@ -36,7 +36,7 @@ function Datos({ F, cerrar }: { F: FichaCliente | null; cerrar: () => void }) {
     e.preventDefault(); if (va || !vale) return; mandando(true); fallar(null)
     const L = C.map((c, i) => (i === 0 && (mismo.current || !c.nombre.trim()) ? { ...c, nombre } : c)), r = await guardaCliente(F?.id ?? null, nombre, L); mandando(false)
     if ('mal' in r) return fallar(r.mal)
-    avisar(F ? 'Guardado' : 'Cliente anotado'); cerrar(); if (!F) ir(ver.id === 'cliente' ? { id: 'cliente', de: r.id } : { id: 'cliente', de: r.id })
+    avisar(F ? 'Guardado' : 'Cliente anotado'); cerrar(); if (!F) (luego ?? ((id: string) => ir({ id: 'cliente', de: id })))(r.id)
   }
   const campo = (i: number, k: 'telefono' | 'correo' | 'que' | 'nombre', t: string, mas: object = {}) => <label className="cl-c"><span>{t}</span><input className="vi-in" value={C[i]![k]} onChange={(e) => { if (i === 0 && k === 'nombre') mismo.current = false; de(i, k, e.target.value) }} autoComplete="off" {...mas} /></label>
   return <form className="cl-h vi-hoja" onSubmit={(e) => void manda(e)}><h2 className="titular">{F ? 'Corregir cliente' : 'Cliente nuevo'}</h2>

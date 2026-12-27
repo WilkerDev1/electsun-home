@@ -39,4 +39,4 @@ export function AdminMovil() {
         </main>
     <BarraAdmin /></div>
 }
-export function SistemasMovil() { const { ponerMenu } = usar(); return <div className="adm-m con-barra"><header className="adm-mb"><Emblema alto={38} /><h1 className="titular">Sistemas</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header><main className="adm-mc"><Sistemas /></main><BarraAdmin /></div> }
+export function SistemasMovil() { const { ponerMenu, papel, ir } = usar(); return <div className="adm-m con-barra"><header className="adm-mb"><Emblema alto={38} /><h1 className="titular">Sistemas</h1>{papel === 'admin' && <BotonIcono n="mas" nombre="Sistema nuevo" onClick={() => ir({ id: 'alta' })} />}<BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header><main className="adm-mc"><Sistemas /></main><BarraAdmin /></div> }

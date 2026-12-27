@@ -89,6 +89,7 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
   Falta pantalla para cotizarle a un cliente sin sistema, anotar lo que contestó y enviar un borrador: la API ya lo hace.
   Una visita ya cerrada abre la ficha de su sistema hasta que se pueda ver lo guardado.
 - **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
+- **Alta de un sistema** (`pantallas/alta/`, `datos/alta.ts`, `alta.css`): de quién es, cómo es, dónde queda, qué lleva y quién lo atiende, y `POST /sistemas`. Falta crearlo **sobre el dibujo** (el taller, que está haciendo el diseñador): los strings, la serie, la placa, el servicio de la calle y la pinza se anotan después en la ficha. También falta el alta del técnico en la casa, un solo modelo por clase de equipo (el segundo se añade en la ficha) y los enlaces cortos de Google Maps, que no traen el punto: hace falta que la API los abra.
   orden, no a escala de horas. En el teléfono y en tableta se mueve desde la ficha; arrastrar es solo con ratón. Falta pantalla para de dónde sale cada técnico y su horario
   (`PUT /agenda/tecnicos/:tecnico`), para quién acompaña y para recuperar un descarte ya aceptado: la API ya lo hace.
   El número del menú cuenta lo que sale de `/flota` y la lista, todo lo de `/agenda` (también el mantenimiento que aún no llega): pueden no coincidir.

@@ -22,6 +22,7 @@ import { SistemasEscritorio } from './pantallas/TecnicoEscritorio'
 import { SistemasMovil } from './pantallas/AdminMovil'
 import { VisitaSuelta } from './pantallas/admin/Suelta'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
+import { Alta } from './pantallas/alta/Alta'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
 import { Vinculo } from './pantallas/vincular/Vincular'
 import { Dias } from './pantallas/visita/Dias'
@@ -29,7 +30,7 @@ import { Visita } from './pantallas/visita/Visita'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil, RUTAS } from './ui/Navegacion'
 
-const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
+const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
 
 const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, garantias: Equipos, dinero: Ahorro, visitas: Papeles, cotizaciones: Papeles, facturas: Papeles, documentos: Papeles }
 
