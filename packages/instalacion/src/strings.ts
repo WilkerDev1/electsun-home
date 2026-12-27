@@ -9,6 +9,8 @@ export const T_FRIA = 10
 export const vocEnFrio = (voc: number, enSerie: number) => voc * enSerie * (1 + (COEF_VOC / 100) * (T_FRIA - 25))
 /** Lo usual es un máximo de dos en la misma entrada. */
 export const POR_ENTRADA = 2
+/** Los paneles que admite un string en la API (`string` en `CambioInstalacion`). */
+export const EN_SERIE_MAX = 30
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
 /** `120-500V` → [120, 500]. */
@@ -53,7 +55,7 @@ function noCabe(p: { voc: number; vmp: number; imp: number; isc: number }, e: En
  * corriente de cada entrada y por cuántas entradas hay. Si a una ficha le falta un dato, no sale ninguna.
  * `entradas`: solo las que están libres. Los strings salen lo más parejos posible y repartidos entre los inversores.
  */
-export function repartos(paneles: number, panel: PanelEnSerie | null, entradas: readonly Entrada[] | null, { tope = 4, enSerieMax = 30 }: { tope?: number; enSerieMax?: number } = {}): EnEntrada[][] {
+export function repartos(paneles: number, panel: PanelEnSerie | null, entradas: readonly Entrada[] | null, { tope = 4, enSerieMax = EN_SERIE_MAX }: { tope?: number; enSerieMax?: number } = {}): EnEntrada[][] {
   if (!panel || !entradas?.length || panel.vocV === null || panel.vmpV === null || panel.impA === null || panel.iscA === null || paneles < 1) return []
   const p = { voc: panel.vocV, vmp: panel.vmpV, imp: panel.impA, isc: panel.iscA }, R: { L: EnEntrada[]; raro: number }[] = [], cuantos = new Set(entradas.map((e) => e.inversor)).size
   // Una vuelta por todos los inversores antes de pasar a la segunda entrada de ninguno.

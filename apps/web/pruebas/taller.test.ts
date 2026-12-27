@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { Api } from '@electsun/contratos'
-import { faltas } from '@electsun/instalacion'
+import { EN_SERIE_MAX, faltas } from '@electsun/instalacion'
 import { beforeAll, describe, expect, it } from 'vitest'
 import catalogo from '../../../packages/catalog/data/equipment.json'
 import { atajosDe, conHuecos, deVerdad, equiposDe, esHueco, igualesA, incompleto, pendientesDe, ponEquipo, ponIguales, ponServicio, ponStrings, quitaEquipo, stringsDe, tensionDe, totales } from '../src/datos/taller.ts'
@@ -43,4 +43,8 @@ describe('una planta', () => {
     expect(stringsDe(p, a)).toEqual([]); expect(stringsDe(p, b)).toMatchObject([{ enSerie: 10, inversorId: null }]); p = quitaEquipo(p, b); expect(p.inst.strings).toEqual([]); expect(equiposDe(p, 'panel')).toHaveLength(1); valen(p)
   })
   it('el voltaje va con sus fases', () => { const p = ponServicio(vacio(), { voltaje: '120/240', fases: 1 }); valen(p); expect(p.inst.servicio).toMatchObject({ voltaje: '120/240', fases: 1 }) })
+})
+it('el tope de paneles por string es el que acepta el servidor', () => {
+  const vale = (enSerie: number) => Api.CambioInstalacion.safeParse({ id: '00000000-0000-4000-8000-000000000001', cuando: '2026-12-27T12:00:00Z', que: 'string', string: '00000000-0000-4000-8000-000000000002', datos: { enSerie } }).success
+  expect([vale(EN_SERIE_MAX), vale(EN_SERIE_MAX + 1)]).toEqual([true, false])
 })
