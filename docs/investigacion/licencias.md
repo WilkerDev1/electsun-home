@@ -66,6 +66,14 @@ Cómo se cumple (`apps/api/src/clima/met.ts`): la consulta sale solo del servido
 
 No se usa Open-Meteo: su servicio gratuito no es para uso comercial.
 
+### Sol: NASA POWER
+
+Fuente: [NASA POWER](https://power.larc.nasa.gov/), parámetro `ALLSKY_SFC_SW_DWN` (CERES), comunidad RE. Datos con licencia CC BY 4.0: se pueden usar comercialmente con atribución, sin dar a entender que NASA respalda el producto. Sin cuenta ni clave. Consultado el 27 de diciembre de 2026.
+
+- **Promedio de cada mes**: climatología 2001–2025 de los 15 puntos del país, copiada en `apps/api/src/dominio/irradiancia.ts`.
+- **Cada día**: el servidor lo pide una vez al día (`apps/api/src/clima/nasa.ts`), siempre la misma caja, sin nada que identifique a un cliente ni a la empresa. Se apaga con `SOL_REAL=0`.
+- El crédito se ve en Ajustes («Datos del sol: NASA POWER (CC BY 4.0)»), debajo de la versión, y donde la oficina pregunta con qué se compara el rendimiento.
+
 ### Factor de emisión de la red dominicana
 
 **0,6277 tCO₂/MWh, año 2024**: el factor simplificado para inventarios de gases y huella de carbono del [resumen ejecutivo «Actualización del factor de emisión de CO₂ del SENI (2019–2024)»](https://mem.gob.do/wp-content/uploads/2025/08/Resumen-ejecutivo-para-tomadores-de-decisiones.pdf), Ministerio de Energía y Minas, publicado en agosto de 2025. El margen combinado para proyectos MDL del mismo documento es otro (0,6649) y no se usa. Es una cifra citada, no se copia material del documento. La respuesta de `/ahorro` lleva el valor, el año y la fuente.

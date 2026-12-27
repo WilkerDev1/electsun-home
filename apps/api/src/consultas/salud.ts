@@ -6,8 +6,9 @@ import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
 import { DE_CAMPO } from '../dominio/entradas.ts'
 import * as i from '../dominio/indice.ts'
-import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
-import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
+import { esperadoDia, supuestosDe, type SolReal } from '../dominio/produccion.ts'
+import { solReal } from '../clima/nasa.ts'
+import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { diasParados } from './averias.ts'
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
 import { enlaceDe } from './enlaces.ts'
@@ -23,8 +24,11 @@ type Sistema = typeof sistemas.$inferSelect
 /** Recién instalado no hay con qué puntuar: ni días de producción ni historia de fallas. */
 export const DIAS_PARA_SALUD = 7
 
-/** Los días de los últimos 30 que sirven para juzgar la producción, y cuántos no por tener la batería llena. */
-export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string) {
+/**
+ * Los días de los últimos 30 que sirven para juzgar la producción, y cuántos no por tener la batería llena. `leido`: el
+ * sol ya leído, para quien mira muchos sistemas seguidos.
+ */
+export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: string, leido?: () => Promise<SolReal>) {
   const desde = sumarDias(hoy, -30), hasta = sumarDias(hoy, -1)
   const paneles = { grupos: gruposDe(p, await sinVerDe(ctx, s.id)), zona: s }
   if (!paneles.grupos.length) return { dias: [], llenos: 0, supuesto: [] }
@@ -41,10 +45,12 @@ export async function diasComparables(ctx: Ctx, s: Sistema, p: Perfil, hoy: stri
     const cortes = await ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), eq(alertas.asunto, 'apagon'), between(alertas.desde, inicio, fin)))
     for (const c of cortes.flatMap(episodiosDe)) if (!c.hasta || c.hasta.getTime() - c.desde.getTime() >= 3_600_000) excluidos.add(diaLocal(c.desde, s.zonaHoraria))
   }
+  // Solo lo real se mide con el sol que hubo: lo emulado tiene su propio cielo.
+  const sol = origen === 'real' ? await (leido?.() ?? solReal(ctx, desde, hasta)) : null
   // Averiado tampoco dice cómo rinde: estaba parado con motivo.
   const parados = (await diasParados(ctx, [s], inicio, fin)).get(s.id) ?? new Set<string>()
   return {
-    dias: filas.filter((d) => !excluidos.has(d.dia) && !parados.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, paneles) })),
+    dias: filas.filter((d) => !excluidos.has(d.dia) && !parados.has(d.dia)).map((d) => ({ dia: d.dia, real: d.pv!, esperado: esperadoDia(d.dia, paneles, sol), sol: !!sol && sol(s.latitud, s.longitud, d.dia) !== null })),
     llenos: p.conBateria ? filas.filter((d) => excluidos.has(d.dia)).length : 0,
     supuesto: supuestosDe(paneles.grupos),
   }
@@ -79,7 +85,7 @@ export async function mantenimientoDe(ctx: Ctx, s: Sistema, momento = ctx.ahora(
 }
 
 /** `momento` permite reconstruir la gráfica hacia atrás; `rol`, a quién se le habla en el resumen. */
-export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(), rol: Api.Rol = 'cliente'): Promise<Api.Salud> {
+export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(), rol: Api.Rol = 'cliente', sol?: () => Promise<SolReal>): Promise<Api.Salud> {
   const p = await perfilDe(ctx, s.id)
   const hoy = diaLocal(momento, s.zonaHoraria)
   const actual = Math.abs(ctx.ahora().getTime() - momento.getTime()) < 60_000
@@ -100,7 +106,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
 
   const { ultima, vence } = await mantenimientoDe(ctx, s, momento)
 
-  const comparables = await diasComparables(ctx, s, p, hoy)
+  const comparables = await diasComparables(ctx, s, p, hoy, sol)
   const componentes = [i.produccion(comparables.dias, comparables.llenos, comparables.supuesto), i.equipos(hayDatos, peor)]
   if (p.conBateria) {
     const soh = u?.valores['bateria.soh']
@@ -150,9 +156,13 @@ export async function saludDelDia(ctx: Ctx, s: Sistema): Promise<number | null> 
 export async function rehacerSaludes(ctx: Ctx, todas = false): Promise<void> {
   const cola = porRehacer(ctx)
   if (!todas && !cola.size) return
+  // El sol se lee una vez para toda la ronda, y solo si algún sistema es real. Con un día de margen por las zonas horarias.
+  let leido: Promise<SolReal> | undefined
+  const hoy = diaLocal(ctx.ahora(), ZONA)
+  const sol = () => (leido ??= solReal(ctx, sumarDias(hoy, -31), hoy))
   for (const s of await ctx.bd.select().from(sistemas)) {
     if (!todas && !cola.has(s.id)) continue
     cola.delete(s.id)
-    await calcularSalud(ctx, s)
+    await calcularSalud(ctx, s, ctx.ahora(), 'cliente', sol)
   }
 }

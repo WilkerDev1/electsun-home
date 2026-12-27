@@ -32,7 +32,7 @@
 | Servidor de respaldo | Otro equipo, en otra casa, trae una copia cada 10 minutos. Con el principal 10 minutos caído atiende él, y se lo devuelve todo cuando lleva 5 bien (`docs/relevo.md`). Nadie tiene que volver a entrar |
 | Ver como | La oficina y el técnico abren un sistema como lo ve su cliente, y la oficina como lo ve el técnico, solo mirando (`docs/api-cambios-41.md`) |
 | Colores y palabras | El tema no cambia al recorrer las horas, la noche se marca en las gráficas de línea, cada string tiene su color y las alertas usan términos técnicos. Los límites de temperatura van con su curva |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 32 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 34 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. El repositorio es público desde el 27-dic a las 7:15 am para que sean gratis; se volverá privado más adelante, y entonces cuenta el límite de minutos del mes. Mientras, **nada de datos de personas ni de la empresa** en commits, PR ni registros. Si no arrancan, se corren en la Legion (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## En marcha
@@ -50,7 +50,7 @@ Lo siguiente, por orden:
 
 1. Tras un reinicio de la Legion, `bash ~/.cache/electsun-limpio/levanta.sh` arranca el lector de la casa y lo poco que queda aquí, y no toca lo que ya esté en marcha.
 2. Segunda ronda de auditorías (interfaz, funciones, interna) contra la demo en marcha.
-3. Lo esperado usa la irradiancia de Santo Domingo en todo el país: falta la de cada provincia. PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts y NASA POWER, siempre con un punto genérico.
+3. Lo esperado ya sale del sol de cada zona y, en los sistemas reales, del que hubo cada día (`docs/api-cambios-42.md`). Falta contrastarlo: PVGIS estaba fuera de servicio el 26-dic (anunciaban hasta el 4 de enero); volver a probarlo entonces y comparar con PVWatts, siempre con un punto genérico.
 
 Mejora para más adelante:
 

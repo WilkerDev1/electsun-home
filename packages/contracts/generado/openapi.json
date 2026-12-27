@@ -98894,6 +98894,9 @@
                               "null"
                             ]
                           },
+                          "esperadoAlDiaKwh": {
+                            "type": "number"
+                          },
                           "diasLlenos": {
                             "type": "integer",
                             "minimum": 0,

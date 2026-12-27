@@ -844,6 +844,15 @@ export const climaZonas = pgTable('clima_zonas', {
   intento: ts(),
 })
 
+/** El sol que hubo cada día en los puntos de la rejilla de NASA POWER. Solo lo que se sabe: un día sin medir no tiene fila. */
+export const solDias = pgTable('sol_dias', {
+  dia: date().notNull(),
+  latitud: doublePrecision().notNull(),
+  longitud: doublePrecision().notNull(),
+  /** kWh/m² en horizontal en todo el día. */
+  kwh: doublePrecision().notNull(),
+}, (t) => [primaryKey({ columns: [t.dia, t.latitud, t.longitud] })])
+
 /** Lo que se pronosticó para cada día antes de que pasara: con ello se mide cuánto falla. */
 export const pronosticos = pgTable('pronosticos', {
   sistemaId: sistemaRef(),

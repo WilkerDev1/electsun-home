@@ -130,7 +130,7 @@ export const sumaDe = (L: { total: number }[]) => L.reduce((a, q) => a + q.total
 
 // ── Rendimiento de la flota ──
 const FLOTA14 = { consulta: { dias: 14 } }, deFlota = (x: Item) => { const q = leer('rendimientoFlota', FLOTA14, 3_600_000); return q ? { dias: q.dias, s: q.sistemas.find((z) => z.sistemaId === x.id) } : null }
-/** Los últimos 14 días y hoy, contra un día normal de esa época, como lo juzga el servidor. Nulo: ese día no se midió (`sinRinde` dice por qué); `NaN`: aún no ha llegado, o hoy no se puede decir. */
+/** Los últimos 14 días y hoy, contra lo esperado, como lo juzga el servidor. Nulo: ese día no se midió (`sinRinde` dice por qué); `NaN`: aún no ha llegado, o hoy no se puede decir. */
 export function rindeDe(x: Item, _ahora: number): (number | null)[] {
   const q = deFlota(x), va = !q && !falloDe('rendimientoFlota', FLOTA14), M = new Map((q?.dias ?? []).map((d, i) => [d, q!.s?.rinde[i] ?? null]))
   return Array.from({ length: 15 }, (_, i) => (i === 14 ? rindeHoy(x) : va ? NaN : M.get(fechaDe(hora.dia - 14 + i)) ?? null))

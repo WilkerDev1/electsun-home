@@ -39,7 +39,7 @@ export async function crearEntorno(o: { sembrar?: boolean; env?: Record<string, 
   const base = await baseTemporal()
   const config = {
     // Sin emulador: una demostración que esté en marcha en la máquina no se mezcla con las pruebas.
-    ...leerConfig({ DATOS_DIR: carpeta, MQTT_PUERTO: '0', MODO_DEMO: '1', CLAVE_ALTA: ALTA, WHATSAPP_SOPORTE: '1 (809) 000-0000', ESPERA_ESCANEO_MS: '3000', EMULADOR_URL: 'http://127.0.0.1:9', ...o.env }),
+    ...leerConfig({ DATOS_DIR: carpeta, MQTT_PUERTO: '0', MODO_DEMO: '1', CLAVE_ALTA: ALTA, WHATSAPP_SOPORTE: '1 (809) 000-0000', ESPERA_ESCANEO_MS: '3000', EMULADOR_URL: 'http://127.0.0.1:9', SOL_REAL: '0', ...o.env }),
     databaseUrl: base.url,
   }
   // El reloj arranca donde se diga y avanza solo si la prueba lo pide.

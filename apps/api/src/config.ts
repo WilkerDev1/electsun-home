@@ -57,6 +57,10 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     climaAgente: env.CLIMA_AGENTE?.trim() || '',
     climaUrl: env.CLIMA_URL || 'https://api.met.no/weatherapi/locationforecast/2.0/complete',
     climaEsperaMs: n(env.CLIMA_ESPERA_MS, 8000),
+    /** El sol de cada día pasado, de NASA POWER. `SOL_REAL=0` deja de pedirlo. */
+    solTraer: env.SOL_REAL !== '0',
+    solUrl: env.SOL_URL || 'https://power.larc.nasa.gov/api/temporal/daily/regional',
+    solEsperaMs: n(env.SOL_ESPERA_MS, 20_000),
     /** Cuánto se guarda el detalle de cada cinco minutos de lo que no es potencia principal. */
     retencionDetalleDias: n(env.RETENCION_DETALLE_DIAS, 90),
   }

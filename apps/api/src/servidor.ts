@@ -29,6 +29,7 @@ import { veFoto } from './consultas/para-cliente.ts'
 import { sinLaCasa } from './consultas/visitas.ts'
 import { compararATiempo } from './consultas/iguales.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
+import { traerSol } from './clima/nasa.ts'
 import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
 import { lecturaDe, lecturaPara } from './consultas/vivo.ts'
@@ -402,13 +403,26 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   const rondaDeSalud = () => { ronda = ronda.then(() => rehacerSaludes(ctx, true)).catch(avisar) }
   // Puede esperar a un servicio de fuera: va detrás, sin frenar el arranque.
   const rondaDePronosticos = () => { ronda = ronda.then(() => anotarPronosticos(ctx)).catch(avisar) }
+  // El sol de los días pasados, una vez al día. Por su cuenta: depende de un servicio de fuera. Si falla, a la siguiente.
+  const corte = new AbortController()
+  let solTraido = 0, sol = Promise.resolve()
+  const rondaDeSol = () => {
+    sol = sol.then(async () => {
+      if (corte.signal.aborted || ctx.ahora().getTime() - solTraido < 20 * 3_600_000) return
+      const nuevos = await traerSol(ctx, corte.signal)
+      solTraido = ctx.ahora().getTime()
+      // Lo que llegó de días atrás puede cambiar la salud de hoy.
+      if (nuevos) rondaDeSalud()
+    }).catch((e: Error) => { if (!corte.signal.aborted) avisar(e) })
+  }
   if (o.tareas ?? true) {
     // Antes que nada, para que la flota de la demostración no arranque «sin conexión».
     await alimentarFlota(ctx).catch(avisar)
     await mantener().catch(avisar)
     rondaDeSalud()
     rondaDePronosticos()
-    relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000),
+    rondaDeSol()
+    relojes.push(setInterval(() => void vigilar().catch(avisar), 30_000), setInterval(() => void mantener().catch(avisar), 6 * 3_600_000), setInterval(rondaDeSol, 6 * 3_600_000),
       setInterval(rondaDeSalud, MINUTOS_SALUD * 60_000), setInterval(rondaDePronosticos, 3 * 3_600_000))
   }
 
@@ -416,6 +430,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     app, ctx, broker, vigilar,
     async cerrar() {
       relojes.forEach(clearInterval)
+      corte.abort()
+      await sol
       await app.close()
       await broker.cerrar()
       await ronda

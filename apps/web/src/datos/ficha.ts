@@ -96,6 +96,13 @@ export const vecinosDe = (x: Item, c?: Caso | null) => (c ?? casoDe(x, hora.h))?
 
 /** Lo que compone la salud. Lo que no se pudo calcular no sale. */
 export const partesDe = (x: Item): { t: string; v: number }[] => (x.salud === null ? [] : (fichaDe(x.id)?.salud.componentes ?? []).filter((c) => c.puntaje !== null).map((c) => ({ t: c.clave === 'equipos' ? 'Equipos' : c.etiqueta, v: c.puntaje! })))
+/** De dónde sale la nota: cada parte con lo que pesa (de 100, entre las que se pudieron calcular) y por qué. */
+export interface Porque { id: string; t: string; v: number | null; peso: number | null; dice: string }
+export const porqueSalud = (x: Item): { total: number | null; partes: Porque[]; /** Algo grave sin arreglar le pone tope. */ tope: boolean } | null => {
+  const s = fichaDe(x.id)?.salud; if (!s?.componentes.length) return null
+  const con = s.componentes.filter((c) => c.puntaje !== null), P = con.reduce((a, c) => a + c.peso, 0)
+  return { total: s.puntaje, tope: s.puntaje !== null && P > 0 && s.puntaje < Math.round(con.reduce((a, c) => a + c.peso * c.puntaje!, 0) / P), partes: s.componentes.map((c) => ({ id: c.clave, t: c.clave === 'equipos' ? 'Equipos' : c.etiqueta, v: c.puntaje, peso: c.puntaje === null ? null : Math.round((c.peso / P) * 100), dice: c.explicacion })) }
+}
 /** Desde cuándo habrá salud, en un sistema recién instalado. */
 export const saludDesde = (x: Item) => { const d = fichaDe(x.id)?.puesta?.saludDesde; return d ? corta(diaDe(d), false) : null }
 

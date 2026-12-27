@@ -8,13 +8,18 @@ const ETIQUETAS = { produccion: 'Producción', equipos: 'Equipos y alarmas', bat
 const componente = (clave: Componente['clave'], puntaje: number | null, explicacion: string): Componente =>
   ({ clave, etiqueta: ETIQUETAS[clave], peso: PESOS[clave], puntaje: puntaje === null ? null : Math.round(puntaje), explicacion })
 
-/** `dias`: producción real y esperada de cada día que sirve para comparar en los últimos 30. `llenos`: los que no, por tener la batería llena. */
-export function produccion(dias: { real: number; esperado: number }[], llenos = 0, supuesto: Api.Supuesto[] = []): Componente {
+/**
+ * `dias`: producción real y esperada de cada día que sirve para comparar en los últimos 30; `sol`, si lo esperado sale del
+ * sol que hubo ese día. `llenos`: los que no sirven, por tener la batería llena.
+ */
+export function produccion(dias: { real: number; esperado: number; sol?: boolean }[], llenos = 0, supuesto: Api.Supuesto[] = []): Componente {
   if (dias.length < 20 && dias.length + llenos >= 20) return componente('produccion', null, 'La batería se llena casi a diario y los paneles se frenan: no se puede saber cuánto más darían.')
   if (dias.length < 20) return componente('produccion', null, `Faltan datos: ${dias.length} de 20 días necesarios.`)
   const razon = dias.reduce((s, d) => s + d.real, 0) / dias.reduce((s, d) => s + d.esperado, 0)
   const p = razon >= 0.9 ? 100 : razon <= 0.5 ? 0 : ((razon - 0.5) / 0.4) * 100
-  return componente('produccion', p, `Produce el ${Math.round(razon * 100)} % de lo esperado${supuesto.includes('inclinacion') ? ', suponiendo los paneles en horizontal' : supuesto.length ? ', suponiendo los paneles hacia el sur' : ''}.`)
+  // Con casi todos los días medidos ya se puede decir contra qué.
+  const contra = dias.filter((d) => d.sol).length >= 20 ? 'lo que daba el sol de estos días' : 'lo esperado'
+  return componente('produccion', p, `Produce el ${Math.round(razon * 100)} % de ${contra}${supuesto.includes('inclinacion') ? ', suponiendo los paneles en horizontal' : supuesto.length ? ', suponiendo los paneles hacia el sur' : ''}.`)
 }
 
 /** `peor`: la falla activa más grave del equipo (sin contar red pública ni comunicación). Nulo `dato` = sin monitoreo. */
