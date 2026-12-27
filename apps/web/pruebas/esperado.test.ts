@@ -24,7 +24,7 @@ describe('contra lo esperado', () => {
   it('sin contador, va por los tramos leídos', () => { expect(rindeHasta(x('hibrido'), dia(null), 72)).toBeCloseTo(1) })
   it('un total sin nada que esperar todavía no se compara', () => { expect(rindeHasta(x('hibrido'), dia({ sol: 0.2 }), 2)).toBeNull() })
   it('un aislado va por tramos, sin los de batería llena', () => { const d = dia({ sol: 1 }); for (let i = 0; i < 72; i++) d.soc[i] = i < 18 ? 50 : 99; expect(rindeHasta(x('aislado'), d, 72)).toBeCloseTo(1) })
-  it('si falta el pronóstico de la mañana, el total del día no se mide contra media tarde', () => { const d = dia({ sol: 30 }); for (let i = 0; i < 30; i++) d.esperado[i] = null; expect(rindeHasta(x('hibrido'), d, 72)).toBeCloseTo(1) })
+  it('si falta el pronóstico de la mañana no se compara, ni con el total ni por tramos', () => { for (const c of [{ sol: 30 }, null]) { const d = dia(c); for (let i = 0; i < 30; i++) d.esperado[i] = null; expect(rindeHasta(x('hibrido'), d, 72)).toBeNull() } })
   it('la suma de parte de los inversores no se compara', () => { for (const t of ['hibrido', 'aislado'] as const) expect(rindeHasta(x(t), dia({ sol: null, vanSol: { v: 9, leidos: 4, de: 5 } }), 72)).toBeNull() })
 })
 

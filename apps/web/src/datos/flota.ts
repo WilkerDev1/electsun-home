@@ -85,12 +85,13 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
 }
 /**
  * Producción contra lo esperado hasta el paso `i`. Con el total del contador manda él: un tramo sin leer no quita nada de lo que
- * se produjo. Si falta el pronóstico de alguna hora va por tramos, que el total sí la cuenta. Un aislado va por tramos, para saltarse los de batería llena. La suma de parte de los inversores no se compara.
+ * se produjo. Un aislado va por tramos, para saltarse los de batería llena. La suma de parte de los inversores no se compara,
+ * ni un día al que le falta el pronóstico de alguna hora: un rato de la tarde no juzga el día.
  */
 export function rindeHasta(x: Item, d: Dia, i = N) {
-  const c = d.contador; if (c && c.sol === null && c.vanSol) return null
+  const c = d.contador; if ((c && c.sol === null && c.vanSol) || d.esperado.slice(0, i).includes(null)) return null
   let a = 0, b = 0
-  if (x.tipo !== 'aislado' && typeof c?.sol === 'number' && d.esperado.slice(0, i).every((e) => e !== null)) { for (let k = 0; k < i; k++) b += d.esperado[k] ?? 0; return b / 6 > 0.5 ? c.sol / (b / 6) : null }
+  if (x.tipo !== 'aislado' && typeof c?.sol === 'number') { for (let k = 0; k < i; k++) b += d.esperado[k] ?? 0; return b / 6 > 0.5 ? c.sol / (b / 6) : null }
    for (let k = 0; k < i; k++) { const v = d.pv[k], e = d.esperado[k]; if (v === null || v === undefined || e === null || e === undefined || (x.tipo === 'aislado' && (d.soc[k] ?? 0) > 95)) continue; a += v; b += e } return b > 3 ? a / b : null }
 /**
  * La suma de todos. Lo esperado es lo de los sistemas que están hablando: de uno callado no se sabe si produce menos.
