@@ -45,6 +45,7 @@ try {
     await ofi.setViewportSize({ width: ancho, height: ancho < 700 ? 844 : 900 })
     await paso(`con la base vacía, sus pantallas abren a ${ancho}`, async () => { for (const r of OFICINA) { await va(ofi, r); await foto(ofi, `vacia-${r || 'inicio'}-${ancho}`); await limpia(ofi).catch((e) => { throw new Error(`${r || 'inicio'}: ${e.message}`) }) } })
   }
+  await paso('en el teléfono, a Ajustes se llega por el menú', async () => { await va(ofi, ''); await ofi.getByRole('button', { name: /menú/i }).first().click(); await boton(ofi, 'Ajustes').click(); await ofi.getByText('Cuentas de la oficina').waitFor(); return new URL(ofi.url()).pathname === '/ajustes' })
   await ofi.setViewportSize({ width: 1440, height: 900 })
   await paso('da de alta a un técnico y saca su enlace', async () => {
     await va(ofi, 'tecnicos'); await boton(ofi, 'Nuevo técnico').click()
