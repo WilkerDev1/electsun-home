@@ -11,7 +11,7 @@ import type { Circuito } from '../diagrama/circuito.ts'
 import type { Disposicion, Forma } from '../instalacion/orden.ts'
 import type { Item } from './flota.ts'
 import type { Dia } from './modelo.ts'
-import { entradasDeSistema, fichaDe, lineasDe, ultimaDe, type Estado, type Momento, type Sistema } from './sistemas.ts'
+import { cadaUnoA, entradasDeSistema, fichaDe, lineasDe, ultimaDe, type Estado, type Momento, type Sistema } from './sistemas.ts'
 
 export type { Lectura } from '../fuentes/real/adaptar/instalacion.ts'
 export type Nota = Partial<Omit<Pieza, 'id' | 'clase'>> & Partial<Omit<Cable, 'id' | 'de' | 'a'>>
@@ -49,9 +49,13 @@ const numeros = (v: Api.Lectura['valores']) => v as Record<string, number | stri
 /** Lo leído a esa hora, puesto en el inversor que lee el Link. Vacío: no hay lectura, y cada cifra saldrá ausente con su porqué. */
 export function leidoDe(s: Sistema, inst: Instalacion, C: Circuito, m: Momento, h: number, d: Dia): Lecturas {
   if (Math.abs(h - hora.h) < 0.02) { const u = ultimaDe(s.id), P = u?.l.porInversor; return u?.vale ? lecturasDe(inst, numeros(u.l.valores), {}, P && Object.fromEntries(Object.entries(P).filter(([, q]) => !q.antigua).map(([k, q]) => [k, numeros(q.valores)]))) : {} }
-  if (m.estimado || (m.pv === null && m.casa === null && m.calle === null)) return {}
-  const E = entradasDeSistema(s)
-  return lecturasDe(inst, valoresDe(m, { strings: C.L.strings.map((q, i) => ({ mppt: E[i]?.mppt ?? null, kw: q.kw, v: q.v, a: q.a })), bateriaV: C.L.bateriaV, bateriaA: C.L.bateriaA, calleV: C.L.calleV ?? null }, lineasDe(d, h)))
+  const P = m.estimado ? null : cadaUnoA(s, h)
+  if (m.estimado || (!P && m.pv === null && m.casa === null && m.calle === null)) return {}
+  const E = entradasDeSistema(s), r = lecturasDe(inst, valoresDe(m, { strings: C.L.strings.map((q, i) => ({ mppt: E[i]?.mppt ?? null, kw: q.kw, v: q.v, a: q.a })), bateriaV: C.L.bateriaV, bateriaA: C.L.bateriaA, calleV: C.L.calleV ?? null }, lineasDe(d, h)))
+  if (!P) return r
+  // De cada inversor, sus paneles y su salida. La calle, la casa y la batería se guardan de todos y siguen donde estaban.
+  const I = inst.piezas.filter((q) => q.clase === 'inversor')
+  return I.length < 2 ? r : { ...r, ...Object.fromEntries(I.map((p) => { const suyo = p.equipo && I.filter((x) => x.equipo === p.equipo).length === 1 ? P[p.equipo] : undefined; return [p.id, { ...Object.fromEntries(Object.entries(r[p.id] ?? {}).filter(([k]) => !/^pv\.|^inversor\.potencia$/.test(k))), ...suyo?.valores }] })) }
 }
 /** Lo que debería marcar el medidor ahora. Lo saca el servidor, que tiene la historia entera. */
 export const marcaDe = (_s: Sistema, p: Perfil): Valor | null => p.marca

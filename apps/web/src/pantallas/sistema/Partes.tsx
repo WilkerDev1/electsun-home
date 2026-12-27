@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 import { usar } from '../../contexto'
 import type { Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
-import { plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
-import { deInversor, lecturas, limitesDe, mudoDesde, mudosDe, sinHoraDe } from '../../datos/sistemas.ts'
+import { conTotales, plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
+import { deInversor, lecturas, limitesDe, mudoDesde, mudosDe, sinHoraDe, totalesDe } from '../../datos/sistemas.ts'
 import { circuito } from '../../diagrama/circuito'
 import { Rango } from '../../graficas/Varias'
 import { Icono } from '../../iconos'
@@ -11,14 +11,14 @@ import { useAncho } from '../../movimiento'
 import { BotonIcono, Cifra } from '../../ui/base'
 
 /** Lo que enseñan las listas: cada inversor con sus strings y contra lo normal de la planta. */
-export interface PlantaV extends Planta { /** Se anotó qué string es de cuál. */ sabe: boolean; equipos: number; modelo: string; kwCada: number; temp: number | null; /** Hora pasada con varios inversores: solo se sabe la suma. */ pasado: boolean }
+export interface PlantaV extends Planta { /** Se anotó qué string es de cuál. */ sabe: boolean; equipos: number; modelo: string; kwCada: number; temp: number | null; /** Otra hora con varios inversores, sin lo de cada uno: solo se sabe la suma. */ pasado: boolean }
 export function usePlanta(): PlantaV {
   const { sistema: s, dia, h, estado, m } = usar()
   return useMemo(() => {
     const C = circuito(s, dia, h, estado, m), e = s.equipos.find((q) => q.id === 'inversor')!, D = deInversor(s), n = D ? e.cantidad : 1
     const P = plantaDe(C.strings.map((t) => ({ id: t.id, nombre: t.nombre, paneles: t.string!.n, kw: t.kw, v: t.v, a: t.a })), D ?? C.strings.map(() => 0), n, mudosDe(s, h)), pasado = sinHoraDe(s, h)
-    // A una hora pasada no se guardó lo de cada uno: van sin cifra, que no es que callaran.
-    return { ...P, ...(pasado && { leidos: P.inversores.length, inversores: P.inversores.map((q) => ({ ...q, leido: true })), kw: m.pv }), pasado, sabe: !!D, equipos: e.cantidad, modelo: e.modelo, kwCada: s.planta.inversorKw / e.cantidad, temp: m.pv === null ? null : lecturas(s, dia, h, estado).inversorTemp }
+    // Sin lo de cada uno van sin cifra, que no es que callaran.
+    return { ...conTotales(P, D && totalesDe(s, h), m.pv), ...(pasado && { leidos: P.inversores.length, inversores: P.inversores.map((q) => ({ ...q, leido: true })), kw: m.pv }), pasado, sabe: !!D, equipos: e.cantidad, modelo: e.modelo, kwCada: s.planta.inversorKw / e.cantidad, temp: m.pv === null ? null : lecturas(s, dia, h, estado).inversorTemp }
   }, [s, dia, h, estado, m])
 }
 const pct = (f: number) => { const q = Math.round((f - 1) * 100); return `${q > 0 ? '+' : q < 0 ? '−' : ''}${Math.abs(q)} %` }
@@ -41,7 +41,7 @@ export function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: b
 }
 /** Un inversor de varios. Su foto ya está en el dibujo: aquí va cómo le va contra los demás y a qué string mirar. */
 export function FichaInversor({ k, cerrar, elegir }: { x: Item; k: number; cerrar: () => void; elegir: (id: string) => void }) {
-  const P = usePlanta(), { sistema: s, ahora } = usar(), q = P.inversores[k] ?? P.inversores[0]!, n = P.inversores.length, ve = (d: number) => elegir(`i${(k + d + n) % n}`), lim = limitesDe(s).mppt, mudo = q.leido ? null : mudoDesde(s, k, ahora), v = q.strings.find((z) => z.v)?.v ?? null
+  const P = usePlanta(), { sistema: s, h } = usar(), q = P.inversores[k] ?? P.inversores[0]!, n = P.inversores.length, ve = (d: number) => elegir(`i${(k + d + n) % n}`), lim = limitesDe(s).mppt, mudo = q.leido ? null : mudoDesde(s, k, h), v = q.strings.find((z) => z.v)?.v ?? null
   return <div className="insp"><div className="bloque"><div className="celda pt-h"><span className="crece"><h2 className="titular">{q.nombre}</h2><p className="etiqueta tinta2">{P.modelo}, {num(P.kwCada, 0)} kW</p></span><BotonIcono n="izquierda" nombre="Inversor anterior" chico onClick={() => ve(-1)} /><BotonIcono n="derecha" nombre="Inversor siguiente" chico onClick={() => ve(1)} /><BotonIcono n="cerrar" nombre="Volver a la planta" chico onClick={cerrar} /></div>
     {q.leido ? <><div className="celda lectura"><div className="fila entre"><span className="etiqueta tinta2">Entra de sus paneles</span><span className="cifra-s"><Cifra v={q.kw} dec={1} u="kW" /></span></div><Rango v={q.kw} a={0} b={Math.round(P.kwCada * 1.2)} bueno={[0, P.kwCada]} u="kW" /></div>
       <div className="dos pt-dos"><div className="celda dato"><span className="cifra-s">{q.f === null ? '—' : pct(q.f)}</span><span className="etiqueta tinta2">contra los demás</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={v} dec={0} u="V" /></span><span className="etiqueta tinta2">{lim ? `de ${lim[0]} a ${lim[1]} V` : 'de sus strings'}</span></div></div></>
@@ -67,6 +67,6 @@ export function Nubes({ sel, elegir }: { sel: string | null; elegir: (id: string
   return <div ref={ref} style={{ height: H }}><svg width={w} height={H} style={{ display: 'block' }} role="group" aria-label="Vatios por panel de cada string">
     {[0, top / 2, top].map((v) => <g key={v}><path d={`M${X(v)} 0V${H - 22}`} stroke="var(--rejilla)" /><text x={X(v)} y={H - 6} textAnchor={v === top ? 'end' : 'middle'} className="eje">{num(v, 0)}{v === top ? ' W' : ''}</text></g>)}
     {P.medio !== null && !P.noche && <path d={`M${X(P.medio * 1000)} 0V${H - 22}`} stroke="var(--tinta)" strokeWidth="1.600" opacity=".5" />}
-    {I.map((q, i) => <g key={q.id} onClick={() => elegir(I.length > 1 ? q.id : q.strings[0]!.id)} style={{ cursor: 'pointer' }} role="button" aria-label={q.nombre}><rect x="0" y={i * ch} width={w} height={ch} rx="9" fill={sel === q.id ? 'var(--celda3)' : 'transparent'} /><text x="8" y={i * ch + ch / 2 + 4} className="eje" fontWeight="700" style={{ opacity: 1 }}>{I.length > 1 ? q.k + 1 : ''}</text>{!q.leido ? <text x={IZQ + 8} y={i * ch + ch / 2 + 4} className="eje">Sin leer</text> : q.strings.map((s) => { const v = wp(s)!, mal = s.nota === 'nada' || s.nota === 'bajo', x = X(v), cy = i * ch + ch / 2; return <g key={s.id} onClick={mal ? (e) => { e.stopPropagation(); elegir(s.id) } : undefined}><circle cx={x} cy={cy} r={mal ? 7 : 5.5} fill={s.nota === 'nada' ? 'var(--fallaViva)' : mal ? 'var(--solTrazo)' : 'var(--sol)'} fillOpacity={mal ? 1 : 0.55} stroke={mal || sel === s.id ? 'var(--tinta)' : 'var(--celda)'} strokeWidth="1.500" />{mal && <text x={x + 12} y={cy + 4.5} className="eje" fontWeight="700" style={{ opacity: 1 }}>{s.nombre}</text>}</g> })}</g>)}
+    {I.map((q, i) => <g key={q.id} onClick={() => elegir(I.length > 1 ? q.id : q.strings[0]!.id)} style={{ cursor: 'pointer' }} role="button" aria-label={q.nombre}><rect x="0" y={i * ch} width={w} height={ch} rx="9" fill={sel === q.id ? 'var(--celda3)' : 'transparent'} /><text x="8" y={i * ch + ch / 2 + 4} className="eje" fontWeight="700" style={{ opacity: 1 }}>{I.length > 1 ? q.k + 1 : ''}</text>{!q.leido ? <text x={IZQ + 8} y={i * ch + ch / 2 + 4} className="eje">Sin leer</text> : q.strings.filter((s) => s.kw !== null).map((s) => { const v = wp(s)!, mal = s.nota === 'nada' || s.nota === 'bajo', x = X(v), cy = i * ch + ch / 2; return <g key={s.id} onClick={mal ? (e) => { e.stopPropagation(); elegir(s.id) } : undefined}><circle cx={x} cy={cy} r={mal ? 7 : 5.5} fill={s.nota === 'nada' ? 'var(--fallaViva)' : mal ? 'var(--solTrazo)' : 'var(--sol)'} fillOpacity={mal ? 1 : 0.55} stroke={mal || sel === s.id ? 'var(--tinta)' : 'var(--celda)'} strokeWidth="1.500" />{mal && <text x={x + 12} y={cy + 4.5} className="eje" fontWeight="700" style={{ opacity: 1 }}>{s.nombre}</text>}</g> })}</g>)}
   </svg></div>
 }

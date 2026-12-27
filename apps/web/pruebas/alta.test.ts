@@ -30,7 +30,7 @@ describe('lo que se manda al crear un sistema', () => {
 describe('dónde queda', () => {
   it('lee coordenadas y enlaces', () => {
     for (const t of ['18.4861, -69.9312', '18.4861 -69.9312', 'https://www.google.com/maps/@18.4861,-69.9312,17z', 'https://maps.google.com/?q=18.4861%2C-69.9312', 'https://www.google.com/maps/place/X/@18.1,-69.1,17z/data=!3d18.4861!4d-69.9312']) expect(leeUbicacion(t), t).toEqual({ lat: 18.4861, lon: -69.9312 })
-    expect(leeUbicacion('https://maps.app.goo.gl/abc')).toBe('corto'); expect(leeUbicacion('40.4168, -3.7038')).toBe('fuera'); expect(leeUbicacion('casa azul 100%')).toBeNull()
+    expect(leeUbicacion('https://maps.app.goo.gl/abc')).toBe('corto'); expect(leeUbicacion('https://www.google.com/maps/place/Casa/')).toBe('corto'); expect(leeUbicacion('40.4168, -3.7038')).toBe('fuera'); expect(leeUbicacion('casa azul 100%')).toBeNull()
   })
   it('sabe la provincia', () => { expect(provinciaDe(18.4861, -69.9312)).toMatch(/Distrito Nacional|Santo Domingo/); expect(provinciaDe(19.4517, -70.697)).toBe('Santiago') })
 })

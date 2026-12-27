@@ -142,7 +142,7 @@ export async function historial(
 
   // Lo que se deshizo y quién: cosa de la casa. Un técnico, solo lo de las solicitudes.
   if (campo && (quiere('cotizacion') || quiere('solicitud'))) {
-    const deshechos = async (que: 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho', tipo: 'cotizacion' | 'solicitud', de: typeof facturas | typeof solicitudes | typeof cotizaciones, titulo: (numero: string) => string) => {
+    const deshechos = async (que: 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta_deshecha', tipo: 'cotizacion' | 'solicitud', de: typeof facturas | typeof solicitudes | typeof cotizaciones, titulo: (numero: string) => string) => {
       if (!quiere(tipo) || (tipo === 'cotizacion' && rol !== 'administrador')) return
       const numero = 'numero' in de ? de.numero : sql<string>`''`
       for (const x of await ctx.bd.select({ id: registro.id, cuando: registro.cuando, quien: registro.quien, numero, antes: registro.antes }).from(registro).innerJoin(de, eq(registro.de, de.id)).where(and(eq(registro.que, que), eq(de.sistemaId, s.id)))) {
@@ -150,6 +150,7 @@ export async function historial(
       }
     }
     await deshechos('envio_deshecho', 'cotizacion', cotizaciones, (n) => `Se retiró la cotización ${n}`)
+    await deshechos('respuesta_deshecha', 'cotizacion', cotizaciones, (n) => `Se deshizo la respuesta a la cotización ${n}`)
     await deshechos('cobro_deshecho', 'cotizacion', facturas, (n) => `Se deshizo el cobro ${n}`)
     await deshechos('atendida_deshecha', 'solicitud', solicitudes, () => 'Se volvió a abrir una solicitud')
   }

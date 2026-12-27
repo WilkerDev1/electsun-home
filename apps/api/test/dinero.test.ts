@@ -195,4 +195,21 @@ describe('el técnico no recibe importes', () => {
     // Y la casa traía tarifa: se quedó fuera.
     expect(sistema.tarifaKwh).toBeNull()
   })
+
+  it('cotizar, corregir, borrar y anotar la respuesta no son suyos, y la nota de una cotización no le llega', async () => {
+    // El recorrido de arriba acaba cerrando la sesión.
+    const admin = await e.entrar('administrador'), tecnico = await e.entrar('tecnico'), casa = idDemo('casa-hibrida')
+    const lineas = [{ concepto: 'Protector', cantidad: 1, precio: 100 }]
+    const c = await e.ok<Api.CotizacionCliente>('POST', `/clientes/${idDemo('cliente:casa-hibrida')}/cotizaciones`, { token: admin, cuerpo: { motivo: 'Protector', sistemaId: casa, lineas, nota: 'RD$50 de rebaja' } })
+    await e.ok('POST', `/cotizaciones/${c.id}/dicho`, { token: admin, cuerpo: { acepta: false, via: 'telefono' } })
+    for (const n of ['cotizarCliente', 'editarCotizacion', 'borrarCotizacion', 'anotarRespuesta'] as const) {
+      const r: Ruta = RUTAS[n]
+      expect((await e.pedir(r.metodo, r.ruta.replace(':id', c.id), { token: tecnico, cuerpo: r.metodo === 'DELETE' ? undefined : {} })).estado, n).toBe(403)
+    }
+    for (const ruta of [`/sistemas/${casa}/ficha`, '/flota', `/sistemas/${casa}/historial?porPagina=100`]) {
+      const cuerpo = await e.ok('GET', ruta, { token: tecnico })
+      expect(dinero(cuerpo, ruta)).toEqual([])
+      expect(JSON.stringify(cuerpo), ruta).not.toMatch(/rebaja|"anotada":/)
+    }
+  })
 })

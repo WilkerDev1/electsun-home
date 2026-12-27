@@ -18,7 +18,7 @@ const MOTIVOS = ['El cliente no puede', 'Falta una pieza', 'Mal tiempo', 'Ya no 
  */
 export function HojaVisita({ id, cerrar, alAgendar }: { id: string; cerrar?: () => void; alAgendar?: (v: string) => void }) {
   const c = usar(), { ahora, avisar } = c, S = useNegocio(), O = useOficina(), v = S.visitas.find((q) => q.id === id), p = v ? null : cosaDe(S, id), sistema = v?.sistema ?? p?.sistema, dura = v?.dura ?? p?.dura ?? 1, x = sistema ? itemDe(sistema) : null, e = v ? estadoVisita(v, ahora) : 'programada'
-  const mejores = useMemo(() => (sistema ? huecosPara(S.visitas, sistema, dura, ahora, 3, v?.id) : []), [S.visitas, sistema, dura, ahora, v?.id]), base = v ? { tecnico: v.tecnico, dia: Math.max(0, v.dia), hora: v.hora } : mejores[0] ?? { tecnico: TECNICOS[0]?.id ?? '', dia: 1, hora: 9 }
+  const mejores = useMemo(() => ((sistema && huecosPara(S.visitas, sistema, dura, ahora, 3, v?.id)) || []), [S.visitas, sistema, dura, ahora, v?.id]), base = v ? { tecnico: v.tecnico, dia: Math.max(0, v.dia), hora: v.hora } : mejores[0] ?? { tecnico: TECNICOS[0]?.id ?? '', dia: 1, hora: 9 }
   const [a, poner] = useState(base), [cancela, cancelar] = useState(false), [motivo, escribir] = useState('')
   useEffect(() => { poner(base); cancelar(false); escribir('') }, [id, v?.tecnico, v?.dia, v?.hora]) // eslint-disable-line
   if (!x) return null

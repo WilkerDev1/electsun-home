@@ -153,7 +153,7 @@ describe('cotizar a quien no tiene sistema', () => {
 
     // La ruta de siempre es de quien tiene sistema.
     expect((await e.pedir('POST', `/cotizaciones/${c.id}/dicho`, { token: cliente, cuerpo: { acepta: true } })).estado).toBe(404)
-    expect((await e.pedir('POST', `/cotizaciones/${idDemo('cot:a')}/dicho`, { token: admin, cuerpo: { acepta: true } })).cuerpo.codigo).toBe('con_sistema')
+    expect((await e.pedir('POST', `/cotizaciones/${idDemo('cot:a')}/dicho`, { token: cliente, cuerpo: { acepta: true } })).cuerpo.codigo).toBe('con_sistema')
     expect(await e.ok('POST', `/cotizaciones/${c.id}/dicho`, { token: admin, cuerpo: { acepta: true } })).toMatchObject({ estado: 'aceptada' })
     expect((await e.pedir('POST', `/cotizaciones/${c.id}/dicho`, { token: admin, cuerpo: { acepta: false } })).cuerpo.codigo).toBe('no_pendiente')
     const facturas = async () => (await e.ctx.bd.select().from(t.facturas).where(eq(t.facturas.cotizacionId, c.id)))

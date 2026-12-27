@@ -16,6 +16,8 @@ import { copa } from './perfiles'
 import { cable, type Paquete } from './revelador'
 import { deCuantos } from '../ui/van.ts'
 
+/** El astro cruza de izquierda a derecha de 12 am a 12 am: hasta esta hora está sobre el sitio del tiempo, que se pasa al otro lado. */
+export const cieloALaDerecha = (h: number) => h < 8.6
 /** El astro es el reloj y el medidor. De día: lo que dan los paneles; su borde se abre con la potencia y sus 18 puntos (los del emblema) son el tope del inversor. De noche: lo que aguanta la batería. */
 function Astro({ x, y, r, cifra }: { x: number; y: number; r: number; cifra?: boolean }) {
   const { m, h, sistema: s, estado } = usar(), { autonomia: aut } = useResumen(), noche = sol(h).altura < -0.6, tope = Math.min(s.planta.inversorKw || Infinity, s.planta.kwp || Infinity)
@@ -43,7 +45,7 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
   // Encuadre: el edificio llena el ancho sin que el techo tape al sol.
   const libreAbajo = movil ? 84 : modo === 'ficha' ? 66 : 86, alturaCaja = (caja[3]! - caja[1]!) * (1250 / 1500), Wtope = Math.min((w * (movil ? 1.0 : modo === 'ficha' ? 0.86 : 0.72)) / (caja[2]! - caja[0]!), (A * (movil ? 0.5 : modo === 'ficha' ? 0.45 : 0.54)) / alturaCaja, 1240)
   // El sitio del texto manda: el tiempo del cielo y la cifra del astro nunca caen sobre las palmeras. Si no caben encima, la escena encoge.
-  const r = movil ? 52 : modo === 'ficha' ? 38 : Math.min(56, A * 0.115), alto0 = movil ? 142 : r * 1.32 + 4, sx = r * 1.5 + (Math.min(24, h) / 24) * (w - r * 3), derecha = h > 4 && h < 8.6
+  const r = movil ? 52 : modo === 'ficha' ? 38 : Math.min(56, A * 0.115), alto0 = movil ? 142 : r * 1.32 + 4, sx = r * 1.5 + (Math.min(24, h) / 24) * (w - r * 3), derecha = cieloALaDerecha(h)
   const pone = (W: number) => { const HI = (W * 1250) / 1500; return { W, HI, ox: w / 2 - ((caja[0]! + caja[2]!) / 2) * W, oy: A - libreAbajo - caja[3]! * HI - (movil ? 6 : 0) } }
   const cielo = (q: ReturnType<typeof pone>, a: number, b: number) => q.oy + copa(s.escena, (a - q.ox) / q.W, (b - q.ox) / q.W) * q.HI
   let caben = pone(Wtope); for (let k = 0.97; k > 0.6 && (cielo(caben, sx - r * 0.7, sx + r * 0.7) < alto0 + r * 0.62 || (modo === 'panel' && cielo(caben, derecha ? w - 180 : 14, derecha ? w - 14 : 180) < 106)); k -= 0.03) caben = pone(Wtope * k)

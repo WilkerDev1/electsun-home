@@ -1,6 +1,6 @@
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { autonomia, climaDe, hoyDe, llena, momentoDe, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
+import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
 import { balance, fraccionDia, sol, sumaEntera, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
 import { estadoPropio } from './datos/hogar.ts'
@@ -78,6 +78,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = estadoPropio(sistema, estado)
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
   const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
+  pideCadaUno(sistema, h)
   const tema = sol(h).altura < -0.6 ? 'noche' : 'dia'
   useEffect(() => { document.documentElement.dataset.tema = tema }, [tema])
   return <C value={{ papel, ponerPapel, sistema, ponerSistema, ahora, ponerAhora, estado: est, ponerEstado, mirada, mirar, fin, h, dia, m, tema, d: fraccionDia(h), foco, enfocar, panel, abrir, ver, ir, verSistema, tocarSistema, menu, ponerMenu, buscador, ponerBuscador, aviso, avisar, ancha }}>{children}</C>
@@ -91,6 +92,8 @@ export function useResumen() {
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */
 export function ConSistema({ sistema, dia, estado, foco: conFoco, ahora: suya, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; /** Un día que ya pasó acaba a medianoche, no a la hora que es. */ ahora?: number; children: ReactNode }) {
   const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), ahora = suya ?? c.ahora, h = c.mirada ?? ahora, m = useMemo(() => afina(momentoDe(dia, h, ahora, estado), dia, fino, h, c.mirada !== null), [dia, h, ahora, estado, fino, c.mirada === null])
+  // Con la hora de otro día no hay barra que llevar.
+  if (suya === undefined) pideCadaUno(sistema, h)
   useEffect(() => enfocar(null), [sistema.id])
   return <C value={{ ...c, sistema, dia, estado, m, ahora, h, fin: suya ?? finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
 }

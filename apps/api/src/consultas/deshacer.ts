@@ -7,7 +7,7 @@ import type { Quien } from './sistemas.ts'
 
 export const PLAZO_MS = 24 * 3_600_000
 type Que = (typeof registro.$inferSelect)['que']
-const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', enviada: 'envio_deshecho' } as const satisfies Partial<Record<Que, Que>>
+const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', enviada: 'envio_deshecho', respuesta: 'respuesta_deshecha' } as const satisfies Partial<Record<Que, Que>>
 
 /** Va en la misma transacción que el cambio: o los dos, o ninguno. */
 export const apuntar = async (tx: Ctx, u: Quien, que: Que, de: string, antes?: Record<string, unknown>): Promise<void> =>
@@ -28,6 +28,9 @@ export async function anotarEntregas(ctx: Ctx, u: Quien, filas: Pick<typeof coti
   const nuevas = filas.filter((f) => f.estado === 'enviada' && !f.entregada).map((f) => f.id)
   if (nuevas.length) await ctx.bd.update(cotizaciones).set({ entregada: ctx.ahora() }).where(and(inArray(cotizaciones.id, nuevas), eq(cotizaciones.estado, 'enviada'), isNull(cotizaciones.entregada)))
 }
+
+/** Lo de una cotización que solo se le dice a la oficina. */
+export const deOficina = (c: typeof cotizaciones.$inferSelect) => ({ seguimiento: seguimientoDe(c), ...(c.anotada && { anotada: c.anotada }) })
 
 /** Para la oficina. De las enviadas antes de anotarlo solo se dice algo cuando consta. */
 export function seguimientoDe(c: Pick<typeof cotizaciones.$inferSelect, 'estado' | 'seguida' | 'entregada' | 'vista'>): Api.Seguimiento | null {

@@ -59,9 +59,9 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 Con la API 13 y la auditoría 3, todo lo anotado sube solo: averías (corregir y quitar), cambios fuera de catálogo, la hora de cada cosa y qué quedó sin
 resolver.
 
-**Cambiar de día y poner una visita sin señal** se comprueban en el teléfono justo antes de mandarlas, y entre las dos peticiones cabe un cambio
-de la oficina. Para cerrarlo: que `PUT /visitas/:id` acepte cómo se veía (día, lo dicho y si confirmó, como `soltar` con `dia`) y conteste 409, y que
-`POST /sistemas/:id/visitas` acepte un `clienteId` para no crearla dos veces. No se ha probado con un teléfono de verdad sin red.
+**Cambiar de día y poner una visita sin señal** (API 22) van con `era` y `clienteId`. Faltan dos cosas en la API: `era` no lleva de quién era la
+visita (si la oficina cambia al que la lleva y quien la mueve es un acompañante, se mueve igual), y crear una visita no rechaza la segunda de una casa,
+así que la app la sigue mirando justo antes. No se ha probado con un teléfono de verdad sin red.
 
 **Dos pestañas a la vez** se turnan con `navigator.locks`, que solo existe con https. Sin él se escribe igual, y repetir un envío no duplica nada.
 

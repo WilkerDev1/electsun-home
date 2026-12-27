@@ -712,13 +712,19 @@ export const cotizaciones = pgTable('cotizaciones', {
   entregada: ts(),
   /** Cuándo la abrió el cliente: lo dice su app. */
   vista: ts(),
-}, (t) => [index().on(t.sistemaId), index().on(t.clienteId), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
+  /** Lo que se le escribe al cliente junto a los precios. */
+  nota: text(),
+  /** Si la respuesta la anotó la oficina y no él desde su app. */
+  anotada: jsonb().$type<Api.Anotada>(),
+  /** El `clienteId` de quien la creó: repetir el envío no hace otra. */
+  reintento: uuid(),
+}, (t) => [index().on(t.sistemaId), index().on(t.clienteId), uniqueIndex().on(t.reintento), check('cotizaciones_de_quien', sql`(${t.sistemaId} is null) <> (${t.clienteId} is null)`)])
 
 /** Lo que la oficina puede deshacer: quién lo hizo, quién lo deshizo y cómo estaba antes. Solo se añade. */
 export const registro = pgTable('registro', {
   /** En el orden en que pasó. */
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'cuota_parada'>().notNull(),
+  que: text().$type<'cobro' | 'atendida' | 'enviada' | 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta' | 'respuesta_deshecha' | 'cuota_parada'>().notNull(),
   /** La factura, la solicitud, la cotización o el sistema. */
   de: uuid().notNull(),
   cuando: ts().notNull(),
@@ -734,6 +740,12 @@ export const averias = pgTable('averias', {
   desde: ts().notNull(),
   hasta: ts().notNull(),
 }, (t) => [index().on(t.sistemaId, t.hasta)])
+
+/** Hasta qué número se ha dado en cada serie (`COT-2027-`). No baja aunque se borre lo que lo llevaba. */
+export const contadores = pgTable('contadores', {
+  serie: text().primaryKey(),
+  ultimo: integer().notNull(),
+})
 
 export const preferencias = pgTable('preferencias', {
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),

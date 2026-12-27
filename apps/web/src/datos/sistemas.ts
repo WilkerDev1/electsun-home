@@ -3,10 +3,11 @@ import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos, vanDe } f
 import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
 import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeEntrada, textoPanelesDe, VIA, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
+import { curvasDeInversores, enTramo, hastaDe, type CadaInversor } from '../fuentes/real/adaptar/inversores.ts'
 import { conHora, deTs, diaDe, fechaDe, medianoche, msDe, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { alPublicar, deCampo, hora, leer, vivas } from '../fuentes/real/tienda.ts'
+import { alPublicar, deCampo, hora, leer, visto, vivas } from '../fuentes/real/tienda.ts'
 import type { Tramo } from './dicho.ts'
-import { duracion, en, ETA, horaDe, N, num, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van, type VanAhora, vanEn } from './modelo.ts'
+import { duracion, en, ETA, horaDe, N, num, ponerViva, reloj, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van, type VanAhora, vanEn } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -119,16 +120,56 @@ export function deInversor(s: Sistema): number[] | null {
   const I = inversoresDe(s), E = entradasDeSistema(s); if (I.reduce((a, e) => a + e.cantidad, 0) < 2) return E.map(() => 0)
   const D = E.map((e) => I.findIndex((q) => q.id === e.inversorId && q.cantidad === 1)); return D.every((k) => k >= 0) ? D : null
 }
-/** A una hora que ya pasó, con varios inversores, solo se guarda lo que sumaron: lo de cada uno no se sabe, y no es que callara. */
-export const sinHoraDe = (s: Sistema, h: number) => inversoresDe(s).length > 1 && Math.abs(h - hora.h) > 0.02
-/** Los que ahora no se leen. Con todo callado, vacío: eso ya lo dice el aviso. */
-export function mudosDe(s: Sistema, h: number): ReadonlySet<number> {
-  const I = inversoresDe(s), u = ultimaDe(s.id), P = u?.vale ? u.l.porInversor : undefined
-  return new Set(I.length < 2 || !P || sinHoraDe(s, h) ? [] : I.flatMap((e, k) => (P[e.id]?.antigua === false ? [] : [k])))
+/** A esta hora se mira otra cosa que lo que está llegando. */
+const otraHora = (h: number) => Math.abs(h - hora.h) > 0.02
+const pideDia = (id: string, strings: boolean) => ({ id, consulta: { fecha: fechaDe(hora.dia), ...(strings && { strings: 'true' }) } })
+/**
+ * De una planta: el día de cada inversor al abrirla y, con sus strings, solo al mirar una hora que ya pasó. Lo pedido
+ * después de esa hora ya la trae, así que llevar la barra de un lado a otro no vuelve a pedir nada.
+ */
+export function pideCadaUno(s: Sistema, h: number) {
+  if (inversoresDe(s).length < 2) return
+  const todo = visto('historiaInversores', pideDia(s.id, true))
+  if (h < hora.h - 0.02) leer('historiaInversores', pideDia(s.id, true), Math.max(60_000, hora.ms - msDe(hora.dia, h, hora.zona) - 600_000))
+  else if (!todo && !visto('historiaInversores', pideDia(s.id, false))) leer('historiaInversores', pideDia(s.id, false))
 }
-/** Desde cuándo calla uno: «Hoy, 9:40 am» y «lleva 1 h 56». Nulo si nunca se ha leído. */
-export function mudoDesde(s: Sistema, k: number, _ahora: number): { cuando: string; lapso: string } | null {
-  const e = inversoresDe(s)[k], ts = e && ultimaDe(s.id)?.l.porInversor?.[e.id]?.ts; if (!ts) return null
+/** Lo que ha llegado hoy por inversor, primero lo que trae los strings. Vacío: es uno solo, o aún no ha llegado. */
+const curvasPorInversor = (s: Sistema) => (inversoresDe(s).length < 2 ? [] : [true, false].flatMap((strings) => { const v = visto('historiaInversores', pideDia(s.id, strings)); return v ? [curvasDeInversores(v, hora.zona)] : [] }))
+/** Lo de cada inversor en el tramo `i` de hoy. Nulo: no se sabe. */
+function enTramoDeHoy(s: Sistema, i: number, R = curvasPorInversor(s)): CadaInversor | null {
+  const cierra = i >= Math.ceil(hora.h * 6) - 1
+  if (!R.length || (!cierra && i > hastaDe(R))) return null
+  const r = enTramo(R, i)
+  // El tramo que se está cerrando aún puede no estar guardado: vale lo que está llegando, como en la curva de la planta.
+  if (cierra) { const u = ultimaDe(s.id); for (const [k, q] of Object.entries((u?.vale && u.l.porInversor) || {})) if (!q.antigua && r[k]?.antigua !== false) r[k] = q as CadaInversor[string] }
+  return r
+}
+const tramoDe = (h: number) => Math.min(N - 1, Math.max(0, Math.round(h * 6)))
+/** Lo de cada inversor a una hora de hoy que ya pasó. */
+export const cadaUnoA = (s: Sistema, h: number): CadaInversor | null => (h < hora.h - 0.02 ? enTramoDeHoy(s, tramoDe(h)) : null)
+/** Lo que dan los paneles de cada inversor, en kW: ahora, o a una hora pasada, que llega antes que sus strings. Nulo: de él no se sabe. */
+export function totalesDe(s: Sistema, h: number): (number | null)[] | null {
+  const u = otraHora(h) ? null : ultimaDe(s.id), P = otraHora(h) ? cadaUnoA(s, h) : u?.vale ? u.l.porInversor : null
+  return P ? inversoresDe(s).map((e) => { const q = P[e.id], w = q?.antigua ? undefined : q?.valores['pv.potencia']; return typeof w === 'number' ? w / 1000 : null }) : null
+}
+/** A otra hora, con varios inversores, lo de cada uno sale de su historia. Sin ella solo se sabe la suma, y no es que callaran. */
+export const sinHoraDe = (s: Sistema, h: number) => inversoresDe(s).length > 1 && otraHora(h) && !cadaUnoA(s, h)
+/** Los que a esa hora no se leen. Con todo callado, vacío: eso ya lo dice el aviso. */
+export function mudosDe(s: Sistema, h: number): ReadonlySet<number> {
+  const I = inversoresDe(s); if (I.length < 2) return new Set()
+  const u = otraHora(h) ? null : ultimaDe(s.id), P = otraHora(h) ? cadaUnoA(s, h) : u?.vale ? u.l.porInversor : undefined
+  const r = P ? I.flatMap((e, k) => (P[e.id]?.antigua === false ? [] : [k])) : []
+  return new Set(otraHora(h) && r.length === I.length ? [] : r)
+}
+/** Desde cuándo calla uno a la hora que se mira: «Hoy, 9:40 am» y «lleva 1 h 56». Nulo si nunca se ha leído. */
+export function mudoDesde(s: Sistema, k: number, h: number): { cuando: string; lapso: string } | null {
+  const e = inversoresDe(s)[k]; if (!e) return null
+  if (otraHora(h)) {
+    const R = curvasPorInversor(s)
+    for (let i = tramoDe(h) - 1; i >= 0; i--) if (enTramoDeHoy(s, i, R)?.[e.id]?.antigua === false) return { cuando: `Hoy, ${reloj(horaDe(i))}`, lapso: `llevaba ${rato(Math.max(0, h - horaDe(i)) * 36e5)}` }
+    return { cuando: 'Hoy', lapso: 'sin lectura hasta entonces' }
+  }
+  const ts = ultimaDe(s.id)?.l.porInversor?.[e.id]?.ts; if (!ts) return null
   const t = conHora(deTs(ts, hora.zona), hora.dia); return { cuando: t[0]!.toUpperCase() + t.slice(1), lapso: `lleva ${rato(Math.max(0, hora.ms - Date.parse(ts)))}` }
 }
 /** Cuántos se están leyendo. Nulo si es uno solo o están todos: entonces no hay nada que decir. */
@@ -163,13 +204,24 @@ export function lineasDe(d: Dia, h: number): Record<string, number> {
   return r
 }
 const NADA = (E: Entrada[]): L => lecturasDeAhora(E, null, -1)
+/** En una planta, lo de cada string a una hora pasada sale de la historia de su inversor; las series del sistema no lo separan. */
+function conLoSuyo(P: CadaInversor | null, E: Entrada[], caido: number, q: L): L {
+  if (!P) return q
+  const suyo = lecturasDeAhora(E, { valores: {}, porInversor: P }, caido).strings
+  return { ...q, strings: q.strings.map((x, k) => (E[k]!.inversorId ? suyo[k]! : x)) }
+}
 /** Las lecturas de un día entero. De ahí sale cualquier parámetro. */
 export function lecturasDe(s: Sistema, d: Dia): L[] {
   const o = ORIGEN.get(d), E = entradasDeSistema(s), M = curvas.get(d) ?? new Map<string, L[]>(), k = E.map((e) => `${e.inversorId ?? ''}${e.mppt}`).join(); let r = M.get(k); if (r) return r
   if (!o?.id) r = Array.from({ length: N }, () => NADA(E))
   else {
-    const C = curvasDe(o.id, o.dia, E), c = caidoDe(s), desde = caidaDe(o.id, o.dia), u = o.dia === hora.dia ? ultimaDe(o.id) : null, j = u?.vale ? Math.ceil(hora.h * 6) : N
-    r = Array.from({ length: N }, (_, i) => (i > j ? NADA(E) : i === j ? lecturasDeAhora(E, u!.l, c) : lecturasDeCurvas(E, C, i, horaDe(i) >= desde ? c : -1)))
+    const C = curvasDe(o.id, o.dia, E), c = caidoDe(s), desde = caidaDe(o.id, o.dia), u = o.dia === hora.dia ? ultimaDe(o.id) : null, j = u?.vale ? Math.ceil(hora.h * 6) : N, R = o.dia === hora.dia ? curvasPorInversor(s) : []
+    r = Array.from({ length: N }, (_, i) => {
+      if (i > j) return NADA(E)
+      if (i === j) return lecturasDeAhora(E, u!.l, c)
+      const k = horaDe(i) >= desde ? c : -1, q = lecturasDeCurvas(E, C, i, k)
+      return R.length ? conLoSuyo(enTramoDeHoy(s, i, R), E, k, q) : q
+    })
     // El tramo que acaba de cerrarse aún no está en las series.
     if (j < N && j > 1 && r[j - 1]!.strings.every((q) => q.v === null) && r[j - 1]!.inversorTemp === null) r[j - 1] = r[j]!
   }

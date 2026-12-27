@@ -1,12 +1,13 @@
 /** De lo que se pega a un punto del mapa, y en qué provincia cae. */
 import { enMapa, PROVINCIAS } from '../../datos/mapa.ts'
 
-/** Lo que se pega de WhatsApp o de Google Maps. `corto`: un enlace que no trae las coordenadas dentro. */
+/** Lo que se pega de WhatsApp o de Google Maps. `corto`: un enlace de Maps que no trae las coordenadas dentro; lo abre el servidor. */
 export function leeUbicacion(t: string): { lat: number; lon: number } | 'corto' | 'fuera' | null {
   const s = descifra(t.trim()), m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ?? s.match(/[@=:/\s,]?(-?\d{1,2}\.\d{2,})\s*[,;\s]\s*(-?\d{1,3}\.\d{2,})/)
-  if (!m) return /goo\.gl|maps\.app/.test(s) ? 'corto' : null
-  const lat = +m[1]!, lon = +m[2]!; return lat > 17.4 && lat < 20 && lon > -72.1 && lon < -68.2 ? { lat, lon } : 'fuera'
+  if (!m) return /goo\.gl|maps\.app|maps\.google\.|google\.com(\.do)?\/maps/.test(s) ? 'corto' : null
+  const lat = +m[1]!, lon = +m[2]!; return enElPais(lat, lon) ? { lat, lon } : 'fuera'
 }
+export const enElPais = (lat: number, lon: number) => lat > 17.4 && lat < 20 && lon > -72.1 && lon < -68.2
 const descifra = (t: string) => { try { return decodeURIComponent(t) } catch { return t } }
 const ANILLOS = PROVINCIAS.map((p) => ({ nombre: p.nombre, anillos: p.trazo.split('Z').filter(Boolean).map((a) => { const n = [...a.matchAll(/-?\d+(?:\.\d+)?/g)].map((q) => +q[0]); return Array.from({ length: n.length >> 1 }, (_, i) => [n[i * 2]!, n[i * 2 + 1]!] as const) }) }))
 export function provinciaDe(lat: number, lon: number): string | null {

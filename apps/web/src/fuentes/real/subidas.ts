@@ -4,7 +4,7 @@ import { deNota } from '../../datos/visita.ts'
 import { corta, diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
-import { claseDeFallo, crearCola, type Pendiente, type Rechazo } from './cola.ts'
+import { claseDeFallo, crearCola, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
 import { COPIA_VISITA, escribir, guardarCopia, leerCopia } from './copias.ts'
 import { disco } from './disco.ts'
 import { ErrorDatos, type Fuente } from './fuente.ts'
@@ -44,33 +44,34 @@ const comoQuedo = (v: Api.VisitaResumen) => `${v.dia ? `${elDia(v.dia)}` : 'sin 
 const ABIERTA = (v: Api.VisitaResumen) => v.estado !== 'cerrada' && v.estado !== 'cancelada'
 
 export function crearSubidas(fuente: Fuente) {
-  /** Otro día para una visita, solo si sigue como se veía al decidirlo. La API no deja pedir eso en la misma orden: se mira justo antes. */
-  async function mueve(p: Pendiente & { tipo: 'mover' }, senal: AbortSignal) {
-    const id = (await apuntados())[p.visitaId] ?? p.visitaId
-    // La visita nueva de la que hablaba no llegó a crearse: ya está dicho en la suya.
-    if (cola.estado().rechazos.some((r) => r.que.tipo === 'agendar' && r.que.visitaId === p.visitaId)) return null
+  /** La oficina la había tocado: se mira cómo quedó, para decirlo. */
+  async function porQueNo(id: string, era: Puesta, senal: AbortSignal): Promise<never> {
     const v = await fuente.pedir('visita', { id, senal }).catch(siDice(404, 'no_es_tu_visita'))
     if (!v) throw choque('No se cambió de día: la oficina la quitó de tu agenda.')
     if (v.estado === 'cancelada') throw choque(`No se cambió de día: la oficina la canceló${v.cancelada?.motivo ? ` (${v.cancelada.motivo})` : ''}.`)
     if (v.estado === 'cerrada') throw choque('No se cambió de día: la oficina ya la cerró.')
-    // Quien la llevaba al decidirlo, que no siempre es quien lo mueve: también puede el que acompaña.
-    if (v.tecnicoId !== undefined && v.tecnicoId !== p.era.tecnico) throw choque(`No se cambió de día: la oficina ya la cambió. Ahora está ${comoQuedo(v)}.`)
-    // Ya está ese día: llegó y se perdió la respuesta, o la oficina hizo lo mismo.
-    if (v.dia === p.dia) return v
-    const igualDicho = JSON.stringify(v.dicho ?? null) === JSON.stringify(p.era.dicho)
-    if ((v.dia ?? null) !== p.era.dia) throw choque(`No se cambió de día: la oficina ya la cambió. Ahora está ${comoQuedo(v)}.`)
-    if (!igualDicho || !!v.confirmada !== p.era.confirmada) throw choque(`No se cambió de día: la oficina habló con el cliente sobre ${v.dia ? elDia(v.dia) : 'esta visita'}${v.confirmada ? ' y lo confirmó' : ''}.`)
-    return fuente.pedir('moverVisita', { id, senal, entrada: { programada: p.programada } })
+    // Con el mismo día y la misma persona, lo que cambió es lo que sabe el cliente.
+    if ((v.dia ?? null) === era.dia && (v.tecnicoId === undefined || v.tecnicoId === era.tecnico)) throw choque(`No se cambió de día: la oficina habló con el cliente sobre ${v.dia ? elDia(v.dia) : 'esta visita'}${v.confirmada ? ' y lo confirmó' : ''}.`)
+    throw choque(`No se cambió de día: la oficina ya la cambió. Ahora está ${comoQuedo(v)}.`)
   }
-  /** La visita nueva, si la casa no tiene ya otra que no se conocía. La API no admite un nombre puesto aquí: antes se mira, para no crearla dos veces. */
-  async function agenda(p: Pendiente & { tipo: 'agendar' }, senal: AbortSignal) {
-    const L = await fuente.pedir('visitas', { id: p.sistema, senal }), nuevas = L.filter((v) => ABIERTA(v) && !p.habia.includes(v.id))
-    let v = nuevas.find((q) => q.dia === p.dia && q.tipo === p.entrada.tipo && (q.tecnicoId ?? p.de) === p.de)
-    if (!v) {
-      const otra = nuevas[0]
-      if (otra) throw choque(`No se creó: la oficina ya le puso una visita, ${comoQuedo(otra)}.`)
-      v = await fuente.pedir('crearVisita', { id: p.sistema, senal, entrada: p.entrada })
+  /** Otro día para una visita. Con `era` va cómo se veía al decidirlo: si ya no está así, el servidor no la toca. */
+  async function mueve(p: Pendiente & { tipo: 'mover' }, senal: AbortSignal) {
+    const id = (await apuntados())[p.visitaId] ?? p.visitaId
+    // La visita nueva de la que hablaba no llegó a crearse: ya está dicho en la suya.
+    if (cola.estado().rechazos.some((r) => r.que.tipo === 'agendar' && r.que.visitaId === p.visitaId)) return null
+    const { dia, tecnico, dicho, confirmada } = p.era
+    try {
+      return await fuente.pedir('moverVisita', { id, senal, entrada: { programada: p.programada, era: { dia, tecnicoId: tecnico, dicho: dicho && { desde: dicho.desde, hasta: dicho.hasta }, confirmada } } })
+    } catch (e) {
+      if (e instanceof ErrorDatos && ['cambio', 'bloqueada', 'no_es_tu_visita', 404].some((q) => q === e.codigo || q === e.estado)) return porQueNo(id, p.era, senal)
+      throw e
     }
+  }
+  /** La visita nueva, si la casa no tiene ya otra que no se conocía. Va con el nombre puesto aquí: repetir el envío no la crea dos veces. */
+  async function agenda(p: Pendiente & { tipo: 'agendar' }, senal: AbortSignal) {
+    const L = await fuente.pedir('visitas', { id: p.sistema, senal }), otra = L.find((v) => ABIERTA(v) && v.id !== p.visitaId && !p.habia.includes(v.id))
+    if (otra && !L.some((v) => v.id === p.visitaId)) throw choque(`No se creó: la oficina ya le puso una visita, ${comoQuedo(otra)}.`)
+    const v = await fuente.pedir('crearVisita', { id: p.sistema, senal, entrada: { ...p.entrada, clienteId: p.visitaId } })
     await apunta(p.visitaId, v.id)
     return v
   }

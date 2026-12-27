@@ -79,6 +79,20 @@ describe('`era`: cómo se veía la visita al cambiarla', () => {
     expect(igual.estado).toBe(200)
   })
 
+  it('también cuenta quién la llevaba: el que acompaña no mueve lo que la oficina acaba de dar a otro', async () => {
+    const v = await poner(), otro = randomUUID()
+    await e.ctx.bd.insert(t.usuarios).values({ id: otro, nombre: 'Otro Demo', correo: `${otro}@demo.electsun.test`, rol: 'tecnico', claveHash: 'x' })
+    const veia = { ...era(v), tecnicoId }
+    const oficina = await mover(v.id, { tecnicoId: otro, era: veia }, admin)
+    expect([oficina.estado, oficina.cuerpo.tecnicoId]).toEqual([200, otro])
+    // Repetido, no es un choque.
+    expect((await mover(v.id, { tecnicoId: otro, era: veia }, admin)).estado).toBe(200)
+    const hora = await mover(v.id, { programada: dentro(2), era: veia }, admin)
+    expect([hora.estado, hora.cuerpo.codigo]).toEqual([409, 'cambio'])
+    const dia = await mover(v.id, { programada: dentro(5), era: veia }, admin)
+    expect([dia.estado, dia.cuerpo.codigo]).toEqual([409, 'cambio'])
+  })
+
   it('sin `era` responde como siempre', async () => {
     const v = await poner()
     expect((await mover(v.id, { programada: dentro(3) })).estado).toBe(200)

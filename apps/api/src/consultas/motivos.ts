@@ -90,7 +90,7 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
 
   const aceptadas = en('cotizacion'), conCotizacion = new Set<string>()
   const cotizado = await ctx.bd.select({ id: cotizaciones.id, sistemaId: cotizaciones.sistemaId, motivo: cotizaciones.motivo, hallazgoId: hallazgos.id, tipo: hallazgos.tipo, estado: hallazgos.estado, emitida: facturas.emitida, enviada: cotizaciones.enviada, duracionMin: cotizaciones.duracionMin })
-    .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, eq(facturas.cotizacionId, cotizaciones.id))
+    .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, and(eq(facturas.cotizacionId, cotizaciones.id), isNull(facturas.anulada)))
     .where(or(and(eq(cotizaciones.estado, 'aceptada'), notInArray(hallazgos.estado, ['resuelto', 'descartado'])), aceptadas ? inArray(cotizaciones.id, aceptadas) : undefined))
   for (const c of cotizado) {
     // Lo que nace de un hallazgo siempre tiene sistema.
@@ -103,7 +103,8 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
   const averias = await ctx.bd.select({ h: hallazgos, sistemaId: visitas.sistemaId, enviada: visitas.enviada, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(or(
     // Lo que quedó arreglado allí no pide volver.
     and(eq(hallazgos.estado, 'abierto'), sql`${hallazgos.queda} is distinct from 'aqui'`, inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
-      sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id})`),
+      // Un borrador aún no se le ha ofrecido a nadie: la avería sigue por atender.
+      sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id} and ${cotizaciones.estado} <> 'borrador')`),
     anotados ? inArray(hallazgos.id, anotados) : undefined,
   ))
   for (const { h, sistemaId, enviada, cerrada } of averias) {

@@ -9,8 +9,8 @@ import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreM
 import type { Tramo } from './dicho.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
-import { alPublicar, caduca, cambiar, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
-import { apuntaVisita } from './trabajos.ts'
+import { alPublicar, caduca, cambiar, enLinea, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
+import { apuntaVisita, huecosSinRed } from './trabajos.ts'
 import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
@@ -69,13 +69,18 @@ export function hueco(L: Visita[], t: string, d: number, hora: number, dura: num
 export function kmHasta(L: Visita[], v: Pick<Visita, 'tecnico' | 'dia' | 'hora' | 'sistema'> & { id?: string }): { km: number | null; de: Visita | null } { const A = deTecnico(L, v.tecnico, v.dia).filter((q) => q.id !== v.id && q.hora < v.hora).at(-1), b = A ? itemDe(A.sistema) : tecnico(v.tecnico).base; return { km: b ? kmEntre(b, itemDe(v.sistema)) : null, de: A ?? null } }
 /** A 45 km/h de media no le da tiempo a llegar desde la anterior. */
 export const aprieta = (L: Visita[], v: Visita) => { const { km, de } = kmHasta(L, v); return !!de && km !== null && km / 45 > v.hora - de.hora - de.dura }
-export interface Hueco { tecnico: string; dia: number; hora: number; km: number | null }
-/** Los mejores huecos para un sistema: cerca, pronto y con quien va menos cargado. Uno por técnico y día. */
-export function huecosPara(L: Visita[], sistema: string, dura: number, ahora: number, n = 3, menos?: string, /** Solo los de esta persona. */ solo?: string): Hueco[] {
-  const r: (Hueco & { c: number })[] = []
-  for (const t of TECNICOS) if (!solo || t.id === solo) for (let d = 0; d <= 9; d++) for (const h0 of [8.5, 11, 14, 16]) { const h = hueco(L, t.id, d, h0, dura, ahora, menos); if (h === null) continue; const q = { sistema, tecnico: t.id, dia: d, hora: h, dura, id: menos ?? 'x', tipo: C, motivo: '' }, { km } = kmHasta(L, q); if (aprieta(L.filter((v) => v.id !== menos), q)) continue; r.push({ tecnico: t.id, dia: d, hora: h, km, c: (km ?? 0) + d * 9 + horasDe(L, t.id) * 0.6 + (h % 1 ? 0.5 : 0) }) }
-  r.sort((a, b) => a.c - b.c); const S: Hueco[] = []; for (const q of r) if (!S.some((s) => s.dia === q.dia && s.tecnico === q.tecnico)) S.push({ tecnico: q.tecnico, dia: q.dia, hora: q.hora, km: q.km })
-  return S.slice(0, n)
+export interface Hueco { tecnico: string; dia: number; hora: number; km: number | null; /** La hora es la que queda: no se vuelve a buscar sitio al ponerla. */ firme?: boolean }
+/**
+ * Dónde cabe una visita a esta casa, uno por técnico y día: cerca, pronto y con quien va menos cargado. Los da el servidor, con la cuenta de la
+ * agenda, y ahí se llega a esa hora. Sin señal, el técnico ve los suyos, calculados en el aparato con las mismas reglas. Nulo: aún no han llegado.
+ * `solo`: el técnico, que el servidor ya filtra. `menos`: la visita que se mueve, que el servidor reconoce sola.
+ */
+export function huecosPara(L: Visita[], sistema: string, dura: number, _ahora: number, n = 3, _menos?: string, solo?: string): Hueco[] | null {
+  const p = { id: sistema, consulta: { minutos: Math.round(Math.min(720, Math.max(15, dura * 60))) } }, H = leer('huecos', p, 30_000), e = falloDe('huecos', p)
+  if (!enLinea() || e?.estado === 0) return solo ? huecosSinRed(sistema, dura).slice(0, n).map((q) => ({ ...q, tecnico: solo, km: null, firme: true })) : []
+  if (!H) return e ? [] : null
+  const coste = (q: Hueco) => (q.km ?? 0) + q.dia * 9 + horasDe(L, q.tecnico) * 0.6
+  return H.map((q): Hueco => ({ tecnico: q.tecnico, dia: enDia(q.dia), hora: q.llega / 60, km: q.km, firme: true })).sort((a, b) => coste(a) - coste(b)).slice(0, n)
 }
 
 // ── Solicitudes ──
@@ -230,13 +235,13 @@ export function mover(id: string, a: { tecnico: string; dia: number; hora: numbe
   const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, v.dura, ahora, id); if (h === null) return null
   const pon = (q: { tecnico: string; dia: number; hora: number }) => {
     const otro = q.tecnico !== E.visitas.find((x) => x.id === id)?.tecnico, programada = new Date(msDe(hora.dia + q.dia, q.hora, zonaDe(v.sistema))).toISOString(), atras = conVisita(id, (x) => ({ ...x, programada, tecnicoId: q.tecnico || null, tecnico: q.tecnico ? tecnico(q.tecnico).nombre : null }))
-    manda(mandar('moverVisita', { id, entrada: { programada, ...(otro ? { tecnicoId: q.tecnico || null } : {}) } }), atras, () => { caduca('flota'); caduca('fichaSistema', v.sistema) })
+    manda(mandar('moverVisita', { id, entrada: { programada, ...(otro ? { tecnicoId: q.tecnico || null } : {}) } }), atras, () => { caduca('flota'); caduca('huecos'); caduca('fichaSistema', v.sistema) })
   }
   pon({ ...a, hora: h }); return { hora: h, deshacer: () => pon(v) }
 }
 export function cancelar(id: string, motivo: string, ahora: number): (() => void) | null {
   const v = E.visitas.find((q) => q.id === id); if (!v || motivo.trim().length < 3 || estadoVisita(v, ahora) !== 'programada') return null
-  manda(mandar('cancelarVisita', { id, entrada: { motivo: motivo.trim() } }), conVisita(id, () => null), () => { caduca('flota'); caduca('fichaSistema', v.sistema) }); return fijo
+  manda(mandar('cancelarVisita', { id, entrada: { motivo: motivo.trim() } }), conVisita(id, () => null), () => { caduca('flota'); caduca('huecos'); caduca('fichaSistema', v.sistema) }); return fijo
 }
 /** El cliente dijo que sí a ese día. Si luego cambia el día o lo que se le dijo, el servidor quita la confirmación. */
 export function confirmar(id: string): () => void {
@@ -315,6 +320,8 @@ export const porAgendar = (S: Negocio): PorAgendar[] => [
   ...S.cotizaciones.filter((c) => c.estado === 'aceptada' && c.sistema && c.entera && !c.visita).map((c) => ({ id: c.id, de: 'cotizacion' as const, sistema: c.sistema, motivo: c.motivo, dura: c.dura, tipo: C })),
   ...S.solicitudes.filter((q) => q.estado === 'enviada' && !vigente(S, q.visita)).map((q) => ({ id: q.id, de: 'solicitud' as const, sistema: q.sistema, motivo: NOMBRE_SOLICITUD[q.tipo], dura: duraDe[q.tipo], tipo: q.tipo === 'mantenimiento' ? P : C })),
 ]
+/** El número del menú de Agenda: lo cuenta el servidor, como la lista de la agenda. Nulo mientras no llega. */
+export const cuantasPorAgendar = (_S: Negocio) => DATOS?.porAgendar
 /** Lo que se va a agendar: algo de la cola o, con el id de un sistema, una visita suelta por lo que le pase a ese sistema. */
 export function cosaDe(S: Negocio, id: string): (Omit<PorAgendar, 'de'> & { de: PorAgendar['de'] | 'sistema' | 'visita'; /** Por qué se quedó sin día. */ nota?: string | null }) | null {
   const q = porAgendar(S).find((x) => x.id === id) ?? S.sinDia.map((x) => ({ ...x, de: 'visita' as const })).find((x) => x.id === id); if (q) return q
@@ -326,26 +333,26 @@ const vigente = (S: Negocio, id?: string) => !!id && S.visitas.some((v) => v.id 
 /** Le da día y técnico a la que se quedó sin ellos. No se deshace: soltarla otra vez es cosa de su técnico; se mueve o se cancela. */
 function ponDia(id: string, sistema: string, a: { tecnico: string; dia: number; hora: number }) {
   const cuando = hora.dia + a.dia, programada = new Date(msDe(cuando, a.hora, zonaDe(sistema))).toISOString()
-  manda(mandar('moverVisita', { id, entrada: { programada, tecnicoId: a.tecnico || null } }), conVisita(id, (v) => ({ ...v, programada, dia: fechaDe(cuando), tecnicoId: a.tecnico || null, tecnico: a.tecnico ? tecnico(a.tecnico).nombre : null, soltada: null })), () => { caduca('flota'); caduca('fichaSistema', sistema) })
+  manda(mandar('moverVisita', { id, entrada: { programada, tecnicoId: a.tecnico || null } }), conVisita(id, (v) => ({ ...v, programada, dia: fechaDe(cuando), tecnicoId: a.tecnico || null, tecnico: a.tecnico ? tecnico(a.tecnico).nombre : null, soltada: null })), () => { caduca('flota'); caduca('huecos'); caduca('fichaSistema', sistema) })
   return { hora: a.hora, visita: id, deshacer: fijo }
 }
 /** Pone la visita. Se ve ya en la agenda; si el servidor no la acepta, se quita y se dice por qué. */
-export function agendar(id: string, a: { tecnico: string; dia: number; hora: number }, ahora: number) {
+export function agendar(id: string, a: { tecnico: string; dia: number; hora: number; firme?: boolean }, ahora: number) {
   const q = cosaDe(E, id), f = DATOS; if (!q || !f) return null
-  const h = hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
+  const h = a.firme ? a.hora : hueco(E.visitas, a.tecnico, a.dia, a.hora, q.dura, ahora); if (h === null) return null
   if (q.de === 'visita') return ponDia(id, q.sistema, { ...a, hora: h })
   const x = itemDe(q.sistema), programada = new Date(msDe(hora.dia + a.dia, h, zonaDe(q.sistema))).toISOString(), tipo = q.tipo === C ? 'correctiva' as const : q.tipo === P ? 'preventiva' as const : 'puesta_en_marcha' as const, provisional = uuid(), alerta = tipo === 'correctiva' && q.de === 'sistema' ? alertaDe(f, q.sistema)?.id : undefined, solicitudId = q.de === 'solicitud' ? id : undefined, hallazgoId = q.de === 'cotizacion' ? E.cotizaciones.find((c) => c.id === id)?.hallazgo : undefined
   const v: Api.VisitaResumen = { id: provisional, sistemaId: q.sistema, sistema: x.nombre, sector: x.sector, tipo, estado: 'programada', programada, cerrada: null, tecnico: tecnico(a.tecnico).nombre, resumen: null, salud: null, portada: null, contacto: null, motivo: q.motivo, alertaId: alerta ?? null, solicitudId: solicitudId ?? null, hallazgoId: hallazgoId ?? null, avance: 0, tecnicoId: a.tecnico, duracionMin: Math.round(q.dura * 60) }
   puestas.add(provisional)
   const enF = cambiar('flota', {}, (F) => ({ ...F, agenda: [...F.agenda, v], solicitudes: F.solicitudes?.filter((s) => s.solicitud.id !== solicitudId) ?? null })), enL = solicitudId ? enSolicitud(solicitudId, { estado: 'en_proceso', visita: { id: provisional, programada, tecnico: v.tecnico } }) : fijo
-  const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizacionesTodas'); if (solicitudId) caduca('listaSolicitudes') }
+  const atras = () => { enL(); enF() }, al = () => { caduca('flota'); caduca('huecos'); caduca('fichaSistema', q.sistema); caduca('cotizaciones', q.sistema); if (hallazgoId) caduca('listaCotizacionesTodas'); if (solicitudId) caduca('listaSolicitudes') }
   // El técnico la pone también sin señal: espera en la cola con lo de sus visitas.
   if (quien.yo?.rol === 'tecnico') {
     const fuera = apuntaVisita(provisional, q.sistema, { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId }, E.visitas.filter((z) => z.sistema === q.sistema && !z.cancelada && z.id !== provisional).map((z) => z.id))
     return { hora: h, visita: provisional, deshacer: () => { atras(); fuera() } }
   }
   // Con la cuenta de administrador se elige quién va.
-  const va = mandar('crearVisita', { id: q.sistema, entrada: { tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: a.tecnico || undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
+  const va = mandar('crearVisita', { id: q.sistema, entrada: { clienteId: provisional, tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: a.tecnico || undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
   return { hora: h, visita: provisional, deshacer: () => { atras(); void va.then((r) => r && mandar('cancelarVisita', { id: r.id, entrada: { motivo: 'Se deshizo al agendarla' } })).catch(falla).finally(al) } }
 }
 /** Cuándo le toca el mantenimiento, en días. */

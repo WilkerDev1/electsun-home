@@ -702,6 +702,12 @@ export const Seguimiento = z.strictObject({
   /** La primera vez que la abrió. Nulo: no la ha abierto. */
   vista: ts.nullable(),
 })
+/** Lo que contestó el cliente y anotó la oficina. Lo que él contesta en su app no la lleva. */
+export const Anotada = z.strictObject({
+  quien: z.string(), cuando: ts,
+  /** Por dónde lo dijo. Nulo: no se anotó. */
+  via: z.enum(['whatsapp', 'telefono', 'persona']).nullable(),
+})
 export const Cotizacion = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
   motivo: z.string(), estado: z.enum(['borrador', 'enviada', 'aceptada', 'rechazada', 'vencida']), vence: dia,
@@ -718,6 +724,10 @@ export const Cotizacion = z.strictObject({
   duracionMin: z.int().nullable().optional(),
   /** Solo a la oficina. Nulo: sin enviar, o se envió antes de anotarlo y no se sabe. */
   seguimiento: Seguimiento.nullable().optional(),
+  /** Solo si se escribió una. */
+  nota: z.string().optional(),
+  /** Solo a la oficina, y solo en las que ella contestó por el cliente. */
+  anotada: Anotada.optional(),
 })
 export const Factura = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
@@ -803,13 +813,21 @@ export const EntradaPreparacion = z.strictObject({
 export const EntradaMoverVisita = z.strictObject({
   programada: ts.optional(), tecnicoId: id.nullable().optional(),
   /** Cómo se veía al decidir el cambio. Si ya no está así, 409 y no se toca. Lo que no venga no se comprueba. */
-  era: z.strictObject({ dia: z.iso.date().nullable().optional(), dicho: z.strictObject({ desde: z.int().min(0).max(1440), hasta: z.int().min(0).max(1440) }).nullable().optional(), confirmada: z.boolean().optional() }).optional(),
+  era: z.strictObject({ dia: z.iso.date().nullable().optional(), tecnicoId: id.nullable().optional(), dicho: z.strictObject({ desde: z.int().min(0).max(1440), hasta: z.int().min(0).max(1440) }).nullable().optional(), confirmada: z.boolean().optional() }).optional(),
 })
+export const LineasCotizacion = z.array(z.strictObject({ concepto: z.string().min(1), cantidad: z.number().positive(), precio: z.number().min(0) })).min(1)
+/** Unas líneas que van con la cotización. Las lee el cliente. */
+export const NotaCotizacion = z.string().trim().max(500)
 export const EntradaCotizacion = z.strictObject({
   /** Lo que ocupa el trabajo. */
   duracionMin: z.int().min(15).max(720).optional(),
   moneda: z.enum(['DOP', 'USD']).default('DOP'),
-  lineas: z.array(z.strictObject({ concepto: z.string().min(1), cantidad: z.number().positive(), precio: z.number().min(0) })).min(1),
+  lineas: LineasCotizacion,
+  nota: NotaCotizacion.optional(),
+  /** Se guarda sin enviarla: al cliente no le llega hasta `/enviar`. */
+  borrador: z.boolean().default(false),
+  /** Lo pone la app: repetir el envío devuelve la ya guardada en vez de hacer otra. */
+  clienteId: id.optional(),
 })
 /** Se consulta antes de poner precio. */
 export const Cobertura = z.strictObject({
@@ -1059,6 +1077,7 @@ export type CobroDelPlan = S<typeof CobroDelPlan>
 export type Contrato = S<typeof Contrato>
 export type Seguimiento = S<typeof Seguimiento>
 export type Cotizacion = S<typeof Cotizacion>
+export type Anotada = S<typeof Anotada>
 export type Factura = S<typeof Factura>
 export type Solicitud = S<typeof Solicitud>
 export type Escaneo = S<typeof Escaneo>

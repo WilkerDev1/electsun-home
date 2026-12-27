@@ -1,6 +1,6 @@
 /** Los clientes de la oficina: a quién llamar, si entra a la app y todo lo suyo en una respuesta. */
 import { z } from 'zod'
-import { Cotizacion, EntradaCotizacion } from './api.ts'
+import { Cotizacion, EntradaCotizacion, LineasCotizacion, NotaCotizacion } from './api.ts'
 import { Flota, SistemaFlota } from './analisis.ts'
 import { AccesoCliente, Cobros, Debe, FilaCotizacion, FilaFactura, FilaSolicitud, FilaVisita, PaginaCotizaciones } from './listas.ts'
 
@@ -52,6 +52,16 @@ export const EntradaCotizacionCliente = EntradaCotizacion.extend({
   /** Si no se dice, dentro de 30 días. */
   vence: dia.optional(),
 })
+/** Corregir un borrador: solo cambia lo que se manda. Cambiar la moneda no convierte los precios. */
+export const EditarCotizacion = z.strictObject({
+  motivo: EntradaCotizacionCliente.shape.motivo.optional(),
+  moneda: z.enum(['DOP', 'USD']).optional(),
+  lineas: LineasCotizacion.optional(),
+  vence: dia.optional(),
+  /** Vacía o nula: se quita. */
+  nota: NotaCotizacion.nullable().optional(),
+  duracionMin: EntradaCotizacion.shape.duracionMin.unwrap().nullable().optional(),
+}).refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
 /** Como `Cotizacion`, y además las que son de un cliente que aún no tiene sistema. */
 export const CotizacionCliente = Cotizacion.extend({ sistemaId: id.nullable(), clienteId: id })
 export const FilaCotizacionTodas = FilaCotizacion.extend({
@@ -105,6 +115,7 @@ export type EntradaCliente = S<typeof EntradaCliente>
 export type EditarCliente = S<typeof EditarCliente>
 export type EntradaCotizacionCliente = S<typeof EntradaCotizacionCliente>
 export type CotizacionCliente = S<typeof CotizacionCliente>
+export type EditarCotizacion = S<typeof EditarCotizacion>
 export type FilaCotizacionTodas = S<typeof FilaCotizacionTodas>
 export type PaginaCotizacionesTodas = S<typeof PaginaCotizacionesTodas>
 export type SistemaDeCliente = S<typeof SistemaDeCliente>
