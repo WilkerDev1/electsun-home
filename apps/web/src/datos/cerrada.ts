@@ -73,7 +73,7 @@ export function armaCerrada(a: Abierta, C: Api.CampoVisita, sinAnotado: string |
   // Lo que la oficina descartó ya no se recomienda, aunque siga anotado en la visita.
   const fuera = new Set(v.hallazgos.filter((h) => h.estado === 'descartado').map((h) => h.titulo)), propuestas = Object.entries(C.propuestas).map(([k, q]) => ({ id: k, ...q })).filter((p) => !fuera.has(p.que))
   for (const h of v.hallazgos) if ((h.tipo === 'mejora' || h.tipo === 'expansion') && h.estado !== 'descartado' && !propuestas.some((p) => p.que === h.titulo)) propuestas.push({ id: h.id, tipo: h.tipo, que: h.titulo, n: 1, por: h.descripcion === h.titulo ? '' : h.descripcion })
-  const nombres = [...(v.llevar ?? []).map((l) => [l.id, l.nombre] as const), ...COMUNES], piezas = Object.keys(C.piezas).map((valor) => ({ valor, etiqueta: nombres.find(([k]) => k === valor)?.[1] ?? mayuscula(valor) }))
+  const nombres = [...(v.llevar ?? []).map((l) => [l.id, l.nombre] as const), ...COMUNES], piezas = Object.keys(C.piezas).map((valor) => ({ valor, etiqueta: C.piezasNombres?.[valor] ?? nombres.find(([k]) => k === valor)?.[1] ?? mayuscula(valor) }))
   const F = C.firma, dia = v.dia ? diaDe(v.dia) : local(Date.parse(v.programada), hora.zona).dia
   const t: Trabajo = {
     ...nuevo(v.id), fase: 'enviada', r: { ...r, proxima_visita: null }, fotos, hallazgos: averias, propuestas, piezas: C.piezas, apagado: C.corte.apagado ?? undefined, cambios: v.cambios.map((q) => cambioV(q, a)),
