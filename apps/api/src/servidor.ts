@@ -12,7 +12,7 @@ import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, factur
 import { comprimir } from './comprimir.ts'
 import { abrirCallado, abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
-import { cabecerasDeSeguridad } from './cabeceras.ts'
+import { cabecerasDeSeguridad, candado, conCandado } from './cabeceras.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { ErrorHttp, noExiste, type Ctx } from './contexto.ts'
@@ -150,7 +150,13 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   const app = Fastify({ logger: o.registro ? { level: 'warn' } : false, bodyLimit: 1024 * 1024, forceCloseConnections: true, trustProxy: 'loopback' })
   const web = config.webDir && existsSync(join(config.webDir, 'index.html')) ? config.webDir : null
   const seguras = cabecerasDeSeguridad(web)
-  app.addHook('onRequest', async (_req, res) => void res.headers(seguras()))
+  const puerta = candado(config.urlApp)
+  app.addHook('onRequest', async (req, res) => {
+    const { salta, obliga } = puerta(req)
+    res.headers(seguras())
+    if (obliga) res.header('strict-transport-security', 'max-age=31536000')
+    if (salta) return res.redirect(salta, 308)
+  })
   await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 8 } })
   // Un DELETE o un POST sin cuerpo no es un error.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, cuerpo, listo) => {
@@ -172,7 +178,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       throw new ErrorHttp(400, 'datos_invalidos', e.issues.map((i) => `${i.path.join('.') || 'cuerpo'}: ${i.message}`).join('; ').slice(0, 500))
     }
   }
-  const galleta = (token: string | null) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
+  const galleta = (token: string | null, segura: boolean) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax;${segura ? ' Secure;' : ''} Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
   const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas }
 
@@ -197,7 +203,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
           consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
-          ponerCookie: (t) => void res.header('set-cookie', galleta(t)),
+          ponerCookie: (t) => void res.header('set-cookie', galleta(t, conCandado(req))),
         })
         // Lo suyo se guarda, y de una casa que ya no atiende no se le enseña nada.
         const salida = u?.rol === 'tecnico' && s && CON_LA_VISITA.includes(nombre) && !(await puedeVer(ctx, u, s.id)) ? sinLaCasa(dicho as Api.Visita) : dicho

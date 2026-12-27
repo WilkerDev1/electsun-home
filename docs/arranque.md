@@ -99,6 +99,14 @@ systemctl --user restart electsun-api
 
 Solo la ven los equipos de vuestra red de Tailscale. Sin https no se puede copiar el enlace con un botón, ni usar la cámara, ni abrir la app sin señal.
 
+### O en internet, con un túnel de Cloudflare
+
+Para que se abra desde cualquier teléfono sin instalar Tailscale. La página queda a la vista de todos, pero solo entra quien tenga cuenta y clave. No hace falta abrir puertos ni poner otro servidor delante.
+
+1. En Cloudflare, un túnel nuevo que lleve el nombre elegido (`app.tudominio.com`) a `http://127.0.0.1:8090`, y su registro DNS.
+2. `cloudflared` en este mismo equipo y **en su misma red** (con Docker, `--network host`): si no, para la app todos llegan desde la misma dirección y el tope de intentos de clave es de todos a la vez.
+3. `URL_APP=https://app.tudominio.com` y `MODO_DEMO=` vacío. Con eso, lo que entre por `http://` pasa solo a https.
+
 ### En la pantalla de inicio del teléfono
 
 - **iPhone:** ábrela en Safari, Compartir, «Añadir a pantalla de inicio».
