@@ -245,6 +245,13 @@ pnpm --filter @electsun/web recorrido:oficina http://127.0.0.1:8150   # ANCHO=39
 
 El recorrido de la oficina deja todo como estaba, salvo con `COBRA=1`: un cobro no se puede deshacer todavía.
 
+## La cuota del plan
+
+`datos/plan.ts`. «Automático» es que el cobro de cada período se apunta solo como pendiente: no se le saca dinero a nadie, y así se dice en pantalla.
+La oficina lo ve en cada contrato (`pantallas/admin/Cuota.tsx`: encenderlo, si el cliente puede pararlo y los períodos sin cobro) y en Cobros lo que
+falta por apuntar, de `cobroDelPlan` en `/flota`. Apuntar no se deshace: se pregunta antes. El cliente lo ve en Visitas y en Facturas
+(`pantallas/cliente/Cuota.tsx`) y, si `puedeParar`, lo para él; el motivo del compromiso lo lee. La versión ficticia no enseña nada de esto.
+
 ## El inicio del cliente
 
 De fábrica salen pocas piezas: ocho en escritorio (`fabricaDe` en `src/datos/inicio.ts`, según lo que haya) y cinco o seis en el teléfono. Lo demás sigue

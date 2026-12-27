@@ -1,0 +1,73 @@
+/**
+ * La cuota del plan y cómo se cobra (`cobroDelPlan`). «Automático» es que el cobro de cada período se apunta solo como pendiente:
+ * no se le saca dinero a nadie. La oficina lo ve por la flota; el cliente, por la ficha de su sistema.
+ */
+import type { Api } from '@electsun/contratos'
+import { deTs, diaDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { caduca, cambiar, hora, mandar, retocar } from '../fuentes/real/tienda.ts'
+import { DATOS } from './flota.ts'
+import { fichaDe } from './sistemas.ts'
+
+const CADA: Record<Api.Cuota['cada'], string> = { mes: 'al mes', trimestre: 'cada tres meses', semestre: 'cada seis meses', anio: 'al año' }
+const enDias = (f: string) => diaDe(f) - hora.dia, delTs = (t: string) => deTs(t, hora.zona).dia - hora.dia
+/** Un período que ya empezó y no tiene cobro. `desde` es su nombre en el servidor. */
+export interface PeriodoC { sistema: string; desde: string; concepto: string; total: number; moneda: Api.Cuota['moneda'] }
+export interface CuotaC {
+  total: number; moneda: Api.Cuota['moneda']; /** «al mes». */ cada: string
+  automatica: boolean; /** Días hasta que se apunte el siguiente. Nulo: no se apunta solo, o el contrato no llega a otro. */ proximo: number | null
+  /** Nulo: sin anotar. */ cancelable: boolean | null; /** `2027-06-30`, o vacío. */ hasta: string; motivo: string
+  /** El cliente los paró: hace cuántos días y quién. */ parado: { dia: number; quien: string } | null
+  /** Solo la oficina. */ sinCobro: PeriodoC[]
+}
+function cuotaC(sistema: string, q: Api.Cuota, p: Api.CobroDelPlan): CuotaC {
+  return {
+    total: q.total, moneda: q.moneda, cada: CADA[q.cada], automatica: p.automatico, proximo: p.proximo ? enDias(p.proximo) : null,
+    cancelable: q.cancelable ?? null, hasta: q.comprometidoHasta ?? '', motivo: q.motivoCompromiso ?? '',
+    parado: p.parado ? { dia: delTs(p.parado.cuando), quien: p.parado.quien } : null,
+    sinCobro: (p.sinCobro ?? []).map((s) => ({ sistema, desde: s.desde, concepto: s.concepto, total: s.total, moneda: s.moneda })),
+  }
+}
+const enFlota = (id: string) => DATOS?.sistemas.find((s) => s.id === id)
+
+// ── La oficina ──
+/** Nulo: sin cuota anotada, o aún no ha llegado. */
+export function cuotaDe(sistema: string): CuotaC | null { const s = enFlota(sistema), q = s?.contrato?.cuota; return s && q && s.cobroDelPlan ? cuotaC(sistema, q, s.cobroDelPlan) : null }
+/** Todo lo que falta por apuntar en la flota, lo más viejo primero. */
+export const porApuntar = (): PeriodoC[] => (DATOS?.sistemas ?? []).flatMap((s) => cuotaDe(s.id)?.sinCobro ?? []).sort((a, b) => a.desde.localeCompare(b.desde))
+
+const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
+/** Lo que contestó el servidor se ve ya; lo demás se vuelve a pedir. */
+function alDia(s: Api.Sistema) {
+  const c = s.contrato
+  cambiar('flota', {}, (F) => ({ ...F, sistemas: F.sistemas.map((q) => (q.id === s.id ? { ...q, contrato: c ? { nombre: c.nombre, desde: c.desde ?? null, vence: c.vence, cubreMantenimiento: c.cubreMantenimiento, visitas: c.visitas ?? null, cuota: c.cuota ?? null } : null, cobroDelPlan: s.cobroDelPlan } : q)) }))
+  retocar('fichaSistema', { id: s.id }, (f) => ({ ...f, sistema: { ...f.sistema, contrato: c, cobroDelPlan: s.cobroDelPlan } }))
+  for (const n of ['flota', 'sistema', 'fichaSistema'] as const) caduca(n, n === 'flota' ? undefined : s.id)
+  caduca('listaFacturas'); caduca('facturas', s.id)
+}
+export interface CambioCuota { automatica?: boolean; cancelable?: boolean | null; hasta?: string; motivo?: string; /** Vuelve a encender lo que paró el cliente. */ reactivar?: boolean }
+/** Guarda el contrato con la cuota cambiada. Devuelve por qué no, o nulo. */
+export async function guardaCuota(sistema: string, x: CambioCuota): Promise<string | null> {
+  const c = enFlota(sistema)?.contrato; if (!c?.cuota) return 'Un momento, aún se carga.'
+  const { visitas, ...resto } = c, no = (x.cancelable === undefined ? c.cuota.cancelable : x.cancelable) === false
+  const cuota: Api.Cuota = { ...c.cuota, ...(x.automatica === undefined ? {} : { automatica: x.automatica }), ...(x.cancelable === undefined ? {} : { cancelable: x.cancelable }), ...(no && x.hasta !== undefined ? { comprometidoHasta: x.hasta || null } : {}), ...(no && x.motivo !== undefined ? { motivoCompromiso: x.motivo.trim() || null } : {}) }
+  try { alDia(await mandar('editarContrato', { id: sistema, entrada: { contrato: { ...resto, ...(visitas ? { visitasIncluidas: visitas.incluidas } : {}), cuota }, ...(x.reactivar ? { reactivar: true } : {}) } })); return null } catch (e) { return porque(e) }
+}
+export async function apuntaCuota(p: PeriodoC): Promise<string | null> {
+  try {
+    await mandar('apuntarCuota', { id: p.sistema, entrada: { desde: p.desde } })
+    cambiar('flota', {}, (F) => ({ ...F, sistemas: F.sistemas.map((q) => (q.id === p.sistema && q.cobroDelPlan?.sinCobro ? { ...q, cobroDelPlan: { ...q.cobroDelPlan, sinCobro: q.cobroDelPlan.sinCobro.filter((s) => s.desde !== p.desde) } } : q)) }))
+    caduca('flota'); caduca('listaFacturas'); caduca('facturas', p.sistema); return null
+  } catch (e) { caduca('flota'); return porque(e) }
+}
+
+// ── El cliente ──
+export interface MiCuotaC { automatica: boolean; proximo: number | null; puedeParar: boolean; cancelable: Api.CobroDelPlan['cancelable']; /** Con «no»: hasta cuándo y por qué, si se anotó. */ hasta: number | null; motivo: string; /** Hace cuántos días los paró. */ parado: number | null }
+export function miCuotaDe(sistema: string): MiCuotaC | null {
+  const s = fichaDe(sistema)?.sistema, q = s?.contrato?.cuota, p = s?.cobroDelPlan; if (!q || !p) return null
+  return { automatica: p.automatico, proximo: p.proximo ? enDias(p.proximo) : null, puedeParar: p.puedeParar, cancelable: p.cancelable, hasta: q.comprometidoHasta ? enDias(q.comprometidoHasta) : null, motivo: q.motivoCompromiso ?? '', parado: p.parado ? delTs(p.parado.cuando) : null }
+}
+/** Para los automáticos desde el período siguiente. Ni el plan ni lo apuntado cambian. */
+export async function paraCobros(sistema: string): Promise<string | null> {
+  try { alDia(await mandar('pararCuota', { id: sistema })); return null } catch (e) { caduca('fichaSistema', sistema); return porque(e) }
+}

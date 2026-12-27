@@ -107,3 +107,9 @@
 /* La misma cuenta en el menú y en la pantalla: el número de fuera es el grupo de arriba. */
 .cuenta-g { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; margin-right: 8px; border-radius: 12px; background: var(--solCaja); color: var(--sobreSol); font: 650 13px/24px 'Electsun Cifra'; } .tabla tr.ad-gr td { padding: 12px 8px 6px; font: 600 13px/24px 'Electsun Sans'; border: 0; background: none; cursor: default; } .tabla tr.ad-gr:first-child td { padding-top: 4px; } p.ad-gr { padding: 12px 8px 6px; font: 600 13.5px/24px 'Electsun Sans'; } .enj-t { font: 650 12.5px 'Electsun Cifra'; fill: #04203B; pointer-events: none; }
 .tabla tr.ad-gr td b.cuenta-g { display: inline-grid; width: auto; }
+/* La cuota del plan y lo que falta por apuntar. */
+.ad-cu { display: grid; gap: 10px; justify-items: start; } .ad-cu > .fila, .ad-cu > .mas-m, .ad-cu > .ad-can, .ad-cu-no { justify-self: stretch; } .ad-cu .mas-m button { min-height: 48px; background: var(--celda2); } .ad-cu-no { display: grid; gap: 8px; justify-items: start; } .ad-cu-no label { font: 500 13px/17px 'Electsun Sans'; color: var(--tinta2); } .ad-cu-no .ad-txt { min-height: 44px; }
+.ad-pa-c { display: grid; gap: 8px; } .ad-pa-c ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .ad-pa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 48px; } .ad-pa b, .ad-pa small { display: block; } .ad-pa b { font: 600 14px/19px 'Electsun Sans'; } .ad-pa small { font: 500 13px/17px 'Electsun Sans'; } .ad-pa > .crece { min-width: 150px; } .ad-pa-b { gap: 6px; margin-left: auto; }
+/* Con la cuota, el contrato ya no cabe entero en la columna: cada celda mide lo suyo y la columna se desplaza. */
+.ad-ct-d { grid-template-rows: none; grid-auto-rows: max-content !important; align-content: start; overflow-y: auto; }
+:where(.ad-ct-d) > .ad-foto-c { height: 150px; }

@@ -93,7 +93,9 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 
 ### Decidido
 
-- **Cuotas del plan:** las crea la API como cobro pendiente por período, no como factura fiscal. Falta que la empresa diga cada cuánto cobra.
+- **Cuotas del plan:** son cobros pendientes por período, no facturas fiscales, y nada saca dinero. Falta que la empresa diga cada cuánto cobra.
+- **La app no anota una cuota:** ni el importe, ni cada cuánto, ni desde cuándo (contrato, Contratos). Enciende, apaga y apunta las que ya hay.
+- **Cobros sin apuntar:** no cuentan en el número del menú; se ven al abrir Cobros y en cada contrato.
 - **Comprobante fiscal:** solo un campo para anotar su número.
 - **Pesos y dólares:** no se suman nunca. Cada pantalla lleva un total por moneda (`Total` y `enMoneda` en `pantallas/admin/comun.tsx`).
 - **Clientes** (`pantallas/admin/Clientes.tsx`, `Cliente.tsx`, `ClienteHojas.tsx`): lista y ficha con todo lo suyo, crear, corregir y dar acceso.
