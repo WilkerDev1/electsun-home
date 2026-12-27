@@ -38,3 +38,9 @@
 /* ── Que se sienta de aquí (`nativo/tocar.ts`) ── */
 :root[data-app] { touch-action: pan-x pan-y; overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; } :root[data-app][data-tira] { overscroll-behavior-y: none; }
 [data-app] textarea { resize: none; } [data-app] body { user-select: none; -webkit-user-select: none; } [data-app] :is(input, textarea, [contenteditable=true], .copia, .copia *, dd, .as-msj) { user-select: text; -webkit-user-select: text; } [data-app] :is(img, a) { -webkit-user-drag: none; }
+
+/* ── Con la letra del teléfono grande (`nativo/letra.ts`): se quita el adorno antes que el dato ── */
+[data-letra=enorme] .viva .llamada:not(.mini) { padding: 0 8px; } [data-letra=enorme] .viva .llamada:not(.mini) .llam-ic { display: none; } [data-letra] .viva .llamada:not(.mini) small { line-height: 1.1; } [data-letra=enorme] .viva .llam-t { width: 100%; }
+[data-letra] .fuentes { flex-wrap: wrap; justify-content: flex-start; gap: 2px 16px; } [data-letra] .ad-tram { flex-wrap: wrap; row-gap: 12px; } [data-letra] .ad-tram button { min-width: calc(92px * var(--letra)); }
+[data-letra=enorme] .ad-tz .avatar, [data-letra=enorme] .ad-tz > span > i { display: none; }
+[data-letra] .grupo { flex-wrap: wrap; } [data-letra=enorme] .dos > .celda .dinero > .rd { display: block; } [data-letra=enorme] .ad-r3 .cifra-l { font-size: min(44px, 25cqi); } [data-letra] .ad-v-h { width: auto; margin-right: 8px; }

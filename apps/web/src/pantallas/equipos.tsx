@@ -11,6 +11,7 @@ import { Icono, type NombreIcono } from '../iconos'
 import { Cifra } from '../ui/base'
 import { FotoEstudio, piezaDe, usePieza } from './estudio'
 import { cuanto } from './sistema/plazos.ts'
+import { fijo } from '../nativo/letra.ts'
 
 export const ICONO: Record<Equipo['id'], NombreIcono> = { paneles: 'panel', inversor: 'inversor', bateria: 'bateria', medidor: 'medidor', link: 'link' }
 const FORMA: Record<Equipo['id'], Forma> = { paneles: 'soleada', inversor: 'galleta4', bateria: 'cuadrado', medidor: 'galleta9', link: 'galleta6' }
@@ -51,7 +52,7 @@ export function FichaEquipo({ id }: { id: Equipo['id'] }) {
   return (
     <div className="ficha-eq">
       <div className="bloque"><div className={`celda ${id === 'bateria' ? 'bat' : id === 'paneles' ? 'sol' : 'cal'}`} style={{ padding: 0 }}><ImagenEquipo id={id} alto={228} />{id === 'link' && <span className="sello-link"><i className={k.enLinea ? 'on' : ''} />{k.enLinea ? k.via ?? 'En línea' : 'Sin conexión'}<Senal n={k.barras} t={20} /></span>}</div>
-        <div className="celda">{(e.modelos ?? [{ modelo: e.modelo, marca: e.marca, n: e.cantidad }]).map((q, i) => <div key={i} style={i ? { marginTop: 12 } : undefined}><p className="titular" style={{ fontSize: 24 }}>{q.n > 1 ? `${q.n} × ` : ''}{q.modelo}</p><p className="tinta2 etiqueta" style={{ marginTop: 2 }}>{q.marca}</p></div>)}</div></div>
+        <div className="celda">{(e.modelos ?? [{ modelo: e.modelo, marca: e.marca, n: e.cantidad }]).map((q, i) => <div key={i} style={i ? { marginTop: 12 } : undefined}><p className="titular" style={{ fontSize: fijo(24, 1.2) }}>{q.n > 1 ? `${q.n} × ` : ''}{q.modelo}</p><p className="tinta2 etiqueta" style={{ marginTop: 2 }}>{q.marca}</p></div>)}</div></div>
       <div className="bloque">{lecturasDe(id, c).map((l) => <div className="celda lectura" key={l.nombre}><div className="fila entre"><span className="etiqueta tinta2">{l.nombre}</span><span className="cifra-s">{l.texto ?? <Cifra v={l.v} dec={l.dec} u={l.u} />}</span></div>{l.rango && <Rango v={l.v} {...l.rango} u={l.u} dec={l.dec > 1 ? 1 : 0} />}</div>)}</div>
       <div className="bloque" style={{ gridTemplateColumns: '1fr 1fr' }}><div className="celda" style={{ gridColumn: '1/-1' }}><div className="fila entre"><span className="etiqueta tinta2 fila"><Icono n="escudo" t={20} />Garantía</span><span className="cifra-s">{!Number.isFinite(e.garantia) || e.garantia < 0.9 || !Number.isFinite(e.de) ? garantia(e) : <>{num(e.garantia, 0)}<span className="u">de {e.de} años</span></>}</span></div>{Number.isFinite(e.garantia) && Number.isFinite(e.de) && <Onda v={Math.max(0, e.garantia / e.de)} color="var(--bien)" />}</div>
         <div className="celda baja"><span className="etiqueta tinta2">Serie</span><span className="subtitulo copia">{pu.serie ?? '—'}</span></div><div className="celda baja"><span className="etiqueta tinta2">Instalado</span><span className="subtitulo">{pu.puesto ?? '—'}</span></div></div>

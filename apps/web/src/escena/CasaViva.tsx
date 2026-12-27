@@ -17,6 +17,7 @@ import { Luces, temaDe, usePaquete } from './Escena'
 import { copa } from './perfiles'
 import { cable, type Paquete } from './revelador'
 import { deCuantos } from '../ui/van.ts'
+import { aumento, fijo } from '../nativo/letra.ts'
 
 /** El astro cruza de izquierda a derecha de 12 am a 12 am: hasta esta hora está sobre el sitio del tiempo, que se pasa al otro lado. */
 export const cieloALaDerecha = (h: number) => h < 8.6
@@ -33,7 +34,7 @@ function Astro({ x, y, r, cifra }: { x: number; y: number; r: number; cifra?: bo
         <svg viewBox="-75 -75 150 150" aria-hidden className={sin || noche ? '' : 'rueda'} style={{ animationDuration: `${Math.round(70 - 45 * f)}s` }}><defs><linearGradient id="disco" x1="0" y1="0" x2=".8" y2="1">{noche ? <><stop offset="0" stopColor="#F5F9FF" /><stop offset="1" stopColor="#B9CCEC" /></> : <><stop offset="0" stopColor="#FFC45A" /><stop offset="1" stopColor="#F28C1B" /></>}</linearGradient></defs>
           <path d={sin ? trazo('circulo', 'circulo', 0, 48) : noche ? trazo('circulo', 'galleta12', abre, 50) : trazo('circulo', 'galleta12', abre, 52)} fill={sin ? 'none' : 'url(#disco)'} stroke={sin ? 'currentColor' : 'none'} strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" />
           {noche && !sin && <g fill="#9DB5DC" opacity=".38"><circle cx="-26" cy="-27" r="6" /><circle cx="30" cy="25" r="8" /><circle cx="31" cy="-26" r="3.500" /></g>}</svg></>}
-      {cifra && <div className="astro-cifra">{noche && hay ? <><Icono n="bateria" t={r * 0.3} /><span className="n" style={{ fontSize: r * 0.42 }}>{respaldoSupuesto(s) ? `≈ ${duracion(aut >= 47 ? 48 : aut >= 3 ? Math.round(aut) : Math.round(aut * 6) / 6)}` : duracion(aut >= 47 ? 48 : Math.round(aut * 6) / 6)}</span></> : <><span className="n" style={{ fontSize: r * 0.62 }}><Cifra v={m.pv} dec={(m.pv ?? 0) >= 10 ? 0 : 1} /></span><span className="k" style={{ fontSize: Math.max(11, r * 0.25) }}>{estado === 'sindatos' && sin ? 'sin leer' : `${m.estimado ? '≈ ' : ''}kW`}</span>{m.van?.pv && <span className="k" style={{ fontSize: Math.max(11, r * 0.22) }}>{deCuantos(m.van.pv)}</span>}</>}</div>}
+      {cifra && <div className="astro-cifra">{noche && hay ? <><Icono n="bateria" t={r * 0.3} /><span className="n" style={{ fontSize: fijo(r * 0.42) }}>{respaldoSupuesto(s) ? `≈ ${duracion(aut >= 47 ? 48 : aut >= 3 ? Math.round(aut) : Math.round(aut * 6) / 6)}` : duracion(aut >= 47 ? 48 : Math.round(aut * 6) / 6)}</span></> : <><span className="n" style={{ fontSize: fijo(r * 0.62) }}><Cifra v={m.pv} dec={(m.pv ?? 0) >= 10 ? 0 : 1} /></span><span className="k" style={{ fontSize: fijo(Math.max(11, r * 0.25), 1.2) }}>{estado === 'sindatos' && sin ? 'sin leer' : `${m.estimado ? '≈ ' : ''}kW`}</span>{m.van?.pv && <span className="k" style={{ fontSize: fijo(Math.max(11, r * 0.22), 1.2) }}>{deCuantos(m.van.pv)}</span>}</>}</div>}
     </div>
   )
 }
@@ -70,7 +71,7 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
     ...(sinRed ? [] : [{ id: 'red' as const, n: (m.sinLuz ? 'sinluz' : 'poste') as NombreIcono, nombre: 'Red', valor: m.sinLuz ? null : m.calle === null ? null : Math.abs(m.calle), dec: 1, u: 'kW', color: m.sinLuz ? 'var(--fallaViva)' : 'var(--calle)', x: 0, y: 0, w: cw, lado: 'arriba' as const, entra: da ? true : cobre ? false : null, mal: m.sinLuz, dice: m.suelto ? 'Con red' : undefined }]),
   ]
   const total = fila.length * cw + (fila.length - 1) * (movil ? 6 : 10); fila.forEach((c, i) => { c.x = movil ? (w - total) / 2 + i * (cw + 6) : w / 2 + (i - (fila.length - 1) / 2) * Math.max(cw + 8, w * 0.27) - cw / 2; c.y = A - ALTO - (movil ? 6 : 14) })
-  const inv = p('inversor'), rota = estado === 'falla' && (!!s.averia || caidoDe(s) >= 0), lado = { x: movil ? w - 104 : Math.min(w - (modo === 'ficha' ? 122 : 146), inv.x + W * 0.2), y: movil ? techo - 26 : modo === 'ficha' ? Math.max(84, techo - 20) : inv.y - HI * 0.36, w: movil ? 94 : modo === 'ficha' ? 112 : 132, lado: 'abajo' as const }
+  const inv = p('inversor'), rota = estado === 'falla' && (!!s.averia || caidoDe(s) >= 0), ll = movil ? 94 * aumento(14, 1.35) : 0, lado = { x: movil ? w - 10 - ll : Math.min(w - (modo === 'ficha' ? 122 : 146), inv.x + W * 0.2), y: movil ? techo - 26 : modo === 'ficha' ? Math.max(84, techo - 20) : inv.y - HI * 0.36, w: movil ? ll : modo === 'ficha' ? 112 : 132, lado: 'abajo' as const }
   if (sx + r * 1.3 > lado.x && sx - r * 1.3 < lado.x + lado.w) lado.y = Math.max(lado.y, sy + r * 1.3)
   // Si un string se cae, el rótulo se muda al techo: ahí es donde hay que mirar.
   const llamadas: Llamada[] = [...fila, rota && s.averia ? { id: 'inversor', n: 'inversor', nombre: 'Inversor', valor: 0, dec: 1, u: 'kW', color: 'var(--fallaViva)', ...lado, mal: true } : rota ? { id: 'paneles', n: 'panel', nombre: nombresDe(s)[caidoDe(s)] ?? '', valor: alt > 0 ? 0 : null, dec: 1, u: 'A', color: 'var(--fallaViva)', ...lado, mal: true } : { id: 'inversor', n: 'inversor', nombre: 'Inversor', valor: m.pv === null ? null : L.inversorTemp, dec: 0, u: '°C', color: 'var(--sol)', ...lado }]

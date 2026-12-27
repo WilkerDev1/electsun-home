@@ -21,6 +21,7 @@ import { Guardado } from './visita/Guardado'
 import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
 import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { useBajado, Velo } from '../ui/Velo'
+import { aumento } from '../nativo/letra.ts'
 
 /** Cielo, jornada y el edificio de la visita que toca, con el problema señalado donde está. */
 export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
@@ -28,7 +29,7 @@ export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: bool
   const c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], arco = compacto ? 176 : 204, arriba = compacto ? 62 : 140, altoA = compacto ? 130 : 142, Wtope = Math.min((w * 0.99) / (c[2]! - c[0]!), ((alto - arco - (compacto ? 20 : 78)) * 1.2) / (c[3]! - c[1]!)), pone = (W: number) => { const H = (W * 1250) / 1500; return { W, H, ox: w / 2 - ((c[0]! + c[2]!) / 2) * W, oy: alto - 16 - c[3]! * H } }, choca = (q: ReturnType<typeof pone>) => lista.some((v) => { const a = enArco(v.hora, w, altoA); return q.oy + copa(p.item.escena, (a.x - 26 - q.ox) / q.W, (a.x + 26 - q.ox) / q.W) * q.H < arriba + a.y + 20 }), { W, H, ox, oy } = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.66].map((k) => pone(Wtope * k)).find((q) => !choca(q)) ?? pone(Wtope * 0.66), d = donde(p.item), a = d && pq ? pq.anclajes[d[0]] : null, ax = a ? ox + a.x * W : 0, ay = a ? oy + a.y * H : 0, izq = ax > w / 2 && p.hora > 11, techo = oy + c[1]! * H, tono = p.item.estado === 'aviso' ? 'var(--sol)' : 'var(--fallaViva)'
   const dice = p.item.sinLink ? 'Sin Electsun Link' : p.item.estado === 'sindatos' ? 'Link sin respuesta' : (p.item.asunto ?? '')
   // El aviso va sobre el techo, y más abajo si ahí caería encima de una parada del arco.
-  const wa = Math.max(196, 72 + dice.length * 7.4), xa = izq ? Math.max(ax, Math.min(w - 12, 64 + dice.length * 7.4)) : Math.max(8, Math.min(w - wa, Math.max(40, ax))), [x1, x2] = izq ? [xa - wa, xa] : [xa, xa + wa]
+  const g = aumento(), wa = Math.min(w - 16, Math.max(196, 72 + dice.length * 7.4) * g), xa = izq ? Math.max(ax, Math.min(w - 36, (64 + dice.length * 7.4) * g)) : Math.max(8, Math.min(w - wa, Math.max(40, ax))), [x1, x2] = izq ? [xa - wa, xa] : [xa, xa + wa]
   const libre = lista.map((v) => enArco(v.hora, w, altoA)).filter((q) => q.x > x1 - 24 && q.x < x2 + 24).map((q) => arriba + q.y + 26), ya = Math.max(120, techo - 40, Math.min(ay - 56, Math.max(...libre, 0)))
   if (nada) return <section ref={ref} className="t-heroe nada" style={{ height: compacto ? alto : 330 }} data-noche={noche} data-tema={temaDe(ahora)} aria-label="Tu próxima visita"><Cielo h={ahora} nubes={0.25} corte={compacto ? 122 : 97} hasta={compacto ? suelo(ahora) : undefined} /><div className="t-cuenta"><span className="cifra-l">Sin visitas</span><span>La oficina no te ha puesto ninguna</span></div><div className="t-arco" style={{ top: compacto ? Math.max(arriba, alto - altoA - 16) : arriba }}><ArcoJornada w={w} alto={altoA} /></div></section>
   return <section ref={ref} className="t-heroe" style={{ height: alto }} data-noche={noche} data-tema={temaDe(ahora)} aria-label="Tu próxima visita"><Cielo h={ahora} nubes={0.25} corte={compacto ? 122 : 97} hasta={compacto ? suelo(ahora) : undefined} />
