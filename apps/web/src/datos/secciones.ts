@@ -1,6 +1,6 @@
 import type { Api } from '@electsun/contratos'
 import { contadorDe, diaVacio, valor, vanDe } from '../fuentes/real/adaptar/dia.ts'
-import { corta, desdeCuando, deTs, diaDe, fechaDe, larga, conHora, partes, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { corta, deTs, diaDe, fechaDe, larga, conHora, partes, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { enLinea, falloDe, hora, leer } from '../fuentes/real/tienda.ts'
 import { loDice, propiaDe, type Parte } from './equipo.ts'
@@ -130,7 +130,7 @@ export interface MedidaC { v: (number | null)[]; min: number | null; max: number
 export interface VistaCalle {
   periodo: PeriodoC; titulo: string; bateria: boolean
   /** `/calle` → `leidas`: de cada 100 horas del periodo, cuántas se leyeron. Nulo: no consta. */ leido: number | null
-  /** `situacion.calle` y la última lectura. `suelto`: hay luz, pero el inversor va por su cuenta. No es un corte. `desde`: ya con su «desde». */
+  /** `situacion.calle` y la última lectura. `suelto`: hay luz, pero el inversor va por su cuenta. No es un corte. `desde`: ya con su día. */
   ahora: { estado: 'conluz' | 'sinluz' | 'suelto' | 'sindato'; desde: string | null; dura: string | null; v: number | null; hz: number | null }
   /** `/calle?corridos=true` → `horasSinLuz`, `apagones`, `masLargoMin`, `cubrio`. */
   horas: number | null; cuantos: number | null; largo: number | null; cubrio: { si: number; no: number; noSeSabe: number } | null
@@ -171,7 +171,7 @@ export function vistaCalle(s: Sistema, hoy: Dia, ahora: number, estado: Estado, 
   const luz = suelto !== null ? 'suelto' as const : sinLuz ? 'sinluz' as const : hay || fichaDe(id)?.sistema.situacion.calle === 'con_luz' ? 'conluz' as const : 'sindato' as const, desde = suelto ?? (sinLuz ? Date.parse(cortes.find((c) => c.abierto)?.id ?? '') : NaN)
   return {
     periodo, bateria, titulo: periodo === 'semana' ? 'Últimos 7 días' : periodo === 'mes' ? 'Últimos 30 días' : 'Últimos 12 meses', leido: l && l.de > 0 && !l.diasSinTramos ? Math.min(100, (l.horas / l.de) * 100) : null,
-    ahora: { estado: estado === 'sindatos' ? 'sindato' : luz, desde: Number.isFinite(desde) ? MAY(desdeCuando(fueEl(desde))) : null, dura: Number.isFinite(desde) ? rato(hora.ms - desde) : null, v: hay && estado !== 'sindatos' ? r.tension : null, hz: hay && estado !== 'sindatos' && (r.frecuencia ?? 0) > 40 ? r.frecuencia : null },
+    ahora: { estado: estado === 'sindatos' ? 'sindato' : luz, desde: Number.isFinite(desde) ? MAY(cuandoEs(desde)) : null, dura: Number.isFinite(desde) ? rato(hora.ms - desde) : null, v: hay && estado !== 'sindatos' ? r.tension : null, hz: hay && estado !== 'sindatos' && (r.frecuencia ?? 0) > 40 ? r.frecuencia : null },
     horas: valor(q.horasSinLuz) === null && !aviso ? null : (valor(q.horasSinLuz) ?? 0) + extra, cuantos: valor(q.apagones) === null && !aviso ? null : (valor(q.apagones) ?? 0) + (aviso ? 1 : 0), largo: largo === null && !aviso ? null : Math.max((largo ?? 0) / 60, extra),
     cubrio: bateria && C ? { ...C, noSeSabe: C.noSeSabe + (aviso ? 1 : 0) } : null, cortes, columnas, porHora: porHora(trozos), rejilla: anio ? columnas.map((c) => porHora(trozos.filter((t) => mesesAtras(hora.dia - t.k) === c.k))) : null,
     tension: { v: r.serie.map((v, j) => (hoy.sinLuz[j] || v === null || v < 60 ? null : v)), min: r.min, max: r.max, a: g.a ?? 100, b: g.b ?? 270, bueno: g.bueno ?? null },
@@ -181,6 +181,7 @@ export function vistaCalle(s: Sistema, hoy: Dia, ahora: number, estado: Estado, 
 }
 const MAY = (t: string) => t[0]!.toUpperCase() + t.slice(1)
 /** Hoy, solo la hora; otro día, también cuál. */
+const cuandoEs = (ms: number) => conHora(deTs(new Date(ms).toISOString(), hora.zona), hora.dia)
 const fueEl = (ms: number) => { const t = deTs(new Date(ms).toISOString(), hora.zona); return t.dia === hora.dia ? relojDe(t.h) : conHora(t, hora.dia) }
 
 // ── Clima ──

@@ -24,6 +24,7 @@ día del técnico (`miAgenda`) y sus horas. Queda la semana de la oficina, cuand
 
 ## Para la API: el inicio del cliente
 
+- **Responder una cotización** desde la app y **abrir** una factura o un documento: sin pantalla todavía. La lista los enseña, sin botón.
 - **«De dónde y adónde»** sale de `repartoEnergia`. Lo que nadie midió va aparte y rayado, «Sin saber», y la planta eléctrica, si el equipo la mide, con lo suyo.
   Si el servidor da la autonomía por no sabida (`motivo: 'sin_origen'`), «sin la calle» queda en «—».
 - **«La calle, 7 días»** pinta las horas que dice el servidor y dice de cuántas sale. En los de solo inyección la noche no se juzga.
@@ -96,8 +97,8 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **Falta dibujar**
 
-- **Del cliente**, además del inicio, Energía, La calle y Clima: Ahorro y los papeles por dentro (visita, cotización, factura). Mientras, el menú baja
-  hasta la tarjeta del inicio que habla de eso. «Pedir servicio», «Garantías» y «Documentos» sueltos, tampoco.
+- **Del cliente**: las páginas Equipos, Garantías, Ahorro, Visitas e informes, Cotizaciones, Facturas y Documentos (`pantallas/cliente/Paginas.tsx`) y
+  «Pedir servicio» están hechas aquí con piezas del sistema. Faltan los papeles por dentro (una visita, una cotización con su respuesta, una factura).
 - **Energía, La calle y Clima con poco leído:** con un solo día, «Hora a hora» es una fila en una caja alta y «A qué hora gastas» solo dice «Sale con un día
   entero». Sin lecturas, o en una casa sin calle, la caja del aviso ocupa la columna izquierda y deja vacía la derecha.
 - **«De dónde y adónde»**: una cifra de cinco dígitos (el año) se salía de su caja en el prototipo. Aquí baja a 15 px y la caja gana 8. Lo que no se sabe
@@ -141,7 +142,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **«Energía propia»** enseña solo los periodos que suman días: con un día leído, solo «Hoy». **«Tu inversión»** no sale mientras falte la tarifa.
 - **Dos modelos de panel**, en la tarjeta y en la tabla del cliente: una línea por modelo con su cantidad.
 - **«El equipo»**, en el inicio de la oficina: una visita antes de las 8 tapa el nombre del técnico.
-- **Inicio del cliente, a 1440:** «Tu plan», «Sin la calle» y «Clima» dejan huecos en la rejilla. Es igual en el prototipo.
 - **La tarjeta del clima** era de día si llovía de noche. Corregido aquí: manda la hora, no el cielo.
 - **«Dentro de su límite»** salía lleno si la lectura estaba por debajo del tramo, y la batería al 100 %, en ámbar. Corregido en `TablaEquipos`.
 - **Sin datos**, los equipos decían «Bien». Aquí dicen «Sin lectura».

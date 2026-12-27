@@ -22,7 +22,7 @@ function Carril({ p, zona, alto }: { p: Pista; zona: [number, number]; alto: num
     <span className="carril-n"><b>{num(aqui, p.dec)}<span className="u">{p.u}</span></b><small className="tinta2">{p.nombre}</small></span></div>
 }
 /** `libre`: toma el alto de su tarjeta; con poco sitio quita carriles antes que gráfica. */
-export function Pistas({ alto = 180, libre }: { alto?: number; libre?: boolean }) {
+export function Pistas({ alto = 180, libre, sola }: { alto?: number; libre?: boolean; /** Sin carriles: solo la curva. */ sola?: boolean }) {
   const c = usar(), { sistema: s, dia, estado } = c, [v, poner] = useState<Serie[]>(['pv', 'casa']), [zona, ponerZona] = useState<[number, number]>([0, 24]), [conAyer, comparar] = useState(false)
   const ayer = ayerDe(s).pv
   const P = useMemo<Pista[]>(() => {
@@ -35,5 +35,5 @@ export function Pistas({ alto = 180, libre }: { alto?: number; libre?: boolean }
   }, [s, dia, estado]) // eslint-disable-line
   const cuerpo = (h: number, n: number) => <><GraficaDia alto={h} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.slice(0, n).map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</>
   return <div className="celda pistas"><div className="fila p-cabeza"><FichasDia vistas={v} poner={poner} /><span className="crece" /><BotonIcono n="comparar" chico claro nombre="Comparar con ayer" aria-pressed={conAyer} className={conAyer ? 'puesto' : ''} onClick={() => comparar(!conAyer)} /><BotonIcono n="descargar" chico claro nombre="Descargar CSV" onClick={() => bajarCsv('cliente', c)} /></div>
-    {libre ? <Llena min={90}>{(h) => { const n = Math.max(0, Math.min(3, Math.floor((h - 128) / 42))); return cuerpo(h - n * 42, n) }}</Llena> : cuerpo(alto, 3)}</div>
+    {libre ? <Llena min={90}>{(h) => { const n = sola ? 0 : Math.max(0, Math.min(3, Math.floor((h - 128) / 42))); return cuerpo(h - n * 42, n) }}</Llena> : cuerpo(alto, 3)}</div>
 }

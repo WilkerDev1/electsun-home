@@ -219,7 +219,12 @@ pnpm --filter @electsun/web recorrido:oficina http://127.0.0.1:8150   # ANCHO=39
 
 El recorrido de la oficina deja todo como estaba, salvo con `COBRA=1`: un cobro no se puede deshacer todavía.
 
-## Lo que falta por conectar
+## El inicio del cliente
 
-`ClienteEscritorio`, `ClienteMovil`, `bloques`, `equipos` y `Balance` (el cliente) siguen como en el prototipo. Compilan con `@ts-nocheck`, y
-`Puerta` no deja llegar a ellas: `LISTOS` dice qué papeles tienen pantallas de verdad. Lo que falta en la API está en `PENDIENTE.md`.
+De fábrica salen pocas piezas: ocho en escritorio (`fabricaDe` en `src/datos/inicio.ts`, según lo que haya) y cinco o seis en el teléfono. Lo demás sigue
+en «Personalizar» y «Ordenar el inicio», y lo que cada uno guardó se respeta. Las tallas de una tarjeta se guardan por su índice: **una talla nueva va al final**.
+`cierra` (`src/panel/rejilla.ts`) estira la última de cada fila para no dejar huecos. El menú lleva a páginas (`src/pantallas/cliente/Paginas.tsx`), no a tarjetas.
+
+Un aviso dice siempre su hora y lo que lleva: «Hoy, 9:40 am, lleva 1 h 56».
+
+Lo que falta en la API está en `PENDIENTE.md`.

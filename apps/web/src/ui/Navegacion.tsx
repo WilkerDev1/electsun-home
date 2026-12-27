@@ -32,13 +32,12 @@ const OTROS: Destino[] = [{ id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, { id: 'a
 /** La cuenta se abre encima de lo que haya: la pinta `entrada/Cuenta`. Lo demás lo atiende quien oiga `ir` (`cliente/Capas`); si nadie, aún no está hecho. */
 export const irA = (avisar: (t: string) => void, id: string, nombre: string) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else if (id !== 'inicio' && dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true }))) avisar(`${nombre} llega en la próxima entrega`) }
 /** Pantallas que ya existen en cada papel. */
-export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'clientes', 'cliente', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
+export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos'], tecnico: ['sistemas', 'agenda', 'visita'], admin: ['sistemas', 'clientes', 'cliente', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos'] }
 /** Ir a una pantalla del menú; si aún no está hecha, lo dice. */
 export const navega = (c: ReturnType<typeof usar>, id: string, nombre: string) => { if (id === 'inicio' || RUTAS[c.papel].includes(id)) { if (c.ver.id !== id || c.ver.de) c.ir({ id }) }
-  // Lo que aún vive dentro del inicio del cliente: se va allí y se baja hasta su sitio.
-  else if (c.papel === 'cliente' && c.ver.id !== 'inicio' && id !== 'cuenta' && id !== 'avisos') { c.ir({ id: 'inicio' }); setTimeout(() => irA(c.avisar, id, nombre), 260) } else irA(c.avisar, id, nombre) }
+  else irA(c.avisar, id, nombre) }
 /** Lo que ese sistema no tiene no sale en el menú: la calle de una casa aislada, la energía de una que nunca se ha leído, el clima de una zona sin él. */
-export const cabeEnMenu = (id: string, s: Sistema) => (id === 'calle' ? s.tipo !== 'aislado' && haLeido(s) : id === 'energia' ? haLeido(s) : id !== 'clima' || hayClima(s))
+export const cabeEnMenu = (id: string, s: Sistema) => (id === 'calle' ? s.tipo !== 'aislado' && haLeido(s) : id === 'energia' || id === 'dinero' ? haLeido(s) : id !== 'clima' || hayClima(s))
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
 export function useMenu(papel: Papel) { const n = useCuentas(papel); return NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
 

@@ -33,30 +33,31 @@ export interface AvisoCasa {
   /** Tiene consejos que enseñar. */
   consejos: boolean
 }
-const cuando = (ts: string | null | undefined) => { if (!ts) return null; const t = deTs(ts, hora.zona); return { hace: duracion(Math.max(1 / 60, (hora.ms - Date.parse(ts)) / 36e5)), a: t.dia === hora.dia ? `a las ${reloj(t.h)}` : cuandoFue(t, hora.dia) } }
+const cuando = (ts: string | null | undefined) => (ts ? { lleva: cuandoTexto(ts) } : null)
+const junta = (...L: (string | undefined)[]) => L.map((q) => q?.trim().replace(/\.$/, '')).filter(Boolean).join('. ')
 export const abiertas = (id: string): Api.Alerta[] => (DATOS?.alertas ?? []).filter((a) => a.sistemaId === id && !a.alerta.hasta).map((a) => a.alerta)
 /** La que manda en el titular. */
 const principal = (id: string) => { const L = abiertas(id), q = fichaDe(id)?.sistema.situacion.alertaId; return L.find((a) => a.id === q) ?? L.find((a) => a.gravedad === 'critica') ?? null }
 const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
 export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa | null {
   const L = abiertas(s.id), a = principal(s.id)
-  if (estado === 'sinluz') { const c = cuando(L.find((q) => q.asunto === 'apagon')?.desde); return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: c ? `Hace ${c.hace}, ${c.a}` : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
+  if (estado === 'sinluz') { const c = cuando(L.find((q) => q.asunto === 'apagon')?.desde); return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: c ? c.lleva : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
   if (estado === 'falla') {
     const i = caidoDe(s), c = cuando(a?.desde), n = stringsDe(s).length, lado = pedida(s.id) ? null : PEDIR
-    if (s.averia) return { tono: 'mal', icono: 'inversor', titulo: 'El inversor está parado', detalle: c ? `Desde ${c.a.replace(/^a /, '')}` : '', lado, consejos: false }
-    if (i >= 0) return { tono: 'mal', icono: 'panel', titulo: n === 1 ? 'El techo no produce' : n === 2 ? 'Medio techo sin producir' : 'Parte del techo sin producir', detalle: c ? `El string ${i + 1} se apagó ${c.a}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
-    return { tono: 'mal', icono: 'alerta', titulo: a?.titulo ?? 'Tu sistema necesita una revisión', detalle: a?.detalle || (c ? `Desde ${c.a.replace(/^a /, '')}` : ''), lado, consejos: false }
+    if (s.averia) return { tono: 'mal', icono: 'inversor', titulo: 'El inversor está parado', detalle: c?.lleva ?? '', lado, consejos: false }
+    if (i >= 0) return { tono: 'mal', icono: 'panel', titulo: n === 1 ? 'El techo no produce' : n === 2 ? 'Medio techo sin producir' : 'Parte del techo sin producir', detalle: c ? `Es el string ${i + 1}. ${c.lleva}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
+    return { tono: 'mal', icono: 'alerta', titulo: a?.titulo ?? 'Tu sistema necesita una revisión', detalle: junta(a?.detalle, c?.lleva), lado, consejos: false }
   }
   if (estado === 'sindatos') {
     const u = ultimaDe(s.id)?.l.ts ?? itemUltima(s.id); if (!u) return { tono: 'cal', icono: 'sindatos', titulo: s.sinLink ? 'Aún sin Electsun Link' : 'Esperando la primera lectura', detalle: '', lado: null, consejos: false }
     // El Link contesta y el inversor no: mirar el wifi no arregla nada.
-    const q = L.find((x) => x.asunto === 'sin_conexion'); if (q && fichaDe(s.id)?.sistema.monitoreo?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: `Última lectura ${cuando(u)!.a}`, lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
-    return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Última lectura ${cuando(u)!.a}`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
+    const q = L.find((x) => x.asunto === 'sin_conexion'); if (q && fichaDe(s.id)?.sistema.monitoreo?.enLinea) return { tono: 'cal', icono: 'sindatos', titulo: q.titulo, detalle: cuandoTexto(u), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
+    return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: cuandoTexto(u), lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   }
-  if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay luz en la calle, pero tu casa va con el sol${bat ? ' y la batería' : ''}`, detalle: c ? `Desde ${c.a.replace(/^a /, '')}, hace ${c.hace}` : '', lado: bat ? 'dura' : null, consejos: false } }
+  if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay luz en la calle, pero tu casa va con el sol${bat ? ' y la batería' : ''}`, detalle: c?.lleva ?? '', lado: bat ? 'dura' : null, consejos: false } }
   // Lo que no llega a falla pero el cliente debe saber: batería baja, calor.
   const q = L.find((x) => x.gravedad !== 'info' && x.asunto !== 'garantia' && x.asunto !== 'contrato'); if (!q) return null
-  return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: q.detalle, lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
+  return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: junta(q.detalle, cuandoTexto(q.desde)), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
 }
 const itemUltima = (id: string) => DATOS?.sistemas.find((q) => q.id === id)?.ultimaLectura ?? null
 /** Ya hay una petición abierta de este sistema: no se ofrece otra. */
@@ -64,6 +65,8 @@ export const pedida = (id: string) => !!leer('solicitudes', { id }, RATO)?.some(
 const motivo = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Pide la revisión con el aviso que está activo. Devuelve el motivo si no se pudo. */
 export const pedirRevision = (s: Sistema): Promise<string | null> => mandar('solicitar', { id: s.id, entrada: { tipo: 'problema', detalle: '', ...(principal(s.id) ? { alertaId: principal(s.id)!.id } : {}) } }).then(() => { caduca('solicitudes', s.id); return null }, motivo)
+/** Una solicitud del cliente con sus palabras. Devuelve el motivo si no se pudo. */
+export const pedirServicio = (s: Sistema, tipo: 'problema' | 'mantenimiento' | 'expansion' | 'otro', detalle: string): Promise<string | null> => mandar('solicitar', { id: s.id, entrada: { tipo, detalle } }).then(() => { caduca('solicitudes', s.id); return null }, motivo)
 /** Vuelve a preguntar al servidor si el Link contesta. */
 export const mirarLink = (s: Sistema) => { caduca('flota'); caduca('fichaSistema', s.id) }
 
@@ -74,6 +77,7 @@ const PAPELEO = new Set<Api.Alerta['asunto']>(['garantia', 'contrato'])
 const ICONOS: Partial<Record<Api.Alerta['asunto'], NombreIcono>> = { apagon: 'sinluz', sin_conexion: 'sindatos', garantia: 'escudo', contrato: 'documento' }
 /** Lo que sigue abierto en los sistemas de quien mira, lo más grave primero. */
 export const avisosAbiertos = (): AvisoLista[] => { const G = { critica: 0, aviso: 1, info: 2 } as const; return [...(DATOS?.alertas ?? [])].filter((a) => !a.alerta.hasta).sort((a, b) => G[a.alerta.gravedad] - G[b.alerta.gravedad] || b.alerta.desde.localeCompare(a.alerta.desde)).map(({ alerta: a, sistemaId }) => ({ id: a.id, titulo: a.titulo, detalle: a.detalle, cuando: cuandoTexto(a.desde), icono: ICONOS[a.asunto] ?? 'alerta', mal: a.gravedad === 'critica', pedir: a.accion === 'contactar' && !PAPELEO.has(a.asunto) && !pedida(sistemaId), sistema: itemPor(sistemaId)?.nombre ?? '' })) }
+/** «Hoy, 9:40 am, lleva 1 h 56». */
 const cuandoTexto = (ts: string) => `${conHora(deTs(ts, hora.zona), hora.dia)}, lleva ${rato(Math.max(0, hora.ms - Date.parse(ts)))}`
 export const sistemaDelAviso = (id: string) => DATOS?.alertas.find((a) => a.alerta.id === id)?.sistemaId ?? null
 

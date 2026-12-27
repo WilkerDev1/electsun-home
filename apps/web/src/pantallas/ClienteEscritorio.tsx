@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { usar, useResumen, type Foco } from '../contexto'
 import { num, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
+import { fabricaDe, hayDe } from '../datos/inicio.ts'
 import { haLeido, inversionDe, malo, papelesDe } from '../datos/hogar.ts'
 import { CasaViva } from '../escena/CasaViva'
 import { Chispa } from '../graficas/comun'
@@ -12,12 +13,11 @@ import { Pistas } from '../graficas/Pistas'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Panel } from '../panel/Panel'
-import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia, Faltan } from '../ui/base'
 import { Escritorio } from '../ui/Escritorio'
-import { irA } from '../ui/Navegacion'
-import { AvisoEstado, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaGeneracion, CeldaIndependencia, CeldaPropia, CeldaHoras, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldasHoy, CeldaSemana, CeldaTension, CeldaVisita } from './bloques'
+import { navega } from '../ui/Navegacion'
+import { AvisoEstado, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaMes, CeldaPendiente, CeldaGeneracion, CeldaIndependencia, CeldaPropia, CeldaHoras, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldasHoy, CeldaSemana, CeldaTension, CeldaVisita } from './bloques'
 import { Capas } from './cliente/Capas'
 import { FichaEquipo, garantia, ICONO, ImagenEquipo, lecturasDe, resumenEquipo, Senal } from './equipos'
 import { FotoEstudio } from './estudio'
@@ -34,7 +34,7 @@ function Ahora({ t = 0 }: { t?: number }) {
   ]
   return <div className={`bloque ahora a-${t}`}>{F.map((f) => <button type="button" key={f.id} className="celda" onClick={() => { enfocar(f.id); const e = AEQUIPO[f.id]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }) }}>
     <span className="fila"><Insignia n={f.n} de={f.forma} a="circulo" t={34} fondo={f.tono} tinta={f.id === 'casa' ? 'var(--celda)' : '#0A1B3D'} /><span className="etiqueta crece corta">{f.nombre}</span><span className="mini tinta2">{num(f.hoy, (f.hoy ?? 0) >= 1000 ? 0 : 1)} kWh<Faltan van={f.vanHoy} /></span></span>
-    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} u={f.van && f.v === null ? undefined : 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 58 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
+    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} u={f.van && f.v === null ? undefined : 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 70 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
 }
 /** El tiempo, escrito sobre el propio cielo de la escena. */
 function EnElCielo() {
@@ -45,8 +45,8 @@ function EnElCielo() {
 }
 type Orden = 'nombre' | 'garantia' | 'estado'
 /** Tabla de equipos: se ordena, se recorre con el teclado y abre la ficha al lado sin perder el sitio. */
-function TablaEquipos({ corta, justa }: { corta?: boolean; justa?: boolean }) {
-  const c = usar(), { sistema: s, abrir, enfocar, panel, estado } = c, { b } = useResumen(), [o, ordenar] = useState<{ k: Orden; al: 1 | -1 }>({ k: 'nombre', al: 1 }), k = linkDe(s, estado), mal = (id: string) => id === malo(s, estado) || (id === 'link' && !k.enLinea)
+export function TablaEquipos({ corta, justa, por = 'nombre' }: { corta?: boolean; justa?: boolean; por?: Orden }) {
+  const c = usar(), { sistema: s, abrir, enfocar, panel, estado } = c, { b } = useResumen(), [o, ordenar] = useState<{ k: Orden; al: 1 | -1 }>({ k: por, al: 1 }), k = linkDe(s, estado), mal = (id: string) => id === malo(s, estado) || (id === 'link' && !k.enLinea)
   const E = [...s.equipos].sort((a, z) => (o.k === 'garantia' ? (Number.isFinite(a.garantia) ? a.garantia : 999) - (Number.isFinite(z.garantia) ? z.garantia : 999) : o.k === 'estado' ? +mal(z.id) - +mal(a.id) : 0) * o.al), th = (id: Orden, t: string) => <th aria-sort={o.k === id ? (o.al > 0 ? 'ascending' : 'descending') : undefined}><button type="button" onClick={() => ordenar({ k: id, al: o.k === id ? (-o.al as 1 | -1) : 1 })}>{t}<Icono n={o.k === id && o.al < 0 ? 'arriba' : 'abajo'} t={14} style={{ opacity: o.k === id ? 1 : 0.25 }} /></button></th>
   const ver = (id: string) => { abrir({ tipo: 'equipo', id }); enfocar(AFOCO[id as 'link']); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }
   return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Tus equipos</h2></div><table className="tabla"><thead><tr>{th('nombre', 'Equipo')}<th>Ahora</th><th className="ancha">Dentro de su límite</th>{!corta && th('garantia', 'Garantía')}{th('estado', 'Estado')}</tr></thead><tbody>{E.map((e) => { const r = resumenEquipo(e, c, b), l = lecturasDe(e.id, c).find((x) => x.rango?.bueno && x.v !== null && x.v >= 0), g = l?.rango, x = g?.bueno && l && l.v !== null ? Math.min(1, Math.max(0, (l.v - Math.max(0, g.a)) / (g.bueno[1] - Math.max(0, g.a)))) : null; return (
@@ -57,12 +57,14 @@ function TablaEquipos({ corta, justa }: { corta?: boolean; justa?: boolean }) {
       {!corta && <td><span className="t-gar"><i style={{ ['--v' as string]: Math.max(0, e.garantia / e.de) || 0 }} />{garantia(e)}</span></td>}
       <td>{estado === 'sindatos' && e.id !== 'link' ? <span className="pildora">Sin lectura</span> : <span className={`pildora ${mal(e.id) ? 'mal' : 'bien'}`}><Icono n={mal(e.id) ? 'alerta' : 'hecho'} t={15} />{mal(e.id) ? (e.id === 'link' ? 'Sin conexión' : 'Falla') : 'Bien'}</span>}</td></tr>) })}</tbody></table></div>
 }
+/** En qué página vive cada papel. */
+const PAGINA: Record<string, [string, string]> = { Cotización: ['cotizaciones', 'Cotizaciones'], Factura: ['facturas', 'Facturas'], Visita: ['visitas', 'Visitas e informes'], Informe: ['visitas', 'Visitas e informes'], Documento: ['documentos', 'Documentos'] }
 function Papeles({ justa }: { justa?: boolean }) {
-  const { avisar } = usar(), [f, filtrar] = useState<'todo' | 'visitas' | 'dinero'>('todo'), { sistema: s } = usar(), T = papelesDe(s), L = (T ?? []).filter((p) => f === 'todo' || f === p.de)
-  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={[['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']]} /></div><table className="tabla"><tbody>{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => irA(avisar, p.t, p.t)} onKeyDown={(e) => e.key === 'Enter' && irA(avisar, p.t, p.t)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
+  const c = usar(), [f, filtrar] = useState<'todo' | 'visitas' | 'dinero'>('todo'), { sistema: s } = c, va = (t: string) => { const [id, n] = PAGINA[t] ?? PAGINA.Documento!; navega(c, id, n) }, T = papelesDe(s), L = (T ?? []).filter((p) => f === 'todo' || f === p.de)
+  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={[['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']]} /></div><table className="tabla"><tbody>{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => va(p.t)} onKeyDown={(e) => e.key === 'Enter' && va(p.t)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
 }
 /** El Link de casa, en grande: si está en línea, por dónde y con qué señal. */
-function CeldaLink({ alto = 150 }: { alto?: number }) {
+export function CeldaLink({ alto = 150 }: { alto?: number }) {
   const { sistema: s, estado, abrir } = usar(), k = linkDe(s, estado)
   return <button type="button" className={`celda mar links-c c-link ${k.enLinea ? '' : 'callado'}`} onClick={() => abrir({ tipo: 'equipo', id: 'link' })}><span className="crece"><span className="subtitulo" style={{ display: 'block' }}>Electsun Link</span><span className="titular" style={{ display: 'block', margin: '6px 0 2px' }}>{k.enLinea ? 'En línea' : 'Sin conexión'}</span><span className="fila etiqueta tinta2">{k.via}<Senal n={k.barras} t={18} />{k.hace === '—' ? 'Sin lecturas aún' : `hace ${k.hace}`}</span></span><span className="links-d"><FotoEstudio id="link" alto={alto} luz={k.enLinea ? 'bien' : 'falla'} /></span></button>
 }
@@ -77,9 +79,10 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
   const T: Tarjeta[] = [
     { id: 'casa', nombre: 'Tu casa', n: 'casa', grupo: E, tallas: [{ w: 10, h: 7 }, { w: 14, h: 8 }, { w: 24, h: 9 }], pinta: () => <Casa /> },
     { id: 'ahora', nombre: 'Ahora mismo', n: 'pulso', grupo: E, tallas: [{ w: 6, h: 7 }, { w: 12, h: 4 }, { w: 24, h: 2 }], pinta: (m) => <Ahora t={m.t} /> },
-    ...(bat ? [{ id: 'bateria', nombre: 'Batería', n: 'bateria', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 8, h: 8 }], pinta: (m) => B(<><CeldaBateria compacta />{m.t > 0 && <div className="tres apretada"><CeldasBateria /></div>}</>, 'arriba') } as Tarjeta, { id: 'batdatos', nombre: 'La batería en números', n: 'grafica', grupo: E, tallas: [{ w: 8, h: 3 }], pinta: () => B(<div className="tres apretada"><CeldasBateria /></div>) } as Tarjeta] : []),
-    { id: 'balance', nombre: 'De dónde y adónde', n: 'equipos', grupo: E, tallas: [{ w: 8, h: 4 }, { w: 12, h: 6 }], pinta: () => B(<CeldaBalance libre />) },
-    { id: 'dia', nombre: 'El día', n: 'grafica', grupo: E, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 7 }], pinta: () => B(<Pistas libre />) },
+    ...(bat ? [{ id: 'bateria', nombre: 'Batería', n: 'bateria', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 8, h: 8 }, { w: 8, h: 7 }], pinta: (m) => B(<><CeldaBateria compacta />{m.t === 1 && <div className="tres apretada"><CeldasBateria /></div>}</>, 'arriba') } as Tarjeta, { id: 'batdatos', nombre: 'La batería en números', n: 'grafica', grupo: E, tallas: [{ w: 8, h: 3 }], pinta: () => B(<div className="tres apretada"><CeldasBateria /></div>) } as Tarjeta] : []),
+    { id: 'balance', nombre: 'De dónde y adónde', n: 'equipos', grupo: E, tallas: [{ w: 8, h: 4 }, { w: 12, h: 6 }, { w: 8, h: 5 }], pinta: () => B(<CeldaBalance libre />) },
+    { id: 'dia', nombre: 'El día', n: 'grafica', grupo: E, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 7 }, { w: 16, h: 4 }], pinta: (m) => B(<Pistas libre sola={m.t === 3} />) },
+    { id: 'mes', nombre: 'Este mes', n: 'calendario', grupo: E, tallas: [{ w: 8, h: 4 }, { w: 8, h: 7 }], pinta: () => B(<CeldaMes libre fuerte={!bat} />) },
     { id: 'generacion', nombre: 'Producción', n: 'sol', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 10, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<CeldaGeneracion libre />) },
     { id: 'calor', nombre: 'A qué hora produces más', n: 'reloj', grupo: E, tallas: [{ w: 8, h: 6 }, { w: 12, h: 7 }], pinta: () => B(<CeldaCalor libre />) },
     { id: 'ahorro', nombre: 'Ahorro', n: 'billete', grupo: D, tallas: [{ w: 6, h: 4 }, { w: 8, h: 5 }], pinta: () => B(<CeldaAhorro libre />) },
@@ -87,12 +90,13 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
     { id: 'equipos', nombre: 'Tus equipos', n: 'equipos', grupo: Q, tallas: [{ w: 12, h: 7 }, { w: 16, h: 7 }, { w: 24, h: 7 }], pinta: (m) => B(<TablaEquipos corta={m.w < 640} justa={m.w < 610} />, 'rueda-v') },
     { id: 'salud', nombre: 'Salud del sistema', n: 'corazon', grupo: Q, tallas: [{ w: 8, h: 3 }, { w: 10, h: 4 }], pinta: (m) => B(<CeldaSalud aro={Math.min(148, m.h - 96)} />) },
     ...(link ? [{ id: 'link', nombre: 'Electsun Link', n: 'link', grupo: Q, tallas: [{ w: 8, h: 3 }, { w: 8, h: 5 }], pinta: (m) => B(<CeldaLink alto={Math.min(224, m.h - 48)} />) } as Tarjeta] : []),
+    { id: 'pendiente', nombre: 'Pendiente', n: 'campana', grupo: V, tallas: [{ w: 8, h: 4 }, { w: 8, h: 5 }, { w: 12, h: 5 }], pinta: () => B(<CeldaPendiente />, 'rueda-v') },
     { id: 'visita', nombre: 'Próxima visita', n: 'visita', grupo: V, tallas: [{ w: 8, h: 2 }], pinta: () => B(<CeldaVisita />) },
     { id: 'contrato', nombre: 'Tu plan', n: 'documento', grupo: V, tallas: [{ w: 4, h: 2 }], pinta: () => B(<CeldaContrato />) },
     { id: 'independencia', nombre: 'Sin la calle', n: 'escudo', grupo: E, tallas: [{ w: 4, h: 2 }, { w: 6, h: 3 }], pinta: (m) => B(<CeldaIndependencia alto={m.t ? 118 : 66} />) },
     { id: 'propia', nombre: 'Energía propia', n: 'escudo', grupo: E, tallas: [{ w: 8, h: 4 }, { w: 12, h: 5 }], pinta: () => B(<CeldaPropia />) },
-    { id: 'clima', nombre: 'Clima', n: 'nube', grupo: C, tallas: [{ w: 7, h: 4 }, { w: 7, h: 6 }], pinta: (m) => B(<><CeldaClima />{m.t > 0 && <div className="cuatro"><CeldasClima /></div>}</>, 'arriba') },
-    { id: 'semana', nombre: 'Pronóstico de tu techo', n: 'sol', grupo: C, tallas: [{ w: 8, h: 6 }, { w: 12, h: 6 }], pinta: () => B(<CeldaSemana />) },
+    { id: 'clima', nombre: 'Clima', n: 'nube', grupo: C, tallas: [{ w: 7, h: 4 }, { w: 7, h: 6 }, { w: 10, h: 6 }], pinta: (m) => B(<><CeldaClima />{m.t > 0 && <div className="cuatro"><CeldasClima /></div>}</>, 'arriba') },
+    { id: 'semana', nombre: 'Pronóstico de tu techo', n: 'sol', grupo: C, tallas: [{ w: 8, h: 6 }, { w: 12, h: 6 }, { w: 17, h: 6 }, { w: 8, h: 5 }, { w: 12, h: 5 }], pinta: () => B(<CeldaSemana />) },
     { id: 'horas', nombre: 'El clima por horas', n: 'termometro', grupo: C, tallas: [{ w: 8, h: 2 }, { w: 14, h: 2 }], pinta: () => B(<CeldaHoras />) },
     ...(red ? [{ id: 'calle', nombre: 'La calle', n: 'poste', grupo: E, tallas: [{ w: 9, h: 5 }, { w: 9, h: 6 }], pinta: (m) => B(<><CeldaCalle libre />{m.t > 0 && <div className="dos"><CeldaTension /></div>}</>, 'arriba') } as Tarjeta] : []),
     { id: 'co2', nombre: 'CO₂ que evitas', n: 'hoja', grupo: D, tallas: [{ w: 4, h: 2 }], pinta: () => B(<CeldaCO2 />) },
@@ -104,20 +108,27 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
   const V0 = inversionDe(s).falta === 'tarifa' ? T.filter((q) => q.id !== 'retorno') : T // la tarifa la pide «Ahorro»
   return haLeido(s) ? V0 : V0.filter((q) => q.grupo === C || q.grupo === V || ['casa', 'equipos'].includes(q.id))
 }
-const FABRICA: Puesta[] = [['ahora', 0], ['casa', 0], ['bateria', 1], ['dia', 1], ['balance', 0], ['generacion', 1], ['calor', 0], ['ahorro', 0], ['retorno', 0], ['propia', 0], ['equipos', 1], ['salud', 0], ['visita', 0], ['contrato', 0], ['independencia', 0], ['clima', 1], ['semana', 0], ['calle', 1], ['papeles', 1], ['link', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 function Casa() {
   const { sistema: s, abrir, enfocar, foco } = usar()
   return <section className="t-casa" aria-label="Tu casa ahora"><EnElCielo /><CasaViva modo="panel" alAbrir={(f) => { const e = AEQUIPO[f]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }); else abrir(null) }} />{foco && <BotonIcono n="cerrar" nombre="Ver la casa entera (Esc)" className="t-alejar" onClick={() => { abrir(null); enfocar(null) }} />}</section>
 }
+/** La ficha del equipo elegido, sobre la derecha de lo que haya. */
+export function FichaAlLado() {
+  const { sistema: s, panel, abrir, enfocar } = usar(), cerrar = () => { abrir(null); enfocar(null) }
+  // Escape la cierra esté donde esté el foco: la fila que la abrió puede no tenerlo.
+  const abierta = panel?.tipo === 'equipo'
+  useEffect(() => { if (!abierta) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { abrir(null); enfocar(null) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [abierta]) // eslint-disable-line -- abrir y enfocar no cambian de oficio
+  return <AnimatePresence initial={false}>{panel?.tipo === 'equipo' && <motion.aside key={'p' + panel.id} className="t-ficha sobre-p" aria-label="Ficha del equipo" initial={quieto() ? { opacity: 0 } : { x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><div className="fila entre t-ficha-c"><span className="fila subtitulo"><Icono n={ICONO[panel.id as 'link']} t={22} />{s.equipos.find((e) => e.id === panel.id)?.nombre}</span><BotonIcono n="cerrar" nombre="Cerrar la ficha (Esc)" chico claro onClick={cerrar} /></div><FichaEquipo id={panel.id as 'link'} /></motion.aside>}</AnimatePresence>
+}
 export function ClienteEscritorio() {
-  const { sistema: s, panel, abrir, enfocar } = usar(), cerrar = () => { abrir(null); enfocar(null) }, T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
-  const P = usePanel(T, FABRICA)
+  const { sistema: s } = usar(), h = hayDe(s), T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
+  const F = useMemo(() => fabricaDe(h), [h.dias, h.bateria, h.clima]), P = usePanel(T, F) // eslint-disable-line -- lo demás no cambia qué tarjetas salen
   return <Escritorio titulo={s.nombre} panel={P}>
     <Capas />
     {!P.editando && <div className="aviso-e"><AvisoEstado /></div>}
-    <div className="tablero-p" onKeyDown={(e) => e.key === 'Escape' && !P.editando && cerrar()}>
+    <div className="tablero-p">
       <Panel p={P} />
-      <AnimatePresence initial={false}>{panel?.tipo === 'equipo' && !P.editando && <motion.aside key={'p' + panel.id} className="t-ficha sobre-p" aria-label="Ficha del equipo" initial={quieto() ? { opacity: 0 } : { x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><div className="fila entre t-ficha-c"><span className="fila subtitulo"><Icono n={ICONO[panel.id as 'link']} t={22} />{s.equipos.find((e) => e.id === panel.id)?.nombre}</span><BotonIcono n="cerrar" nombre="Cerrar la ficha (Esc)" chico claro onClick={cerrar} /></div><FichaEquipo id={panel.id as 'link'} /></motion.aside>}</AnimatePresence>
+      {!P.editando && <FichaAlLado />}
     </div>
   </Escritorio>
 }

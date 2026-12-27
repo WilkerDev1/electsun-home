@@ -2,7 +2,7 @@
 import type { NombreIcono } from '../../../iconos'
 import { enPalabras } from './dicho.ts'
 import { fechaHace } from './ficha.ts'
-import { reloj, type Apagon, type Dia } from './modelo.ts'
+import { duracion, reloj, type Apagon, type Dia } from './modelo.ts'
 import { caidoDe, calleDe, historiaDe, HOY, mesesDe, PANEL, stringsDe, type Equipo, type Estado, type Sistema } from './sistemas.ts'
 
 const SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], semanaDe = (k: number) => (((2 - k) % 7) + 7) % 7
@@ -14,12 +14,13 @@ export const malo = (s: Sistema, estado: Estado): Equipo['id'] | null => (estado
 export interface AvisoCasa { tono: 'mal' | 'cal'; icono: NombreIcono; titulo: string; detalle: string; lado: 'dura' | { t: string; boton: string; hace: 'pedir' | 'mirar' } | null; consejos: boolean }
 export function avisoDe(s: Sistema, estado: Estado, ahora: number): AvisoCasa | null {
   const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
-  if (estado === 'sinluz') return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: `Hace 47 min, a las ${reloj(ahora - 0.783)}`, lado: 'dura', consejos: true }
-  if (estado === 'falla') return { tono: 'mal', icono: s.averia ? 'inversor' : 'panel', titulo: s.averia ? 'El inversor está parado' : `${stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir`, detalle: s.averia ? 'Desde las 9:40 am' : `El string ${caidoDe(s) + 1} se apagó a las 9:40 am`, lado: PEDIR, consejos: false }
-  if (estado === 'sindatos') return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Última lectura a las ${reloj(ahora - 0.95)}`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
+  if (estado === 'sinluz') return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: `Hoy, ${reloj(ahora - 0.783)}, lleva 47 min`, lado: 'dura', consejos: true }
+  if (estado === 'falla') return { tono: 'mal', icono: s.averia ? 'inversor' : 'panel', titulo: s.averia ? 'El inversor está parado' : `${stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir`, detalle: `${s.averia ? '' : `Es el string ${caidoDe(s) + 1}. `}Hoy, 9:40 am, lleva ${duracion(Math.max(0.1, ahora - 9.67))}`, lado: PEDIR, consejos: false }
+  if (estado === 'sindatos') return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Hoy, ${reloj(ahora - 0.95)}, lleva 57 min`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   return null
 }
 export const pedirRevision = async (_s: Sistema): Promise<string | null> => null
+export const pedirServicio = async (_s: Sistema, _tipo: string, _detalle: string): Promise<string | null> => null
 export const mirarLink = (_s: Sistema) => {}
 
 export interface AvisoLista { id: string; titulo: string; detalle: string; cuando: string; icono: NombreIcono; mal: boolean; pedir: boolean; sistema: string }

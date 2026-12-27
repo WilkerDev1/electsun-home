@@ -9,6 +9,7 @@ import { ClienteEscritorio } from './pantallas/ClienteEscritorio'
 import { Calle } from './pantallas/cliente/Calle'
 import { Clima } from './pantallas/cliente/Clima'
 import { Energia } from './pantallas/cliente/Energia'
+import { Ahorro, Equipos, Papeles } from './pantallas/cliente/Paginas'
 import { TecnicoMovil } from './pantallas/TecnicoMovil'
 import { TecnicoEscritorio } from './pantallas/TecnicoEscritorio'
 import { AdminEscritorio } from './pantallas/AdminEscritorio'
@@ -28,7 +29,7 @@ import { MenuMovil, RUTAS } from './ui/Navegacion'
 
 const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, clientes: Clientes, cliente: Cliente, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
 
-const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima }
+const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, garantias: Equipos, dinero: Ahorro, visitas: Papeles, cotizaciones: Papeles, facturas: Papeles, documentos: Papeles }
 
 /** Con una hoja o un lateral abiertos, el aviso va encima de su fila de acción: nunca la tapa. */
 function useSobreElPie(hay: boolean) {

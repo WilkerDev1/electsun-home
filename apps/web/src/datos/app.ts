@@ -4,6 +4,7 @@
  */
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
+import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { conHora, corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ahoraMs, caduca, cambiar, falloDe, hora, leer, mandar, publicar, quien, red } from '../fuentes/real/tienda.ts'
 import type { NombreEquipo } from '../dibujos/equipos'
@@ -63,7 +64,7 @@ const clase = (x: Item, c: Caso | null): Necesidad['visual'] => (x.averia ? 'inv
 /** Qué se dibuja en su tarjeta y las dos frases de abajo. Lo que no se sabe va en blanco. */
 export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad {
   const c = casoDe(x, ahora), v = vivoDe(x, ahora), visual = clase(x, c), a = DATOS && alertaDe(DATOS, x.id), av = averiaDe(x), t = av && x.estado === 'falla' && c?.clave === 'averiado' ? av.desde : a?.desde ?? null, h = t ? (hora.ms - Date.parse(t)) / 36e5 : NaN
-  const lleva = (ts: number) => `${conHora(local(ts, hora.zona), hora.dia).replace('Hoy, ', '')}, hace ${duracion(Math.max(1 / 12, Math.round((hora.ms - ts) / 3e5) / 12))}`, hace = Number.isFinite(h) ? lleva(Date.parse(t!)) : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
+  const lleva = (ts: number) => `${conHora(local(ts, hora.zona), hora.dia)}, lleva ${rato(Math.max(0, hora.ms - ts))}`, hace = Number.isFinite(h) ? lleva(Date.parse(t!)) : '', d = c?.datos[0], baja = v.pv === 0 && sol(ahora).altura > 12 ? 'sin producir' : v.rinde !== null && v.rinde < 0.97 ? `−${num((1 - v.rinde) * 100, 0)} %` : d ? `${d.v}${d.u ? ` ${d.u}` : ''}` : '', q = calorDe(x)
   if (visual === 'inversor') return { visual, icono: 'inversor', detalle: [hace, 'sin producir'] }
   if (visual === 'suelto') return { visual, icono: 'poste', detalle: [lleva(hora.ms - (sistemaDe(x).suelto ?? 0) * 36e5), x.planta.bateriaKwh ? 'con sol y batería' : 'con el sol'] }
   if (visual === 'sinlink') return { visual, icono: 'link', detalle: ['Sin monitoreo', ''] }
