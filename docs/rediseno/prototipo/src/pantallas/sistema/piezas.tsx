@@ -20,7 +20,7 @@ export function Regla({ r }: { r: Revision }) {
 }
 export function FilaRevision({ r, on, elegir }: { r: Revision; on: boolean; elegir: (eq: string) => void }) {
   const [n, c, t] = NOTA[r.nota]
-  return <button type="button" className="rev" aria-pressed={on} onClick={() => elegir(r.eq)} aria-label={`${r.nombre}: ${num(r.v, r.dec)} ${r.u}. ${t}`}><span className={`t-est ${c}`}><Icono n={n} t={15} /></span><span className="crece rev-n">{r.nombre}{r.pie && <small className="tinta2">{r.pie}</small>}</span><Regla r={r} /><b className="rev-v">{r.v !== null && r.v > 0 && r.a < 0 ? '+' : ''}{num(r.v, r.dec)}<span className="u">{r.u}</span></b></button>
+  return <button type="button" className="rev" aria-pressed={on} onClick={() => elegir(r.eq)} aria-label={`${r.nombre}: ${num(r.v, r.dec)} ${r.u}. ${t}`}><span className={`t-est ${c}`}><Icono n={n} t={15} /></span><span className="crece rev-n">{r.nombre}{r.pie && <small className="tinta2">{r.pie}</small>}</span><Regla r={r} /><b className="rev-v">{r.v !== null && r.v > 0 && r.a < 0 ? '+' : ''}{num(r.v, r.dec)}{r.v !== null && !Number.isNaN(r.v) && <span className="u">{r.u}</span>}</b></button>
 }
 /** Dos o tres cifras en fila. */
 export const Cifras = ({ d }: { d: { v: ReactNode; u?: string; t: string }[] }) => <div className="cifras">{d.map((q) => <span key={q.t}><b className="cifra-m">{q.v}{q.u && <span className="u">{q.u}</span>}</b><small>{q.t}</small></span>)}</div>

@@ -4,7 +4,7 @@
  * Los días son enteros contados desde hoy, como en `negocio.ts`: 0 es hoy, −1 ayer.
  */
 import { azar } from './modelo.ts'
-import { edadDe, historialDe } from './ficha.ts'
+import { avisoTexto, edadDe, historialDe } from './ficha.ts'
 import { FLOTA, POR_INSTALAR, vivoDe, type Item, type Vivo } from './flota.ts'
 import { estadoVisita, fecha, itemDe, mesesDinero, NOMBRE_SOLICITUD, pideHoy, porAgendar, porCobrar, sumaDe, tecnico, tramoDe, TRAMOS, llevaEsperando, type Contrato, type Cotizacion, type EstadoVisita, type Factura, type Moneda, type Negocio, type Visita } from './negocio.ts'
 
@@ -56,7 +56,7 @@ const ORDEN: QuePendiente[] = ['averia', 'factura', 'solicitud', 'contrato', 'ag
 const dias = (n: number) => `${n} día${n === 1 ? '' : 's'}`
 export function pendienteDe(c: Cliente, S: Negocio, ahora: number, plata: (v: number, m?: Moneda) => string): Pendiente[] {
   const suyo = (q: { sistema: string }) => c.sistemas.includes(q.sistema) || c.lotes.includes(q.sistema), n = (id: string) => itemDe(id).nombre, r: Pendiente[] = [], abierta = (id: string) => S.visitas.some((v) => v.sistema === id && !v.cancelada && v.dia >= 0 && estadoVisita(v, ahora) !== 'cerrada')
-  for (const id of c.sistemas) { const x = itemDe(id); if (x.estado !== 'bien') r.push({ id: `a${id}`, que: 'averia', t: x.asunto ?? 'Tiene un aviso', d: x.nombre, tono: x.estado === 'falla' ? 'mal' : 'ojo', haz: abierta(id) || x.estado === 'sinluz' ? 'Ver' : 'Agendar', va: abierta(id) || x.estado === 'sinluz' ? { id: 'sistema', de: id } : { id: 'agenda', de: id }, sistema: id }); if (x.garantia <= 30) r.push({ id: `g${id}`, que: 'garantia', t: `Garantía, quedan ${dias(x.garantia)}`, d: x.nombre, tono: 'ojo', haz: 'Ver', va: { id: 'sistema', de: id }, sistema: id }) }
+  for (const id of c.sistemas) { const x = itemDe(id); if (x.estado !== 'bien') r.push({ id: `a${id}`, que: 'averia', t: x.asunto ?? 'Tiene un aviso', d: [x.nombre, avisoTexto(x, ahora)].filter(Boolean).join('. '), tono: x.estado === 'falla' ? 'mal' : 'ojo', haz: abierta(id) || x.estado === 'sinluz' ? 'Ver' : 'Agendar', va: abierta(id) || x.estado === 'sinluz' ? { id: 'sistema', de: id } : { id: 'agenda', de: id }, sistema: id }); if (x.garantia <= 30) r.push({ id: `g${id}`, que: 'garantia', t: `Garantía, quedan ${dias(x.garantia)}`, d: x.nombre, tono: 'ojo', haz: 'Ver', va: { id: 'sistema', de: id }, sistema: id }) }
   for (const f of S.facturas) if (suyo(f) && pideHoy.factura(f)) r.push({ id: f.id, que: 'factura', t: `${plata(f.total, f.moneda)}, hace ${dias(-f.emitida)}`, d: `${f.concepto}, ${n(f.sistema)}`, tono: tramoDe(f) === 2 ? 'mal' : 'ojo', haz: 'Cobrar', va: { id: 'cobros', de: f.id }, sistema: f.sistema })
   for (const q of S.solicitudes) if (suyo(q) && pideHoy.solicitud(q)) { const h = llevaEsperando(q, ahora); r.push({ id: q.id, que: 'solicitud', t: `${NOMBRE_SOLICITUD[q.tipo]}, espera hace ${h < 24 ? `${Math.max(1, Math.round(h))} h` : dias(Math.floor(h / 24))}`, d: n(q.sistema), tono: h >= 24 ? 'ojo' : '', haz: 'Responder', va: { id: 'solicitudes', de: q.id }, sistema: q.sistema }) }
   for (const k of S.contratos) if (suyo(k) && pideHoy.contrato(k)) r.push({ id: `k${k.sistema}`, que: 'contrato', t: k.vence < 0 ? `Plan vencido hace ${dias(-k.vence)}` : `Plan, vence en ${dias(k.vence)}`, d: n(k.sistema), tono: k.vence < 0 ? 'mal' : 'ojo', haz: 'Renovar', va: { id: 'contratos', de: k.sistema }, sistema: k.sistema })

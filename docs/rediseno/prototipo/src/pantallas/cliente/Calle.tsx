@@ -17,7 +17,7 @@ const COLOR = { si: ['vena', 'Los cubrió la batería'], no: ['lleno', 'A oscura
 /** Cómo está la calle ahora. Suelto de ella no es un corte: hay luz, y la casa va por su cuenta. */
 function Ahora({ d }: { d: VistaCalle }) {
   const a = d.ahora, X: Record<VistaCalle['ahora']['estado'], [string, NombreIcono, string, string | null]> = {
-    conluz: ['bien', 'poste', 'Hay luz', null], sinluz: ['mal', 'sinluz', 'Sin luz', `Desde las ${a.desde}, hace ${a.dura}`], suelto: ['sol', 'suelto', 'Hay luz, y tu casa va por su cuenta', `Desde las ${a.desde}`], sindato: ['cal', 'sindatos', 'Sin lectura', null],
+    conluz: ['bien', 'poste', 'Hay luz', null], sinluz: ['mal', 'sinluz', 'Sin luz', `Hoy, ${a.desde}, lleva ${a.dura}`], suelto: ['sol', 'suelto', 'Hay luz, y tu casa va por su cuenta', a.dura ? `Hoy, ${a.desde}, lleva ${a.dura}` : `Hoy, ${a.desde}`], sindato: ['cal', 'sindatos', 'Sin lectura', null],
   }, [tono, n, t, s] = X[a.estado]
   return <div className="bloque sc-luz"><div className={`celda ${tono} sc-luz-t`}><Insignia n={n} de="gema" a="galleta6" t={52} /><div className="crece"><h2 className="titular">{t}</h2>{s && <span className="etiqueta tinta2">{s}</span>}</div></div>
     <div className="dos"><div className="celda sc-rango"><span className="etiqueta tinta2">Tensión</span><span className="cifra-m"><Cifra v={a.v} dec={0} u={a.v === null ? undefined : 'V'} /></span><Rango v={a.v} a={195} b={275} bueno={d.tension.bueno ?? undefined} visto={d.tension.min !== null ? [d.tension.min, d.tension.max!] : undefined} u="V" /></div>

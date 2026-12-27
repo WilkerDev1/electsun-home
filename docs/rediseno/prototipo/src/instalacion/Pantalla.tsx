@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../contexto'
 import type { Item } from '../datos/flota.ts'
+import { deInversor } from '../datos/sistemas.ts'
 import { Tiempo } from '../diagrama/Tiempo'
 import { Icono, type NombreIcono } from '../iconos'
 import { Inspector } from '../pantallas/sistema/Inspector'
+import { Ruta } from '../pantallas/sistema/Partes'
 import type { useFicha } from '../pantallas/sistema/Sistema'
 import { BotonIcono, Grupo } from '../ui/base'
 import { useAtras } from '../ui/atras'
@@ -15,7 +17,7 @@ import type { Marca } from './Montaje'
 import { FichaPieza, type Acciones } from './FichaPieza'
 import type { Clase, Id } from './motor.ts'
 import { monta } from './montaje.ts'
-import { ordena, type Forma } from './orden.ts'
+import { FILAS, ordena, type Forma } from './orden.ts'
 import { cambia, mete, type Perfil } from './perfil.ts'
 import type { Lente } from './pintura.ts'
 import { NOMBRE_CLASE, Simbolo } from './simbolos'
@@ -49,25 +51,32 @@ function Anadir({ D, cambiar, poner }: { D: Datos; cambiar: (p: Perfil, dice: st
   return <div className="hoja-m dj-ana"><h2 className="titular">Añadir</h2><div className="bloque">{de.map((q) => <button type="button" role="switch" aria-checked={q.on} key={q.t} className="celda" onClick={q.hacer}><Simbolo clase={q.n} t={30} /><b className="crece">{q.t}</b><i /></button>)}</div>
     <h3 className="etiqueta tinta2">En un cable</h3><div className="dj-ana-c">{SOBRE_CABLE.map((q) => <button type="button" key={q} onClick={() => poner(q)}><Simbolo clase={q} t={30} />{NOMBRE_CLASE[q]}</button>)}</div></div>
 }
+/** Lo que falta por anotar se cuenta en el botón que lo abre: el dibujo no se llena de trazos por eso. */
+export const porAnotar = (D: Datos) => `Mover y añadir piezas${D.faltan.length ? `, ${D.faltan.length} por anotar` : ''}`
 const Herramienta = ({ n, t, ...r }: { n: NombreIcono; t: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" {...r}><Icono n={n} t={24} /><span>{t}</span></button>
 /**
  * Lo que comparten el teléfono y el escritorio: qué se lee, qué está elegido y todo lo del modo edición.
  * `sale`: lo que hace Atrás cuando no se edita nada.
  */
 export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El plano se ordena aparte: ahí todo son tarjetas. */ plano: Forma = real) {
-  const { papel, avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null)
-  const forma = modo === 'plano' ? plano : real, [D, H] = useInstalacion(x, lente, forma), { sel, elegir } = f, puede = papel !== 'cliente', id = useMemo(() => (sel ? (D.inst.piezas.some((p) => p.id === sel) || D.e.hilos.some((h) => h.id === sel) || D.e.grupos.some((g) => g.id === sel) ? sel : enDibujo(D.inst, D.e, sel)) : null), [sel, D.inst, D.e]), vieja = sel && !sel.includes('>') ? enFicha(id ?? sel) ?? (/^(s\d+|inversor|link|poste|casa)$/.test(sel) ? sel : null) : null
+  const { papel, avisar, sistema: s } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null)
+  const forma = modo === 'plano' ? plano : real, { sel, elegir } = f, /** Con más de cuatro strings, cada inversor se abre: el dibujo pasa a ser el suyo. */ suyo = useMemo(() => { const L = deInversor(s); return L && L.length > FILAS && new Set(L).size > 1 ? L : null }, [s]), [den, entrar] = useState<number | null>(null), quiere = !suyo || edita || !sel ? null : /^i\d+$/.test(sel) ? +sel.slice(1) : /^s\d+$/.test(sel) ? suyo[+sel.slice(1)] ?? null : sel === 'inversor' ? null : den, [D, H] = useInstalacion(x, lente, forma, quiere === null ? null : `inversor:inversor:${quiere + 1}`), puede = papel !== 'cliente', id = useMemo(() => (sel ? (D.inst.piezas.some((p) => p.id === sel) || D.e.hilos.some((h) => h.id === sel) || D.e.grupos.some((g) => g.id === sel) ? sel : enDibujo(D.inst, D.e, sel)) : null), [sel, D.inst, D.e]), vieja = sel && /^[si]\d+$/.test(sel) ? sel : sel && !sel.includes('>') ? enFicha(id ?? sel) ?? (/^(s\d+|i\d+|panel|inversor|link|poste|casa)$/.test(sel) ? sel : null) : null
+  if (quiere !== den) entrar(quiere)
+  /** Un paso hacia fuera: del string a su inversor, y de él a la planta. */
+  const sube = () => elegir(quiere === null || sel === `i${quiere}` ? null : `i${quiere}`)
   useEffect(() => { ponEdita(nace); poner(null); anadir(false) }, [x.id]) // eslint-disable-line
   const termina = () => { ponEdita(false); poner(null); H.cerrar(); elegir(null) }, edita_ = () => { elegir(null); ponEdita(true) }, /** Editando, el propio dibujo lo enseña y Deshacer está a la vista: un aviso encima solo taparía. */ guardar = (p: Perfil, dice: string) => { H.guardar(p); if (!edita) avisar(dice, H.deshacer) }
   const toca = (q: Id | null) => {
     if (q && pone) { const h = D.e.hilos.find((z) => z.id === q), c = h?.cables.filter((z) => z.puerto !== 'datos' && z.de !== 'calle').at(-1); if (!c) return; guardar(mete(D.p, c.id, { clase: pone, nombre: NOMBRE_CLASE[pone], anotado: null })[0], `${NOMBRE_CLASE[pone]} puesto`); poner(null); return elegir(h!.id) }
-    if (!q) return elegir(null)
-    // Muchos strings juntos se abren por el que no da o, si todos dan, por el primero.
-    if (q === 'panel') { const mal = D.aparte.caidos[0]; return elegir(mal ?? 's0') }
+    // Dentro de un inversor, tocar el fondo no saca de él: se sale por la ruta de arriba.
+    if (!q) return elegir(quiere === null ? null : `i${quiere}`)
+    if (quiere !== null && (q === 'inversor' || q === 'panel')) return elegir(`i${quiere}`)
+    // Muchos strings juntos abren su lista. Pocos, el que no da o, si todos dan, el primero.
+    if (q === 'panel') return elegir(D.inst.strings.length > FILAS && !edita ? 'panel' : D.aparte.caidos[0] ?? 's0')
     elegir(edita ? q : enFicha(q) ?? q)
   }
   const A: Acciones = { quien: papel === 'admin' ? 'Oficina' : 'Rafael Peña', puede, editando: edita, abrir: (q) => elegir(q), guardar }
-  return { forma, D, H, A, id, vieja, toca, lente, mirarCon, modo, ponerModo, edita, editar: edita_, termina, pone, poner, puede,
+  return { forma, D, H, A, id, vieja, toca, /** El inversor en el que se está, contando desde cero. */ dentro: quiere, sube, lente, mirarCon, modo, ponerModo, edita, editar: edita_, termina, pone, poner, puede,
     dice: pone ? `Toca el cable donde va: ${NOMBRE_CLASE[pone].toLowerCase()}` : 'Arrastra para mover', pide: !!pone, mano: edita && !pone ? { mover: H.mover, deshacer: H.deshacer, rehacer: H.rehacer } : undefined, mira: pasoDe(f, D),
     herramientas: <div className="dj-herr" role="toolbar" aria-label="Editar el dibujo"><Herramienta n="deshacer" t="Deshacer" disabled={!D.h.atras.length} onClick={H.deshacer} /><Herramienta n="rehacer" t="Rehacer" disabled={!D.h.delante.length} onClick={H.rehacer} /><Herramienta n="ordenar" t="Ordenar solo" disabled={!Object.keys(D.disp).length} onClick={H.ordenar} /><Herramienta n="mas" t="Añadir" onClick={() => anadir(true)} /></div>,
     /** Con la hoja de añadir abierta, Escape es suyo. */ anade, anadir: (lado: 'abajo' | 'der') => createPortal(<Capa abierta={anade} cerrar={() => anadir(false)} lado={lado} nombre="Añadir"><Anadir D={D} cambiar={guardar} poner={(c) => { anadir(false); poner(c) }} /></Capa>, document.body) }
@@ -75,17 +84,19 @@ export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El pla
 /** El dibujo a pantalla completa: se mira, se toca cada pieza y, en modo edición, se mueve y se completa. */
 export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha; cerrar: () => void; forma: Forma }) {
   const { papel } = usar(), Q = useMesa(x, f, forma, new URLSearchParams(location.search).get('editar') === '1', forma === 'montaje' ? 'ancha' : forma), { D, id, vieja, edita, pone, poner, termina, modo } = Q, [tapa, medirTapa] = useState(0), mando = useRef<Mando | null>(null), { sel, elegir } = f, alta = forma === 'alta', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
-  useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar()))
-  useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !Q.anade && (sel ? elegir(null) : pone ? poner(null) : edita ? termina() : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel, edita, pone, Q.anade]) // eslint-disable-line
+  const den = Q.dentro !== null, sube = den ? Q.sube : () => elegir(null)
+  useAtras(true, () => (pone ? poner(null) : edita ? termina() : cerrar())); useAtras(den, Q.sube)
+  useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => e.key === 'Escape' && !Q.anade && (sel ? sube() : pone ? poner(null) : edita ? termina() : cerrar()); addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }, [sel, edita, pone, Q.anade]) // eslint-disable-line
   // Lo que se tocó queda a la vista en el hueco que deja la hoja. En la tableta el dibujo entero cabe en ese hueco.
-  useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(id.startsWith('string:') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa]) // eslint-disable-line
+  useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(id.startsWith('string:') || (Q.dentro !== null && id === 'inversor') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa, Q.dentro]) // eslint-disable-line
   useEffect(() => { if (!id) mando.current?.encaja() }, [!id]) // eslint-disable-line
   return <div className="dg-todo dj-todo" data-edita={edita} role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}>
-    <Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: 78, r: 8, b: (sel && tapa) || (edita ? 92 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={papel !== 'cliente'} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
+    <Dibujo key={`${Q.forma}${Q.dentro ?? ''}`} dentro={den} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: den ? 126 : 78, r: 8, b: (sel && tapa) || (edita ? 92 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={edita} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
     <div className="dg-arriba">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => (pone ? poner(null) : termina())}>{pone ? 'Cancelar' : 'Listo'}</button></>
-      : <><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => Q.ponerModo(modo === 'real' ? 'plano' : 'real')} />{Q.puede && <BotonIcono n="mover" nombre="Mover y añadir piezas" onClick={Q.editar} />}</>}</div>
+      : <><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => Q.ponerModo(modo === 'real' ? 'plano' : 'real')} />{Q.puede && <BotonIcono n="mover" nombre={porAnotar(D)} onClick={Q.editar} data-n={D.faltan.length || undefined} />}</>}</div>
+    <Ruta dentro={Q.dentro} sel={sel} elegir={elegir} clase="dg-ui en-todo" />
     {edita && !sel && Q.herramientas}
-    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={() => elegir(null)} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={() => elegir(null)} /> : null : null}</Hoja>}
+    {(!edita || sel) && <Hoja abierta={!!sel} cerrar={sube} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={sube} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={sube} /> : null : null}</Hoja>}
     {Q.anadir('abajo')}
   </div>
 }

@@ -121,7 +121,25 @@ Iconos propios de dos tonos, a 24, trazo de 2 con relleno al 25 %. Los equipos s
 - Semana y mes no se acercan: se cambia de periodo.
 - **Elegir una pieza** (barra, cuña, día): `elige`, en `graficas/elige.ts`. El ratón la suelta al salir; con el dedo se queda, para poder leerla; flechas y Escape con teclado. Lo elegido se lee arriba, en la misma leyenda (`Lee`).
 - El color va con la energía, nunca con el puesto en la lista. Casa y calle son neutras, así que además cambian de trazo.
-- Un límite se dibuja como tramo: bueno, visto hoy y la aguja.
+- Un límite se dibuja como tramo: bueno, visto hoy y la aguja. Sin lectura no hay aguja, y el «—» va sin unidad.
+- **Muchas líneas de lo mismo** (`graficas/muchos.ts`). Hasta ocho strings, una línea cada uno. Con más: una franja con todos, la línea de en medio, hasta tres que se salen (dan menos del 78 % de lo normal) y el elegido. Si van parejos no se señala a nadie. Dejar de leerse no es rendir menos: ese se compara solo en las horas que tiene.
+- **Mapa de calor** (`graficas/filas.ts`): doce filas como mucho. Con más strings, una fila por inversor que se abre. Si nadie anotó de qué inversor es cada uno, salen los doce que más piden y «Ver los 35».
+
+## Avisos
+
+Todo aviso dice **a qué hora empezó y cuánto duró**, en su propia fila, sin abrirlo.
+
+| Cómo está | Se lee |
+|---|---|
+| Sigue | «Hoy, 5:16 pm, lleva 2 h» |
+| Terminó | «Hoy, 5:16 pm, duró 11 min» |
+| De ayer o de antes | «Ayer, 7:20 pm, duró 40 min», «24 dic, 3:00 pm, duró 1 h 5» |
+| En el historial, sin cerrar | «Hoy, 9:40 am, sigue abierto, lleva 1 h 56» |
+
+- Nunca «Hoy» solo, ni «hace 2 h», ni una fecha sin hora. Lo de segundos es «menos de 1 min», no «0 min».
+- Vale para la tarjeta del caso, «Último aviso», el historial, «Te necesitan», la tabla de sistemas, la ficha rápida, el cliente en la oficina, el buscador, la salida del técnico y el CSV (`aviso_desde`, `aviso_lleva`). La campana, cuando tenga su pantalla, también.
+- La tabla lleva la columna «Aviso», que se ordena por lo que lleva. Con el filtro «Avisos» sale siempre; si no cabe, la hora va bajo el nombre.
+- Sale de `cuandoCaso`, `avisoDe` y `hechosDe` (`datos/ficha.ts`). En un `Hecho`: `cuando`, `hasta` y `lapso`, los mismos nombres que en la app.
 
 ## La ficha de un sistema
 
@@ -188,6 +206,35 @@ Hay tres formas, y cada una guarda sus propias posiciones (`disp.alta`, `disp.an
 - **El plano** va siempre en tarjetas. Guardado, numera cada cable y dice debajo lo que lleva.
 
 **Editar.** Arrastrar con dedo, ratón o lápiz, o flechas con la pieza elegida; un hueco marca dónde cae y el borde rojo avisa que ahí no cabe. Deshacer, Rehacer, «Ordenar solo» y Añadir. Al añadir una pieza de cable las tarjetas se apagan y los cables se encienden. Moverla guarda el sitio de todas en esa forma, para que ninguna se corra después; añadir o quitar bypass, generador o tablero de respaldo vuelve a ordenar. El cliente todavía no tiene este dibujo; cuando lo tenga, lo que mueva cambiará solo el suyo y no podrá anotar.
+
+### Sistemas grandes
+
+El dibujo sube de escalón solo (`escalonDe`, en `instalacion/planta.ts`):
+
+| Lo que hay | Qué se dibuja |
+|---|---|
+| Hasta 4 strings | Cada panel |
+| Más, con un inversor o sin saber de quién es cada string | Un bloque con un renglón por string |
+| De 2 a 5 inversores | Un bloque de strings encima de cada inversor, un cable por inversor y una canaleta común |
+| 6 o más | Cuadrícula de bloques numerados y un inversor con «× 12» |
+
+- **El tamaño lo pone la pantalla, no el sistema.** Medido, con todo a la vista:
+
+| Ventana | Alto de la caja | Alto del inversor |
+|---|---|---|
+| 1366 × 768 | 442 | 118 a 133 |
+| 1440 × 900 | 492 | 146 a 164 |
+| 1920 × 1080 | 560 | 192 a 216 |
+| 2560 × 1440 | 640 | 225 |
+
+  La cabecera, el dibujo y la barra del día caben enteros y asoma lo siguiente. Los equipos nunca pasan de 0,94 de su medida; lo que sobra es aire. «Pantalla completa» quita ese tope.
+- **Siete cifras a la vez** en el dibujo. La primera que se calla es la salida del inversor, que es la suma de las de arriba. De noche los paneles dicen su cero una vez y el inversor no lo repite. Al mover piezas, las cifras de los cables se esconden.
+- **Lo normal va callado.** El bloque que pide ojo lleva su número en ámbar o rojo y el string marcado. El que no se lee va gris, con «Sin leer».
+- **La cuadrícula va por número**, no con lo malo primero: si se reordenara, los bloques saltarían al mover la hora. Lo malo primero va en la lista de al lado.
+- **Nada se da por sabido.** «209 kW, 4 de 5 inversores», nunca un total con uno en cero. Sin anotar a qué inversor llega cada string, se sabe el total y cada string va en «—», y la ficha dice que falta anotarlo.
+- **A trazos solo al editar.** Fuera de ahí, el botón de editar lleva la cuenta de lo que falta.
+- **Entrar por partes:** planta, inversor, string (`Partes.tsx`). La ruta está siempre a la vista («‹ Planta · Inversor 3 · String 3.4») y Escape o Atrás suben uno. En escritorio, lista y detalle a la vez; en el teléfono, en la misma hoja.
+- **Menos de 800 elementos** en el dibujo con cualquier sistema: van de 165 a 351, de 96 a 1.800 paneles.
 
 ### La red de la casa
 
@@ -308,6 +355,8 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 
 - Son 24 columnas y se guarda solo el orden y la talla de cada tarjeta. El sitio lo calcula `acomoda()`: el primer hueco donde cabe. Por eso no hay forma de solaparlas, y la misma lista sirve en otro ancho de ventana.
 - Cada tarjeta declara sus tallas, de una a cuatro, cada una diseñada. No se estira a una medida libre.
+- **De fábrica, ocho piezas y pantalla y media como mucho.** En el inicio del cliente: los flujos, la casa y la batería, la curva del día, y luego solo lo que contesta algo de hoy (el mes, el pronóstico, de dónde y adónde, lo pendiente). El título de cada una lleva a su página. Lo demás sigue en la galería y en su página. Salud, ciclos y celdas de la batería son de Equipos.
+- **Una pieza de color fuerte por pantalla**, además de la casa: la batería o, si no hay, el ahorro del mes.
 - La composición de fábrica es la diseñada. En el inicio del cliente depende de la casa: `fabricaDe()` (`datos/inicio.ts`) recibe lo que hay (días leídos, batería, calle, Link, tarifa, plan, visita, papeles) y arma filas cerradas. Lo que no tiene nada que contar no sale o se junta en una tarjeta pequeña: sin tarifa, «¿A cuánto te sale el kWh?»; sin visitas ni papeles, «Pedir servicio».
 - **Sin huecos.** Fuera de «Personalizar», `cierra()` estira las tarjetas vecinas hasta cerrar el hueco que quede, con cualquier composición guardada. Es solo cómo se ve: el orden y la talla guardados no cambian.
 - Una tarjeta nueva del producto aparece en la galería, no en medio del tablero de nadie.
@@ -350,6 +399,19 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 | Administrador, 720 a 959 | El escritorio en una tableta de pie: barra de iconos, la lista a todo el ancho y el detalle en una hoja a la derecha. Agenda, técnicos y solicitudes se parten arriba y abajo |
 | Administrador, 960 a 1119 | Lista y detalle lado a lado, con columnas más justas |
 
+### Pantallas anchas
+
+El ancho de sobra pone más cosas a la vez, no las mismas más grandes.
+
+| Desde | Qué se suma |
+|---|---|
+| 1560 de contenido | Equipos en dos columnas; una visita, con las fotos a un lado y lo medido al otro |
+| 1720 | Tercera columna en la ficha (`Lado.tsx`): la lista de inversores con sus strings o, si solo hay uno, el día en carriles. En la agenda del técnico, el recorrido del día sobre el mapa, debajo de los días libres |
+
+- Una lista de texto no va de borde a borde: pasa a columnas.
+- Un reloj, un anillo o un mapa crecen con su celda hasta un máximo. Una fila de tablero mide 74 como mucho, así el inicio cabe entero a 2560.
+- Aprovechar no es llenar: a 2560 siguen siendo ocho piezas.
+
 En escritorio el tablero llena el alto de la ventana. A partir de 1360 la barra lateral empieza abierta.
 
 | Tecla | Hace |
@@ -368,6 +430,9 @@ En escritorio el tablero llena el alto de la ventana. A partir de 1360 la barra 
 - Repetir en una celda lo que ya se lee encima.
 - Frases que no expliquen una falla ni pidan una acción.
 - Dos cifras de 64 juntas.
+- Un aviso con solo «Hoy», o con «hace 2 h».
+- Un dibujo que crezca con el número de paneles.
+- Llenar porque sobra sitio.
 
 ## Paso a React Native
 

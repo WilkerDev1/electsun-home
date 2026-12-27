@@ -1,17 +1,17 @@
 import { horaDe, N, type Dia } from './modelo.ts'
-import { caidoDe, calleDe, lecturas, limitesDe, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, calleDe, lecturas, limitesDe, nombresDe, PANEL, stringsDe, type Estado, type Sistema } from './sistemas.ts'
 
 type L = ReturnType<typeof lecturas>
 /** Un parámetro que se puede poner en la gráfica. Los de la misma `pista` comparten eje; los demás van en otra, nunca en un segundo eje. */
 export interface Param { id: string; nombre: string; grupo: 'Paneles' | 'Batería' | 'Casa y calle' | 'Inversor'; pista: string; u: string; dec: number; color: string; f: (l: L, d: Dia, h: number, i: number) => number | null; energia?: boolean; punteada?: boolean; fina?: boolean }
 export interface Pista { u: string; dec: number; nombre: string; desde?: number; hasta?: number; banda?: [number, number]; limite?: { v: number; t: string }[] }
 export function parametrosDe(s: Sistema, estado: Estado): Param[] {
-  const S = stringsDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', tri = s.tipo === 'inyeccion' && s.planta.kwp > 25
+  const S = stringsDe(s), N1 = nombresDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', tri = s.tipo === 'inyeccion' && s.planta.kwp > 25
   const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : 'var(--calle)')
   return [
     { id: 'pv', nombre: 'Paneles', grupo: 'Paneles', pista: 'kW', u: 'kW', dec: 1, color: 'var(--solTrazo)', f: (_, d, _h, i) => d.pv[i] ?? null, energia: true },
-    ...S.map((_, i): Param => ({ id: `a${i}`, nombre: `String ${i + 1}, corriente`, grupo: 'Paneles', pista: 'A strings', u: 'A', dec: 1, color: cs(i), fina: i !== malo, f: (l) => l.strings[i]!.a })),
-    ...S.map((_, i): Param => ({ id: `v${i}`, nombre: `String ${i + 1}, tensión`, grupo: 'Paneles', pista: 'V strings', u: 'V', dec: 0, color: cs(i), fina: i !== malo, f: (l, d, _h, q) => l.strings[i]!.v || (i === malo && (d.pv[q] ?? 0) > 0.1 ? 0 : null) })),
+    ...S.map((_, i): Param => ({ id: `a${i}`, nombre: `${N1[i]!}, corriente`, grupo: 'Paneles', pista: 'A strings', u: 'A', dec: 1, color: cs(i), fina: i !== malo, f: (l) => (l.strings[i]!.mudo ? null : l.strings[i]!.a) })),
+    ...S.map((_, i): Param => ({ id: `v${i}`, nombre: `${N1[i]!}, tensión`, grupo: 'Paneles', pista: 'V strings', u: 'V', dec: 0, color: cs(i), fina: i !== malo, f: (l, d, _h, q) => l.strings[i]!.mudo ? null : l.strings[i]!.v || (i === malo && (d.pv[q] ?? 0) > 0.1 ? 0 : null) })),
     ...(hay ? [
       { id: 'bat', nombre: 'Batería, potencia', grupo: 'Batería', pista: 'kW', u: 'kW', dec: 1, color: 'var(--bateria)', f: (_: L, d: Dia, _h: number, i: number) => d.bateria[i] ?? null },
       { id: 'soc', nombre: 'Carga', grupo: 'Batería', pista: '%', u: '%', dec: 0, color: 'var(--bateria)', f: (_: L, d: Dia, _h: number, i: number) => d.soc[i] ?? null },

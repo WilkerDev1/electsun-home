@@ -16,7 +16,7 @@ const CUELGAN = new Set<Clase>(['protector', 'tierra'])
 const JUNTAS = new Set<Clase>(['panel', 'inversor', 'bateria'])
 
 export function esquema(inst: Instalacion): Esquema {
-  const P = new Map(inst.piezas.map((p) => [p.id, p])), C = inst.cables.filter((c) => P.has(c.de) && P.has(c.a) && c.de !== c.a)
+  const P = new Map(inst.piezas.map((p) => [p.id, p])), reales = inst.cables.filter((c) => P.has(c.de) && P.has(c.a) && c.de !== c.a), C = [...reales, ...sueltos(inst, reales)]
   const alguno = (id: Id) => C.filter((c) => c.de === id || c.a === id), otra = (c: Cable, id: Id) => (c.de === id ? c.a : c.de)
   /** Un tablero que solo reparte: tiene todo anotado y por él no se llega a una carga sin pasar por otro. */
   const reparte = (p: Pieza) => { if (p.clase !== 'tablero' || !p.completo) return false; const cola = [p.id], visto = new Set(cola); for (let x = cola.pop(); x; x = cola.pop()) for (const c of C) if (c.de === x && !visto.has(c.a)) { const q = P.get(c.a)!; if (q.clase === 'carga') return false; visto.add(c.a); if (EN_CABLE.has(q.clase)) cola.push(c.a) } return true }
@@ -45,7 +45,14 @@ export function esquema(inst: Instalacion): Esquema {
   }
   // Si lo que reparte tiene algo colgado, se dice en el hilo que le llega: un punto no se puede abrir.
   for (const g of grupos) if (g.union && g.ramas.length) { const h = H.find((q) => q.a === g.id) ?? H.find((q) => q.de === g.id); if (h) { h.ramas = [...h.ramas, ...g.ramas]; g.ramas = [] } }
+  const de0 = new Set(reales); for (const h of H) h.cables = h.cables.filter((c) => de0.has(c))
   return { grupos, hilos: H }
+}
+/** Los strings que nadie ha dicho a qué inversor llegan. A uno de ellos llegan: el dibujo los une todos juntos, sin inventar a cuál, y el cable no se puede tocar porque no existe. */
+function sueltos(inst: Instalacion, C: Cable[]): Cable[] {
+  const inv = inst.piezas.find((p) => p.clase === 'inversor'); if (!inv) return []
+  const sale = new Map(C.map((c) => [c.de, c.a])), P = new Map(inst.piezas.map((p) => [p.id, p]))
+  return inst.piezas.filter((p) => p.clase === 'panel').flatMap((p) => { let x = p.id; for (let y = sale.get(x), n = 0; y !== undefined && n < 40; y = sale.get(x), n++) x = y; return P.get(x)!.clase === 'panel' || P.get(x)!.clase === 'fusible' ? [{ id: `suelto:${p.id}`, de: x, a: inv.id }] : [] })
 }
 /** De qué tarjeta o hilo es una pieza o un cable. */
 export function dondeEsta(e: Esquema, id: Id): Id | null {

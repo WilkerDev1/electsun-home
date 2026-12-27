@@ -5,6 +5,7 @@ import type { Sistema } from '../../datos/sistemas.ts'
 import { vistaEnergia, type Falta, type Periodo, type VistaEnergia } from '../../datos/secciones.ts'
 import { Balance } from '../../graficas/Balance'
 import { horaEje } from '../../graficas/comun'
+import { useAncho } from '../../movimiento'
 import { FichasDia, GraficaDia, type Serie } from '../../graficas/Dia'
 import { Doble } from '../../graficas/Doble'
 import { RelojCasa } from '../../graficas/RelojCasa'
@@ -42,7 +43,8 @@ function DeDonde({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
 /** A qué hora gasta la casa, y quién se lo da. */
 function Horas({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
   const { ahora } = usar(), [sel, elegir] = useState<number | null>(null), H = d.reloj.horas, hay = H.some((q) => q && q.kw > 0), kw = H.map((q) => q?.kw ?? null), nums = kw.filter((v): v is number => v !== null), menos = kw.indexOf(Math.min(...nums)), mas = kw.indexOf(Math.max(...nums)), q = sel === null ? null : H[sel], T = H.reduce((a, x) => ({ kw: a.kw + (x?.kw ?? 0), sol: a.sol + (x?.sol ?? 0), bateria: a.bateria + (x?.bateria ?? 0), calle: a.calle + (x?.calle ?? 0) }), { kw: 0, sol: 0, bateria: 0, calle: 0 }), b = q ?? T, p = (v: number) => (b.kw ? (v / b.kw) * 100 : null)
-  return <div className="celda sc-reloj"><div className="cabeza"><h2>A qué hora gastas</h2><span className="etiqueta tinta2">{d.reloj.dias === 1 ? '1 día' : `media de ${d.reloj.dias} días`}</span></div>{hay ? <div className="sc-reloj-c"><RelojCasa d={H} ahora={ahora} sel={sel} elegir={elegir} calle={d.calle} bateria={d.bateria} t={ancha ? 218 : 272} />
+  const [ref, { w, h }] = useAncho<HTMLDivElement>(400), /** El reloj crece con su celda, hasta donde se sigue leyendo de un vistazo; si sobra más alto que ancho, los datos van debajo. */ pila = ancha && h > 430 && h > w * 0.8, t = !ancha ? 272 : pila ? Math.min(340, w - 12, h - 176) : Math.min(310, Math.max(218, Math.min(h - 8, w - 236)))
+  return <div className="celda sc-reloj"><div className="cabeza"><h2>A qué hora gastas</h2><span className="etiqueta tinta2">{d.reloj.dias === 1 ? '1 día' : `media de ${d.reloj.dias} días`}</span></div>{hay ? <div className="sc-reloj-c" data-pila={pila || undefined} ref={ref}><RelojCasa d={H} ahora={ahora} sel={sel} elegir={elegir} calle={d.calle} bateria={d.bateria} t={t} />
     <div className="sc-reloj-d"><button type="button" className="sc-pt" aria-pressed={sel === mas} onClick={() => elegir(sel === mas ? null : mas)}><b>{horaEje(mas)}</b><span>máximo</span></button><button type="button" className="sc-pt" aria-pressed={sel === menos} onClick={() => elegir(sel === menos ? null : menos)}><b>{horaEje(menos)}</b><span>mínimo</span></button><div className="sc-lees v"><Lee c="var(--sol)" t="Del sol" v={p(b.sol)} u="%" />{d.bateria && <Lee c="var(--bateria)" t="De la batería" v={p(b.bateria)} u="%" />}{d.calle && <Lee c="var(--calle)" forma="trama" t="De la calle" v={p(b.calle)} u="%" />}</div></div></div> : <p className="sc-nada tinta2">—</p>}</div>
 }
 /** Cada hora de los últimos días. */

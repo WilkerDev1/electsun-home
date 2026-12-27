@@ -1,6 +1,7 @@
 import { azar, balance, dia, en, ETA, horaDe, irradianciaLimpia, N, ruido, sol, suma, type Apagon, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
 import { alrededor, TARDE, type Tramo } from './dicho.ts'
 import { CASO } from './casos.ts'
+import { DESDE_MUDO, repartoDe, type Especial } from './plantas.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -15,6 +16,8 @@ export interface Sistema {
   averia?: 'inversor'; sinLink?: boolean
   /** Hay luz en la calle, pero el inversor se soltó de ella hace estas horas. */
   suelto?: number
+  /** Una planta armada a mano, inversor por inversor. */
+  especial?: Especial
   /** Cuántos paneles van en cada string, si alguien lo anotó. */
   reparto?: number[]
   /** Grados de más en la batería, por mala ventilación. */
@@ -172,18 +175,35 @@ export function stringsDe(s: Sistema) {
   const n = s.equipos[0]!.cantidad, k = Math.max(2, Math.ceil(n / (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? 18 : 11)))
   return Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0))
 }
+/** De qué inversor es cada string. Nulo: nadie lo anotó. */
+export const deInversor = (s: Sistema) => repartoDe(s.especial, stringsDe(s).length, s.equipos.find((e) => e.id === 'inversor')!.cantidad)
+/** Cómo se llama cada string. En una planta, por su inversor y su puesto en él: «String 3.4». */
+const llamados = new WeakMap<Sistema, string[]>()
+export function nombresDe(s: Sistema): string[] {
+  let L = llamados.get(s); if (L) return L
+  const D = s.especial ? deInversor(s) : null, n = new Map<number, number>(); L = stringsDe(s).map((_, i) => { if (!D || s.especial!.strings.length < 2) return `String ${i + 1}`; const k = D[i]!, j = (n.get(k) ?? 0) + 1; n.set(k, j); return `String ${k + 1}.${j}` }); llamados.set(s, L); return L
+}
+/** Solo su número: «3.4». */
+export const numeroDe = (s: Sistema, i: number) => nombresDe(s)[i]!.slice(7)
+/** Los inversores que a esta hora ya no se leen. */
+export const mudosDe = (s: Sistema, h: number): ReadonlySet<number> => new Set(h > DESDE_MUDO ? s.especial?.sinLeer ?? [] : [])
+/** La parte del techo que se está leyendo: lo que falta no cuenta como cero, falta. */
+export function parteLeida(s: Sistema, h: number, /** Contar lo que los flojos dejan de dar. */ conBajos = true): number { const E = s.especial; if (!E) return 1; const D = E.strings.flatMap((L, k) => L.map((n) => ({ n, k }))), M = mudosDe(s, h), todo = D.reduce((a, q) => a + q.n, 0); return D.reduce((a, q, i) => a + (M.has(q.k) ? 0 : q.n * (conBajos ? E.bajos?.[`s${i}`] ?? 1 : 1)), 0) / todo }
+/** Cuántos inversores se están leyendo. Nulo si es uno solo o están todos: entonces no hay nada que decir. */
+export const leidosDe = (s: Sistema, h: number): { n: number; de: number } | null => { const M = mudosDe(s, h).size, de = s.equipos.find((e) => e.id === 'inversor')!.cantidad; return M && de > 1 ? { n: de - M, de } : null }
 /** El que se cae en el estado de falla, contando desde 0. */
 export const caidoDe = (s: Sistema) => (stringsDe(s).length > 2 ? 2 : 1)
 /** Límites del inversor, de su ficha. */
 export const limitesDe = (s: Sistema) => (s.tipo === 'inyeccion' && s.planta.kwp > 12 ? { vMax: 1080, mppt: [200, 1000] as [number, number], aMax: 26 } : s.tipo === 'aislado' ? { vMax: 480, mppt: [120, 385] as [number, number], aMax: 17 } : { vMax: 600, mppt: [120, 500] as [number, number], aMax: 26 })
 /** Ficha del panel, en condiciones de laboratorio. */
 export const PANEL = { w: 590, voc: 52.3, isc: 14.23, vmp: 43.9, imp: 13.44, celdas: 144, largo: 2382, ancho: 1134, eficiencia: 21.8, coefP: -0.29, coefV: -0.25 }
-export interface StringL { nombre: string; n: number; v: number; a: number; kw: number; caido: boolean }
+export interface StringL { nombre: string; n: number; v: number; a: number; kw: number; caido: boolean; /** Su inversor no se está leyendo, o no se sabe cuál es el suyo. */ mudo?: boolean }
 /** Lo que marca cada equipo a una hora. Todo sale del mismo día simulado. */
 export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado) {
   const pv = en(d.pv, h) ?? 0, bat = en(d.bateria, h) ?? 0, soc = en(d.soc, h), casa = en(d.casa, h) ?? 0, S = stringsDe(s), parado = estado === 'falla' && h > 9.67 && s.averia === 'inversor', malo = estado === 'falla' && h > 9.67 && !parado ? caidoDe(s) : -1, luz = sol(h).altura
-  const peso = S.map((n, i) => (i === malo ? 0 : n * (1 + 0.014 * Math.sin(i * 2.7 + 1)))), total = peso.reduce((a, x) => a + x, 0), carga = pv / (s.planta.kwp || 1)
-  const strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = parado ? (luz > 4 ? n * PANEL.voc * (0.955 + 0.02 * Math.min(1, luz / 45)) * (1 - 0.003 * (i % 3)) : 0) : i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: `String ${i + 1}`, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo } })
+  const mudos = mudosDe(s, h), suyo = mudos.size ? deInversor(s) : null, /** Hay varios inversores y nadie anotó a cuál llega cada string: de uno solo no se sabe nada. */ sinSaber = !!s.especial?.sinReparto, bajo = s.especial?.bajos
+  const peso = S.map((n, i) => (i === malo || (suyo && mudos.has(suyo[i]!)) ? 0 : n * (bajo?.[`s${i}`] ?? 1) * (1 + 0.014 * Math.sin(i * 2.7 + 1)))), total = peso.reduce((a, x) => a + x, 0), carga = pv / (s.planta.kwp || 1)
+  const N1 = nombresDe(s), strings: StringL[] = S.map((n, i) => { const kw = (pv * peso[i]!) / total, v = parado ? (luz > 4 ? n * PANEL.voc * (0.955 + 0.02 * Math.min(1, luz / 45)) * (1 - 0.003 * (i % 3)) : 0) : i === malo || pv <= 0.05 ? 0 : n * 43.6 * (0.985 - 0.045 * carga) * (1 - 0.004 * (i % 3)); return { nombre: N1[i]!, n, kw, v, a: v ? (kw * 1000) / v : 0, caido: i === malo || (bajo?.[`s${i}`] === 0 && luz > 8), ...((sinSaber || (suyo && mudos.has(suyo[i]!))) && { mudo: true }) } })
   const sale = ETA * (pv + bat), vb = soc === null ? null : 50.6 + (soc / 100) * 3.1 - bat * 0.09 * Math.min(1, 12 / s.planta.inversorKw)
   return {
     strings, inversorTemp: 33 + 25 * (pv / s.planta.inversorKw) + 9 * Math.min(1, casa / s.planta.inversorKw), disipadorTemp: 36 + 34 * (pv / s.planta.inversorKw) + 11 * Math.min(1, casa / s.planta.inversorKw), inversorKw: Math.max(pv, sale),

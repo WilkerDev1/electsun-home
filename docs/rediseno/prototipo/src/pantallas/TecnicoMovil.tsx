@@ -15,7 +15,7 @@ import type { Item } from '../datos/flota.ts'
 import { useTirar } from './ClienteMovil'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
-import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
+import { ArcoJornada, Atajos, CuandoAviso, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
 
 /** Dónde se señala el problema en el edificio, y con qué palabras: las mismas que en su ficha. */
 const DONDE = { falla: ['paneles', 'panel'], sinluz: ['red', 'sinluz'], sindatos: ['inversor', 'sindatos'], aviso: ['paneles', 'panel'], bien: null } as const, dondeDe = (x: Item) => (x.averia ? ['inversor', 'inversor'] as const : DONDE[x.estado])
@@ -29,7 +29,7 @@ export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: bool
     <div className="t-arco" style={{ top: arriba }}><ArcoJornada w={w} alto={altoA} /></div>
     <button type="button" className="t-edif" data-mini aria-label={`Abrir ${p.item.nombre}`} style={{ left: ox, top: oy, width: W, height: H }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><Luces escena={p.item.escena} tipo={p.item.tipo} d={fraccionDia(ahora)} nubes={0.2} gris={p.item.estado === 'sindatos' ? 0.6 : 0} /></button>
     {a && d && <><svg className="capa" width={w} height={alto} aria-hidden><path d={`M${ax} ${ay}V${Math.max(techo - 2, 120)}`} stroke={noche ? '#fff' : '#0A1B3D'} strokeOpacity=".6" strokeWidth="1.500" strokeDasharray="1 4.500" strokeLinecap="round" /><circle cx={ax} cy={ay} r="9" fill={tono} className="late" opacity=".5" /><circle cx={ax} cy={ay} r="6" fill={tono} stroke="#fff" strokeWidth="2.200" /></svg>
-      <button type="button" className={`llamada mini t-mal ${p.item.estado === 'aviso' ? 'ojo' : 'mal'} ${izq ? 'izq' : ''}`} style={{ left: izq ? ax : Math.min(w - 196, Math.max(40, ax)), top: Math.max(techo - 40, 120) }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><span className="llam-ic" style={{ background: tono, color: '#1A0300' }}><Icono n={d[1]} t={18} /></span><span className="llam-t"><b>{p.item.sinLink ? 'Sin Electsun Link' : p.item.estado === 'sindatos' ? 'Link callado' : p.item.asunto}</b></span></button></>}
+      <button type="button" className={`llamada mini t-mal ${p.item.estado === 'aviso' ? 'ojo' : 'mal'} ${izq ? 'izq' : ''}`} style={{ left: izq ? ax : Math.min(w - 204, Math.max(40, ax)), top: Math.max(techo - 40, 120) }} onClick={(e) => tocarSistema(p.item.id, e.currentTarget)}><span className="llam-ic" style={{ background: tono, color: '#1A0300' }}><Icono n={d[1]} t={18} /></span><span className="llam-t"><b>{p.item.sinLink ? 'Sin Electsun Link' : p.item.estado === 'sindatos' ? 'Link callado' : p.item.asunto}</b>{!p.item.sinLink && <CuandoAviso x={p.item} clase="" />}</span></button></>}
   </section>
 }
 export function TecnicoMovil() {

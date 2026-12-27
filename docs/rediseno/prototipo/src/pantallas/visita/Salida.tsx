@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { aprox } from '../../datos/jornada.ts'
 import { comoLlegar } from '../../datos/flota.ts'
 import { enPalabras } from '../../datos/dicho.ts'
+import { cuandoCaso } from '../../datos/ficha.ts'
 import { duracion, fraccionDia, reloj, sol } from '../../datos/modelo.ts'
 import type { NombreEquipo } from '../../dibujos/equipos'
 import { DibujoEquipo } from '../../dibujos/equipos'
@@ -32,7 +33,7 @@ export function Salida({ d, hacer, abre, volver, ficha, llamar, avisa }: Vis & {
     <div className="vi-s-h"><span className="cifra-xl">{h === null ? '—' : `≈ ${reloj(h).replace(/\s/, ' ')}`}</span><span className={y?.tarde ? 'tarde' : ''}>{[d.otroDia, y?.dicho && (y.tarde || !va) ? `Se le dijo ${enPalabras(y.dicho)}` : d.otroDia ? null : 'llegas'].filter(Boolean).join('. ')}</span></div>
     <main className="vi-s-c">
       <section className="bloque"><div className="celda"><h1 className="titular">{d.item.nombre}</h1><p className="tinta2">{d.item.cliente}, {d.item.sector}</p></div>
-        {d.caso ? <button type="button" className={`celda vi-ir ${d.caso.tono === 'mal' ? 'mal' : 'sol'}`} onClick={ficha}><Icono n="alerta" t={28} /><span className="crece"><b>{d.caso.titulo}</b><small>{/\d\s(am|pm)/.test(d.caso.desde) ? 'desde las' : 'desde el'} {d.caso.desde}</small></span><Icono n="derecha" /></button> : <button type="button" className="celda vi-ir" onClick={ficha}><Icono n="visita" t={28} /><span className="crece"><b>{d.titulo}</b><small>{d.motivo}</small></span><Icono n="derecha" /></button>}
+        {d.caso ? <button type="button" className={`celda vi-ir ${d.caso.tono === 'mal' ? 'mal' : 'sol'}`} onClick={ficha}><Icono n="alerta" t={28} /><span className="crece"><b>{d.caso.titulo}</b><small>{cuandoCaso(d.caso).cuando}, {cuandoCaso(d.caso).lapso}</small></span><Icono n="derecha" /></button> : <button type="button" className="celda vi-ir" onClick={ficha}><Icono n="visita" t={28} /><span className="crece"><b>{d.titulo}</b><small>{d.motivo}</small></span><Icono n="derecha" /></button>}
         <div className="dos"><a className="celda dato toca" href={comoLlegar(d.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={24} /><span className="cifra-s">≈ {y?.km ?? '—'} km</span><span className="tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={24} /><span className="cifra-s">{duracion(y?.dura ?? 1.5)}</span><span className="tinta2">{d.tipo}</span></div></div></section>
       {va ? <section className="bloque"><div className="celda vi-msj"><p>{texto}</p><button type="button" className="bt" onClick={() => { avisa(texto); window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener') }}><Icono n="telefono" t={22} />Avisar por WhatsApp</button></div></section>
         : L.length > 0 && <section className="bloque"><div className="celda vi-op-t"><h2 className="vi-p">Para llevar</h2><span className="tinta2">{d.t.lleva.length} de {L.length}</span></div><div className="vi-lleva">{L.map((q) => { const on = d.t.lleva.includes(q.id); return <button type="button" key={q.id} className="celda" aria-pressed={on} onClick={() => hacer.lleva(q.id)}><DibujoEquipo n={q.id as NombreEquipo} t={64} /><b>{q.n > 1 ? `${q.n} ` : ''}{q.nombre}</b><i><Icono n="hecho" t={18} /></i></button> })}</div></section>}

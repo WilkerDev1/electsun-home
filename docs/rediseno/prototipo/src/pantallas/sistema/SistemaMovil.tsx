@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { muelles } from '../../../../tokens'
 import { transita, usar, useResumen } from '../../contexto'
-import { puestaDe } from '../../datos/ficha.ts'
+import { cuandoCaso, puestaDe } from '../../datos/ficha.ts'
 import { comoLlegar, FLOTA, type Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, serie } from '../../datos/parametros.ts'
@@ -21,7 +21,7 @@ import { Diagnostico } from './Diagnostico'
 import { Inspector } from './Inspector'
 import { Equipos, Historial, Monitoreo, Servicio } from './Secciones'
 import { visitaHoy } from '../visita/datos.ts'
-import { Agendar, Averiar, ConItem, irASeccion, Panorama, Sec, FIJABLES, nombreSec, Strings, useFicha, useSeccion, useVecinos } from './Sistema'
+import { Agendar, Averiar, ConItem, irASeccion, Panorama, str, Sec, FIJABLES, nombreSec, Strings, useFicha, useSeccion, useVecinos } from './Sistema'
 
 /** Contraste máximo para leer al sol: blanco puro, negro puro, sin sombras y con filos. Se recuerda en el teléfono. */
 export function usePleno() {
@@ -50,7 +50,7 @@ function Cuerpo({ x }: { x: Item }) {
   const c = usar(), { m, estado, papel, dia, sistema: s, ahora } = c, { b } = useResumen(), f = useFicha(x), a = f.acciones, v = a.visita, hoy = visitaHoy(papel, x.id, ahora), tableta = useMedia('(min-width: 720px)'), forma = useMedia('(min-width: 900px)') ? 'montaje' as const : tableta ? 'ancha' as const : 'alta' as const, tumbada = useMedia('(min-width: 720px) and (min-aspect-ratio: 1/1)'), [todo, abrirTodo] = useState(() => new URLSearchParams(location.search).get('todo') === '1'), [hoja, abrir] = useState<'visita' | 'mas' | 'params' | 'averia' | null>(null), [pide, pedir] = useState<string | null>(null), [pleno, ponerPleno] = usePleno()
   const [O] = usePrimero(FIJABLES), tocar = (id: string) => { f.elegir(id); transita(() => abrirTodo(true)) }
   const S: Record<(typeof FIJABLES)[number], ReactNode> = {
-    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
+    analisis: x.sinLink ? <div className="bloque"><div className="celda b-nada nada-g"><Icono n="sindatos" t={30} />Sin lecturas todavía</div></div> : <><Analisis x={x} ve={f.ve} poner={f.elegirVe} tramo={f.tramo} sel={str(f.sel)} movil abrirLista={() => abrir('params')} /><Strings x={x} f={f} tocar={tocar} /></>, equipos: <Equipos x={x} sel={null} elegir={tocar} />, historial: <Historial x={x} elegir={tocar} pide={pide} />,
     servicio: <Servicio x={x} llamar={a.llamar} />, monitoreo: <Monitoreo x={x} arranca={a.barrido} />,
   }
   const P = parametrosDe(s, estado), L = lecturasDia(s, dia, estado, `hoy${ahora}`), valores = new Map(P.map((p) => [p.id, serie(p, L, dia)[Math.round(Math.min(ahora, estado === 'sindatos' ? ahora - 0.95 : 24) * 6)] ?? null]))
@@ -58,7 +58,7 @@ function Cuerpo({ x }: { x: Item }) {
     <Barra x={x} mas={() => abrir('mas')} />
     <div className="m-pano"><Panorama x={x} alto={tableta ? 330 : 286} ancho={1} techo={92} /></div>
     <div className="m-cuerpo ficha-m"><section className="bloque m-cab"><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><div className="fila" style={{ marginBottom: 6 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="titular">{x.nombre}</h1><p className="etiqueta tinta2">{x.cliente}, {x.sector}</p></div><AroSalud v={x.salud} /></div></div>
-        {f.caso && <button type="button" className={`celda m-caso ${f.caso.tono}`} onClick={() => irASeccion('diagnostico')}><Icono n={f.caso.tono === 'mal' ? 'alerta' : x.desde || x.sinLink ? 'link' : x.estado === 'sindatos' ? 'sindatos' : 'alerta'} t={22} /><span className="crece"><b className="subtitulo">{x.desde ? 'Puesta en marcha' : f.caso.titulo}</b><small>{x.sinLink ? 'No tiene Electsun Link' : x.desde ? `${puestaDe(x, ahora).filter((q) => q.on).length} de ${puestaDe(x, ahora).length} listos` : <>{/\d\s(am|pm)/.test(f.caso.desde) ? 'desde las' : 'desde el'} {f.caso.desde}</>}</small></span><Icono n="abajo" t={20} /></button>}
+        {f.caso && <button type="button" className={`celda m-caso ${f.caso.tono}`} onClick={() => irASeccion('diagnostico')}><Icono n={f.caso.tono === 'mal' ? 'alerta' : x.desde || x.sinLink ? 'link' : x.estado === 'sindatos' ? 'sindatos' : 'alerta'} t={22} /><span className="crece"><b className="subtitulo">{x.desde ? 'Puesta en marcha' : f.caso.titulo}</b><small>{x.sinLink ? 'No tiene Electsun Link' : x.desde ? `${puestaDe(x, ahora).filter((q) => q.on).length} de ${puestaDe(x, ahora).length} listos` : `${cuandoCaso(f.caso).cuando}, ${cuandoCaso(f.caso).lapso}`}</small></span><Icono n="abajo" t={20} /></button>}
         <div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={m.pv} u="kW" /></span><span className="etiqueta tinta2">{estado === 'sindatos' ? 'sin lectura' : `de ${num(x.kwp)}`}</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={x.sinLink ? null : b.sol} dec={b.sol > 99 ? 0 : 1} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><button type="button" className={`celda dato ${v.nueva ? 'sol' : ''}`} onClick={() => abrir('visita')}><span className="cifra-s corta">{v.cuando.replace(/, .*/, '').replace(/^(\p{L}{3})\p{L}+(?= \d)/u, '$1')}</span><span className="etiqueta tinta2 corta">{v.cuando.includes(',') ? v.cuando.replace(/^[^,]*, /, '') : 'visita'}</span></button></div></section></div>
     <Chips />
     <div className="m-cuerpo ficha-m">

@@ -10,7 +10,7 @@ import type { PanelVivo, Tarjeta } from './usePanel'
 
 export const JUNTA = 12
 /** Doce filas hacen la primera pantalla: lo que se ve sin bajar crece con la ventana. */
-export const filaDe = (H: number) => Math.min(80, Math.max(55.6, (Math.max(800, H - 80) - 11 * JUNTA) / 12))
+export const filaDe = (H: number) => Math.min(74, Math.max(55.6, (Math.max(800, H - 80) - 11 * JUNTA) / 12))
 const useFila = () => { const [f, poner] = useState(() => filaDe(innerHeight)); useEffect(() => { const g = () => poner(filaDe(innerHeight)); addEventListener('resize', g); return () => removeEventListener('resize', g) }, []); return f }
 /** Dibujo de una talla: el mismo rectángulo, a escala, dentro de su media rejilla. */
 export const Tallita = ({ t }: { t: Talla }) => { const w = Math.max(5, (t.w / COLS) * 26), h = Math.max(5, Math.min(18, (t.h / 12) * 20)); return <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden><rect x="1" y="1" width="28" height="20" rx="5" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1.500" /><rect x="3" y="3" width={Math.min(24, w)} height={Math.min(16, h)} rx="2.500" fill="currentColor" /></svg> }
