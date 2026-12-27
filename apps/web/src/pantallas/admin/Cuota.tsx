@@ -1,13 +1,39 @@
-/** El cobro del plan, para la oficina: si se apunta solo, si el cliente puede pararlo y lo que falta por apuntar. */
+/** El cobro del plan, para la oficina: cuánto es, si se apunta solo, si el cliente puede pararlo y lo que falta por apuntar. */
 import { useEffect, useId, useState } from 'react'
 import { usar } from '../../contexto'
 import { cuando, itemDe } from '../../datos/negocio.ts'
-import { apuntaCuota, cuotaDe, guardaCuota, porApuntar, type CambioCuota, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
+import { apuntaCuota, apuntadosDe, condicionesDe, cuotaDe, guardaCondiciones, guardaCuota, porApuntar, type CambioCuota, type Condiciones, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
 import { Icono } from '../../iconos'
 import { rd } from './comun'
 
 const elDia = (d: number) => { const t = cuando(d).toLowerCase(); return /^(hoy|mañana|ayer)$/.test(t) ? t : `el ${t}` }
 const PUEDE: [boolean | null, string][] = [[true, 'Sí'], [false, 'No'], [null, 'Sin anotar']]
+const CADAS: [Condiciones['cada'], string][] = [['mes', 'Mes'], ['trimestre', 'Trimestre'], ['semestre', 'Semestre'], ['anio', 'Año']]
+const MONEDAS: [Condiciones['moneda'], string][] = [['DOP', 'RD$'], ['USD', 'US$']]
+const fechaLarga = (iso: string) => new Intl.DateTimeFormat('es-DO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(iso))
+
+function Chips<T extends string>({ nombre, de, v, poner }: { nombre: string; de: [T, string][]; v: T; poner: (v: T) => void }) {
+  return <div className="ad-chips" role="radiogroup" aria-label={nombre}>{de.map(([k, t]) => <button type="button" role="radio" key={k} aria-checked={k === v} onClick={() => poner(k)}>{t}</button>)}</div>
+}
+/** Anotar, cambiar o quitar la cuota. Lo que ya está apuntado no se toca: se dice antes de guardar. */
+function Editar({ sistema, cerrar }: { sistema: string; cerrar: () => void }) {
+  const { avisar } = usar(), antes = condicionesDe(sistema), apuntados = antes ? apuntadosDe(sistema) : 0, idImporte = useId(), idDesde = useId()
+  const [importe, escribir] = useState(antes ? String(antes.total) : ''), [moneda, ponerMoneda] = useState<Condiciones['moneda']>(antes?.moneda ?? 'DOP'), [cada, ponerCada] = useState<Condiciones['cada']>(antes?.cada ?? 'mes'), [desde, ponerDesde] = useState(antes?.desde ?? '')
+  const [pregunta, preguntar] = useState<'cambiar' | 'quitar' | null>(null), [va, ir] = useState(false)
+  const total = Math.round(Number(importe) * 100) / 100, bien = total > 0 && total <= 1e8, otraFecha = !!desde && desde !== antes?.desde
+  const cambiado = !antes || total !== antes.total || moneda !== antes.moneda || cada !== antes.cada || otraFecha
+  const guarda = async (x: Condiciones | null, dicho: string) => { if (va) return; ir(true); const mal = await guardaCondiciones(sistema, x); ir(false); avisar(mal ?? dicho); if (!mal) cerrar() }
+  const envia = () => { if (!bien || !cambiado || apuntados === null) return; if (apuntados > 0 && pregunta !== 'cambiar') return preguntar('cambiar'); void guarda({ total, moneda, cada, desde }, 'Cuota guardada') }
+  return <form className="ad-cu-f" noValidate onSubmit={(e) => { e.preventDefault(); envia() }}><h3 className="subtitulo">Cuota</h3>
+    <label htmlFor={idImporte}>Importe de cada cobro</label><div className="ad-cu-i"><input id={idImporte} className="ad-txt" type="number" inputMode="decimal" min="0" step="0.01" value={importe} onChange={(e) => { escribir(e.target.value); preguntar(null) }} /><Chips nombre="Moneda" de={MONEDAS} v={moneda} poner={(v) => { ponerMoneda(v); preguntar(null) }} /></div>
+    <label>Cada</label><Chips nombre="Cada cuánto" de={CADAS} v={cada} poner={(v) => { ponerCada(v); preguntar(null) }} />
+    <label htmlFor={idDesde}>{antes ? 'Desde' : 'Desde (vacío: este mes)'}</label><input id={idDesde} type="date" className="ad-txt" value={desde} onChange={(e) => { ponerDesde(e.target.value); preguntar(null) }} />
+    {pregunta === 'cambiar' && <div className="ad-can" role="alert"><b className="subtitulo">{apuntados === 1 ? 'Ya hay un cobro apuntado' : `Ya hay ${apuntados} cobros apuntados`}</b><p className="etiqueta">{apuntados === 1 ? 'Ese no cambia' : 'Esos no cambian'}. {otraFecha ? `Lo nuevo rige desde el ${fechaLarga(desde)}; lo que falte por apuntar de antes de ese día sigue como estaba.` : 'Lo que falta por apuntar, incluido el período en curso, sigue como estaba.'}</p></div>}
+    {pregunta === 'quitar' ? <div className="ad-can"><b className="subtitulo">¿Quitar la cuota?</b><p className="etiqueta">Lo apuntado se queda. Lo que faltaba por apuntar se borra.</p><div className="fila"><button type="button" className="bt chico tono crece" onClick={() => preguntar(null)}>Volver</button><button type="button" className="bt chico ad-roja crece" disabled={va} onClick={() => void guarda(null, 'Cuota quitada')}>Sí, quitar</button></div></div>
+      : <div className="fila"><button type="button" className="bt chico tono crece" onClick={cerrar}>{cambiado && antes ? 'No cambiar' : 'Volver'}</button><button type="submit" className="bt chico en-sol crece" aria-busy={va} disabled={va || !bien || !cambiado || apuntados === null}>{!bien ? 'Falta el importe' : apuntados === null ? 'Comprobando' : pregunta === 'cambiar' ? 'Sí, cambiar' : 'Guardar'}</button></div>}
+    {antes && pregunta !== 'quitar' && <button type="button" className="bt chico tono ad-cu-q" onClick={() => preguntar('quitar')}><Icono n="cerrar" t={16} />Quitar la cuota</button>}
+  </form>
+}
 
 /** Un período empezado sin cobro. Apuntarlo no se deshace: se pregunta antes. */
 function Periodo({ p, casa }: { p: PeriodoC; casa?: boolean }) {
@@ -25,11 +51,15 @@ export function PorApuntar() {
 }
 
 /** En el contrato de un sistema. */
-export function CuotaPlan({ sistema }: { sistema: string }) {
-  usar(); const q = cuotaDe(sistema)
-  return q ? <Cuota key={sistema} sistema={sistema} q={q} /> : <p className="celda etiqueta tinta2">Sin cuota anotada</p>
+export const CuotaPlan = ({ sistema }: { sistema: string }) => <Plan key={sistema} sistema={sistema} />
+function Plan({ sistema }: { sistema: string }) {
+  usar(); const q = cuotaDe(sistema), [edita, editar] = useState(false)
+  if (edita) return <div className="celda ad-cu"><Editar sistema={sistema} cerrar={() => editar(false)} /></div>
+  if (q) return <Cuota sistema={sistema} q={q} editar={() => editar(true)} />
+  // Con cuota anotada y aún sin cómo se cobra, no se ofrece anotar otra encima.
+  return condicionesDe(sistema) ? null : <div className="celda ad-cu"><button type="button" className="bt chico tono" onClick={() => editar(true)}><Icono n="mas" t={18} />Anotar cuota</button></div>
 }
-function Cuota({ sistema, q }: { sistema: string; q: CuotaC }) {
+function Cuota({ sistema, q, editar }: { sistema: string; q: CuotaC; editar: () => void }) {
   const { avisar } = usar(), [va, ir] = useState(false), [enciende, pedir] = useState(false), idHasta = useId()
   // Lo que se está escribiendo del compromiso. `no`: se tocó «No» y aún falta decir por qué o hasta cuándo.
   const [no, ponerNo] = useState(q.cancelable === false), [hasta, escribirHasta] = useState(q.hasta), [motivo, escribirMotivo] = useState(q.motivo)
@@ -38,7 +68,8 @@ function Cuota({ sistema, q }: { sistema: string; q: CuotaC }) {
   const alterna = () => (q.automatica ? void guarda({ automatica: false }, 'Ya no se apunta solo') : q.parado ? pedir(true) : void guarda({ automatica: true }, 'Se apunta solo'))
   const elige = (v: boolean | null) => { if (v === false) return ponerNo(true); ponerNo(false); if (v !== q.cancelable) void guarda({ cancelable: v }, 'Guardado') }
   const cambiado = no && (q.cancelable !== false || hasta !== q.hasta || motivo.trim() !== q.motivo)
-  return <><div className="celda ad-cu"><div className="fila entre"><h3 className="subtitulo">Cuota</h3><b className="n">{rd(q.total, q.moneda)} {q.cada}</b></div>
+  return <><div className="celda ad-cu"><div className="fila entre"><h3 className="subtitulo">Cuota</h3><button type="button" className="bt chico tono" onClick={editar}>Cambiar</button></div>
+    <b className="cifra-s">{rd(q.total, q.moneda)} {q.cada}</b>
     <div className="mas-m"><button type="button" role="switch" aria-checked={q.automatica} disabled={va} onClick={alterna}><Icono n="billete" /><span className="crece">Apuntar cada cobro solo</span><i /></button></div>
     <p className="etiqueta tinta2">Queda pendiente de pago: no se le saca dinero a nadie{q.automatica && q.proximo !== null ? `. El próximo, ${elDia(q.proximo)}` : ''}</p>
     {q.parado && <p className="pildora aviso"><Icono n="alerta" t={14} />{q.parado.quien} lo paró {elDia(q.parado.dia)}</p>}

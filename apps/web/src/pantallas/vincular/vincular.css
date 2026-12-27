@@ -7,3 +7,4 @@
 .vin-m b { text-align: right; overflow-wrap: anywhere; }
 .vin-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .vin-q { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; width: 100%; } .vin-q p { flex: 1 1 200px; margin: 0; padding: 0 6px; } .vin-q b, .vin-q small { display: block; } .vin-q b { font: 600 15px/20px 'Electsun Sans'; } .vin-q small { font: 500 13px/18px 'Electsun Sans'; }
+.vin-d { display: grid; gap: 8px; width: 100%; } .vin-d h3 { margin: 0; padding: 0 2px; }

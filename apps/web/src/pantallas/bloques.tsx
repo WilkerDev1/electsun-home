@@ -4,7 +4,9 @@ import { usar, useResumen } from '../contexto'
 import { respaldoSupuesto, siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
 import { casaDeducida, loDice, propiaDe } from '../datos/equipo.ts'
 import { duracion, en, num, PONE, reloj, SALE, suma, type Van } from '../datos/modelo.ts'
+import { origenDe } from '../datos/dinero.ts'
 import { ayerDe, calleDe, linkDe, mesesDe } from '../datos/sistemas.ts'
+import { Aparte, enKwh } from './cliente/Dinero'
 import { avisoDe, calleSemana, calorDe, citaDe, co2De, faltaTarifa, firmaClima, inversionDe, malo, mirarLink, pedirRevision, produccionDe, rangoRed, saludDe } from '../datos/hogar.ts'
 import { Clima } from '../dibujos/clima'
 import { trazo } from '../formas'
@@ -53,10 +55,11 @@ const Hueco = ({ libre, alto, min, children }: { libre?: boolean; alto: number; 
 export function CeldaBalance({ alto = 236, libre }: Alto) { return <div className="celda"><div className="cabeza"><Insignia n="equipos" de="galleta4" a="galleta9" t={36} /><Titulo t="De dónde y adónde" a="energia" /><span className="etiqueta tinta2">kWh</span></div><div className="hueco" style={{ marginTop: 14 }}><Hueco libre={libre} alto={alto} min={130}>{(h) => <Balance alto={h} />}</Hueco></div></div> }
 export function CeldaIndependencia({ alto = 112 }: Alto) { const { b } = useResumen(); return <div className="celda bien" style={{ justifyContent: 'center' }}><Arco v={b.independencia} color="var(--bien)" alto={alto}><span className="cifra-m" style={{ marginBottom: -4 }}><Cifra v={b.independencia === null ? null : b.independencia * 100} dec={0} u="%" /></span></Arco><span className="etiqueta tinta2" style={{ textAlign: 'center', marginTop: 6 }}>sin la calle</span></div> }
 export function CeldaAhorro({ alto = 74, libre }: Alto) {
-  const { sistema: s } = usar(), M = useMemo(() => mesesDe(s), [s]), [i, elegir] = useState<number | null>(null), x = M[i ?? 11]!, top = Math.max(1, ...M.map((q) => q.ahorro ?? 0)), falta = faltaTarifa(s), [ref, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento)
+  const { sistema: s } = usar(), M = useMemo(() => mesesDe(s), [s]), [i, elegir] = useState<number | null>(null), x = M[i ?? 11]!, top = Math.max(1, ...M.map((q) => q.ahorro ?? 0)), falta = faltaTarifa(s), o = origenDe(s), [ref, visto] = useVisto<HTMLDivElement>(), k = useMuelle(visto ? 1 : 0, muelles.espacio.lento)
   return <div className="celda mar ahorro"><div className="cabeza"><Insignia n="billete" de="galleta7" a="galleta12" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Ahorro de {{ ene: 'enero', dic: 'diciembre', nov: 'noviembre', oct: 'octubre', sep: 'septiembre', ago: 'agosto', jul: 'julio', jun: 'junio', may: 'mayo', abr: 'abril', mar: 'marzo', feb: 'febrero' }[x.mes]}</h2></div>
     {falta && <Anotar t={falta.vieja === null ? 'Anota lo que pagas por kWh y verás lo que ahorras.' : `¿Sigues pagando RD$ ${num(falta.vieja, 2)} por kWh?`} boton={falta.vieja === null ? 'Anotar la tarifa' : 'Confirmar la tarifa'} />}{!falta && <>
     <span className="cifra-l" style={{ marginTop: 6 }}><span className="rd">RD$</span><Cifra v={x.ahorro} dec={0} /></span>
+    {/* Los kWh son de este mes: mirando otro, no se enseñan. */}{o && (i ?? 11) === 11 && <div className="ahorro-o"><span className="fila entre dn-ap"><span className="etiqueta tinta2">De tus paneles</span><b>{enKwh(o.propio)}</b></span><Aparte o={o} planta={s.tipo === 'aislado'} /></div>}
     <div ref={ref} className="hueco"><Hueco libre={libre} alto={alto + 24} min={48}>{(H) => <div className="meses" onPointerLeave={() => elegir(null)}>{M.map((q, j) => <button type="button" key={q.mes} aria-label={`${q.mes}: ${q.ahorro === null ? 'sin dato' : `RD$ ${num(q.ahorro, 0)}`}`} onPointerEnter={() => elegir(j)} onFocus={() => elegir(j)} onBlur={() => elegir(null)} onClick={() => elegir(j)}><i style={{ height: q.ahorro === null ? 0 : Math.max(6, (q.ahorro / top) * (H - 24) * k), background: (i ?? 11) === j ? 'var(--sol)' : 'color-mix(in srgb, var(--sobreMarino2) 42%, transparent)', borderRadius: (i ?? 11) === j ? 10 : 5 }} /><span>{q.mes[0]}</span></button>)}</div>}</Hueco></div></>}</div>
 }
 /** Falta una cifra que solo sabe el dueño: se dice qué se gana y se anota en Ahorro. */

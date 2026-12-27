@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
-import { apuntaCuota, cuotaDe, guardaCuota, miCuotaDe, paraCobros, porApuntar } from '../src/datos/plan.ts'
+import { apuntaCuota, apuntadosDe, condicionesDe, cuotaDe, guardaCondiciones, guardaCuota, miCuotaDe, paraCobros, porApuntar } from '../src/datos/plan.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
@@ -18,8 +18,8 @@ let pedidos: { n: NombreApi; id?: string; entrada?: unknown }[] = [], falla: Err
 const fuente = { pedir: (n: NombreApi, p: { id?: string; entrada?: unknown }) => {
   if (n === 'flota' || n === 'fichaSistema') return new Promise(() => {})
   pedidos.push({ n, id: p.id, entrada: p.entrada }); if (falla) return Promise.reject(falla)
-  const x = p.entrada as { contrato?: { cuota: Api.Cuota } } | undefined
-  return Promise.resolve({ id: p.id, contrato: { ...contrato, cuota: x?.contrato?.cuota ?? CUOTA }, cobroDelPlan: { ...cobro, automatico: !!x?.contrato?.cuota.automatica } })
+  const x = p.entrada as { contrato?: { cuota: Api.Cuota | null } } | undefined
+  return Promise.resolve({ id: p.id, contrato: { ...contrato, cuota: x?.contrato ? x.contrato.cuota : CUOTA }, cobroDelPlan: x?.contrato?.cuota === null ? undefined : { ...cobro, automatico: !!x?.contrato?.cuota?.automatica } })
 }, escuchar: () => () => {} } as unknown as Fuente
 function entra(cuota: Partial<Api.Cuota> = {}, mas: Partial<Api.CobroDelPlan> = {}) {
   pedidos = []; falla = null; arrancar(fuente, { id: '00000000-0000-4000-8000-000000000001', nombre: 'P', correo: 'p@example.com', rol: 'administrador' })
@@ -27,6 +27,24 @@ function entra(cuota: Partial<Api.Cuota> = {}, mas: Partial<Api.CobroDelPlan> = 
   ponerAhora(Date.parse('2026-12-27T14:00:00Z'))
 }
 afterEach(parar)
+
+describe('anotar y cambiar la cuota', () => {
+  const enviado = () => (pedidos[0]!.entrada as { contrato: { cuota: unknown; nombre: string; visitasIncluidas?: number } }).contrato
+  const otra = { total: 2000, moneda: 'USD' as const, cada: 'trimestre' as const }
+  it('sin fecha nueva no se manda ninguna, ni si se apunta sola o se puede parar', async () => {
+    entra({ cancelable: false, motivoCompromiso: 'Equipo entregado', automatica: true }); expect(condicionesDe(NACO.id)).toEqual({ total: 1500, moneda: 'DOP', cada: 'mes', desde: '2026-09-01' })
+    expect(await guardaCondiciones(NACO.id, { ...otra, desde: '2026-09-01' })).toBeNull()
+    expect(enviado()).toMatchObject({ nombre: 'Plan de cuidado', visitasIncluidas: 2 }); expect(enviado().cuota).toStrictEqual(otra)
+    publicar(); expect(cuotaDe(NACO.id)).toMatchObject({ total: 2000, moneda: 'USD', cada: 'cada tres meses' })
+  })
+  it('con una fecha nueva, va con ella', async () => { entra(); await guardaCondiciones(NACO.id, { ...otra, desde: '2027-01-01' }); expect(enviado().cuota).toStrictEqual({ ...otra, desde: '2027-01-01' }) })
+  it('quitarla manda nulo y ya no se ve', async () => { entra(); expect(await guardaCondiciones(NACO.id, null)).toBeNull(); expect(enviado().cuota).toBeNull(); publicar(); expect([condicionesDe(NACO.id), cuotaDe(NACO.id)]).toEqual([null, null]) })
+  it('lo que conteste el servidor se dice tal cual', async () => { entra(); falla = new ErrorDatos(400, 'desde_lejano', 'Solo se apunta hacia atrás hasta un año.'); expect(await guardaCondiciones(NACO.id, { ...otra, desde: '2024-01-01' })).toBe('Solo se apunta hacia atrás hasta un año.') })
+  it('cuenta los cobros del plan ya apuntados; sin haberlos leído, no dice cero', () => {
+    entra(); expect(apuntadosDe(NACO.id)).toBeNull()
+    poner('facturas', { id: NACO.id }, [{ periodo: { desde: '2026-09-01', hasta: '2026-09-30' } }, { periodo: null }, {}] as never); publicar(); expect(apuntadosDe(NACO.id)).toBe(1)
+  })
+})
 
 describe('la oficina', () => {
   it('ve la cuota de cada plan y lo que falta por apuntar, lo más viejo primero', () => {

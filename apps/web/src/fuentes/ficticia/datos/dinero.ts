@@ -79,8 +79,9 @@ export function caminoDe(d: VistaDinero): { medido: { a: number; v: number }[]; 
 // ── La forma que piden las vistas, la misma que da la real. No llega por parche: es nuestra. ──
 export function verDinero(s: Sistema, hoy: Dia, ahora: number): ReturnType<typeof Real.verDinero> {
   const d = vistaDineroD(s, hoy, Math.floor(ahora * 6) / 6, anotadoDe(s)), M = d.meses, m0 = d.dias / 365
-  return { falta: null, d: { ...d, meses: M.map((m) => ({ ...m, t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, co2: { kg: d.co2, t: 'de CO₂ que no salió' }, medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
+  return { falta: null, d: { ...d, mes: { ...d.mes, enBateria: null, sinSaber: null }, meses: M.map((m) => ({ ...m, t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, co2: { kg: d.co2, t: 'de CO₂ que no salió' }, medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
 }
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const origenDe = (_s: Sistema): Real.Origen | null => null
 export const fechaEn = (d: { dias: number }, a: number) => { const f = new Date(Date.UTC(2027, 0, 12) + (a - d.dias / 365) * 365.25 * 864e5); return `${MES[f.getUTCMonth()]} ${f.getUTCFullYear()}` }
 export async function anota(s: Sistema, c: Parameters<typeof Real.anota>[1]): ReturnType<typeof Real.anota> { const atras = anotaD(s, c); return { deshace: async () => { atras(); return null } } }

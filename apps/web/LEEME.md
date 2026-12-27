@@ -99,7 +99,8 @@ cámara de dentro pide https y `BarcodeDetector`; sin eso se escribe, o se abre 
 lo decide el servidor.
 
 Un Link puede leer varios inversores del mismo cable (API 19d): su `linkId` se repite en `monitoreo.links` y la fila es `linkId` + `idModbus`
-(`clave` en `linksDe`). Escanear manda esa dirección; quitarlo quita todos.
+(`clave` en `linksDe`). Escanear manda esa dirección; quitarlo quita todos. En «Monitoreo» se dice qué inversor es cada una (API 32,
+`PUT …/vinculo/canales`, la lista entera).
 
 ## El dibujo de la instalación
 
@@ -266,9 +267,11 @@ El recorrido de la oficina deja todo como estaba, salvo con `COBRA=1`: un cobro 
 ## La cuota del plan
 
 `datos/plan.ts`. «Automático» es que el cobro de cada período se apunta solo como pendiente: no se le saca dinero a nadie, y así se dice en pantalla.
-La oficina lo ve en cada contrato (`pantallas/admin/Cuota.tsx`: encenderlo, si el cliente puede pararlo y los períodos sin cobro) y en Cobros lo que
+La oficina lo ve en cada contrato (`pantallas/admin/Cuota.tsx`: anotar, cambiar o quitar la cuota, encenderlo, si el cliente puede pararlo y los períodos sin cobro) y en Cobros lo que
 falta por apuntar, de `cobroDelPlan` en `/flota`. Apuntar no se deshace: se pregunta antes. El cliente lo ve en Visitas y en Facturas
 (`pantallas/cliente/Cuota.tsx`) y, si `puedeParar`, lo para él; el motivo del compromiso lo lee. La versión ficticia no enseña nada de esto.
+Al cambiar el importe con cobros ya apuntados se avisa antes: lo pendiente se queda con lo de antes, y para corregir un importe mal puesto hay que mandar
+otra fecha en «Desde».
 
 ## El inicio del cliente
 

@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { leePedido, oyePedido } from '../fuentes/real/vinculo.ts'
 import { deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { caduca, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
+import { caduca, falloDe, hora, leer, mandar, quien, retocar } from '../fuentes/real/tienda.ts'
 import { FLOTA } from './flota.ts'
 import { reloj } from './modelo.ts'
 import { fichaDe } from './sistemas.ts'
@@ -47,7 +47,7 @@ export function cercanos(): { linkId: string; inversor: string | null; senal: nu
 export const buscaCercanos = () => caduca('linksCercanos')
 
 const motivo = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
-const cambio = (sistema: string) => { for (const n of ['fichaSistema', 'sistema', 'alertas', 'ahora', 'instalacion'] as const) caduca(n, sistema); caduca('flota'); caduca('linksCercanos') }
+const cambio = (sistema: string) => { for (const n of ['fichaSistema', 'sistema', 'alertas', 'ahora', 'instalacion', 'escaneos'] as const) caduca(n, sistema); caduca('flota'); caduca('linksCercanos') }
 /** Devuelve el motivo si no se pudo. */
 export async function vincula(sistema: string, q: { linkId: string; codigo: string; metodo: 'qr' | 'wifi' | 'manual'; inversor?: string }): Promise<string | null> {
   try { await mandar('vincular', { id: sistema, entrada: { linkId: q.linkId, codigo: q.codigo, metodo: q.metodo, ...(q.inversor && { inversorId: q.inversor }) } }) } catch (e) { return motivo(e) }
@@ -55,6 +55,19 @@ export async function vincula(sistema: string, q: { linkId: string; codigo: stri
 }
 export async function desvincula(sistema: string, linkId: string): Promise<string | null> {
   try { await mandar('desvincular', { id: sistema, consulta: { link: linkId } }) } catch (e) { cambio(sistema); return motivo(e) }
+  cambio(sistema); return null
+}
+
+/** Una dirección de un Link que lee varios en el cable, y el inversor que se ha dicho que es. */
+export interface Direccion { idModbus: number; inversorId: string | null; detectado: string | null }
+export const direccionesDe = (sistema: string, linkId: string): Direccion[] => (fichaDe(sistema)?.sistema.monitoreo?.links ?? [])
+  .flatMap((l) => (l.linkId === linkId && l.idModbus ? [{ idModbus: l.idModbus, inversorId: l.inversorId, detectado: l.inversorDetectado }] : [])).sort((a, b) => a.idModbus - b.idModbus)
+/** Dice qué inversor es cada dirección. Va la lista entera: la que no se nombra queda sin dueño. */
+export async function asignaDirecciones(sistema: string, linkId: string, canales: { idModbus: number; inversorId: string }[]): Promise<string | null> {
+  try {
+    const monitoreo = await mandar('decirCanales', { id: sistema, consulta: { link: linkId }, entrada: { canales } })
+    retocar('fichaSistema', { id: sistema }, (f) => ({ ...f, sistema: { ...f.sistema, monitoreo } }))
+  } catch (e) { cambio(sistema); return motivo(e) }
   cambio(sistema); return null
 }
 

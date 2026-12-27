@@ -96,7 +96,7 @@ export type Moneda = 'DOP' | 'USD'
 export interface Linea { concepto: string; cantidad: number; precio: number }
 export type Via = 'whatsapp' | 'telefono' | 'persona'
 export const VIAS: [Via, string][] = [['whatsapp', 'WhatsApp'], ['telefono', 'Teléfono'], ['persona', 'En persona']]
-export interface Cotizacion { /** La lee el cliente. */ nota?: string; /** La contestó la oficina por él: quién, qué día y por dónde lo dijo. */ anotada?: { quien: string; dia: number; via: Via | null; /** El momento, en ms: solo se deshace durante 24 h. */ ms: number }; /** Quién paga, si no es el cliente. */ cubierto?: 'contrato' | 'garantia'; /** Lo anotado; `dura` pone dos horas si no hay nada. */ duracionMin?: number; id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string; /** De quién es. Sin sistema (`sistema` vacío), su nombre va en `quien`. */ clienteId?: string; quien?: string }
+export interface Cotizacion { /** La lee el cliente. */ nota?: string; /** Un borrador que ya se llegó a enviar. */ salio?: boolean; /** Por qué la respuesta anotada ya no se deshace, según el servidor; nulo: se deshace. */ noSeDeshace?: NoSeDeshace | null; /** La contestó la oficina por él: quién, qué día y por dónde lo dijo. */ anotada?: { quien: string; dia: number; via: Via | null; /** El momento, en ms: solo se deshace durante 24 h. */ ms: number }; /** Quién paga, si no es el cliente. */ cubierto?: 'contrato' | 'garantia'; /** Lo anotado; `dura` pone dos horas si no hay nada. */ duracionMin?: number; id: string; numero: string; sistema: string; motivo: string; estado: EstadoCotizacion; /** Nula en un borrador. */ enviada: number | null; vence: number; lineas: Linea[]; total: number; visita?: string; dura: number; moneda?: Moneda; /** Las cuentas del servidor. */ subtotal?: number; impuesto?: number; /** Llegaron sus líneas y si ya tiene visita. */ entera?: boolean; hallazgo?: string; /** Si ya le llegó al cliente y si la abrió, en palabras. */ seguida?: string; /** De quién es. Sin sistema (`sistema` vacío), su nombre va en `quien`. */ clienteId?: string; quien?: string }
 /** Con qué nombre se ve: su sistema y, si aún no tiene, el cliente. */
 export const deQuien = (c: Cotizacion) => (c.sistema ? itemDe(c.sistema).nombre : c.quien ?? '')
 const ITBIS = 0.18, redondo = (v: number) => Math.round(v * 100) / 100
@@ -181,7 +181,7 @@ export const seguidaDe = (s: Api.Seguimiento | null | undefined, sistema: string
 /** Con las de quien todavía no tiene sistema. */
 const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacionesTodas', LISTA(n), CADA)) ?? []).map((c) => ({
   id: c.id, numero: c.numero, sistema: c.sistemaId ?? '', clienteId: c.clienteId, quien: c.cliente ?? '', motivo: c.motivo, estado: c.estado, enviada: c.enviada ? dias(c.enviada, c.sistemaId ?? '') : null, vence: enDia(c.vence), lineas: c.lineas ?? [], total: c.total,
-  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, hallazgo: c.hallazgoId ?? undefined, nota: c.nota, cubierto: c.cubierto ?? undefined, duracionMin: c.duracionMin ?? undefined, anotada: c.anotada ? { quien: c.anotada.quien, dia: dias(c.anotada.cuando, c.sistemaId ?? ''), via: c.anotada.via, ms: Date.parse(c.anotada.cuando) } : undefined, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
+  subtotal: c.subtotal, impuesto: c.impuesto, visita: c.visita?.id, dura: c.duracionMin ? c.duracionMin / 60 : DURA, moneda: c.moneda, entera: !!c.lineas, salio: c.salio, noSeDeshace: c.noSeDeshace, hallazgo: c.hallazgoId ?? undefined, nota: c.nota, cubierto: c.cubierto ?? undefined, duracionMin: c.duracionMin ?? undefined, anotada: c.anotada ? { quien: c.anotada.quien, dia: dias(c.anotada.cuando, c.sistemaId ?? ''), via: c.anotada.via, ms: Date.parse(c.anotada.cuando) } : undefined, seguida: c.estado === 'borrador' || !c.sistemaId ? undefined : seguidaDe(c.seguimiento, c.sistemaId),
 }))
 /** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
 const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
@@ -335,9 +335,10 @@ export async function cotizar(q: EntradaCotizacion): Promise<{ id: string; desha
 export async function corregir(c: Cotizacion, q: Escrita): Promise<string | null> {
   try { ponFila(await mandar('editarCotizacion', { id: c.id, entrada: cambios(q) })); cotizado(c.clienteId, c.sistema); return null } catch (e) { cotizado(c.clienteId, c.sistema); return porque(e) }
 }
-/** Las que ya salieron y se retiraron: siguen siendo borrador, pero no se borran. La lista no lo dice; se sabe al retirarla o al intentarlo. */
+/** Las retiradas aquí, mientras la lista no lo diga. */
 const salidas = new Set<string>()
-export const sePuedeBorrar = (c: Cotizacion) => c.estado === 'borrador' && !salidas.has(c.id)
+export const porQueNoSeBorra = (c: Cotizacion): string | null => (c.estado === 'borrador' && (c.salio || salidas.has(c.id)) ? 'Ya se llegó a enviar: se queda guardada con su rastro.' : null)
+export const sePuedeBorrar = (c: Cotizacion) => c.estado === 'borrador' && !porQueNoSeBorra(c)
 /** Borra un borrador que nunca salió. Nulo: borrado. */
 export async function borrar(c: Cotizacion): Promise<string | null> {
   try { await mandar('borrarCotizacion', { id: c.id }); enListas((F) => F.filter((x) => x.id !== c.id)); cotizado(c.clienteId, c.sistema); return null } catch (e) { if (e instanceof ErrorDatos && e.codigo === 'ya_salio') salidas.add(c.id); cotizado(c.clienteId, c.sistema); return porque(e) }
@@ -355,8 +356,11 @@ export async function anotarRespuesta(id: string, acepta: boolean, via: Via): Pr
   const c = deAqui(id)
   try { await mandar('anotarRespuesta', { id, entrada: { acepta, via } }); contestada(c); return { deshacer: () => void deshacerRespuesta(id).then((m) => m && queja(m)) } } catch (e) { contestada(c); return { mal: porque(e) } }
 }
-/** El servidor lo admite durante 24 h. Lo demás que lo impide (un cobro pagado, una visita puesta) lo contesta él. */
-export const sePuedeDesdecir = (c: Cotizacion) => !!c.anotada && hora.ms - c.anotada.ms < 864e5
+export type NoSeDeshace = NonNullable<Api.Cotizacion['noSeDeshace']>
+const NO_SE_DESHACE: Record<NoSeDeshace, string> = { ya_hecha: 'Ya se hizo una visita por ella: la respuesta no se deshace.', con_visita: 'Hay una visita puesta por ella. Cancélala antes de deshacer.', ya_cotizado: 'Ya hay otra cotización por lo mismo: la respuesta no se deshace.', ya_cobrado: 'Su cobro ya está pagado: la respuesta no se deshace.', fuera_de_plazo: 'La respuesta solo se deshace durante las primeras 24 horas.' }
+/** Lo dice el servidor al pedir la lista; las 24 h se miran también aquí, que pasan con la pantalla abierta. */
+export function porQueNoSeDeshace(c: Cotizacion): string | null { if (!c.anotada) return null; const k = c.noSeDeshace ?? (hora.ms - c.anotada.ms < 864e5 ? null : 'fuera_de_plazo'); return k ? NO_SE_DESHACE[k] : null }
+export const sePuedeDesdecir = (c: Cotizacion) => !!c.anotada && !porQueNoSeDeshace(c)
 /** Vuelve a estar enviada, esperando respuesta. Nulo: deshecha. */
 export async function deshacerRespuesta(id: string): Promise<string | null> {
   const c = deAqui(id)

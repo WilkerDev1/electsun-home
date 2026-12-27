@@ -2,6 +2,7 @@
  * El taller: completar un sistema, y corregirlo, sobre su propio dibujo. Los equipos, los strings y el servicio de la calle se cambian con los
  * mismos cambios que las piezas y los cables (`instalacion.ts`); aquí está lo que falta, qué se gana y las cuentas de cada ficha.
  */
+import { deFila, type Fila } from './app.ts'
 import type { Api } from '@electsun/contratos'
 import { entradasDe, repartos, vocEnFrio, type Clase, type EnEntrada, type Equipo, type Falta, type Id, type Instalacion, type Servicio } from '@electsun/instalacion'
 import { aplica, instDe, sella, type Cambio, type Catalogo, type Que } from '../fuentes/real/adaptar/cambios.ts'
@@ -165,9 +166,10 @@ export async function ponSitio(x: Item, d: Partial<Sitio>): Promise<string | nul
 // ── Lo que dice el inversor ──
 export interface Dicho { campo: string; dice: string; anotado: string | null; cuadra: boolean | null; /** Se puede pasar a la ficha tal cual. */ usa: boolean }
 /** Lo que el último escaneo dedujo del inversor, al lado de lo anotado. Nulo: nunca se escaneó. `inversor`: con varios, el suyo. */
-export function dichoDe(x: Item, inversor: Id | null): { id: string; cuando: string; L: Dicho[] } | null {
-  const e = leer('escaneos', { id: x.id }, 60_000)?.find((q) => q.estado === 'listo' && (inversor === null || (q.inversorId ?? null) === inversor)); if (!e) return null
-  return { id: e.id, cuando: corta(deTs(e.pedido, hora.zona).dia, false), L: e.deducido.map((d) => ({ campo: d.campo, dice: d.valor, anotado: d.ficha ?? null, cuadra: d.coincide, usa: d.aplicable && d.coincide !== true })) }
+/** `fila`: con varios inversores leídos, cuál. De una dirección sin dueño se enseña lo que dijo, pero no se aplica a ninguno. */
+export function dichoDe(x: Item, inversor: Id | null, fila?: Fila | null): { id: string; cuando: string; L: Dicho[] } | null {
+  const e = leer('escaneos', { id: x.id }, 60_000)?.find((q) => q.estado === 'listo' && (fila ? deFila(q, fila) : inversor === null || (q.inversorId ?? null) === inversor)); if (!e) return null
+  return { id: e.id, cuando: corta(deTs(e.pedido, hora.zona).dia, false), L: e.deducido.map((d) => ({ campo: d.campo, dice: d.valor, anotado: d.ficha ?? null, cuadra: d.coincide, usa: d.aplicable && d.coincide !== true && !(fila && !fila.inversorId) })) }
 }
 export async function usaLoDicho(x: Item, escaneo: string, campos: string[]): Promise<string | null> {
   try { await mandar('aplicarEscaneo', { id: escaneo, entrada: { campos } }) } catch (e) { return e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo.' }

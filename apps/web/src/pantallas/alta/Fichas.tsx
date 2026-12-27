@@ -59,7 +59,7 @@ const DONDE: [RegExp, string][] = [[/string/i, 'panel'], [/bater|uso/i, 'bateria
 const estaDe = (f: LinkUno) => (f.hace === '—' ? 'esperando su primera lectura' : !f.enLinea ? `sin conexión, ${haceDe(f.hace)}` : f.calla ? `no contesta, ${haceDe(f.hace)}` : haceDe(f.hace))
 /** `fila`: con varios inversores leídos, cuál. Si no se sabe de quién es lo que dijo, no se compara con nada. */
 function UnLink({ x, l, fila, de, avisa, abrir }: { x: Item; l: { linkId: string; inversorId: string | null }; fila: LinkUno | null; de: string | null; avisa: boolean; abrir: (id: string) => void }) {
-  const { avisar } = usar(), m = marchaDe(x.id, l.linkId), E = escaneoDe(x, fila), S = fila?.dudoso ? null : dichoDe(x, de === null ? null : l.inversorId), [va, ir] = useState<string | null>(null)
+  const { avisar } = usar(), m = marchaDe(x.id, l.linkId), E = escaneoDe(x, fila), S = dichoDe(x, de === null ? null : l.inversorId, fila), [va, ir] = useState<string | null>(null)
   useEffect(() => { if (m.leidos && m.detectados) return; const t = setInterval(() => miraMarcha(x.id), 4000); return () => clearInterval(t) }, [x.id, m.leidos && m.detectados])
   useEffect(() => { if (!E.va) return; const t = setInterval(pulsa, 1500); return () => clearInterval(t) }, [E.va])
   const usa = async (q: Dicho) => { ir(q.campo); const mal = await usaLoDicho(x, S!.id, [q.campo]); ir(null); avisar(mal ?? 'Corregido') }, lee = async () => { const mal = await escanea(x, fila); if (mal) avisar(mal) }

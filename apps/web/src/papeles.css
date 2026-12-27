@@ -49,3 +49,4 @@ a.pp-doc { color: inherit; text-decoration: none; } .pp-v header a.ic { color: i
 /* Lo que la oficina escribió en la cotización. */
 .pp-nota { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .pp-cu { display: grid; gap: 8px; justify-items: start; }
+.dn-ap { gap: 8px; align-items: baseline; } .dn-ap b { white-space: nowrap; font-variant-numeric: tabular-nums; }

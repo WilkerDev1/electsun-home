@@ -30,8 +30,6 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 - El QR lleva el código en `?c=`: la app lo saca de la dirección al cargar, pero la primera petición de la página llega al servidor con él. Con `#c=`
   no saldría del teléfono; lo arma `apps/link`.
 - El cliente puede vincular el suyo llegando por el QR. En sus pantallas no hay botón.
-- Varios inversores en un cable: falta preguntar cuál es cada dirección (`canales` en `POST /sistemas/:id/vinculo`). Los que no se reconocen salen
-  como «Inversor sin saber». El escaneo no trae `idModbus`, así que de esos solo se ve el que se acaba de pedir.
 
 ## Para la API: el inicio del cliente
 
@@ -39,8 +37,7 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 
   | Dato | Mientras no esté |
   | --- | --- |
-  | kWh propios desde el primer día | Salen de los pesos entre la tarifa, con «≈»; sin tarifa, los de 12 meses. El CO₂ de siempre sale de ahí |
-  | Lo que se cargó de la calle a la batería, aparte del ahorro | `ahorro` cuenta esa energía como propia al salir de la batería: sale más de lo real |
+  | El CO₂ desde el primer día | El de `actual.co2EvitadoKg` del último año |
   | Garantía de la mano de obra | No sale |
   | Cuánto duró de verdad cada visita, y cuántas averías quedaron, en la lista `/visitas` | Se sabe al abrir el informe |
   | Una cotización aceptada no deja nada en `/visitas` hasta que la oficina le pone día | La cotización dice «Falta poner el día» |
@@ -84,9 +81,8 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
-| Si un borrador ya llegó a salir: la lista no lo dice y se sabe al intentar borrarlo (`409 ya_salio`) | Cotizaciones | Contesta por qué no se borra |
-| `vence` en `POST /hallazgos/:id/cotizacion` | Hoja de cotizar | Con otra fecha se guarda el borrador, se corrige y se envía |
-| Si la respuesta anotada todavía se puede deshacer | Cotizaciones | «Deshacer la respuesta» durante 24 h; si no se puede, dice por qué |
+| La API 32 ya admite `vence` al cotizar un hallazgo: falta mandarlo | Hoja de cotizar | Con otra fecha se guarda el borrador, se corrige y se envía |
+| El `linkId` en cada escaneo: dos Links sueltos sin inversor sabido no se distinguen | Monitoreo | Ven los mismos |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
 
