@@ -20,7 +20,7 @@ export CARGO_BUILD_JOBS=4 ELECTSUN_SERVIDOR=http://10.0.2.2:8474 ELECTSUN_CLAVE_
 cd apps/movil && systemd-run --user --scope -p MemoryMax=4500M -p MemorySwapMax=0 pnpm tauri android build --debug --apk --target x86_64
 ```
 
-En la Legion, con el emulador cerrado. El APK queda en `src-tauri/gen/android/app/build/outputs/apk/universal/debug`. GitHub hace el de arm64 y el de x86_64 en cada `prueba/**` (`.github/workflows/android.yml`).
+En la Legion, con el emulador cerrado. El APK queda en `src-tauri/gen/android/app/build/outputs/apk/universal/debug`. GitHub hace el de arm64 y el de x86_64 cuando una rama `prueba/**` toca el binario o el puente (`.github/workflows/android.yml`); también a mano.
 
 | Variable | Qué fija al compilar | Si falta |
 | --- | --- | --- |

@@ -3,7 +3,8 @@ name: Android
 on:
   push:
     branches: ['prueba/**']
-    paths: ['apps/movil/**', 'apps/web/**', 'packages/**', 'pnpm-lock.yaml', '.github/workflows/android.yml']
+    # Las pantallas llegan en su paquete: un cambio de `apps/web` no pide otro APK.
+    paths: ['apps/movil/**', 'apps/web/src/nativo/**', 'apps/web/vite.config.ts', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
