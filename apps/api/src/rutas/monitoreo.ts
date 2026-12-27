@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, desc, eq, gt, isNull, notInArray, sql, inArray, ne } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, notInArray, sql, inArray, ne, not, or } from 'drizzle-orm'
 import { Api, tema, type MsgOrden, type MsgRespuesta } from '@electsun/contratos'
 import { alertas, equipos, escaneos, linkCanales, linkCortes, linkInversores, links, ordenesLink, relevos, sistemas } from '../bd/esquema.ts'
 import { huella, iguales, limitador } from '../claves.ts'
@@ -28,7 +28,7 @@ async function cargarEscaneo(ctx: Ctx, id: string) {
 }
 
 export function monitoreoRutas(ctx: Ctx): Manejadores<
-  'linksCercanos' | 'vincular' | 'desvincular' | 'escanear' | 'escaneos' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador' | 'monitoreo' | 'ritmoMonitoreo' | 'identificarMonitoreo'
+  'linksCercanos' | 'vincular' | 'decirCanales' | 'desvincular' | 'escanear' | 'escaneos' | 'escaneo' | 'aplicarEscaneo' | 'emulador' | 'ajustarEmulador' | 'monitoreo' | 'ritmoMonitoreo' | 'identificarMonitoreo'
 > {
   const intentos = limitador(5, 3_600_000, ctx.ahora)
   const escaneando = new Map<string, Promise<Api.Escaneo>>()
@@ -98,8 +98,10 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     const previo = respuesta?.ok ? await anterior(s.id, varios ? lee : undefined) : null
     // Lo que aguanta el que contesta, no otro.
     const suyo = varios && lee ? { ...instalado, equipos: instalado.equipos.filter((i) => i.tipo !== 'inversor' || i.id === lee), strings: instalado.strings.filter((x) => x.inversorId === lee) } : instalado
+    // Con varios en el cable, la que se pidió; con uno, la que dijo que usa, si dijo una que valga.
+    const direccion = canal || equipo?.puerto?.idModbus || 0
     const resultado: Api.Escaneo = {
-      id, sistemaId: s.id, pedido: pedido.toISOString(), ...(varios && { inversorId: lee }),
+      id, sistemaId: s.id, pedido: pedido.toISOString(), ...(varios && { inversorId: lee }), idModbus: direccion >= 1 && direccion <= 247 ? direccion : null,
       estado: respuesta?.ok ? 'listo' : 'error',
       duracionMs: respuesta ? (respuesta.duracionMs ?? ctx.ahora().getTime() - pedido.getTime()) : null,
       error: respuesta?.ok ? null : !l.enLinea ? 'El monitoreo está sin conexión.' : (respuesta?.error ?? 'El equipo no respondió a tiempo.'),
@@ -120,6 +122,22 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
     if (I.some((x) => !hay.some((i) => i.id === x))) throw new ErrorHttp(400, 'inversor_desconocido', 'Ese inversor no es de este sistema.')
     const ajenos = await ctx.bd.select({ x: linkInversores.linkId }).from(linkInversores).where(and(inArray(linkInversores.inversorId, I), ne(linkInversores.linkId, linkId))).limit(1)
     if (ajenos.length) throw new ErrorHttp(409, 'inversor_con_link', 'Ese inversor ya lo lee otro equipo. Quítalo primero.')
+  }
+
+  /** Lo que se dice ahora de cada dirección sustituye a lo de antes. Lo que no cambia se queda como estaba. */
+  const olvidarCanales = (bd: Ctx['bd'], linkId: string, dicho: { idModbus: number; inversorId: string }[]) => bd.delete(linkInversores).where(and(eq(linkInversores.linkId, linkId),
+    not(or(...dicho.map((c) => and(eq(linkInversores.canal, c.idModbus), eq(linkInversores.inversorId, c.inversorId))))!)))
+
+  /** Puesto ya quién es cada uno: se rehace lo de la planta, se le pide al Link que diga qué ve y se avisa a las pantallas. */
+  async function contarVinculo(sistemaId: string, linkId: string, varios: boolean): Promise<Api.Monitoreo> {
+    if (varios) await revisarPlanta(ctx, sistemaId)
+    // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
+    const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
+    await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
+    const monitoreo = (await monitoreoDe(ctx, sistemaId))!
+    ctx.vivo.emitir(sistemaId, { event: 'monitoreo', data: monitoreo })
+    await emitirSituacion(ctx, sistemaId)
+    return monitoreo
   }
 
   return {
@@ -155,8 +173,7 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         if (otros && otros >= p.inversores.length) throw new ErrorHttp(409, 'sistema_con_link', otros > 1 ? 'Cada inversor ya tiene su equipo vinculado. Quita uno primero.' : 'El sistema ya tiene un equipo vinculado. Quítalo primero.')
         await bd.update(links).set({ sistemaId: s.id, metodo, ...(l.sistemaId !== s.id && { vinculado: ctx.ahora(), ultimaLectura: null, registradoDesde: l.enLinea ? ctx.ahora() : null }) }).where(eq(links.linkId, linkId))
         if (l.sistemaId !== s.id) await bd.update(linkCanales).set({ ultimaLectura: null }).where(eq(linkCanales.linkId, linkId))
-        // Lo que se dice ahora de cada dirección sustituye a lo de antes.
-        if (canales) await bd.delete(linkInversores).where(eq(linkInversores.linkId, linkId))
+        if (canales) await olvidarCanales(bd, linkId, canales)
       })
       await ponerInversor(ctx, linkId, lee)
       if (canales) for (const c of canales) await ponerInversor(ctx, linkId, c.inversorId, c.idModbus)
@@ -165,14 +182,22 @@ export function monitoreoRutas(ctx: Ctx): Manejadores<
         const cual = i === 0 && inversorId ? inversorId : ya ? null : await inversorQueLee(ctx, s.id, { linkId, equipo: x.link.equipo }, undefined, x.canal)
         await ponerInversor(ctx, linkId, cual, x.canal)
       }
-      if (varios) await revisarPlanta(ctx, s.id)
-      // Que cuente al momento qué equipo es y qué tiene activo: lo de antes de vincular no se guardó.
-      const orden: MsgOrden = { v: 1, ts: ctx.ahora().toISOString(), id: randomUUID(), orden: 'identificar' }
-      await ctx.publicar(tema(linkId, 'orden'), JSON.stringify(orden))
-      const monitoreo = (await monitoreoDe(ctx, s.id))!
-      ctx.vivo.emitir(s.id, { event: 'monitoreo', data: monitoreo })
-      await emitirSituacion(ctx, s.id)
-      return monitoreo
+      return contarVinculo(s.id, linkId, varios)
+    },
+    async decirCanales({ ctx, s, consulta, entrada: { canales } }) {
+      const { linkId } = await linkDe(ctx, s.id, consulta.link)
+      const suyos = await lectores(ctx, eq(links.linkId, linkId))
+      await comprobarCanales(s.id, linkId, suyos[0]?.canal ? suyos.map((x) => x.canal) : [], canales)
+      await ctx.bd.transaction(async (bd) => {
+        await tomarSistema({ ...ctx, bd }, s.id)
+        // Que no lo hayan quitado entretanto.
+        const [sigue] = await bd.select({ id: links.linkId }).from(links).where(and(eq(links.linkId, linkId), eq(links.sistemaId, s.id))).for('update')
+        if (!sigue) throw noExiste()
+        await olvidarCanales(bd, linkId, canales)
+      })
+      for (const c of canales) await ponerInversor(ctx, linkId, c.inversorId, c.idModbus)
+      await revisarEquipoDetectado(ctx, s.id)
+      return contarVinculo(s.id, linkId, true)
     },
     async desvincular({ ctx, s, consulta }) {
       const suyos = await linksDe(ctx, s.id), l = await linkElegido(ctx, s.id, consulta.link), quedan = suyos.filter((x) => x !== l && x.linkId !== l?.linkId)

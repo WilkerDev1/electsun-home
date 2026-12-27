@@ -1,5 +1,5 @@
 /** El gemelo ficticio de `src/datos/vinculo.ts`: en el prototipo no hay ningún Link que vincular. */
-import type { Candidato, Destino, Marcha, Pedido } from '../../../datos/vinculo.ts'
+import type { Candidato, Destino, Direccion, Marcha, Pedido } from '../../../datos/vinculo.ts'
 
 export type { Pedido }
 export const usePedido = (): Pedido | null => null
@@ -14,5 +14,7 @@ export const cercanos = (): { linkId: string; inversor: string | null; senal: nu
 export const buscaCercanos = () => {}
 export const vincula = async (_s: string, _q: { linkId: string; codigo: string; metodo: 'qr' | 'wifi' | 'manual'; inversor?: string }): Promise<string | null> => null
 export const desvincula = async (_s: string, _l: string): Promise<string | null> => null
-export const marchaDe = (_s: string, _l: string): Marcha => ({ detectado: null, lectura: null, enLinea: false, distinto: null, duerme: false })
+export const direccionesDe = (_s: string, _l: string): Direccion[] => []
+export const asignaDirecciones = async (_s: string, _l: string, _c: { idModbus: number; inversorId: string }[]): Promise<string | null> => null
+export const marchaDe = (_s: string, _l: string): Marcha => ({ detectado: null, lectura: null, detectados: false, leidos: false, enLinea: false, distinto: null, duerme: false })
 export const miraMarcha = (_s: string) => {}

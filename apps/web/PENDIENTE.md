@@ -37,8 +37,7 @@ Conectado (`pantallas/vincular/`): desde la ficha, los atajos, el buscador y el 
 
   | Dato | Mientras no esté |
   | --- | --- |
-  | kWh propios desde el primer día | Salen de los pesos entre la tarifa, con «≈»; sin tarifa, los de 12 meses. El CO₂ de siempre sale de ahí |
-  | Lo que se cargó de la calle a la batería, aparte del ahorro | `ahorro` cuenta esa energía como propia al salir de la batería: sale más de lo real |
+  | El CO₂ desde el primer día | El de `actual.co2EvitadoKg` del último año |
   | Garantía de la mano de obra | No sale |
   | Cuánto duró de verdad cada visita, y cuántas averías quedaron, en la lista `/visitas` | Se sabe al abrir el informe |
   | Una cotización aceptada no deja nada en `/visitas` hasta que la oficina le pone día | La cotización dice «Falta poner el día» |
@@ -82,9 +81,8 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
 | Dato | Pantalla | Mientras no esté |
 | --- | --- | --- |
 | Deshacer un cobro, una solicitud atendida y un envío | «Deshacer» del aviso | Se pregunta antes y no se deshace |
-| Si un borrador ya llegó a salir: la lista no lo dice y se sabe al intentar borrarlo (`409 ya_salio`) | Cotizaciones | Contesta por qué no se borra |
-| `vence` en `POST /hallazgos/:id/cotizacion` | Hoja de cotizar | Con otra fecha se guarda el borrador, se corrige y se envía |
-| Si la respuesta anotada todavía se puede deshacer | Cotizaciones | «Deshacer la respuesta» durante 24 h; si no se puede, dice por qué |
+| La API 32 ya admite `vence` al cotizar un hallazgo: falta mandarlo | Hoja de cotizar | Con otra fecha se guarda el borrador, se corrige y se envía |
+| El `linkId` en cada escaneo: dos Links sueltos sin inversor sabido no se distinguen | Monitoreo | Ven los mismos |
 | Teléfono y provincias del técnico en `/tecnicos`. Su base, jornada y ausencias ya las tiene la agenda | Técnicos; «el más cerca» | Provincias, las de sus sistemas; lo demás «—» |
 | `GET` y `PUT /yo/preferencias/:clave`, un objeto de hasta 8 KB que el servidor no mira | Inicio: paneles que se ordenan y se quitan | En el teléfono, solo en ese |
 
@@ -105,11 +103,21 @@ plan. Lo que se cobra cada trimestre, semestre o año se enseña repartido al me
   anotado paso a paso; desde el historial y los documentos del sistema, la ficha del cliente, la agenda y la pantalla de enviada. El cliente ve en
   «Visitas e informes» solo el informe (`informeCliente`), sin lo que es de puertas adentro. La demostración no guarda visitas cerradas.
 - **Agenda de la oficina** (`pantallas/admin/Agenda.tsx`, `AgendaLado.tsx`, `datos/semana.ts`): la semana de todos, por agendar y por decidir. Cada casilla lleva sus visitas en
-- **Alta de un sistema** (`pantallas/alta/`, `datos/alta.ts`, `alta.css`): de quién es, cómo es, dónde queda, qué lleva y quién lo atiende, y `POST /sistemas`. Falta crearlo **sobre el dibujo** (el taller, que está haciendo el diseñador): los strings, la serie, la placa, el servicio de la calle y la pinza se anotan después en la ficha. También falta el alta del técnico en la casa, un solo modelo por clase de equipo (el segundo se añade en la ficha) y los enlaces cortos de Google Maps, que no traen el punto: hace falta que la API los abra.
   orden, no a escala de horas. En el teléfono y en tableta se mueve desde la ficha; arrastrar es solo con ratón. Falta pantalla para de dónde sale cada técnico y su horario
   (`PUT /agenda/tecnicos/:tecnico`), para quién acompaña y para recuperar un descarte ya aceptado: la API ya lo hace.
   El número del menú cuenta lo que sale de `/flota` y la lista, todo lo de `/agenda` (también el mantenimiento que aún no llega): pueden no coincidir.
   `/agenda` no trae las visitas de otras semanas: la de una casa se busca en `/flota` y se salta a su semana.
+- **Crear un sistema** (`pantallas/alta/`): `Formulario.tsx` pide de quién es, cómo es, dónde queda y quién lo atiende (`POST /sistemas`, sin equipos) y abre
+  el taller (`Taller.tsx`, `datos/taller.ts`), que lo completa sobre el dibujo. Falta el alta del técnico en la casa. Lo que la API no da:
+  - **Descartar uno creado por error:** no hay ruta para borrar un sistema; no hay botón.
+  - **Lo que dice el inversor contra lo anotado** sale solo de `equipo.distinto` y de lo que trae el escaneo. De paneles, strings y batería no se compara nada.
+  - **Lo que decía antes** un equipo corregido: la ficha no lo devuelve.
+  - **«Cómo se llega»** (`direccion`) se escribe al crear y la ficha no lo devuelve: no se ve ni se corrige después.
+  - **Más de 500 paneles de un modelo:** es el tope de `cantidad` en `instalacion/cambios`. Pasado de ahí la cantidad se ve y no se cambia; se parte con «Otro modelo».
+  - **Los incompletos en la lista de sistemas:** `/flota` no dice qué falta; se ve al abrir la ficha.
+  - **30 de los 46 inversores del catálogo no traen la corriente por entrada.** Con ellos no se ofrecen formas de repartir los strings: se escriben uno a uno.
+- **Las formas de repartir los strings** (`atajosDe`, `packages/instalacion/src/strings.ts`) pasan por voltaje en frío, corriente y entradas, y son para escribir
+  lo que ya está montado, no una recomendación. **Falta que las revise un técnico.**
 
 ## Lo que no cuadraba en lo que contesta la API
 

@@ -9,7 +9,8 @@ import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { diaLocal, sumarDias } from '../dominio/tiempo.ts'
 import { panelesDe } from './analisis.ts'
-import { anotarEntregas, seguimientoDe } from './deshacer.ts'
+import { paraOficina } from './cotizaciones.ts'
+import { anotarEntregas } from './deshacer.ts'
 import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
 import { enlaceDe } from './enlaces.ts'
@@ -95,10 +96,13 @@ async function cotizacionesDe(ctx: Ctx, s: Sistema, u: Quien): Promise<Api.Ficha
   const filas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador'))).orderBy(desc(cotizaciones.numero))
   await anotarEntregas(ctx, u, filas)
   const sinImportes = u.rol === 'tecnico'
+  // La ficha no lleva borradores ni quién contestó por el cliente: de la oficina, solo si se le entregó y si la respuesta se deshace.
+  const oficina = u.rol === 'administrador' ? await paraOficina(ctx, filas, () => hoy) : null
   return filas.map((c) => ({
     id: c.id, numero: c.numero, motivo: c.motivo, estado: c.estado === 'enviada' && c.vence < hoy ? 'vencida' : c.estado, vence: c.vence,
     cubierto: c.cubierto, hallazgoId: c.hallazgoId, enviada: c.enviada?.toISOString() ?? null,
-    moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total, ...(u.rol === 'administrador' && { seguimiento: seguimientoDe(c) }),
+    moneda: sinImportes ? null : c.moneda, total: sinImportes ? null : c.total,
+    ...(oficina && { seguimiento: oficina.get(c.id)!.seguimiento, noSeDeshace: oficina.get(c.id)!.noSeDeshace }),
   }))
 }
 

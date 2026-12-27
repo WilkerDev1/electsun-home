@@ -98,3 +98,6 @@
 .esc-d { container: cabina / inline-size; } @container cabina (max-width: 780px) { .dj-faltan > span { display: none; } }
 .dm .dg-e.solo { padding: 3px; } .dm .dg-e.solo .num { margin: 0; }
 .dm .dj-t.c-carga .dj-n { font-size: max(13px, calc(13px * var(--z, 1) / var(--k, 1))); line-height: 1.12; white-space: normal; text-wrap: balance; } .dm .dj-t.c-carga .dj-n .corta { white-space: normal; }
+
+/* Lo que asoma por debajo no arrastra la pantalla al enfocarlo. */
+.dj-todo { overflow: clip; }

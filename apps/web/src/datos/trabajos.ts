@@ -5,7 +5,7 @@
 import type { Agenda as AgendaEquipo } from '@electsun/agenda'
 import type { Api } from '@electsun/contratos'
 import { useMemo, useSyncExternalStore } from 'react'
-import { conPendientes, conMarcas, type Pendiente, type Rechazo as RechazoCola } from '../fuentes/real/cola.ts'
+import { conPendientes, conMarcas, fotoEn, type Pendiente, type Rechazo as RechazoCola } from '../fuentes/real/cola.ts'
 import { subidas } from '../fuentes/real/entrada.ts'
 import { almacen } from '../fuentes/real/almacen.ts'
 import { TIPO } from '../fuentes/real/adaptar/flota.ts'
@@ -14,7 +14,7 @@ import { diaDe as numeroDe, fechaDe, local, larga, corta, medianoche } from '../
 import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
 import { anota, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
-import { DE_AQUI } from '../fuentes/real/subidas.ts'
+import { DE_AQUI, NO_VALE } from '../fuentes/real/subidas.ts'
 import { ahoraMs, alPublicar, caduca, enLinea, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { dDe, type Trazo } from '../lapiz.ts'
@@ -52,7 +52,10 @@ function mete(a: Accion) {
 const LUEGO = 7500
 subidas.cola.escuchar(cambio)
 const conHecho = (m: Api.MiAgenda, h: Api.EntradaHecho): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, hechos: [...m.agenda.hechos.filter((q) => q.id !== h.id), { ...h, tecnico: yo() ?? h.tecnico ?? '', cuando: Date.parse(h.cuando) }] } })
+/** Lo del dibujo de un sistema no es de ninguna visita: de eso se ocupa `instalacion.ts`. */
+const DE_SISTEMA = new Set<Pendiente['tipo']>(['instalacion', 'dibujo', 'lectura', 'fotoPieza'])
 subidas.alEnviar((p, r) => {
+  if (DE_SISTEMA.has(p.tipo)) return
   const id = p.visitaId, u = yo(), mia = (f: (m: Api.MiAgenda) => Api.MiAgenda) => { retocar('miAgenda', {}, f); caduca('miAgenda') }, suya = (f: (v: Api.Visita) => Api.Visita) => { if (!retocar('visita', { id }, f)) caduca('visita', id) }
   corregido(p)
   switch (p.tipo) {
@@ -81,6 +84,7 @@ subidas.alEnviar((p, r) => {
 })
 /** Lo mandó otra pestaña: se da por hecho aquí también, y se pregunta de nuevo. */
 subidas.alSalir((L) => {
+  L = L.filter((p) => !DE_SISTEMA.has(p.tipo)); if (!L.length) return
   for (const id of new Set(L.map((p) => p.visitaId))) {
     retocar('visita', { id }, (v) => conPendientes(v, L, new Date(ahoraMs()).toISOString(), id)); caduca('visita', id)
     retocar('campoVisita', { id }, (c) => L.reduce((q, p) => (p.tipo === 'campo' && p.visitaId === id ? junta(q, p.datos, p.hecho) : q), c)); caduca('campoVisita', id)
@@ -96,7 +100,7 @@ export const olvida = () => {}, ponerSenal = (_v: boolean) => {}, prepara = (_id
 export interface Rechazo { id: string; que: string; dice: string; /** Nula en lo que se guardó antes de llevar la cuenta. */ h: number | null; puesto?: string; /** De qué visita. */ visita?: string; /** Lo que se va con ella y no se puede rehacer de un toque: se pregunta antes de descartarlo. */ pierde?: string; /** La foto que no entró. */ foto?: string; /** Volver a mandarlo no serviría: solo queda darse por enterado. */ firme?: boolean }
 export interface Senal { senal: boolean; cola: number; rechazos: Rechazo[]; /** El aparato no pudo guardarlo: solo está en la memoria. */ lleno: boolean; /** La oficina la canceló o se la dio a otro mientras se hacía, y lo hecho ya está guardado. */ llego?: { id: string; que: string; dice: string }[] }
 let foto: { de: object; s: Senal } | null = null
-const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', soltar: 'Soltar la visita', noPuedo: 'Devolver el día', mover: 'El cambio de día', agendar: 'La visita nueva' }
+const QUE: Record<Pendiente['tipo'], string> = { respuestas: 'Una respuesta', foto: 'Una foto', campo: 'Algo anotado', quitarFoto: 'Quitar una foto', hallazgo: 'Una avería', editarHallazgo: 'Corregir una avería', quitarHallazgo: 'Quitar una avería', cambios: 'Los cambios de equipo', cambio: 'Un cambio de equipo', quitarCambio: 'Quitar un cambio de equipo', hecho: 'La hora', desmarcar: 'Quitar la hora', empezar: 'Empezar la visita', preparar: 'Qué llevar', enviar: 'El envío', soltar: 'Soltar la visita', noPuedo: 'Devolver el día', mover: 'El cambio de día', agendar: 'La visita nueva', instalacion: 'Lo cambiado en el diagrama', dibujo: 'Dónde va cada cosa', lectura: 'La lectura del medidor', fotoPieza: 'Una foto' }
 function senalDe(): Senal {
   if (foto?.de !== V) { const e = subidas.cola.estado(); foto = { de: V, s: { senal: red.sinDesde === null, cola: pendientes().length, rechazos: e.rechazos.map(rechazoDe), lleno: e.sinDisco || libretaSinDisco(), llego: llegosDe() } } }
   return foto.s
@@ -121,6 +125,7 @@ function pierde(p: Pendiente): string | undefined {
 function rechazoDe(r: RechazoCola): Rechazo {
   const q = r.que, cuando = Date.parse(r.cuando ?? '')
   if (q.tipo === 'mover' || q.tipo === 'agendar') { const x = q.tipo === 'agendar' ? itemPor(q.sistema)?.nombre : casaDe(q.visitaId); return { id: q.n!, que: `${QUE[q.tipo]}${x ? `, ${x}` : ''}`, dice: r.motivo, h: Number.isFinite(cuando) ? local(cuando, hora.zona).h : null, firme: true } }
+  if (DE_SISTEMA.has(q.tipo)) { const x = itemPor(q.visitaId)?.nombre, f = fotoEn(q); return { id: q.n!, que: `${f && 'rotulo' in f && f.rotulo ? f.rotulo : QUE[q.tipo]}${x ? `, ${x}` : ''}`, dice: AJENA.has(r.codigo ?? '') ? 'La oficina ya no te tiene en este sistema. Lo tuyo sigue guardado aquí.' : r.motivo, h: Number.isFinite(cuando) ? local(cuando, hora.zona).h : null, foto: f?.uri, pierde: q.tipo === 'dibujo' ? undefined : f ? 'La foto solo está en este aparato. Si la descartas, se pierde.' : 'Solo está en este aparato. Si lo descartas, se pierde.', firme: r.codigo === NO_VALE } }
   const p = r.que, v = p.visitaId, a = v ? abiertaDe(v) : null, k = p.tipo === 'respuestas' ? Object.keys(p.respuestas)[0]?.replace(/:nota$/, '') : p.tipo === 'foto' ? p.foto.campo : p.tipo === 'campo' ? Object.keys(p.datos)[0] : undefined
   const H = a?.P.flatMap((q) => camposDe(q, a.c)).find((q) => q.clave === k), S = a && H ? puestosDe(a.P, a.c).find((q) => [...q.H, ...q.V, ...q.K].some((z) => z.clave === k)) : undefined, t = Date.parse(r.cuando ?? '')
   return {

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { anota, caminoDe, deLaFactura, fechaEn, leePesos, verDinero, type VistaDinero } from '../src/datos/dinero.ts'
+import { anota, caminoDe, deLaFactura, fechaEn, leePesos, origenDe, verDinero, type VistaDinero } from '../src/datos/dinero.ts'
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
@@ -38,6 +38,15 @@ describe('lo que se enseña', () => {
   })
   it('sin costo se pide el costo; con poca historia no se dice cuándo', () => { monta({ costo: no('sin_costo'), retorno: no('sin_costo') }); expect(d().recupera).toEqual({ parte: null, falta: 'costo' }); monta({ ahorroAnual: no('sin_historia'), recuperacion: { fecha: null, motivo: 'sin_historia' } }); expect(d().recupera).toEqual({ parte: 0.23, falta: 'historia' }); expect(caminoDe(d())).toBeNull() })
   it('un mes que no se sabe se queda sin cifra, no en cero', () => { monta({}, PUNTOS.map((p, i) => (i === 5 ? { ...p, propioKwh: no('sin_datos') } : p))); expect(d().meses[5]!.propio).toBeNull() })
+  it('los kWh de siempre los dice el servidor, y lo del mes que no salió de los paneles va aparte', () => {
+    const una = { desde: '2026-12-01', dias: 10, autosuficiencia: si(0.5), autoconsumo: si(0.5), propioKwh: si(100), sinSaberKwh: si(0) }, propia = { hoy: una, mes: una, anio: una, siempre: { ...una, propioKwh: si(23_456) } }
+    monta(); poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...AH, dinero: DIN, propia, actual: { ...AH.actual, propioKwh: si(320), calleEnBateriaKwh: si(40), sinSaberKwh: no('sin_datos') } }); publicar()
+    expect(d().total.kwh).toBe(23_456); expect(d().mes).toMatchObject({ propio: 320, enBateria: 40, sinSaber: null }); expect(origenDe(SISTEMAS[0]!)).toEqual({ propio: 320, enBateria: 40, sinSaber: null })
+  })
+  it('si el servidor no sabe los de siempre, no se sacan de los pesos', () => {
+    const una = { desde: '2026-12-01', dias: 10, autosuficiencia: no('sin_origen'), autoconsumo: no('sin_origen'), propioKwh: no('sin_origen'), sinSaberKwh: si(90) }
+    monta(); poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...AH, dinero: DIN, propia: { hoy: una, mes: una, anio: una, siempre: una } }); publicar(); expect(d().total.kwh).toBeNull()
+  })
   it('en el primer mes van los días, desde el que se encendió', () => { const P = PUNTOS.map((p, i) => (i < 11 ? { ...p, propioKwh: no('sin_datos'), compradoKwh: no('sin_datos') } : p)); monta({ desde: '2026-12-20', porMes: [{ mes: '2026-12', ahorro: 900, acumulado: 900 }] }, P); const q = d(); expect(q.meses).toHaveLength(1); expect(q.porDia!.length).toBeGreaterThan(0); expect(q.porDia!.at(-1)!.largo).toBe('Hoy') })
 })
 describe('anotar', () => {

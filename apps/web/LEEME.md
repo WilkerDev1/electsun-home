@@ -98,6 +98,10 @@ pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390
 cámara de dentro pide https y `BarcodeDetector`; sin eso se escribe, o se abre el QR con la del teléfono. Quién puede, y si el Link ya es de otro,
 lo decide el servidor.
 
+Un Link puede leer varios inversores del mismo cable (API 19d): su `linkId` se repite en `monitoreo.links` y la fila es `linkId` + `idModbus`
+(`clave` en `linksDe`). Escanear manda esa dirección; quitarlo quita todos. En «Monitoreo» se dice qué inversor es cada una (API 32,
+`PUT …/vinculo/canales`, la lista entera).
+
 ## El dibujo de la instalación
 
 `src/instalacion/` es el del prototipo. El cálculo (qué pasa por cada cable, qué falta, qué no aguanta) es de `@electsun/instalacion`, el mismo paquete que usa
@@ -133,6 +137,21 @@ huecos, y con ello se arma la lectura de esa hora (`cadaUnoA` en `datos/sistemas
 mirar atrás (`pideCadaUno`); lo pedido después de esa hora no se repite. Sin respuesta, el diagrama usa lo de la planta (`Aparte.planta`). El total de
 paneles y el de cada inversor salen de lo que dice el inversor (`Aparte.totales`): dos strings en la misma entrada no salen uno a uno en el dibujo. El mapa
 «Strings, hora a hora» sigue sin ofrecerse en plantas: pediría los strings de todo el día al abrir.
+
+## El taller
+
+`pantallas/alta/Taller.tsx` es el mismo dibujo en modo edición (`useMesa` con `taller`), con lo que falta al lado y la ficha de lo que se toca (`Equipo.tsx`,
+`Fichas.tsx`). Se llega al crear un sistema, con «Completar» en la ficha de uno al que le faltan cosas y con «Corregir» en la de cada equipo (`/taller/<id>/<pieza>`).
+
+- `datos/taller.ts` no guarda nada aparte: cada gesto es un cambio de `instalacion/cambios`, con su deshacer, y sin señal espera en la cola como los demás.
+- El inversor, los paneles y la batería que aún no se saben salen a trazos para poder tocarlos (`conHuecos`). **Son del dibujo: no se guardan** ni cuentan en los totales.
+- `pendientesDe` ordena lo que falta por cuándo se sabe (en la oficina, en la casa, al conectar el Link) y dice qué se gana. No hay porcentajes.
+- El voltaje de un string es el de vacío en frío (`vocEnFrio`), la misma cuenta que usa el servidor. Sin ficha del panel o del inversor no sale voltaje ni reparto.
+- La versión ficticia no lo lleva (`TALLER = false`): allí «Editar» sigue abriendo el dibujo.
+
+```sh
+CLAVE=… pnpm --filter @electsun/web recorrido:taller http://127.0.0.1:8150   # ESCRIBE: crea un cliente y un sistema por pasada. O solo `telefono`, `escritorio`
+```
 
 ## Energía, La calle y Clima
 
@@ -248,9 +267,11 @@ El recorrido de la oficina deja todo como estaba, salvo con `COBRA=1`: un cobro 
 ## La cuota del plan
 
 `datos/plan.ts`. «Automático» es que el cobro de cada período se apunta solo como pendiente: no se le saca dinero a nadie, y así se dice en pantalla.
-La oficina lo ve en cada contrato (`pantallas/admin/Cuota.tsx`: encenderlo, si el cliente puede pararlo y los períodos sin cobro) y en Cobros lo que
+La oficina lo ve en cada contrato (`pantallas/admin/Cuota.tsx`: anotar, cambiar o quitar la cuota, encenderlo, si el cliente puede pararlo y los períodos sin cobro) y en Cobros lo que
 falta por apuntar, de `cobroDelPlan` en `/flota`. Apuntar no se deshace: se pregunta antes. El cliente lo ve en Visitas y en Facturas
 (`pantallas/cliente/Cuota.tsx`) y, si `puedeParar`, lo para él; el motivo del compromiso lo lee. La versión ficticia no enseña nada de esto.
+Al cambiar el importe con cobros ya apuntados se avisa antes: lo pendiente se queda con lo de antes, y para corregir un importe mal puesto hay que mandar
+otra fecha en «Desde».
 
 ## El inicio del cliente
 

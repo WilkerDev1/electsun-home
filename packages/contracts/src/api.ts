@@ -730,6 +730,13 @@ export const Cotizacion = z.strictObject({
   nota: z.string().optional(),
   /** Solo a la oficina, y solo en las que ella contestó por el cliente. */
   anotada: Anotada.optional(),
+  /** Solo a la oficina, y solo en un borrador: ya se llegó a enviar, así que no se borra (409 `ya_salio`). */
+  salio: z.boolean().optional(),
+  /**
+   * Solo a la oficina, y solo en las que llevan `anotada`. Nulo: la respuesta todavía se puede deshacer. Si no, el código
+   * del 409 de `DELETE /cotizaciones/:id/dicho`. Es el de cuando se preguntó: el plazo de 24 h sigue corriendo.
+   */
+  noSeDeshace: z.enum(['ya_hecha', 'con_visita', 'ya_cotizado', 'ya_cobrado', 'fuera_de_plazo']).nullable().optional(),
 })
 export const Factura = z.strictObject({
   id, numero: z.string(), sistemaId: id, visitaId: id.nullable(), ...importes,
@@ -766,6 +773,8 @@ export const Escaneo = z.strictObject({
   id, sistemaId: id, estado: z.enum(['pendiente', 'listo', 'error']), pedido: ts, duracionMs: z.int().nullable(),
   /** Con varios inversores, el que contestó. Nulo: no se sabe cuál. */
   inversorId: id.nullable().optional(),
+  /** La dirección Modbus a la que se preguntó. Nulo: no se sabe. Sin el campo: un escaneo de antes de anotarlo. */
+  idModbus: z.int().min(1).max(247).nullable().optional(),
   error: z.string().nullable(),
   secciones: z.array(z.strictObject({
     titulo: z.string(),
@@ -828,6 +837,8 @@ export const EntradaCotizacion = z.strictObject({
   moneda: z.enum(['DOP', 'USD']).default('DOP'),
   lineas: LineasCotizacion,
   nota: NotaCotizacion.optional(),
+  /** Si no se dice, dentro de 30 días. */
+  vence: dia.optional(),
   /** Se guarda sin enviarla: al cliente no le llega hasta `/enviar`. */
   borrador: z.boolean().default(false),
   /** Lo pone la app: repetir el envío devuelve la ya guardada en vez de hacer otra. */
@@ -841,11 +852,14 @@ export const Cobertura = z.strictObject({
 })
 export const EntradaEnlaceMapa = z.strictObject({ enlace: z.string().trim().min(1).max(2000) })
 export const Coordenadas = z.strictObject({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
+/** Qué inversor es cada dirección de un Link que lee varios en el mismo cable. */
+export const Canales = z.array(z.strictObject({ idModbus: z.int().min(1).max(247), inversorId: id })).min(1).max(32)
+export const EntradaCanales = z.strictObject({ canales: Canales })
 export const EntradaVinculo = z.strictObject({
   /** Qué inversor va a leer, si hay varios. Sin él: el que tenga su serie, o el único. */
   inversorId: id.optional(),
   /** Con un Link que lee varios en el mismo cable: cuál es cada uno. Sustituye lo dicho antes. Sin él, por la serie. */
-  canales: z.array(z.strictObject({ idModbus: z.int().min(1).max(247), inversorId: id })).min(1).max(32).optional(),
+  canales: Canales.optional(),
   linkId: LinkId,
   codigo: z.string().regex(/^[0-9]{6}$/),
   metodo: z.enum(['qr', 'usb', 'wifi', 'bluetooth', 'manual']),

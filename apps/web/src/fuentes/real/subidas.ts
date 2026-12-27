@@ -4,7 +4,7 @@ import { deNota } from '../../datos/visita.ts'
 import { corta, diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
-import { claseDeFallo, crearCola, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
+import { claseDeFallo, crearCola, fotoEn, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
 import { COPIA_VISITA, escribir, guardarCopia, leerCopia } from './copias.ts'
 import { disco } from './disco.ts'
 import { ErrorDatos, type Fuente } from './fuente.ts'
@@ -16,7 +16,7 @@ async function lista<T>(clave: string): Promise<T[] | null> {
   if (!t) return null
   try { return JSON.parse(t) as T[] } catch { await escribir(`${clave}.rota`, t); return null }
 }
-const conArchivo = async (p: Pendiente): Promise<Pendiente> => { if (p.tipo !== 'foto') return p; const uri = await almacen.leer(p.foto.clienteId, p.foto.uri); return uri === p.foto.uri ? p : { ...p, foto: { ...p.foto, uri } } }
+const conArchivo = async (p: Pendiente): Promise<Pendiente> => { const f = fotoEn(p); if (!f) return p; const uri = await almacen.leer(f.clienteId, f.uri); return uri === f.uri ? p : { ...p, foto: { ...f, uri } } as Pendiente }
 /** Una pestaña a la vez. `navigator.locks` solo existe con https: sin él se escribe igual, y dos envíos a la vez no duplican nada. */
 async function solo(que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> {
   const L = globalThis.navigator?.locks; if (!L) { await f(); return true }
@@ -34,6 +34,8 @@ async function conNombre(p: Pendiente & { tipo: 'foto' }, noEntro: (hallazgo: st
   return { ...p, foto: { ...p.foto, campo: noEntro(suya) ? '' : `hallazgo:${(await apuntados())[suya] ?? suya}` } }
 }
 const siDice = (...codigos: (string | number)[]) => (e: unknown) => { if (!(e instanceof ErrorDatos && codigos.some((q) => q === e.codigo || q === e.estado))) throw e; return null }
+/** El servidor no quiso ese cambio de la instalación, y no lo va a querer. */
+export const NO_VALE = 'cambio_no_vale'
 /** Ya estaba enviada, o la oficina ya la cerró: un envío que llegó pero cuya respuesta se perdió. */
 const yaEnviada = siDice('enviada', 'bloqueada'), /** Quitar lo que ya no está es haberlo quitado. */ yaNo = siDice(404)
 
@@ -92,7 +94,7 @@ export function crearSubidas(fuente: Fuente) {
   const choco = (p: Pendiente) => (e: unknown): never => { if (claseDeFallo(e) === 'rechazo' || claseDeFallo(e) === 'invalido') oyeChoque.forEach((f) => f(p)); throw e }
   const cola = crearCola({
     async enviar(p, senal) {
-      const id = p.visitaId; let r: unknown = null
+      const id = p.visitaId; let r: unknown = null, noEntro: Error | null = null
       switch (p.tipo) {
         case 'respuestas': r = await fuente.pedir('responder', { id, senal, entrada: { hecho: p.hecho, respuestas: p.respuestas } }); if (Object.keys(p.respuestas).some((k) => k.endsWith(':nota'))) r = await conLoDicho(r as Api.Visita, senal); break
         case 'campo': r = await fuente.pedir('guardarCampo', { id, senal, entrada: entradaDe(p.datos, p.hecho) }); break
@@ -115,10 +117,20 @@ export function crearSubidas(fuente: Fuente) {
         case 'enviar': r = await fuente.pedir('enviarVisita', { id, senal, entrada: { termine: p.termine } }).catch(yaEnviada); if (!r) await fuente.pedir('marcar', { senal, entrada: p.termine }); break
         case 'hallazgo': { const h = await fuente.pedir('anotarHallazgo', { id, senal, entrada: p.hallazgo }); await apunta(p.hallazgo.clienteId, h.id); r = h; break }
         case 'editarHallazgo': r = await fuente.pedir('editarHallazgo', { id: (await apuntados())[p.id] ?? p.id, senal, entrada: p.cambios }); break
-        case 'quitarHallazgo': await fuente.pedir('quitarHallazgo', { id: (await apuntados())[p.id] ?? p.id, senal }).catch(yaNo)
+        case 'quitarHallazgo': await fuente.pedir('quitarHallazgo', { id: (await apuntados())[p.id] ?? p.id, senal }).catch(yaNo); break
+        case 'instalacion': {
+          const x = await fuente.pedir('cambiarInstalacion', { id, senal, entrada: { cambios: p.cambios } }); r = x
+          // Los demás ya están guardados: solo se dice de estos, y volver a mandarlos no sirve.
+          if (x.rechazados.length) noEntro = new ErrorDatos(409, NO_VALE, [...new Set(x.rechazados.map((q) => q.mensaje))].join(' '))
+          break
+        }
+        case 'dibujo': r = await fuente.pedir('guardarDibujo', { id, senal, entrada: p.dibujo }); break
+        case 'lectura': r = await fuente.pedir('anotarLectura', { id, senal, entrada: p.lectura }); break
+        case 'fotoPieza': { const q = await conArchivo(p) as typeof p, f = await fuente.subirFotoPieza(id, q.foto, senal).finally(() => { if (q !== p) URL.revokeObjectURL(q.foto.uri) }); await almacen.pasar(p.foto.clienteId, f.id).catch(() => {}); r = f; break }
       }
       // Ya está en el servidor: un fallo al refrescar la pantalla no lo devuelve a la cola.
       await Promise.all([...oyeEnvio].map((f) => f(p, r))).catch(() => {})
+      if (noEntro) throw noEntro
     },
     // Lo apartado, antes: si la app se cierra entre las dos, está dos veces y no ninguna.
     async guardar({ pendientes, rechazos }) { await escribir(RECHAZOS, JSON.stringify(rechazos)); await escribir(COLA, JSON.stringify(pendientes)) },
@@ -146,7 +158,7 @@ export function crearSubidas(fuente: Fuente) {
       }
     },
     /** Alguien decidió perderlo: la foto que no entró ya no se guarda. */
-    async olvidarRechazo(r: Rechazo): Promise<void> { if (await cola.olvidarRechazo(r) && r.que.tipo === 'foto') await almacen.borrar(r.que.foto.clienteId) },
+    async olvidarRechazo(r: Rechazo): Promise<void> { const f = fotoEn(r.que); if (await cola.olvidarRechazo(r) && f) await almacen.borrar(f.clienteId) },
   }
 }
 /** Sin señal, o con la sesión vencida, vale lo guardado en el teléfono. */

@@ -171,12 +171,15 @@ export function linkDatos(x: Item) {
   const k = linkDeItem(x), f = fichaDe(x.id), m = f?.sistema.monitoreo, g = f?.monitoreo.diagnostico, cola = m?.enCola ?? g?.enCola ?? null
   return { ...k, version: m?.version ?? '—', barras: barras(k.dbm, k.enLinea, k.via === 'Ethernet'), hay: !!m, puerto: [hablaDe(g) === 'RS485' ? g?.baudios : null, g && g.direccion !== null ? `dirección ${g.direccion}` : null].filter(Boolean).join(', ') || '—', cola: (_ahora: number) => cola, hace: (_ahora: number) => hace(m?.ultimaLectura ? (hora.ms - Date.parse(ultimaDe(x.id)?.l.ts ?? m.ultimaLectura)) / 1000 : NaN) }
 }
-/** Un Link de los varios de un sistema y el inversor que lee. `calla`: el Link responde, pero ese inversor no. */
-export interface LinkUno { id: string; /** Su inversor en la ficha; nulo si aún no se sabe cuál es. */ inversorId: string | null; nombre: string; modelo: string | null; enLinea: boolean; calla: boolean; hace: string }
-/** Los Links de un sistema con varios inversores, uno por inversor. Vacío si hay uno solo. */
+/**
+ * Un inversor de un sistema con varios, y el Link que lo lee. Un mismo Link puede leer varios en el cable: entonces `id` se repite
+ * y la fila se distingue por `clave`. `calla`: el Link responde, pero ese inversor no.
+ */
+export interface LinkUno { id: string; clave: string; /** Su dirección Modbus, si el Link lee varios. */ idModbus: number | null; /** Su inversor en la ficha; nulo si aún no se sabe cuál es. */ inversorId: string | null; nombre: string; modelo: string | null; enLinea: boolean; calla: boolean; hace: string }
+/** Las filas de un sistema con varios inversores, una por inversor leído. Vacío si hay una sola. */
 export function linksDe(x: Item): LinkUno[] {
   const f = fichaDe(x.id), L = f?.sistema.monitoreo?.links ?? [], I = f?.sistema.equipos.filter((e) => e.tipo === 'inversor').map((e) => e.id) ?? [], P = ultimaDe(x.id)?.l.porInversor
-  return L.length < 2 ? [] : L.map((q) => { const i = I.indexOf(q.inversorId ?? ''), z = q.inversorId ? P?.[q.inversorId] : undefined, ts = [q.ultimaLectura, z?.ts].filter((t): t is string => !!t).sort().at(-1); return { id: q.linkId, inversorId: q.inversorId, nombre: i < 0 ? 'Inversor sin saber' : `Inversor ${i + 1}`, modelo: q.inversorDetectado, enLinea: q.enLinea, calla: q.enLinea && i >= 0 && (!z || !!z.antigua), hace: hace(ts ? (hora.ms - Date.parse(ts)) / 1000 : NaN), i } }).sort((a, b) => (a.i < 0 ? 99 : a.i) - (b.i < 0 ? 99 : b.i)).map(({ i: _i, ...q }) => q)
+  return L.length < 2 ? [] : L.map((q) => { const i = I.indexOf(q.inversorId ?? ''), z = q.inversorId ? P?.[q.inversorId] : undefined, ts = [q.ultimaLectura, z?.ts].filter((t): t is string => !!t).sort().at(-1); return { id: q.linkId, clave: q.idModbus ? `${q.linkId}/${q.idModbus}` : q.linkId, idModbus: q.idModbus ?? null, inversorId: q.inversorId, nombre: i < 0 ? 'Inversor sin saber' : `Inversor ${i + 1}`, modelo: q.inversorDetectado, enLinea: q.enLinea, calla: q.enLinea && i >= 0 && (!z || !!z.antigua), hace: hace(ts ? (hora.ms - Date.parse(ts)) / 1000 : NaN), i } }).sort((a, b) => (a.i < 0 ? 99 : a.i) - (b.i < 0 ? 99 : b.i) || (a.idModbus ?? 0) - (b.idModbus ?? 0)).map(({ i: _i, ...q }) => q)
 }
 export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' | 'internet' | 'inversor'; tarde: boolean }
 export function cortesDe(x: Item, _ahora: number): Corte[] { const f = fichaDe(x.id); return f ? cortesDeFicha(f.monitoreo, hora.zona, hora.dia, hora.h) : [] }

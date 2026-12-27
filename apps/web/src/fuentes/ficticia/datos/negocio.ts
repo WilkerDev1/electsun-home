@@ -244,12 +244,14 @@ export async function cotizar(q: EntradaCotizacion): Promise<{ id: string; desha
   return { id, deshacer: cambia({ cotizaciones: [{ id, numero: `COT-0${n}`, sistema: q.sistema, clienteId: q.cliente, hallazgo: q.hallazgo, ...escrita(q), estado: q.borrador ? 'borrador' : 'enviada', enviada: q.borrador ? null : 0 }, ...E.cotizaciones] }) }
 }
 export async function corregir(c: Cotizacion, q: Parameters<typeof escrita>[0]): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, c.id, escrita(q)) }); return null }
+export const porQueNoSeBorra = (_c: Cotizacion): string | null => null
 export const sePuedeBorrar = (c: Cotizacion) => c.estado === 'borrador'
 export async function borrar(c: Cotizacion): Promise<string | null> { cambia({ cotizaciones: E.cotizaciones.filter((x) => x.id !== c.id) }); return null }
 export async function enviar(c: Cotizacion, vence: string): Promise<{ deshacer: () => void } | { mal: string }> {
   return c.estado !== 'borrador' && c.estado !== 'vencida' ? { mal: 'Solo se envía un borrador o una vencida.' } : { deshacer: cambia({ cotizaciones: en(E.cotizaciones, c.id, { estado: 'enviada', enviada: 0, vence: diasDe(vence) }) }) }
 }
 export async function anotarRespuesta(id: string, acepta: boolean, via: Via): Promise<{ deshacer: () => void } | { mal: string }> { return { deshacer: cambia({ cotizaciones: en(E.cotizaciones, id, { estado: acepta ? 'aceptada' : 'rechazada', anotada: { quien: 'La oficina', dia: 0, via, ms: 0 } }) }) } }
+export const porQueNoSeDeshace = (_c: Cotizacion): string | null => null
 export const sePuedeDesdecir = (c: Cotizacion) => !!c.anotada
 export async function deshacerRespuesta(id: string): Promise<string | null> { cambia({ cotizaciones: en(E.cotizaciones, id, { estado: 'enviada', anotada: undefined }) }); return null }
 export interface Averia { id: string; sistema: string; titulo: string }

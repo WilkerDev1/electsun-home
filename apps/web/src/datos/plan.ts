@@ -5,7 +5,7 @@
 import type { Api } from '@electsun/contratos'
 import { deTs, diaDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { caduca, cambiar, hora, mandar, retocar } from '../fuentes/real/tienda.ts'
+import { caduca, cambiar, hora, leer, mandar, retocar } from '../fuentes/real/tienda.ts'
 import { DATOS } from './flota.ts'
 import { fichaDe } from './sistemas.ts'
 
@@ -34,7 +34,7 @@ const enFlota = (id: string) => DATOS?.sistemas.find((s) => s.id === id)
 /** Nulo: sin cuota anotada, o aún no ha llegado. */
 export function cuotaDe(sistema: string): CuotaC | null { const s = enFlota(sistema), q = s?.contrato?.cuota; return s && q && s.cobroDelPlan ? cuotaC(sistema, q, s.cobroDelPlan) : null }
 /** Todo lo que falta por apuntar en la flota, lo más viejo primero. */
-export const porApuntar = (): PeriodoC[] => (DATOS?.sistemas ?? []).flatMap((s) => cuotaDe(s.id)?.sinCobro ?? []).sort((a, b) => a.desde.localeCompare(b.desde))
+export const porApuntar = (): PeriodoC[] => (DATOS?.sistemas ?? []).flatMap((s) => (s.contrato?.cuota && s.cobroDelPlan ? cuotaC(s.id, s.contrato.cuota, s.cobroDelPlan).sinCobro : [])).sort((a, b) => a.desde.localeCompare(b.desde))
 
 const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Lo que contestó el servidor se ve ya; lo demás se vuelve a pedir. */
@@ -52,6 +52,21 @@ export async function guardaCuota(sistema: string, x: CambioCuota): Promise<stri
   const { visitas, ...resto } = c, no = (x.cancelable === undefined ? c.cuota.cancelable : x.cancelable) === false
   const cuota: Api.Cuota = { ...c.cuota, ...(x.automatica === undefined ? {} : { automatica: x.automatica }), ...(x.cancelable === undefined ? {} : { cancelable: x.cancelable }), ...(no && x.hasta !== undefined ? { comprometidoHasta: x.hasta || null } : {}), ...(no && x.motivo !== undefined ? { motivoCompromiso: x.motivo.trim() || null } : {}) }
   try { alDia(await mandar('editarContrato', { id: sistema, entrada: { contrato: { ...resto, ...(visitas ? { visitasIncluidas: visitas.incluidas } : {}), cuota }, ...(x.reactivar ? { reactivar: true } : {}) } })); return null } catch (e) { return porque(e) }
+}
+/** Lo que dice el contrato. `desde`: el primer período, vacío si se deja al servidor. */
+export interface Condiciones { total: number; moneda: Api.Cuota['moneda']; cada: Api.Cuota['cada']; desde: string }
+export function condicionesDe(sistema: string): Condiciones | null { const q = enFlota(sistema)?.contrato?.cuota; return q ? { total: q.total, moneda: q.moneda, cada: q.cada, desde: q.desde ?? '' } : null }
+/** Los cobros del plan que ya tiene, anulados incluidos: su período no se vuelve a cobrar. Nulo: aún no se sabe. */
+export const apuntadosDe = (sistema: string): number | null => leer('facturas', { id: sistema }, 60_000)?.filter((f) => f.periodo).length ?? null
+/**
+ * Pone o cambia la cuota; con nulo, la quita. Lo que no se manda (si se apunta sola, si se puede parar) se queda como estaba. La fecha
+ * solo viaja si es otra: con una nueva, lo nuevo rige desde ella.
+ */
+export async function guardaCondiciones(sistema: string, x: Condiciones | null): Promise<string | null> {
+  const c = enFlota(sistema)?.contrato; if (!c) return 'Un momento, aún se carga.'
+  const { visitas, cuota: antes, ...resto } = c
+  const cuota: Api.Cuota | null = x && { total: x.total, moneda: x.moneda, cada: x.cada, ...(x.desde && x.desde !== antes?.desde ? { desde: x.desde } : {}) }
+  try { alDia(await mandar('editarContrato', { id: sistema, entrada: { contrato: { ...resto, ...(visitas ? { visitasIncluidas: visitas.incluidas } : {}), cuota } } })); return null } catch (e) { return porque(e) }
 }
 export async function apuntaCuota(p: PeriodoC): Promise<string | null> {
   try {

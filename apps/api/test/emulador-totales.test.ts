@@ -33,7 +33,9 @@ describe.skipIf(!hay)('emulador → Link → API, un día contado', () => {
     igual(h.totales.exportada, hoy.exportada, 'exportada')
     // De noche nadie lee el medidor: qué parte de lo importado cae a cada lado de la medianoche se reparte.
     igual(h.totales.importada, hoy.importada, 'importada', 0.12)
-    igual(h.totales.carga, hoy.carga, 'consumo', 0.1)
+    // El consumo sale de restar: lleva lo que se pierde en el inversor, que aquí nadie mide, y el mismo reparto de la noche.
+    const conPerdida = hoy.carga + hoy.pv - hoy.inversor
+    expect(Math.abs(h.totales.carga! - conPerdida), `consumo: ${h.totales.carga} ≠ ${conPerdida}`).toBeLessThanOrEqual(hoy.importada * 0.12)
     const mediodia = h.puntos.find((p) => p.ts === local(DIA, '12:00').toISOString())!
     expect(mediodia.pv).toBeGreaterThan(1000)
     expect(mediodia.situacion).toMatchObject({ calle: 'con_luz', casa: 'encendida' })

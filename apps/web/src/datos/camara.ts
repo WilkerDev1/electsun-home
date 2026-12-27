@@ -23,6 +23,9 @@ export interface CamaraV {
 const recorta = async (i: CanvasImageSource, w: number, h: number) => { const c = document.createElement('canvas'); c.width = ANCHO; c.height = ALTO; llena(c.getContext('2d')!, i, w, h); return enUrl(c) }
 const abre = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } })
 
+/** Una foto elegida, con el mismo recorte. Nulo si no es una imagen. */
+export async function deArchivo(f: File): Promise<string | null> { try { const i = await createImageBitmap(f, { imageOrientation: 'from-image' }), r = await recorta(i, i.width, i.height); i.close(); return r } catch { return null } }
+
 export function useCamara(): CamaraV {
   const video = useRef<HTMLVideoElement>(null), pista = useRef<MediaStreamTrack | null>(null), [estado, poner] = useState<CamaraV['estado']>('abriendo'), [linterna, hay] = useState(false)
   useEffect(() => {
@@ -42,7 +45,6 @@ export function useCamara(): CamaraV {
   }, [])
   const luz = useCallback((si: boolean) => { void pista.current?.applyConstraints({ advanced: [{ torch: si } as MediaTrackConstraintSet] }).catch(() => {}) }, [])
   const toma = useCallback(async () => { const v = video.current; return v?.videoWidth ? recorta(v, v.videoWidth, v.videoHeight).catch(() => null) : null }, [])
-  const deArchivo = useCallback(async (f: File) => { try { const i = await createImageBitmap(f, { imageOrientation: 'from-image' }), r = await recorta(i, i.width, i.height); i.close(); return r } catch { return null } }, [])
   return { video, estado, linterna, luz, toma, deArchivo }
 }
 

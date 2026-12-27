@@ -39,7 +39,7 @@ export function Dibujo({ inst, forma, disp, pintura, foto, modo, nombre, sel, el
   const todas = (o: Orden): Record<Id, [number, number]> => Object.fromEntries(o.tarjetas.filter((t) => !t.g.union).map((t) => [t.g.id, [t.x / PASO, t.y / PASO]]))
   // Mientras se lleva una tarjeta, los cables ya van a donde caería.
   const o = useMemo(() => (lleva ? pon({ ...todas(base), [lleva.id]: [lleva.x / PASO, lleva.y / PASO] }, base.e) : base), [base, lleva?.id, lleva?.x, lleva?.y]) // eslint-disable-line
-  const L = useLienzo(base.w, base.h, margen, [1.55, 2.7], grande ? 0 : 1, tope), [vis, viva] = useVida<HTMLDivElement>(), [voz, decir] = useState('')
+  const L = useLienzo(base.w, base.h, margen, [1.55, 2.7], grande ? 0 : editar ? 0.84 : 1, tope), [vis, viva] = useVida<HTMLDivElement>(), [voz, decir] = useState('')
   const zona = (id: Id) => { const t = o.tarjetas.find((q) => q.g.id === id); if (t) return t; const h = o.trazos.find((q) => q.h.id === id), c = h?.simbolo ?? h?.pts[Math.floor(h.pts.length / 2)]; return c ? { x: c[0] - 60, y: c[1] - 60, w: 120, h: 120 } : null }
   useEffect(() => { mando?.({ encaja: () => L.encaja(), acerca: (f) => L.acerca(f), centra: (id) => { const z = zona(id); if (z) L.centra({ x: z.x - 30, y: z.y - 30, w: z.w + 60, h: z.h + 60 }, 1) } }) }, [o]) // eslint-disable-line
 

@@ -4,6 +4,7 @@ import type { Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { conTotales, plantaDe, porUrgencia, type InversorP, type Planta, type StringP } from '../../datos/plantas.ts'
 import { deInversor, lecturas, limitesDe, mudoDesde, mudosDe, sinHoraDe, totalesDe } from '../../datos/sistemas.ts'
+import { TALLER } from '../../datos/taller.ts'
 import { circuito } from '../../diagrama/circuito'
 import { Rango } from '../../graficas/Varias'
 import { Icono } from '../../iconos'
@@ -39,10 +40,12 @@ const ORDEN = { nada: 0, bajo: 1, bien: 2, sin: 2 }
 export function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: boolean; sel?: string | null; elegir: (id: string) => void }) {
   return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Strings</h3><span className="etiqueta tinta2">{L.length}, {L.reduce((a, q) => a + q.paneles, 0)} paneles</span></div>{[...L].sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota] || (a.f ?? 0) * +(ORDEN[a.nota] < 2) - (b.f ?? 0) * +(ORDEN[b.nota] < 2)).map((q) => <FilaString key={q.id} q={q} on={sel === q.id} noche={noche} elegir={elegir} />)}</div></div>
 }
+/** Lleva a corregir ese equipo en el taller. El cliente no lo ve. */
+export function Corregir({ x, en }: { x: Item; en: string }) { const { papel, ir } = usar(); return !TALLER || papel === 'cliente' ? null : <button type="button" className="bt chico tono insp-corrige" onClick={() => ir({ id: 'taller', de: x.id, eq: en })}>Corregir</button> }
 /** Un inversor de varios. Su foto ya está en el dibujo: aquí va cómo le va contra los demás y a qué string mirar. */
-export function FichaInversor({ k, cerrar, elegir }: { x: Item; k: number; cerrar: () => void; elegir: (id: string) => void }) {
+export function FichaInversor({ x, k, cerrar, elegir }: { x: Item; k: number; cerrar: () => void; elegir: (id: string) => void }) {
   const P = usePlanta(), { sistema: s, h } = usar(), q = P.inversores[k] ?? P.inversores[0]!, n = P.inversores.length, ve = (d: number) => elegir(`i${(k + d + n) % n}`), lim = limitesDe(s).mppt, mudo = q.leido ? null : mudoDesde(s, k, h), v = q.strings.find((z) => z.v)?.v ?? null
-  return <div className="insp"><div className="bloque"><div className="celda pt-h"><span className="crece"><h2 className="titular">{q.nombre}</h2><p className="etiqueta tinta2">{P.modelo}, {num(P.kwCada, 0)} kW</p></span><BotonIcono n="izquierda" nombre="Inversor anterior" chico onClick={() => ve(-1)} /><BotonIcono n="derecha" nombre="Inversor siguiente" chico onClick={() => ve(1)} /><BotonIcono n="cerrar" nombre="Volver a la planta" chico onClick={cerrar} /></div>
+  return <div className="insp"><div className="bloque"><div className="celda pt-h"><span className="crece"><h2 className="titular">{q.nombre}</h2><p className="etiqueta tinta2">{P.modelo}, {num(P.kwCada, 0)} kW</p><Corregir x={x} en={`i${k}`} /></span><BotonIcono n="izquierda" nombre="Inversor anterior" chico onClick={() => ve(-1)} /><BotonIcono n="derecha" nombre="Inversor siguiente" chico onClick={() => ve(1)} /><BotonIcono n="cerrar" nombre="Volver a la planta" chico onClick={cerrar} /></div>
     {q.leido ? <><div className="celda lectura"><div className="fila entre"><span className="etiqueta tinta2">Entra de sus paneles</span><span className="cifra-s"><Cifra v={q.kw} dec={1} u="kW" /></span></div><Rango v={q.kw} a={0} b={Math.round(P.kwCada * 1.2)} bueno={[0, P.kwCada]} u="kW" /></div>
       <div className="dos pt-dos"><div className="celda dato"><span className="cifra-s">{q.f === null ? '—' : pct(q.f)}</span><span className="etiqueta tinta2">contra los demás</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={v} dec={0} u="V" /></span><span className="etiqueta tinta2">{lim ? `de ${lim[0]} a ${lim[1]} V` : 'de sus strings'}</span></div></div></>
       : <div className="celda cal pt-sin"><Icono n="sindatos" t={24} /><span className="crece"><b>Sin leer</b><small className="tinta2">{mudo ? `${mudo.cuando}, ${mudo.lapso}` : 'Nunca se ha leído'}</small></span></div>}</div>

@@ -15,8 +15,8 @@ export interface MesD { k: number; t: string; largo: string; /** Nulo: no se sab
 export interface VistaDinero {
   tarifa: Tarifa | null; /** Una guardada que nadie ha confirmado: se ofrece, no se usa. */ antigua: number | null
   costo: number | null; /** Días desde que se cuenta. */ dias: number; haycalle: boolean
-  /** Lo que va de mes. */ mes: { nombre: string; ahorro: number | null; calle: number | null; propio: number | null; comprado: number | null }
-  /** `t`: desde cuándo. Los kWh de más de un año no los da la API: salen de los pesos entre la tarifa o, sin ella, son los de 12 meses. */ total: { v: number | null; kwh: number | null; t: string }
+  /** Lo que va de mes. */ mes: Origen & { nombre: string; ahorro: number | null; calle: number | null; comprado: number | null }
+  /** `t`: desde cuándo. `kwh`: los de los paneles desde el primer día (`propia.siempre`). */ total: { v: number | null; kwh: number | null; t: string }
   /** Nulo con menos de un mes de días enteros. */ anual: number | null
   meses: MesD[]
   /** Con menos de dos meses, los días. */ porDia: { t: string; largo: string; propio: number | null; calle: number | null }[] | null
@@ -24,6 +24,8 @@ export interface VistaDinero {
   co2: { kg: number | null; t: string }
   /** Lo ahorrado al acabar cada mes, en años desde el primero. */ medido: { a: number; v: number }[]
 }
+/** De dónde salió lo que la casa gastó este mes, en kWh. `enBateria`: de la calle o la planta y pasado por la batería, que no es ahorro. Nulo: no se sabe. */
+export interface Origen { propio: number | null; enBateria: number | null; sinSaber: number | null }
 /** Los topes del servidor (`editarDinero`). */
 export const TOPE_TARIFA = 1000
 /** «11.50», «11,50», «RD$ 11.5» o «1,250,000». Con una sola coma y dos cifras detrás, la coma es decimal. */
@@ -40,6 +42,8 @@ const vale = (d: Api.Dato | null | undefined) => d?.valor ?? null, MES = { perio
 const suma = (L: (number | null)[]) => { const V = L.filter((v): v is number => v !== null); return V.length ? V.reduce((a, b) => a + b, 0) : null }
 const desdeEl = (dia: number) => `Desde el ${corta(dia, partes(dia).anio !== partes(hora.dia).anio)}`
 
+const origen = (a: Api.Ahorro['actual']): Origen => ({ propio: vale(a.propioKwh), enBateria: vale(a.calleEnBateriaKwh), sinSaber: vale(a.sinSaberKwh) })
+export function origenDe(s: Sistema): Origen | null { const a = s.id ? leer('ahorro', { id: s.id, consulta: MES }, RATO)?.actual : undefined; return a ? origen(a) : null }
 export function verDinero(s: Sistema, _dia: Dia, _ahora: number): { d: VistaDinero | null; falta: Falta } {
   if (!s.id) return { d: null, falta: 'cargando' }
   if (!haLeido(s)) return { d: null, falta: 'nada' }
@@ -51,12 +55,14 @@ export function verDinero(s: Sistema, _dia: Dia, _ahora: number): { d: VistaDine
   const inicio = D.desde ? diaDe(D.desde) : hora.dia, dias = Math.max(1, hora.dia - inicio + 1), v = tarifa ? vale(D.ahorroAcumulado) : null, dentro = !P[0] || partes(inicio).anio * 12 + partes(inicio).mes >= partes(P[0].dia).anio * 12 + partes(P[0].dia).mes, kwh = v !== null ? v / tarifa!.v : suma(meses.map((m) => m.propio)), costo = vale(D.costo), r = D.recuperacion, parte = vale(D.retorno)
   // Lo que se le paga a la calle es todo lo que entró, también lo que fue a la batería: la misma cuenta que la de cada mes.
   const compra = vale(A.actual.compradoKwh)
+  // Desde el primer día lo dice el servidor. Sin ese dato (uno anterior), los pesos entre la tarifa o los doce meses.
+  const desdeSiempre = A.propia?.siempre.propioKwh
   // Cada mes se cierra en su último día; el de ahora, hoy.
   const medido = D.porMes.map((m) => { const [a, q] = m.mes.split('-').map(Number) as [number, number]; return { a: (Math.min(hora.dia, Math.round(Date.UTC(a, q, 1) / 864e5)) - inicio) / ANIO, v: m.acumulado } })
   return { falta: null, d: {
     tarifa, antigua: tarifa ? null : faltaTarifa(s)?.vieja ?? null, costo, dias, haycalle: s.tipo !== 'aislado',
-    mes: { nombre: MESES[h.mes]!, ahorro: tarifa ? vale(A.actual.ahorro) : null, calle: tarifa ? compra === null ? vale(A.actual.costoCalle) : compra * tarifa.v : null, propio: suma(A.puntos.map((p) => vale(p.propioKwh))), comprado: compra },
-    total: { v, kwh, t: dentro || v !== null ? desdeEl(inicio) : 'En 12 meses' }, anual: tarifa ? vale(D.ahorroAnual) : null, meses, medido,
+    mes: { nombre: MESES[h.mes]!, ahorro: tarifa ? vale(A.actual.ahorro) : null, calle: tarifa ? compra === null ? vale(A.actual.costoCalle) : compra * tarifa.v : null, ...origen(A.actual), comprado: compra },
+    total: { v, kwh: desdeSiempre ? vale(desdeSiempre) : kwh, t: desdeSiempre || dentro || v !== null ? desdeEl(inicio) : 'En 12 meses' }, anual: tarifa ? vale(D.ahorroAnual) : null, meses, medido,
     porDia: meses.length > 1 ? null : A.puntos.filter((p) => diaDe(p.fecha) >= inicio).map((p) => { const dia = diaDe(p.fecha), k = hora.dia - dia; return { t: String(partes(dia).n), largo: k === 0 ? 'Hoy' : k === 1 ? 'Ayer' : corta(dia, false), propio: vale(p.propioKwh), calle: s.tipo === 'aislado' ? null : vale(p.compradoKwh) } }),
     recupera: !tarifa ? null : costo === null ? { parte: null, falta: 'costo' } : r.fecha === null || parte === null ? { parte, falta: r.fecha === null && r.motivo === 'sin_origen' ? 'origen' : 'historia' } : { parte, fecha: mesDe(diaDe(r.fecha)), ya: r.yaRecuperado, faltan: (diaDe(r.fecha) - hora.dia) / ANIO },
     co2: { kg: vale(B.actual.co2EvitadoKg), t: dentro ? 'de CO₂ que no salió' : 'de CO₂ que no salió en 12 meses' },

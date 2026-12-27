@@ -1,11 +1,11 @@
 /** Los clientes de la oficina, tengan o no sistema. */
-import { and, eq, gte, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, ne, notInArray } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
-import { clientes, contactos, cotizaciones, facturas, hallazgos, registro, sistemas, usuarios, visitas } from '../bd/esquema.ts'
+import { clientes, contactos, cotizaciones, facturas, hallazgos, sistemas, usuarios } from '../bd/esquema.ts'
 import { fichaCliente } from '../consultas/clientes.ts'
 import { cuentaDeCliente, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
-import { contestar, facturar, nueva } from '../consultas/cotizaciones.ts'
-import { apuntar, deshacer, deOficina } from '../consultas/deshacer.ts'
+import { contestar, facturar, loQueImpide, nueva, NO_SE_DESHACE, paraOficinaDe, salieron } from '../consultas/cotizaciones.ts'
+import { apuntar, deshacer } from '../consultas/deshacer.ts'
 import { candadoNumeros } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
@@ -111,7 +111,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       if (!borrador) await apuntar(enTx, u, 'enviada', x!.id)
       return x!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: c.id, ...deOficina(x) }
+    return { ...cotizacionApi(x, hoy), clienteId: c.id, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
   async editarCotizacion({ ctx, c, s, id, entrada }) {
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
@@ -124,14 +124,13 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
         ...(lineas ? { lineas, ...importesDe(lineas, Boolean(x.cubierto)) } : {}),
       }).where(eq(cotizaciones.id, id)).returning())[0]!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...deOficina(x) }
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
   async borrarCotizacion({ ctx, id }) {
     await ctx.bd.transaction(async (tx) => {
       await borradorDe({ ...ctx, bd: tx }, id, 'Una cotización enviada no se borra.')
       // La que salió y se retiró vuelve a ser borrador, pero se queda, con su rastro.
-      const [salio] = await tx.select({ id: registro.id }).from(registro).where(and(eq(registro.de, id), eq(registro.que, 'enviada'))).limit(1)
-      if (salio) throw new ErrorHttp(409, 'ya_salio', 'Ya se llegó a enviar: se queda guardada con su rastro.')
+      if ((await salieron({ ...ctx, bd: tx }, [id])).has(id)) throw new ErrorHttp(409, 'ya_salio', 'Ya se llegó a enviar: se queda guardada con su rastro.')
       await tx.delete(cotizaciones).where(eq(cotizaciones.id, id))
     })
     return null
@@ -161,7 +160,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       await apuntar({ ...ctx, bd: tx }, u, 'enviada', id, { estado: x!.estado, vence: x!.vence, enviada: x!.enviada?.toISOString() ?? null, seguida: x!.seguida, entregada: x!.entregada?.toISOString() ?? null, vista: x!.vista?.toISOString() ?? null, hallazgo })
       return (await tx.update(cotizaciones).set({ estado: 'enviada', enviada: ctx.ahora(), vence: entrada.vence, seguida: true, entregada: null, vista: null, ...quienPaga }).where(eq(cotizaciones.id, id)).returning())[0]!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...deOficina(x) }
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
   async deshacerEnvio({ ctx, u, c, s, id }) {
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
@@ -177,7 +176,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
         seguida: antes.seguida ?? false, entregada: antes.entregada ? new Date(antes.entregada) : null, vista: antes.vista ? new Date(antes.vista) : null,
       }).where(eq(cotizaciones.id, id)).returning())[0]!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...deOficina(x) }
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
   async cotizacionVista({ ctx, id }) {
     const suya = and(eq(cotizaciones.id, id), ne(cotizaciones.estado, 'borrador'))
@@ -196,7 +195,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
     if (s && !oficina) throw new ErrorHttp(409, 'con_sistema', 'Esta es de un sistema: la responde su dueño.')
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
     const x = await contestar(ctx, id, entrada.acepta, hoy, oficina ? { u, via: entrada.via ?? null } : null)
-    return { ...cotizacionApi(x, hoy, await visitaDe(ctx, x)), clienteId: s?.clienteId ?? c.id, ...(oficina && deOficina(x)) }
+    return { ...cotizacionApi(x, hoy, await visitaDe(ctx, x)), clienteId: s?.clienteId ?? c.id, ...(oficina && await paraOficinaDe(ctx, x, hoy)) }
   },
   async deshacerRespuesta({ ctx, u, c, s, id }) {
     const hoy = diaLocal(ctx.ahora(), s?.zonaHoraria ?? ZONA)
@@ -204,26 +203,17 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       const enTx = { ...ctx, bd: tx }
       await candadoNumeros(enTx)
       const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
-      if (x!.estado !== 'aceptada' && x!.estado !== 'rechazada') throw new ErrorHttp(409, 'sin_respuesta', 'Esta cotización no está contestada.')
-      if (!x!.anotada) throw new ErrorHttp(409, 'la_contesto_el_cliente', 'La contestó el cliente desde su app: no se deshace.')
-      // Lo que se puso en la agenda por haberla aceptado.
-      const suyas = x!.estado !== 'aceptada' ? [] : await tx.select({ estado: visitas.estado }).from(visitas)
-        .where(and(or(x!.hallazgoId ? eq(visitas.hallazgoId, x!.hallazgoId) : undefined, sql`${visitas.motivos} ? ${`cotizacion:${id}`}`), ne(visitas.estado, 'cancelada')))
-      if (suyas.some((v) => v.estado !== 'programada')) throw new ErrorHttp(409, 'ya_hecha', 'Ya se hizo una visita por ella: la respuesta no se deshace.')
-      if (suyas.length) throw new ErrorHttp(409, 'con_visita', 'Hay una visita puesta por ella. Cancélala antes.')
-      // Tras un «no» se pudo volver a cotizar: no pueden quedar dos esperando por lo mismo.
-      const otras = !x!.hallazgoId ? [] : await tx.select({ id: cotizaciones.id }).from(cotizaciones)
-        .where(and(eq(cotizaciones.hallazgoId, x!.hallazgoId), ne(cotizaciones.id, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, hoy)))
-      if (otras.length) throw new ErrorHttp(409, 'ya_cotizado', 'Ya hay otra cotización por lo mismo.')
+      // El cobro queda tomado antes de mirarlo: no se paga mientras se deshace.
       const [cobro] = await tx.select().from(facturas).where(and(eq(facturas.cotizacionId, id), isNull(facturas.anulada))).for('update')
-      if (cobro?.estado === 'pagada') throw new ErrorHttp(409, 'ya_cobrado', 'Su cobro ya está pagado: la respuesta no se deshace.')
+      const no = (await loQueImpide(enTx, [x!], () => hoy)).get(id)
+      if (no) throw new ErrorHttp(409, no, NO_SE_DESHACE[no])
       const antes = await deshacer(enTx, u, 'respuesta', id, { estado: x!.estado, anotada: x!.anotada }) as { hallazgo?: Api.Hallazgo['estado'] | null }
       // El cobro que nació se anula, no se borra.
       if (cobro) await tx.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: 'Se deshizo la respuesta a la cotización', por: u.nombre } }).where(eq(facturas.id, cobro.id))
       if (x!.hallazgoId && antes.hallazgo === 'en_cotizacion') await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'abierto')))
       return (await tx.update(cotizaciones).set({ estado: 'enviada', anotada: null }).where(eq(cotizaciones.id, id)).returning())[0]!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...deOficina(x) }
+    return { ...cotizacionApi(x, hoy), clienteId: s?.clienteId ?? c.id, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
   async asignarCotizacion({ ctx, c, s, id, entrada }) {
     const suyo = s?.clienteId ?? c.id
@@ -239,6 +229,6 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       if (suya!.estado === 'aceptada') await facturar({ ...ctx, bd: tx }, { ...suya!, sistemaId: a.id }, hoy)
       return suya!
     })
-    return { ...cotizacionApi(x, hoy), clienteId: suyo, ...(x.anotada && { anotada: x.anotada }) }
+    return { ...cotizacionApi(x, hoy), clienteId: suyo, ...(await paraOficinaDe(ctx, x, hoy)) }
   },
 }

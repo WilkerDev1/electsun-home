@@ -1,10 +1,7 @@
 /** Avisos al armar un sistema. Orientan; nunca bloquean. */
 import type { EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-
-/** El catálogo no trae el coeficiente de Voc: se supone el típico de módulos de silicio. */
-const COEF_VOC = -0.27
-const T_FRIA = 10
+import { POR_ENTRADA, vocEnFrio } from '@electsun/instalacion'
 
 export function revisar(e: {
   inversores: { equipo: EquipoCatalogo; cantidad: number }[]
@@ -28,7 +25,7 @@ export function revisar(e: {
   for (const s of e.strings) {
     const { voc, vmp } = s.panel, [min, max] = rango(s.inversor ?? principal), mpptTotal = s.inversor ? s.inversor.mpptCount ?? 0 : deTodos
     if (voc && max) {
-      const frio = voc * s.enSerie * (1 + (COEF_VOC / 100) * (T_FRIA - 25))
+      const frio = vocEnFrio(voc, s.enSerie)
       if (frio > max) aviso('voc_frio', `${s.nombre}: ${Math.round(frio)} V en frío supera los ${max} V del inversor. Confirma la tensión máxima en la ficha.`, 'critica')
     }
     if (vmp && min && max && (vmp * s.enSerie < min || vmp * s.enSerie > max)) {
@@ -40,7 +37,7 @@ export function revisar(e: {
   const varios = e.inversores.reduce((s, i) => s + i.cantidad, 0) > 1, cuentan = e.strings.filter((s) => !varios || s.inversorId)
   for (const [, suyos] of Map.groupBy(cuentan, (s) => `${s.inversorId ?? ''}|${s.mppt}`)) {
     const { mppt } = suyos[0]!, n = suyos.length
-    if (n > 2) aviso('mppt_strings', `MPPT ${mppt}: ${n} strings en paralelo; lo usual es un máximo de 2.`)
+    if (n > POR_ENTRADA) aviso('mppt_strings', `MPPT ${mppt}: ${n} strings en paralelo; lo usual es un máximo de ${POR_ENTRADA}.`)
   }
   return avisos
 }

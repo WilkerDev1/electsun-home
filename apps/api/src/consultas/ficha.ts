@@ -4,6 +4,7 @@ import { and, desc, eq } from 'drizzle-orm'
 import { conHora } from './agenda.ts'
 import type { EquipoCatalogo } from '@electsun/catalogo'
 import { metricaDe, type Api } from '@electsun/contratos'
+import { deCatalogo } from '@electsun/instalacion'
 import { equipos, hallazgos, solicitudes, visitas } from '../bd/esquema.ts'
 import { REGLAS } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
@@ -143,16 +144,7 @@ async function historialDe(ctx: Ctx, s: Sistema, e: Equipo, rol: Api.Rol): Promi
 }
 
 /** Lo del fabricante en números, para quien tiene que hacer cuentas con ello. */
-export function tecnicaDe(e: Equipo): Api.Tecnica | null {
-  const f = e.ficha
-  if (e.tipo === 'panel') return { tipo: 'panel', potenciaW: num(f?.powerW), vocV: num(f?.voc), iscA: num(f?.isc), vmpV: num(f?.vmp), impA: num(f?.imp) }
-  if (e.tipo === 'inversor') {
-    const [mpptMinV, mpptMaxV] = rango(f?.voltageMPPT), corrientes = f ? corrientesDe(f) : null
-    return { tipo: 'inversor', potenciaKw: num(f?.powerKW), mpptMinV, mpptMaxV, entradas: num(f?.mpptCount), tensionMaxV: num(f?.voc), corrientePorEntradaA: corrientes?.every((x) => x === corrientes[0]) ? corrientes[0]! : null, corrientesPorEntradaA: corrientes }
-  }
-  if (e.tipo === 'bateria') return { tipo: 'bateria', capacidadKwh: num(f?.capacityKWh), tensionV: num(f?.voltageV), corrienteMaxA: num(f?.maxDischargeCurrentA) ?? num(f?.maxChargeCurrentA) }
-  return null
-}
+export const tecnicaDe = (e: Equipo): Api.Tecnica | null => deCatalogo(e.tipo, e.ficha)
 
 const variosPuestos = (p: Perfil) => inversoresDe(p).filter((x) => !x.retirado).length > 1
 /** Con varios inversores, lo que lee cada uno es suyo. Nulo: de ese no se ha leído nada. */

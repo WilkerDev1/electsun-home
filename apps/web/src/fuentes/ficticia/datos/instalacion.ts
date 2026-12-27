@@ -88,3 +88,8 @@ export const fechaTs = (ts: number) => { const f = new Date(ts); return `${f.get
 export const fechaDia = (iso: string) => fechaTs(Date.parse(iso))
 export const hoyIso = () => new Date(HOY_MS).toISOString().slice(0, 10)
 export const haceTs = (ts: number) => (Math.round((HOY_MS - ts) / DIA_MS) < 1 ? 'hoy' : fechaTs(ts))
+export const seEdita = (_p: Perfil) => true
+export const conLectura = (p: Perfil, l: { kwh: number; entregado: number | null; foto: string | null }, quien: string): Perfil => ({ ...p, lecturas: [...p.lecturas, { hace: 0, kwh: l.kwh, entregado: l.entregado, quien }] })
+export const conFoto = (p: Perfil, pieza: Id, _que: string, _rotulo: string, _uri: string): Perfil => ({ ...p, placas: { ...p.placas, [pieza]: true } })
+export const serieDe = (_sistema: string, _equipo: Id): string | null => null
+export const puestoDe = (_sistema: string, _equipo: Id): string | null => null

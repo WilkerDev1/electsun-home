@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nombre: API 1 de 3, orden: cd apps/api && node test/con-postgres.ts --shard=1/3 }
-          - { nombre: API 2 de 3, orden: cd apps/api && node test/con-postgres.ts --shard=2/3 }
-          - { nombre: API 3 de 3, orden: cd apps/api && node test/con-postgres.ts --shard=3/3 }
+          # Sin socat, las pruebas del emulador contra la API se saltan en silencio.
+          - { nombre: API 1 de 3, sistema: socat dbus, orden: cd apps/api && node test/con-postgres.ts --shard=1/3 }
+          - { nombre: API 2 de 3, sistema: socat dbus, orden: cd apps/api && node test/con-postgres.ts --shard=2/3 }
+          - { nombre: API 3 de 3, sistema: socat dbus, orden: cd apps/api && node test/con-postgres.ts --shard=3/3 }
           - { nombre: Emulador, sistema: socat dbus, orden: pnpm --filter @electsun/emulador test }
           # socat y dbus: el puerto serie y el Bluetooth de mentira.
           - { nombre: Link, sistema: socat dbus, orden: pnpm --filter @electsun/link test }

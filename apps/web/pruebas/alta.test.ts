@@ -19,12 +19,7 @@ describe('lo que se manda al crear un sistema', () => {
     expect(como(manda({ plantilla: 'respaldo', generador: true, bypass: true }))).toEqual({ tipo: 'hibrido', casa: 'respaldo', generador: 'inversor', bypass: true })
     expect(como(manda({ plantilla: 'aislado', bypass: true }))).toEqual({ tipo: 'aislado' })
   })
-  it('los del catálogo van en la ficha; los escritos a mano, como cambios y los inversores uno por uno', () => {
-    const e = manda({ inversor: { catalogoId: null, modelo: 'Marca X 5K', marca: null, v: null, cantidad: 3 }, panel: { catalogoId: 'eq-panel', modelo: 'P', marca: 'M', v: 590, cantidad: 24 }, bateria: { catalogoId: null, modelo: 'Pila Y', marca: null, v: null, cantidad: 4 }, uso: 'respaldo', desde: '2026-01-15' })
-    expect(EntradaSistema.safeParse(e).error?.issues).toBeUndefined(); expect(e.equipos).toMatchObject([{ catalogoId: 'eq-panel', cantidad: 24, instalado: '2026-01-15' }]); expect(e.usoBateria).toBe('respaldo')
-    const q = e.cambios!.filter((c) => c.que === 'equipo'); expect(q.map((c) => c.que === 'equipo' && c.datos.cantidad)).toEqual([1, 1, 1, 4]); expect(new Set(q.map((c) => c.que === 'equipo' && c.equipo)).size).toBe(4)
-  })
-  it('sin batería no manda la que se eligió antes de cambiar de clase', () => { const e = manda({ plantilla: 'inyeccion', bateria: { catalogoId: 'eq-bat', modelo: 'B', marca: 'M', v: 5, cantidad: 1 }, uso: 'diario' }); expect(e.equipos).toEqual([]); expect(e).not.toHaveProperty('usoBateria') })
+  it('nace sin equipos: se ponen en su taller', () => { const e = manda({ desde: '2026-01-15' }); expect(EntradaSistema.safeParse(e).error?.issues).toBeUndefined(); expect(e).toMatchObject({ equipos: [], strings: [], instalado: '2026-01-15' }); expect(e.cambios!.map((c) => c.que)).toEqual(['como']) })
   it('repetir manda el mismo sistema; otro nuevo, otro', () => { const a = borradorDe('c'); guardaBorrador({ ...a, sector: 'Uno' }); expect(borradorDe('c')).toMatchObject({ id: a.id, sector: 'Uno' }); olvidaBorrador('c'); expect(borradorDe('c').id).not.toBe(a.id) })
 })
 describe('dónde queda', () => {

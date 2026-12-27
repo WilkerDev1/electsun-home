@@ -4,7 +4,7 @@ import type { Tipo } from './modelo.ts'
 export type * from '../../../datos/alta.ts'
 
 const L = new Map<string, Borrador>()
-export const borradorDe = (cliente: string): Borrador => L.get(cliente) ?? { id: `alta-${cliente}`, cliente, plantilla: null, generador: false, bypass: false, nombre: '', lat: null, lon: null, provincia: null, sector: '', referencia: '', escena: 'casa', inversor: null, panel: null, bateria: null, uso: null, tecnico: '', desde: '' }
+export const borradorDe = (cliente: string): Borrador => L.get(cliente) ?? { id: `alta-${cliente}`, cliente, plantilla: null, generador: false, bypass: false, nombre: '', lat: null, lon: null, provincia: null, sector: '', referencia: '', escena: 'casa', tecnico: '', desde: '' }
 export const guardaBorrador = (b: Borrador) => { L.set(b.cliente, b) }
 export const olvidaBorrador = (cliente: string) => { L.delete(cliente) }
 export const hayBorrador = (cliente: string) => L.has(cliente)

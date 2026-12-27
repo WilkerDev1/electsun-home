@@ -49,8 +49,6 @@ export const EntradaCotizacionCliente = EntradaCotizacion.extend({
   motivo: z.string().trim().min(3).max(200),
   /** Uno suyo. Sin él, la cotización es del cliente. */
   sistemaId: id.nullable().default(null),
-  /** Si no se dice, dentro de 30 días. */
-  vence: dia.optional(),
 })
 /** Corregir un borrador: solo cambia lo que se manda. Cambiar la moneda no convierte los precios. */
 export const EditarCotizacion = z.strictObject({
