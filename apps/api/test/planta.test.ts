@@ -1,6 +1,6 @@
 /** Lo que suman varios inversores, y lo que no se puede decir. Puro. */
 import { describe, expect, it } from 'vitest'
-import { juntar, juntarDia, pvPropio, type DiaDeUno, type Parte, type Valores } from '../src/dominio/planta.ts'
+import { juntar, juntarDia, pvPropio, repartirBaterias, type DiaDeUno, type Parte, type Valores } from '../src/dominio/planta.ts'
 
 /** Un inversor de conexión a la red con dos entradas, a 600 V y 10 A cada una. */
 const UNO: Valores = { 'pv.potencia': 12_000, 'pv.1.tension': 600, 'pv.1.corriente': 10, 'pv.2.tension': 600, 'pv.2.corriente': 10, 'inversor.potencia': 11_700, 'red.potencia': 500, 'red.tension': 480, 'inversor.temperatura': 50 }
@@ -26,6 +26,37 @@ describe('los vatios de paneles de cada uno', () => {
     const v = con({}, ['pv.potencia'])
     expect(pvPropio(v, ['pv.1', 'pv.2'])).toEqual({ w: 12_000, de: 'sumado' })
     expect(pvPropio(v, ['pv.1', 'pv.3'])).toEqual({ w: null, de: 'sumado' })
+  })
+})
+
+describe('lo que vio el paquete de la instalación', () => {
+  it('si falta entera la clave de una entrada, lo declarado de más puede ser justo esa: no es el que cuenta lo del grupo', () => {
+    const v = con({}, ['pv.2.tension', 'pv.2.corriente'])
+    expect(pvPropio(v, ['pv.1', 'pv.2'])).toEqual({ w: 12_000, de: 'sin_comprobar' })
+    // Con todas las que tiene, sí.
+    expect(pvPropio(v, ['pv.1'])).toEqual({ w: 6000, de: 'entradas' })
+    const t = juntar([parte(v, { pinza: true }), parte(UNO)], CON)
+    expect([t.valores['pv.potencia'], t.pvEstimado]).toEqual([24_000, true])
+  })
+  const NOCHE: Valores = { 'pv.potencia': 0, 'pv.1.tension': 0, 'pv.1.corriente': 0, 'pv.2.tension': 0, 'pv.2.corriente': 0, 'bateria.potencia': 1000, 'inversor.potencia': 950, 'red.potencia': 0 }
+  it('de noche delata al que cuenta lo de todos que saque más de lo que le entra: la casa no sale doble', () => {
+    const t = juntar([parte({ ...NOCHE, 'inversor.potencia': 1900 }, { pinza: true }), parte(NOCHE)], { ...CON, conBateria: true })
+    expect([t.valores['carga.potencia'], t.cargaCalculada]).toEqual([2000, true])
+    expect(t.valores).not.toHaveProperty(['inversor.potencia'])
+    expect(t.ausentes['inversor.potencia']).toEqual({ porque: 'del_grupo' })
+  })
+  it('sin saber lo que da la batería, o con la planta eléctrica dando, sacar de más no delata a nadie', () => {
+    const { 'bateria.potencia': _, ...sin } = NOCHE
+    expect(juntar([parte({ ...sin, 'inversor.potencia': 1900 }, { pinza: true }), parte(sin)], { ...CON, conBateria: true }).valores['inversor.potencia']).toBe(2850)
+    expect(juntar([parte({ ...NOCHE, 'inversor.potencia': 1900, 'generador.potencia': 900 }, { pinza: true }), parte(NOCHE)], { ...CON, conBateria: true }).valores['inversor.potencia']).toBe(2850)
+  })
+  it('con la transferencia puesta en la planta eléctrica nadie mide lo que da: no hay casa', () => {
+    const t = juntar([parte(con({ 'red.potencia': 0 }), { pinza: true }), parte(UNO)], { ...CON, generadorSuelto: true })
+    expect([t.valores['carga.potencia'], t.ausentes['carga.potencia'], t.valores['pv.potencia']]).toEqual([undefined, { porque: 'planta_electrica' }, 24_000])
+  })
+  it('la que llega a un inversor que no dice cuánto le da, tampoco', () => {
+    expect(juntar([parte(UNO, { pinza: true, conGenerador: true }), parte(UNO)], CON).ausentes['carga.potencia']).toEqual({ porque: 'falta_lectura' })
+    expect(juntar([parte(con({ 'generador.potencia': 0 }), { pinza: true, conGenerador: true }), parte(UNO)], CON).valores['carga.potencia']).toBe(23_900)
   })
 })
 
@@ -59,7 +90,7 @@ describe('el total', () => {
   })
   it('sin saber quién tiene la pinza no hay calle ni casa; y si es el que calla, tampoco', () => {
     const nadie = juntar([parte(UNO), parte(UNO)], { ...CON, hayPinza: false })
-    expect([nadie.ausentes['red.potencia'], nadie.ausentes['carga.potencia']]).toEqual([{ porque: 'falta_pinza_de' }, { porque: 'falta_pinza_de' }])
+    expect([nadie.ausentes['red.potencia'], nadie.ausentes['carga.potencia']]).toEqual([{ porque: 'falta_pinza' }, { porque: 'falta_pinza' }])
     expect(nadie.valores['pv.potencia']).toBe(24_000)
     expect(juntar([parte(UNO), parte(null, { pinza: true })], CON).ausentes['red.potencia']).toEqual({ porque: 'faltan_inversores' })
     expect(juntar([parte(UNO), parte(con({}, ['red.potencia']), { pinza: true })], CON).ausentes['red.potencia']).toEqual({ porque: 'falta_lectura' })
@@ -94,6 +125,39 @@ describe('el total', () => {
   })
 })
 
+describe('la batería de varios inversores', () => {
+  /** Tensión, carga y corriente que da cada uno; nulo, el que no la da. */
+  const lee = (...L: ([number, number, number | null] | null)[]): (Valores | null)[] => L.map((x) => x && Object.fromEntries(Object.entries({ 'bateria.tension': x[0], 'bateria.soc': x[1], 'bateria.corriente': x[2], 'bateria.potencia': Math.round(x[0] * (x[2] ?? 60)) }).filter((y): y is [string, number] => y[1] !== null)))
+  const A: [number, number, number] = [52.4, 71, 60]
+  it('la misma tensión, la misma carga y la misma corriente a la vez es la misma batería; con otra corriente, cada uno la suya', () => {
+    expect(repartirBaterias([lee(A, [52.4, 71, 60.1])], 2)).toEqual({ de: [0, 0], duda: false })
+    expect(repartirBaterias([lee(A, [52.4, 71, 40])], 2)).toEqual({ de: [0, 1], duda: false })
+    expect(repartirBaterias([lee(A, [53.4, 71, 60])], 2)).toEqual({ de: [0, 1], duda: false })
+    expect(repartirBaterias([lee(A, [52.4, 74, 60])], 2)).toEqual({ de: [0, 1], duda: false })
+  })
+  it('si en el banco uno da otra corriente, cada uno mide la suya, aunque dos coincidan', () => {
+    expect(repartirBaterias([lee(A, A, [52.4, 71, 20])], 3)).toEqual({ de: [0, 1, 2], duda: false })
+    expect(repartirBaterias([lee(A, A, [54, 90, 20], [54, 90, 20])], 4)).toEqual({ de: [0, 0, 2, 2], duda: false })
+  })
+  it('quieta no dice de quién es, y sin una de las tres cifras no se puede saber; pero lo que se vio otro rato vale', () => {
+    const quieta: [number, number, number] = [54, 100, 0], sinCorriente: [number, number, null] = [52.4, 71, null]
+    expect(repartirBaterias([lee(quieta, quieta)], 2)).toEqual({ de: [0, 1], duda: false })
+    expect(repartirBaterias([lee(A, sinCorriente)], 2)).toEqual({ de: [0, 1], duda: true })
+    expect(repartirBaterias([lee(A, sinCorriente), lee(A, A), lee(quieta, quieta)], 2)).toEqual({ de: [0, 0], duda: false })
+    // Una coincidencia suelta no pesa más que lo visto el resto del rato.
+    expect(repartirBaterias([lee(A, [52.4, 71, 30]), lee(A, A), lee(A, [52.4, 71, 45])], 2)).toEqual({ de: [0, 1], duda: false })
+  })
+  const VALE: Valores = con({ 'bateria.potencia': 3144, 'bateria.tension': 52.4, 'bateria.soc': 71, 'bateria.corriente': 60 })
+  it('la compartida cuenta una vez y se dice; si no se sabe, va ausente con su porqué', () => {
+    const partes = [parte(VALE, { pinza: true }), parte(VALE)]
+    expect(juntar(partes, { ...CON, baterias: { de: [0, 0], duda: false } })).toMatchObject({ bateriaEstimada: true, valores: { 'bateria.potencia': 3144 } })
+    expect(juntar(partes, { ...CON, baterias: { de: [0, 1], duda: false } })).toMatchObject({ bateriaEstimada: false, valores: { 'bateria.potencia': 6288 } })
+    const duda = juntar(partes, { ...CON, baterias: { de: [0, 1], duda: true } })
+    expect(duda.ausentes['bateria.potencia']).toEqual({ porque: 'bateria_compartida' })
+    expect(duda.valores).not.toHaveProperty(['bateria.potencia'])
+  })
+})
+
 describe('el día', () => {
   const dia = (x: Partial<DiaDeUno> = {}): DiaDeUno => ({ pv: 400, importada: null, exportada: null, cargaBateria: null, descargaBateria: null, generador: null, entero: true, cobertura: 1, pvEstimado: false, ...x })
   const sitio = (d: DiaDeUno | null, conPaneles = true) => ({ conPaneles, conBateria: false, dia: d })
@@ -108,6 +172,15 @@ describe('el día', () => {
   })
   it('cuenta lo que dio el que se quitó ese día, sin esperar nada más de él', () => {
     expect(juntarDia([sitio(pinza)], [dia({ pv: 200, entero: false })], pinza, [], O)).toMatchObject({ pv: 600, van: null })
+  })
+  it('la batería que leen dos cuenta una vez en el día', () => {
+    const b = dia({ importada: 100, exportada: 50, cargaBateria: 20, descargaBateria: 15 }), dos = (bateriaDe: number, o = {}) => juntarDia([{ ...sitio(b), conBateria: true, bateriaDe: 0 }, { ...sitio(b), conBateria: true, bateriaDe }], [], b, [], { ...O, conBateria: true, ...o })
+    expect(dos(0)).toMatchObject({ cargaBateria: 20, descargaBateria: 15, bateriaEstimada: true, carga: 845 })
+    expect(dos(1)).toMatchObject({ cargaBateria: 40, descargaBateria: 30, bateriaEstimada: false, carga: 840 })
+    expect(dos(0, { bateriaSinSaber: true })).toMatchObject({ cargaBateria: null, descargaBateria: null, carga: null })
+  })
+  it('si buena parte del día no se supo lo que gastaba la casa, no hay total suyo', () => {
+    expect(juntarDia([sitio(pinza), sitio(dia())], [], pinza, [], { ...O, sinCasa: true })).toMatchObject({ pv: 800, carga: null })
   })
   it('del que no tiene paneles no se esperan', () => {
     expect(juntarDia([sitio(pinza), sitio(dia({ pv: null }), false)], [], pinza, [], O)).toMatchObject({ pv: 400, van: null })

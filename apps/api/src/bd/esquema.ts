@@ -280,7 +280,7 @@ export const crudo = pgTable('crudo', {
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.ts] })])
 
 /** De cuántos inversores sale un total y qué claves no se pueden dar, con su porqué. */
-export interface EstadoPlanta { leidos: number; de: number; ausentes: NonNullable<Api.Lectura['ausentes']>; pvEstimado: boolean; cargaCalculada: boolean }
+export interface EstadoPlanta { leidos: number; de: number; ausentes: NonNullable<Api.Lectura['ausentes']>; pvEstimado: boolean; cargaCalculada: boolean; bateriaEstimada?: boolean }
 
 /** Último valor de cada clave. Sobrevive a la purga de crudo y sirve para los datos de ritmo lento. */
 export const ultimos = pgTable('ultimos', {
@@ -357,6 +357,8 @@ export const diarios = pgTable('diarios', {
   /** Como en `cubos`. `leidos`: aquellos de los que se sabe el día entero. */
   van: jsonb().$type<VanDia>(),
   pvEstimado: boolean(),
+  /** Varios inversores leen la misma batería: se contó una vez. */
+  bateriaEstimada: boolean(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.dia] })])
 
 /*
@@ -422,6 +424,19 @@ export const diariosInversor = pgTable('diarios_inversor', {
   medidas: jsonb().$type<Record<string, [number, number, number]>>(),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.puesto, t.dia] })])
 
+/** Uno de los inversores de un aviso. */
+export interface Afectado {
+  inversorId: string; nombre: string
+  /** De ese inversor, los strings a los que les pasa. Vacío: es de él entero. */
+  strings: { id: string; nombre: string }[]
+  tecnico: string | null
+  /** Quién lo sostiene: la lectura, un evento del Link. */
+  fuentes: string[]
+  desde: string; hasta: string | null
+  /** Cuánto da frente a los iguales: -0.2 es un 20 % menos. */
+  diferencia?: number
+}
+
 export const alertas = pgTable('alertas', {
   id: id(),
   sistemaId: sistemaRef(),
@@ -444,6 +459,8 @@ export const alertas = pgTable('alertas', {
   episodios: jsonb().$type<[string, string | null][]>(),
   /** Los strings que este aviso da por sin corriente. Nulo: no va de eso. */
   strings: jsonb().$type<string[]>(),
+  /** Con varios inversores, a cuáles les pasa o les ha pasado. Nulo: es del sistema entero, o hay uno solo. */
+  afectados: jsonb().$type<Afectado[]>(),
 }, (t) => [
   index().on(t.sistemaId, t.codigo),
   // Nunca dos abiertas con el mismo código, aunque se evalúen a la vez.

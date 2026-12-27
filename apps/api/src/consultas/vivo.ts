@@ -1,5 +1,6 @@
 /** Lo de ahora: la última lectura y el estado del monitoreo. */
-import { and, asc, eq, gte, lt } from 'drizzle-orm'
+import { and, asc, eq, gte, lt, lte } from 'drizzle-orm'
+import { conAparente } from '@electsun/instalacion'
 import { metricaDe, type Api, type Perfil } from '@electsun/contratos'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { crudo, cubos, links, sistemas, ultimos } from '../bd/esquema.ts'
@@ -44,6 +45,8 @@ export async function lecturaDe(ctx: Ctx, sistemaId: string): Promise<Api.Lectur
   }
   const [l] = await ctx.bd.select({ equipo: links.equipo }).from(links).where(eq(links.sistemaId, sistemaId))
   const lectura = lecturaDesde(u, l?.equipo, ctx.ahora())
+  lectura.valores = await conSusVA(u, lectura.valores, (desde) => ctx.bd.select({ ts: crudo.ts, valores: crudo.valores }).from(crudo)
+    .where(and(eq(crudo.sistemaId, sistemaId), eq(crudo.origen, u.origen), gte(crudo.ts, desde), lte(crudo.ts, u.ts))).orderBy(asc(crudo.ts)))
   return s?.red ? { ...lectura, corrientesCalculadas: corrientesDe(s.red, u) } : lectura
 }
 
@@ -55,11 +58,28 @@ export async function lecturaDeEntonces(ctx: Ctx, sistemaId: string, cuando: Dat
   const inicio = new Date(Math.floor(cuando.getTime() / CUBO_MS) * CUBO_MS), fin = new Date(inicio.getTime() + CUBO_MS)
   const filas = await ctx.bd.select().from(crudo).where(and(eq(crudo.sistemaId, sistemaId), gte(crudo.ts, inicio), lt(crudo.ts, fin))).orderBy(asc(crudo.ts))
   const hasta = filas.filter((f) => f.ts <= cuando), usa = hasta.length ? hasta : filas.slice(0, 1), ultima = usa.at(-1)
-  if (ultima) return { ts: ultima.ts.toISOString(), origen: ultima.origen, valores: Object.assign({}, ...usa.filter((f) => f.origen === ultima.origen).map((f) => f.valores)), fallidas: ultima.fallidas, antigua: false }
+  const suyas = usa.filter((f) => f.origen === ultima?.origen)
+  if (ultima) return { ts: ultima.ts.toISOString(), origen: ultima.origen, valores: ponerVA(Object.assign({}, ...suyas.map((f) => f.valores)), suyas), fallidas: ultima.fallidas, antigua: false }
   const [c] = await ctx.bd.select().from(cubos).where(and(eq(cubos.sistemaId, sistemaId), eq(cubos.ts, inicio)))
   if (!c) return null
   const valores = Object.fromEntries([...Object.keys(COLUMNAS), ...Object.keys(c.medidas)].flatMap((k) => { const x = valorDe(c, k); return x === null ? [] : [[k, x]] }))
   return { ts: c.ts.toISOString(), origen: c.origen, valores, fallidas: [], antigua: false }
+}
+
+/** Los VA de cada línea y, de cuándo son, lo que les pone el paquete de la instalación. */
+const VA = /^crudo\.respaldo\.\d\.potenciaAparente$/, DE_VA = /^crudo\.respaldo\.\d\.(potenciaAparente|aparente\.\w+)$/
+type DeVuelta = { ts: Date; valores: Api.Lectura['valores'] }
+/**
+ * Los VA llegan cada minuto y los vatios cada pocos segundos: juntando lo último de cada uno saldrían unos VA de hace un rato con los
+ * vatios de ahora. El paquete dice hasta cuándo valen, con las vueltas tal como llegaron.
+ */
+function ponerVA(valores: Api.Lectura['valores'], vueltas: DeVuelta[]): Api.Lectura['valores'] {
+  const ultima = conAparente(vueltas.map((f) => ({ ts: f.ts.getTime(), valores: f.valores }))).at(-1) ?? {}
+  return Object.fromEntries([...Object.entries(valores).filter(([k]) => !DE_VA.test(k)), ...Object.entries(ultima).filter(([k]) => DE_VA.test(k))]) as Api.Lectura['valores']
+}
+/** Solo donde el equipo da VA se piden las vueltas de atrás: en las demás casas no cuesta nada. */
+export async function conSusVA(u: { ts: Date; valores: Record<string, unknown> }, valores: Api.Lectura['valores'], vueltas: (desde: Date) => Promise<DeVuelta[]>): Promise<Api.Lectura['valores']> {
+  return Object.keys(u.valores).some((k) => VA.test(k)) ? ponerVA(valores, await vueltas(new Date(u.ts.getTime() - VIGENCIA_LENTA_MS))) : valores
 }
 
 /** Solo con potencia y tensión de la misma lectura: una de hace un rato con otra de ahora no es una medida. */
@@ -69,7 +89,8 @@ function corrientesDe(red: Api.Acometida, u: Pick<typeof ultimos.$inferSelect, '
   // Sin luz de la calle, lo que alimenta la casa es la salida de respaldo.
   const casa = calle !== null && calle >= SIN_CALLE_V ? calle : n('respaldo.tension')
   const de = (w: number | null, v: number | null) => (w === null || v === null ? null : amperios(red, w, v))
-  return { calle: de(n('red.potencia'), calle), casa: de(n('carga.potencia'), casa), inversor: de(n('inversor.potencia'), casa) }
+  // Con motores pasa más corriente de la que dicen los vatios: es «al menos».
+  return { calle: de(n('red.potencia'), calle), casa: de(n('carga.potencia'), casa), inversor: de(n('inversor.potencia'), casa), alMenos: true }
 }
 
 /** La lectura que sale de lo último guardado y de lo que dijo ser el equipo. */
@@ -84,7 +105,7 @@ export function lecturaDesde(u: Omit<typeof ultimos.$inferSelect, 'planta'> & { 
   return {
     ts: u.ts.toISOString(), origen: u.origen, valores, fallidas: u.fallidas,
     antigua: ahora.getTime() - u.ts.getTime() > 3 * Math.max(u.ritmo, 5) * 1000,
-    ...(u.planta && { inversores: { leidos: u.planta.leidos, de: u.planta.de }, ausentes: u.planta.ausentes, ...(u.planta.pvEstimado && { pvEstimado: true }), ...(u.planta.cargaCalculada && { cargaCalculada: true }) }),
+    ...(u.planta && { inversores: { leidos: u.planta.leidos, de: u.planta.de }, ausentes: u.planta.ausentes, ...(u.planta.pvEstimado && { pvEstimado: true }), ...(u.planta.bateriaEstimada && { bateriaEstimada: true }), ...(u.planta.cargaCalculada && { cargaCalculada: true }) }),
   }
 }
 

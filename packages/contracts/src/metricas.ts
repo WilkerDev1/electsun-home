@@ -81,6 +81,22 @@ export const METRICAS: readonly Metrica[] = [
   m('energia.total.descargaBateria', 'energia', 'Usado de batería en total', 'kWh', 0, true, 0),
 ]
 
+/** Hasta este tamaño valen tal cual los topes de potencia y energía de la lista. */
+export const TOPE_KW = 100
+/** Los paneles y los picos pasan de lo nominal. */
+const HOLGURA = 1.5
+/**
+ * Por cuánto se multiplican esos topes en un inversor de `kw`, o en la suma de varios: crecen con él y nunca bajan de los de la
+ * lista. En una casa, o sin saber el tamaño, 1.
+ */
+export const vecesTope = (kw: number | null | undefined): number => Math.max(1, ((kw ?? 0) * HOLGURA) / TOPE_KW)
+/** El tamaño que da justo el tope de la lista: lo que cuenta uno sin tamaño conocido al sumarlo con otros. */
+export const SIN_TAMANO_KW = TOPE_KW / HOLGURA
+/** Lo que crece con el tamaño del inversor. Una tensión o una temperatura no. */
+export const creceConTamano = (clave: string): boolean => /^\w+\.potencia$|^energia\./.test(clave)
+/** Lo que pasa por la entrada del sitio, que con varios inversores es lo de todos juntos. */
+export const pasaPorLaEntrada = (clave: string): boolean => /^(red|carga|generador)\.potencia$|^energia\..*\.(carga|importada|exportada)$/.test(clave)
+
 /** Estado normalizado del inversor. Cada perfil traduce sus códigos a uno de estos. */
 export const ESTADOS_INVERSOR = [
   'espera', 'comprobando', 'en_red', 'autoconsumo', 'cargando', 'descargando', 'respaldo', 'aislado', 'falla', 'actualizando',

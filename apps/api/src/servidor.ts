@@ -9,7 +9,7 @@ import { z, ZodError } from 'zod'
 import { LinkId, RUTAS, type Api, type NombreApi, type Ruta } from '@electsun/contratos'
 import { abrirBd } from './bd/conexion.ts'
 import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, links, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
-import { abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
+import { abrirCallado, abrirSinComunicacion, leToca, MINUTOS_SIN_COMUNICACION } from './alertas.ts'
 import { abrirBroker } from './broker.ts'
 import { cabecerasDeSeguridad } from './cabeceras.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
@@ -23,6 +23,7 @@ import { anotarConexion } from './consultas/conexion.ts'
 import { estuvo } from './consultas/instalacion.ts'
 import { dondeLee, puedeMandar, soloEscribe } from './consultas/quien-va.ts'
 import { sinLaCasa } from './consultas/visitas.ts'
+import { compararATiempo } from './consultas/iguales.ts'
 import { rehacerSaludes } from './consultas/salud.ts'
 import { puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { duermeAhora, situacionDe } from './consultas/situacion.ts'
@@ -323,11 +324,15 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
       // Se fue sin que nadie lo viera (con el servidor parado, por ejemplo): el corte se cuenta desde que dejó de verse.
       if (!l.enLinea && l.registradoDesde && l.visto && ctx.ahora().getTime() - l.visto.getTime() > MINUTOS_SIN_COMUNICACION * 60_000) await anotarConexion(ctx, l, false, l.visto)
       if (!l.sistemaId || !l.ultimaLectura || ctx.ahora().getTime() - l.ultimaLectura.getTime() <= MINUTOS_SIN_COMUNICACION * 60_000) continue
-      // Con otro que sí se lee, el sistema no se ha quedado sin conexión.
-      if (alguno(l, l.ultimaLectura.getTime())) continue
+      // Con otro que sí se lee, el sistema no se ha quedado sin conexión: es ese inversor el que no contesta.
+      if (alguno(l, l.ultimaLectura.getTime())) {
+        if (alguno(l, ctx.ahora().getTime() - MINUTOS_SIN_COMUNICACION * 60_000) && !(await duermeAhora(ctx, l.sistemaId, l))) await abrirCallado(ctx, l.sistemaId, l.linkId, l.ultimaLectura)
+        continue
+      }
       if (!(await duermeAhora(ctx, l.sistemaId, l))) await abrirSinComunicacion(ctx, l.sistemaId, l.ultimaLectura)
     }
     await consolidar(ctx)
+    await compararATiempo(ctx)
     await rehacerRepartos(ctx)
     await rehacerSaludes(ctx)
   }

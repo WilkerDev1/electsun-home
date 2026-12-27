@@ -1226,7 +1226,11 @@
     "maxAcPowerKW": 88,
     "maxEfficiencyPct": 98,
     "inverterType": "inyeccion",
-    "family": "SUN2000 MGL0"
+    "family": "SUN2000 MGL0",
+    "voc": 750,
+    "datasheetUrl": "https://solar.huawei.com/admin/asset/v1/pro/view/acc6a3013d9344ccbdb70f32f3b6d274.pdf",
+    "maxPvCurrentPerMpptA": 48,
+    "maxPvShortCircuitCurrentPerMpptA": 66
   },
   {
     "id": "eq-inv-huawei-sun2000-8k-lc0",

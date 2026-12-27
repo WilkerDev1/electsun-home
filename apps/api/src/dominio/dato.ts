@@ -11,6 +11,12 @@ export const calculado = de('calculado')
 export const estimado = de('estimado')
 export const falta = (motivo: Api.Motivo): Api.Dato => ({ valor: null, motivo })
 
+/** De una lista con algo. */
+export const mediana = (x: number[]): number => {
+  const o = [...x].sort((a, b) => a - b), m = o.length >> 1
+  return o.length % 2 ? o[m]! : (o[m - 1]! + o[m]!) / 2
+}
+
 /** La suma de lo que haya; nulo si no hay nada. */
 export const sumar = (v: (number | null | undefined)[]): number | null => {
   const hay = v.filter((x): x is number => typeof x === 'number')

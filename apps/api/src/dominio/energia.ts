@@ -1,6 +1,6 @@
 /** Totales de energía y de dónde salió lo consumido. Puro: se calcula una sola vez y todos usan el resultado. */
 
-import type { Api } from '@electsun/contratos'
+import { TOPE_KW, type Api, pasaPorLaEntrada } from '@electsun/contratos'
 import type { VanDia } from './planta.ts'
 
 export const CANTIDADES = ['pv', 'carga', 'importada', 'exportada', 'cargaBateria', 'descargaBateria'] as const
@@ -115,6 +115,8 @@ function delTotal(dia: Toma[], antes: Toma | undefined, despues: Toma | undefine
   return deContadorTotal([enEl(antes, dia[0]!, inicio), ...dia.map((x) => x.v), despues ? enEl(ultima, despues, fin) : ultima.v])
 }
 
+export interface Veces { suyo: number; sitio: number }
+
 export interface Entorno {
   /** Cubos de las horas anteriores y posteriores: con ellos se cortan los contadores a medianoche. */
   antes?: Cubo[]
@@ -123,24 +125,23 @@ export interface Entorno {
   fin?: Date
   /** Momentos en que el inversor que contesta pasó a ser otro: ahí un contador no sigue al anterior. */
   relevos?: number[]
-  /** Cuántos inversores hay detrás de la pinza de la entrada: por ahí pasa lo de todos. */
-  inversores?: number
+  /** Por cuánto se multiplica el tope según el tamaño: `suyo`, el del inversor que cuenta; `sitio`, el de todos, que es lo que pasa por la entrada. */
+  veces?: Veces
 }
 
-/** Ninguna vivienda pasa de aquí, ni un inversor de los que se leen: un contador que sube más deprisa no está contando, es otro. */
-const TOPE_KW = 100
-const imposible = (a: Toma, b: Toma, inversores: number) => b.v - a.v > (TOPE_KW * inversores * (b.t - a.t)) / 3_600_000 + 1
+/** Ninguna vivienda pasa del tope, ni un inversor del de su tamaño: un contador que sube más deprisa no está contando, es otro. */
+const imposible = (a: Toma, b: Toma, veces: number) => b.v - a.v > (TOPE_KW * veces * (b.t - a.t)) / 3_600_000 + 1
 
 /**
  * Parte la serie de un contador donde deja de ser el mismo: al cambiar el inversor o ante un salto que ningún equipo
  * puede haber contado. Lo que hubo entre un trozo y el siguiente no se sabe, y no se suma.
  */
-function trozos(tomas: Toma[], relevos: number[], inversores: number): Toma[][] {
+function trozos(tomas: Toma[], relevos: number[], veces: number): Toma[][] {
   const deQuien = (t: number) => relevos.filter((r) => r < t + CUBO_MS).length
   const salida: Toma[][] = []
   for (const x of tomas) {
     const trozo = salida.at(-1), previa = trozo?.at(-1)
-    if (previa && deQuien(previa.t) === deQuien(x.t) && !imposible(previa, x, inversores)) trozo!.push(x)
+    if (previa && deQuien(previa.t) === deQuien(x.t) && !imposible(previa, x, veces)) trozo!.push(x)
     else salida.push([x])
   }
   return salida
@@ -160,7 +161,7 @@ function contado(cubos: Cubo[], hoy: string, acumulado: string | null, inicio: n
   const tomas = (lista: Cubo[], clave: string) => lista.flatMap((x): Toma[] => { const v = x.contadores[clave]; return v === undefined ? [] : [{ t: x.ts.getTime(), v }] })
   const fin = o.fin?.getTime() ?? inicio + 86_400_000
   const porTrozos = (clave: string, lista: Cubo[], cuenta: (dia: Toma[], antes: Toma | undefined, despues: Toma | undefined, primero: boolean) => number | null) => {
-    const partes = trozos(tomas(lista, clave), o.relevos ?? [], /\.(importada|exportada)$/.test(clave) ? o.inversores ?? 1 : 1).flatMap((trozo, i) => {
+    const partes = trozos(tomas(lista, clave), o.relevos ?? [], (pasaPorLaEntrada(clave) ? o.veces?.sitio : o.veces?.suyo) ?? 1).flatMap((trozo, i) => {
       const dia = trozo.filter((x) => x.t >= inicio && x.t < fin)
       if (!dia.length) return []
       const antes = trozo.filter((x) => x.t < inicio).at(-1)
@@ -285,7 +286,7 @@ export function rehacer(d: Totales & { cargaCalculada: boolean | null; bateriaDe
   return { carga: t.carga, generador, origen: origenDe(cubos, { ...t, generador }, completo(cubos, 'carga', transcurridos), d.bateriaDeCalle) }
 }
 
-export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null; generador?: number | null; origenGenerador?: number | null; /** Con varios inversores, los totales a los que les falta el de alguno: van nulos, y aquí lo que suman los demás. */ van?: VanDia | null; pvEstimado?: boolean | null }
+export interface DiaGuardado extends Totales { dia: string; origenSolar: number | null; origenBateria: number | null; origenRed: number | null; cobertura: number; cargaCalculada?: boolean | null; bateriaDeCalle?: number | null; generador?: number | null; origenGenerador?: number | null; /** Con varios inversores, los totales a los que les falta el de alguno: van nulos, y aquí lo que suman los demás. */ van?: VanDia | null; pvEstimado?: boolean | null; bateriaEstimada?: boolean | null }
 
 /** Lo que se guarda del reparto de un día. */
 export const columnasDe = (o: Origen | null, generador: number | null) => ({
@@ -327,17 +328,18 @@ export function sumarTotales(dias: DiaGuardado[], tarifa: number | null) {
       ahorroEstimado: propio !== null && tarifa !== null ? Math.round(propio * tarifa * 100) / 100 : null,
       ...(noSeSabe && { motivo: 'sin_origen' as const }),
       ...(van && { van }), ...(!van && incompletos > 0 && { diasIncompletos: incompletos }),
-      ...(dias.some((d) => d.pvEstimado) && { pvEstimado: true }),
+      ...(dias.some((d) => d.pvEstimado) && { pvEstimado: true }), ...(dias.some((d) => d.bateriaEstimada) && { bateriaEstimada: true }),
     },
     origenConsumo: origen ? { solar: origen.solar, bateria: origen.bateria, red: origen.red, ...(origen.generador > 0 && { generador: origen.generador }), ...(origen.sinOrigen > 0 && { sinOrigen: origen.sinOrigen }) } : null,
   }
 }
 
 /** Lo que dieron los paneles esos días, con la misma regla que `sumarTotales`. */
-export function pvDe(dias: Pick<DiaGuardado, 'pv' | 'van'>[]): { kwh: number | null; van?: Api.Van } {
+export function pvDe(dias: Pick<DiaGuardado, 'pv' | 'van'>[]): { kwh: number | null; van?: Api.Van; diasIncompletos?: number } {
   if (dias.length === 1 && dias[0]!.van?.pv) return { kwh: null, van: dias[0]!.van.pv }
   const v = dias.map((d) => d.pv ?? d.van?.pv?.valor).filter((x): x is number => typeof x === 'number')
-  return { kwh: v.length ? v.reduce((a, b) => a + b, 0) : null }
+  const n = dias.length > 1 ? dias.filter((d) => d.van).length : 0
+  return { kwh: v.length ? v.reduce((a, b) => a + b, 0) : null, ...(n && { diasIncompletos: n }) }
 }
 
 interface Hay { bateria: boolean; calle: boolean }

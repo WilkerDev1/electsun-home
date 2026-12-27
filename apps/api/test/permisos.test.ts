@@ -1,7 +1,7 @@
 /** Permisos de cada ruta por rol y por pertenencia. La tabla sale de RUTAS: una ruta nueva queda cubierta sola. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Api, RUTAS, type NombreApi, type Ruta } from '@electsun/contratos'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
 import { cifrar } from '../src/claves.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
@@ -45,6 +45,7 @@ beforeAll(async () => {
       foto: (await e.ctx.bd.select({ id: t.fotos.id }).from(t.fotos).where(eq(t.fotos.visitaId, idDemo(`${letra}:preventiva`))))[0]!.id,
     }
   }
+  otros[':inversor'] = (await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(and(eq(t.equipos.sistemaId, idDemo('casa-hibrida')), eq(t.equipos.tipo, 'inversor'))))[0]!.id
   await marcado()
   // Un técnico sin ningún sistema asignado.
   await e.ctx.bd.insert(t.usuarios).values({ nombre: 'Sin Asignar', correo: 'otro@demo.electsun.test', rol: 'tecnico', claveHash: await cifrar(CLAVE) })
@@ -61,7 +62,7 @@ const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] 
 const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
-  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho|inversor)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')

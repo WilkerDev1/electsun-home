@@ -6,7 +6,7 @@
  * pasos de trabajo: son lecturas, límites y datos, cada uno con de dónde sale.
  */
 import { z } from 'zod'
-import { Acometida, Alerta, Cotizacion, Foto, Gravedad, Hallazgo, ItemLlevar, Lectura, Salud, Sistema, Situacion, VisitaResumen } from './api.ts'
+import { Acometida, Alerta, Cotizacion, Foto, Gravedad, Hallazgo, InversorSistema, ItemLlevar, Lectura, Salud, Sistema, Situacion, VisitaResumen } from './api.ts'
 import { Dato, FichaMonitoreo, LecturaEquipo, Supuesto } from './analisis.ts'
 import { Origen } from './mensajes.ts'
 
@@ -221,7 +221,7 @@ export const PaginaFotos = z.strictObject({ filas: z.array(FotoSistema), totalFi
 
 // ── Strings ────────────────────────────────────────────────────────────────
 /** `dia`: un punto por hora. `mes`: los treinta días que acaban en `fecha`, un punto por día con la media de las horas de sol. */
-export const ConsultaStrings = z.strictObject({ periodo: z.enum(['dia', 'mes']).default('dia'), fecha: dia.optional() })
+export const ConsultaStrings = z.strictObject({ periodo: z.enum(['dia', 'mes']).default('dia'), fecha: dia.optional(), inversor: id.optional() })
 export const StringsSistema = z.strictObject({
   periodo: z.enum(['dia', 'mes']),
   desde: dia,
@@ -231,6 +231,8 @@ export const StringsSistema = z.strictObject({
   /** Una por entrada del inversor, que es lo que se mide: dos strings en la misma salen juntos. */
   entradas: z.array(z.strictObject({
     mppt: z.int(),
+    /** Solo con varios inversores: la entrada 1 de cada uno es otra. Nulo: no se ha dicho de cuál son sus strings. */
+    inversorId: id.nullable().optional(),
     stringIds: z.array(id),
     nombre: z.string(),
     paneles: z.int(),
@@ -244,6 +246,23 @@ export const StringsSistema = z.strictObject({
     /** La del periodo entero. */
     diferenciaPeriodo: Dato,
   })),
+})
+
+/** Un inversor, de una vez. Donde hay uno solo, dice lo del sistema. */
+export const DetalleInversor = InversorSistema.extend({
+  /** La última suya. Nula: nunca se le ha leído. */
+  lectura: z.strictObject({ ts, valores: Lectura.shape.valores, fallidas: Lectura.shape.fallidas, antigua: z.boolean() }).nullable(),
+  /** El día pedido, de cinco en cinco minutos, en W. Un hueco es nulo. */
+  dia: z.strictObject({
+    fecha: dia, origen: Origen.nullable(), ts: z.array(ts), pv: z.array(numero),
+    /** Lo que saca al cuadro. Sin él, el equipo no lo da. */
+    salida: z.array(numero).optional(),
+    generacionKwh: Dato,
+  }),
+  /** Los avisos abiertos que le tocan. */
+  alertas: z.array(Alerta),
+  /** Los suyos ese día, comparados con los iguales de todo el sistema. */
+  cadenas: StringsSistema,
 })
 
 type S<T extends z.ZodType> = z.infer<T>
@@ -264,3 +283,4 @@ export type PaginaHistorial = S<typeof PaginaHistorial>
 export type FotoSistema = S<typeof FotoSistema>
 export type PaginaFotos = S<typeof PaginaFotos>
 export type StringsSistema = S<typeof StringsSistema>
+export type DetalleInversor = S<typeof DetalleInversor>

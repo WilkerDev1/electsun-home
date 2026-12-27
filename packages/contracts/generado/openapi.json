@@ -4351,6 +4351,105 @@
                             "additionalProperties": false
                           }
                         },
+                        "inversores": {
+                          "minItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": "string"
+                              },
+                              "modelo": {
+                                "type": "string"
+                              },
+                              "potenciaKw": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "potenciaKwp": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "seLee": {
+                                "type": "boolean"
+                              },
+                              "ultimaLectura": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "vatios": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyKwh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyVan": {
+                                "type": "number"
+                              },
+                              "strings": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "sinCorriente": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "flojos": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "conPinza": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nombre",
+                              "marca",
+                              "modelo",
+                              "potenciaKw",
+                              "potenciaKwp",
+                              "seLee",
+                              "ultimaLectura",
+                              "vatios",
+                              "hoyKwh",
+                              "strings",
+                              "sinCorriente",
+                              "conPinza"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "contrato": {
                           "anyOf": [
                             {
@@ -7717,6 +7816,105 @@
                         "additionalProperties": false
                       }
                     },
+                    "inversores": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "potenciaKw": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "seLee": {
+                            "type": "boolean"
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "vatios": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyKwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyVan": {
+                            "type": "number"
+                          },
+                          "strings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sinCorriente": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "flojos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "conPinza": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "marca",
+                          "modelo",
+                          "potenciaKw",
+                          "potenciaKwp",
+                          "seLee",
+                          "ultimaLectura",
+                          "vatios",
+                          "hoyKwh",
+                          "strings",
+                          "sinCorriente",
+                          "conPinza"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "contrato": {
                       "anyOf": [
                         {
@@ -9030,6 +9228,105 @@
                               "enSerie",
                               "azimut",
                               "inclinacion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "inversores": {
+                          "minItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": "string"
+                              },
+                              "modelo": {
+                                "type": "string"
+                              },
+                              "potenciaKw": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "potenciaKwp": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "seLee": {
+                                "type": "boolean"
+                              },
+                              "ultimaLectura": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "vatios": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyKwh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyVan": {
+                                "type": "number"
+                              },
+                              "strings": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "sinCorriente": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "flojos": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "conPinza": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nombre",
+                              "marca",
+                              "modelo",
+                              "potenciaKw",
+                              "potenciaKwp",
+                              "seLee",
+                              "ultimaLectura",
+                              "vatios",
+                              "hoyKwh",
+                              "strings",
+                              "sinCorriente",
+                              "conPinza"
                             ],
                             "additionalProperties": false
                           }
@@ -10773,6 +11070,105 @@
                             "additionalProperties": false
                           }
                         },
+                        "inversores": {
+                          "minItems": 2,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "marca": {
+                                "type": "string"
+                              },
+                              "modelo": {
+                                "type": "string"
+                              },
+                              "potenciaKw": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "potenciaKwp": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "seLee": {
+                                "type": "boolean"
+                              },
+                              "ultimaLectura": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "vatios": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyKwh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "hoyVan": {
+                                "type": "number"
+                              },
+                              "strings": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "sinCorriente": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "flojos": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "conPinza": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "nombre",
+                              "marca",
+                              "modelo",
+                              "potenciaKw",
+                              "potenciaKwp",
+                              "seLee",
+                              "ultimaLectura",
+                              "vatios",
+                              "hoyKwh",
+                              "strings",
+                              "sinCorriente",
+                              "conPinza"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "contrato": {
                           "anyOf": [
                             {
@@ -11308,6 +11704,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -11348,11 +11748,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -11390,6 +11793,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -12573,6 +12979,71 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "afectados": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "inversorId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "nombre": {
+                                  "type": "string"
+                                },
+                                "strings": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "nombre": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "nombre"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "desde": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "hasta": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "diferencia": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "inversorId",
+                                "nombre",
+                                "strings",
+                                "desde",
+                                "hasta"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -15755,6 +16226,770 @@
         }
       }
     },
+    "/sistemas/{id}/inversores/{inversor}": {
+      "get": {
+        "operationId": "inversorSistema",
+        "summary": "Un inversor: lo que da ahora, su día, sus strings frente a los iguales y sus avisos",
+        "description": "Roles: cliente, tecnico, administrador",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "inversor",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bien",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "nombre": {
+                      "type": "string"
+                    },
+                    "marca": {
+                      "type": "string"
+                    },
+                    "modelo": {
+                      "type": "string"
+                    },
+                    "potenciaKw": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "potenciaKwp": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "seLee": {
+                      "type": "boolean"
+                    },
+                    "ultimaLectura": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "vatios": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "hoyKwh": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "hoyVan": {
+                      "type": "number"
+                    },
+                    "strings": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sinCorriente": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "flojos": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "conPinza": {
+                      "type": "boolean"
+                    },
+                    "lectura": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "ts": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "valores": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": [
+                                  "number",
+                                  "string"
+                                ]
+                              }
+                            },
+                            "fallidas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "antigua": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "ts",
+                            "valores",
+                            "fallidas",
+                            "antigua"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dia": {
+                      "type": "object",
+                      "properties": {
+                        "fecha": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "origen": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "ts": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "pv": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "salida": {
+                          "type": "array",
+                          "items": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "generacionKwh": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "number"
+                                },
+                                "tipo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "medido",
+                                    "calculado",
+                                    "estimado"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "tipo"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "valor": {
+                                  "type": "null"
+                                },
+                                "motivo": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sin_datos",
+                                    "averiado",
+                                    "sin_medida",
+                                    "sin_historia",
+                                    "sin_clima",
+                                    "sin_potencia",
+                                    "sin_bateria",
+                                    "bateria_llena",
+                                    "sin_capacidad",
+                                    "sin_tarifa",
+                                    "sin_costo",
+                                    "sin_calle",
+                                    "sin_sol",
+                                    "en_reposo",
+                                    "incompleto",
+                                    "sin_origen",
+                                    "sin_permiso"
+                                  ]
+                                },
+                                "van": {
+                                  "type": "object",
+                                  "properties": {
+                                    "valor": {
+                                      "type": "number"
+                                    },
+                                    "leidos": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "de": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "valor",
+                                    "leidos",
+                                    "de"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "valor",
+                                "motivo"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fecha",
+                        "origen",
+                        "ts",
+                        "pv",
+                        "generacionKwh"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "alertas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "codigo": {
+                            "type": "string"
+                          },
+                          "asunto": {
+                            "type": "string",
+                            "enum": [
+                              "apagon",
+                              "voltaje_calle",
+                              "suelto_de_calle",
+                              "sin_conexion",
+                              "bateria_baja",
+                              "bateria_caliente",
+                              "bateria_sin_lectura",
+                              "inversor_caliente",
+                              "falla_equipo",
+                              "aviso_equipo",
+                              "garantia",
+                              "contrato"
+                            ]
+                          },
+                          "gravedad": {
+                            "type": "string",
+                            "enum": [
+                              "info",
+                              "aviso",
+                              "critica"
+                            ]
+                          },
+                          "titulo": {
+                            "type": "string"
+                          },
+                          "detalle": {
+                            "type": "string"
+                          },
+                          "accion": {
+                            "default": "ninguna",
+                            "type": "string",
+                            "enum": [
+                              "ninguna",
+                              "contactar",
+                              "revisar_breaker",
+                              "esperar"
+                            ]
+                          },
+                          "tecnico": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "desde": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "hasta": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "afectados": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "inversorId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "nombre": {
+                                  "type": "string"
+                                },
+                                "strings": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      "nombre": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "nombre"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "desde": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "hasta": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "diferencia": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "inversorId",
+                                "nombre",
+                                "strings",
+                                "desde",
+                                "hasta"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "codigo",
+                          "asunto",
+                          "gravedad",
+                          "titulo",
+                          "detalle",
+                          "accion",
+                          "tecnico",
+                          "desde",
+                          "hasta"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "cadenas": {
+                      "type": "object",
+                      "properties": {
+                        "periodo": {
+                          "type": "string",
+                          "enum": [
+                            "dia",
+                            "mes"
+                          ]
+                        },
+                        "desde": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "hasta": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
+                        "origen": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "real",
+                                "emulado",
+                                "grabado"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "ts": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "entradas": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "mppt": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "inversorId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "stringIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                }
+                              },
+                              "nombre": {
+                                "type": "string"
+                              },
+                              "paneles": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "grupo": {
+                                "type": "string"
+                              },
+                              "tensionV": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "corrienteA": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "potenciaW": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "diferencia": {
+                                "type": "array",
+                                "items": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "diferenciaPeriodo": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "number"
+                                      },
+                                      "tipo": {
+                                        "type": "string",
+                                        "enum": [
+                                          "medido",
+                                          "calculado",
+                                          "estimado"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "tipo"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "valor": {
+                                        "type": "null"
+                                      },
+                                      "motivo": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sin_datos",
+                                          "averiado",
+                                          "sin_medida",
+                                          "sin_historia",
+                                          "sin_clima",
+                                          "sin_potencia",
+                                          "sin_bateria",
+                                          "bateria_llena",
+                                          "sin_capacidad",
+                                          "sin_tarifa",
+                                          "sin_costo",
+                                          "sin_calle",
+                                          "sin_sol",
+                                          "en_reposo",
+                                          "incompleto",
+                                          "sin_origen",
+                                          "sin_permiso"
+                                        ]
+                                      },
+                                      "van": {
+                                        "type": "object",
+                                        "properties": {
+                                          "valor": {
+                                            "type": "number"
+                                          },
+                                          "leidos": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "de": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "valor",
+                                          "leidos",
+                                          "de"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "valor",
+                                      "motivo"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mppt",
+                              "stringIds",
+                              "nombre",
+                              "paneles",
+                              "grupo",
+                              "tensionV",
+                              "corrienteA",
+                              "potenciaW",
+                              "diferencia",
+                              "diferenciaPeriodo"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "periodo",
+                        "desde",
+                        "hasta",
+                        "origen",
+                        "ts",
+                        "entradas"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "nombre",
+                    "marca",
+                    "modelo",
+                    "potenciaKw",
+                    "potenciaKwp",
+                    "seLee",
+                    "ultimaLectura",
+                    "vatios",
+                    "hoyKwh",
+                    "strings",
+                    "sinCorriente",
+                    "conPinza",
+                    "lectura",
+                    "dia",
+                    "alertas",
+                    "cadenas"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codigo": {
+                      "type": "string"
+                    },
+                    "mensaje": {
+                      "type": "string"
+                    },
+                    "faltan": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "campo": {
+                            "type": "string"
+                          },
+                          "texto": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "campo",
+                          "texto"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "codigo",
+                    "mensaje"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/sistemas/{id}/strings": {
       "get": {
         "operationId": "stringsSistema",
@@ -15791,6 +17026,16 @@
               "type": "string",
               "format": "date",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "inversor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           }
         ],
@@ -15851,6 +17096,18 @@
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "inversorId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           },
                           "stringIds": {
                             "type": "array",
@@ -31520,6 +32777,105 @@
                         "additionalProperties": false
                       }
                     },
+                    "inversores": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "potenciaKw": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "seLee": {
+                            "type": "boolean"
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "vatios": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyKwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyVan": {
+                            "type": "number"
+                          },
+                          "strings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sinCorriente": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "flojos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "conPinza": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "marca",
+                          "modelo",
+                          "potenciaKw",
+                          "potenciaKwp",
+                          "seLee",
+                          "ultimaLectura",
+                          "vatios",
+                          "hoyKwh",
+                          "strings",
+                          "sinCorriente",
+                          "conPinza"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "contrato": {
                       "anyOf": [
                         {
@@ -32729,6 +34085,105 @@
                           "enSerie",
                           "azimut",
                           "inclinacion"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "inversores": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "potenciaKw": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "seLee": {
+                            "type": "boolean"
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "vatios": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyKwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyVan": {
+                            "type": "number"
+                          },
+                          "strings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sinCorriente": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "flojos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "conPinza": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "marca",
+                          "modelo",
+                          "potenciaKw",
+                          "potenciaKwp",
+                          "seLee",
+                          "ultimaLectura",
+                          "vatios",
+                          "hoyKwh",
+                          "strings",
+                          "sinCorriente",
+                          "conPinza"
                         ],
                         "additionalProperties": false
                       }
@@ -34580,6 +36035,105 @@
                         "additionalProperties": false
                       }
                     },
+                    "inversores": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "potenciaKw": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "seLee": {
+                            "type": "boolean"
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "vatios": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyKwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyVan": {
+                            "type": "number"
+                          },
+                          "strings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sinCorriente": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "flojos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "conPinza": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "marca",
+                          "modelo",
+                          "potenciaKw",
+                          "potenciaKwp",
+                          "seLee",
+                          "ultimaLectura",
+                          "vatios",
+                          "hoyKwh",
+                          "strings",
+                          "sinCorriente",
+                          "conPinza"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "contrato": {
                       "anyOf": [
                         {
@@ -35605,6 +37159,10 @@
                                 "number",
                                 "null"
                               ]
+                            },
+                            "alMenos": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -35645,11 +37203,14 @@
                               "porque": {
                                 "type": "string",
                                 "enum": [
+                                  "falta_pinza",
                                   "falta_pinza_de",
                                   "faltan_inversores",
                                   "falta_lectura",
                                   "distintas",
-                                  "del_grupo"
+                                  "del_grupo",
+                                  "bateria_compartida",
+                                  "planta_electrica"
                                 ]
                               },
                               "van": {
@@ -35687,6 +37248,9 @@
                           "type": "boolean"
                         },
                         "pvEstimado": {
+                          "type": "boolean"
+                        },
+                        "bateriaEstimada": {
                           "type": "boolean"
                         },
                         "porInversor": {
@@ -36316,6 +37880,9 @@
                         },
                         "pvEstimado": {
                           "type": "boolean"
+                        },
+                        "bateriaEstimada": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -36931,6 +38498,71 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "afectados": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "inversorId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "nombre": {
+                              "type": "string"
+                            },
+                            "strings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "nombre": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "nombre"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "desde": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "hasta": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "diferencia": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "inversorId",
+                            "nombre",
+                            "strings",
+                            "desde",
+                            "hasta"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
@@ -38913,6 +40545,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -38953,11 +40589,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -38995,6 +40634,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -39127,6 +40769,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -39167,11 +40813,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -39209,6 +40858,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -42487,6 +44139,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -42527,11 +44183,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -42569,6 +44228,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -42701,6 +44363,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -42741,11 +44407,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -42783,6 +44452,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -44700,6 +46372,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -44740,11 +46416,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -44782,6 +46461,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -44914,6 +46596,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -44954,11 +46640,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -44996,6 +46685,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -46828,6 +48520,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -46868,11 +48564,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -46910,6 +48609,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -47042,6 +48744,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -47082,11 +48788,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -47124,6 +48833,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -49012,6 +50724,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -49052,11 +50768,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -49094,6 +50813,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -49226,6 +50948,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -49266,11 +50992,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -49308,6 +51037,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -52805,6 +54537,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -52845,11 +54581,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -52887,6 +54626,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -53019,6 +54761,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -53059,11 +54805,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -53101,6 +54850,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -55081,6 +56833,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -55121,11 +56877,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -55163,6 +56922,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -55295,6 +57057,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -55335,11 +57101,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -55377,6 +57146,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -57353,6 +59125,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -57393,11 +59169,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -57435,6 +59214,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -57567,6 +59349,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -57607,11 +59393,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -57649,6 +59438,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -59481,6 +61273,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -59521,11 +61317,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -59563,6 +61362,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -59695,6 +61497,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -59735,11 +61541,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -59777,6 +61586,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -61656,6 +63468,10 @@
                                     "number",
                                     "null"
                                   ]
+                                },
+                                "alMenos": {
+                                  "type": "boolean",
+                                  "const": true
                                 }
                               },
                               "required": [
@@ -61696,11 +63512,14 @@
                                   "porque": {
                                     "type": "string",
                                     "enum": [
+                                      "falta_pinza",
                                       "falta_pinza_de",
                                       "faltan_inversores",
                                       "falta_lectura",
                                       "distintas",
-                                      "del_grupo"
+                                      "del_grupo",
+                                      "bateria_compartida",
+                                      "planta_electrica"
                                     ]
                                   },
                                   "van": {
@@ -61738,6 +63557,9 @@
                               "type": "boolean"
                             },
                             "pvEstimado": {
+                              "type": "boolean"
+                            },
+                            "bateriaEstimada": {
                               "type": "boolean"
                             },
                             "porInversor": {
@@ -61870,6 +63692,10 @@
                                   "number",
                                   "null"
                                 ]
+                              },
+                              "alMenos": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -61910,11 +63736,14 @@
                                 "porque": {
                                   "type": "string",
                                   "enum": [
+                                    "falta_pinza",
                                     "falta_pinza_de",
                                     "faltan_inversores",
                                     "falta_lectura",
                                     "distintas",
-                                    "del_grupo"
+                                    "del_grupo",
+                                    "bateria_compartida",
+                                    "planta_electrica"
                                   ]
                                 },
                                 "van": {
@@ -61952,6 +63781,9 @@
                             "type": "boolean"
                           },
                           "pvEstimado": {
+                            "type": "boolean"
+                          },
+                          "bateriaEstimada": {
                             "type": "boolean"
                           },
                           "porInversor": {
@@ -67437,6 +69269,71 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "afectados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inversorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "strings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "nombre": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "nombre"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "desde": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "hasta": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "diferencia": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "inversorId",
+                                    "nombre",
+                                    "strings",
+                                    "desde",
+                                    "hasta"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -70445,6 +72342,71 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "afectados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inversorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "strings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "nombre": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "nombre"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "desde": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "hasta": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "diferencia": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "inversorId",
+                                    "nombre",
+                                    "strings",
+                                    "desde",
+                                    "hasta"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -73556,6 +75518,71 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "afectados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inversorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "strings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "nombre": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "nombre"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "desde": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "hasta": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "diferencia": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "inversorId",
+                                    "nombre",
+                                    "strings",
+                                    "desde",
+                                    "hasta"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -79858,6 +81885,105 @@
                         "additionalProperties": false
                       }
                     },
+                    "inversores": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "nombre": {
+                            "type": "string"
+                          },
+                          "marca": {
+                            "type": "string"
+                          },
+                          "modelo": {
+                            "type": "string"
+                          },
+                          "potenciaKw": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "potenciaKwp": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "seLee": {
+                            "type": "boolean"
+                          },
+                          "ultimaLectura": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "vatios": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyKwh": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "hoyVan": {
+                            "type": "number"
+                          },
+                          "strings": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sinCorriente": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "flojos": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "conPinza": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nombre",
+                          "marca",
+                          "modelo",
+                          "potenciaKw",
+                          "potenciaKwp",
+                          "seLee",
+                          "ultimaLectura",
+                          "vatios",
+                          "hoyKwh",
+                          "strings",
+                          "sinCorriente",
+                          "conPinza"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "contrato": {
                       "anyOf": [
                         {
@@ -81774,6 +83900,11 @@
                       "minimum": 0,
                       "maximum": 1
                     },
+                    "diasIncompletos": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
                     "potenciaKwp": {
                       "type": [
                         "number",
@@ -82270,6 +84401,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "diasIncompletos": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
                           "fecha": {
                             "type": "string",
                             "format": "date",
@@ -82522,6 +84658,11 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1
+                        },
+                        "diasIncompletos": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
                         },
                         "generacionKwh": {
                           "anyOf": [
@@ -83339,6 +85480,11 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1
+                        },
+                        "diasIncompletos": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
                         },
                         "generacionKwh": {
                           "anyOf": [
@@ -84589,6 +86735,11 @@
                                 "additionalProperties": false
                               }
                             ]
+                          },
+                          "diasIncompletos": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           },
                           "propioKwh": {
                             "anyOf": [
@@ -89786,6 +91937,16 @@
             }
           },
           {
+            "name": "inversor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
             "name": "formato",
             "in": "query",
             "required": false,
@@ -90112,6 +92273,16 @@
               "type": "integer",
               "minimum": 20,
               "maximum": 2000
+            }
+          },
+          {
+            "name": "inversor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           }
         ],
@@ -90933,6 +93104,11 @@
                               "additionalProperties": false
                             }
                           ]
+                        },
+                        "diasIncompletos": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
                         },
                         "consumoW": {
                           "anyOf": [
@@ -92657,6 +94833,71 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "afectados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inversorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "strings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "nombre": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "nombre"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "desde": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "hasta": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "diferencia": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "inversorId",
+                                    "nombre",
+                                    "strings",
+                                    "desde",
+                                    "hasta"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -97713,6 +99954,71 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "afectados": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inversorId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "nombre": {
+                                      "type": "string"
+                                    },
+                                    "strings": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "format": "uuid",
+                                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                          },
+                                          "nombre": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "nombre"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "desde": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    "hasta": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "diferencia": {
+                                      "type": "number"
+                                    }
+                                  },
+                                  "required": [
+                                    "inversorId",
+                                    "nombre",
+                                    "strings",
+                                    "desde",
+                                    "hasta"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [

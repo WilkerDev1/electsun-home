@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
+import { compararIguales } from '../src/consultas/iguales.ts'
 import { alimentarFlota, idSitio, SITIOS } from '../src/datos/flota-demo.ts'
 import { crearEntorno, local, type Entorno } from './ayuda.ts'
 
@@ -13,10 +14,10 @@ afterAll(() => e.cerrar())
 const pide = <T>(ruta: string) => e.ok<T>('GET', `/sistemas/${norte}${ruta}`, { token: admin })
 
 describe('la planta de la demostración', () => {
-  it('630 paneles en 35 strings, siete por inversor, y un Link en cada uno', async () => {
+  it('630 paneles en 45 strings, nueve por inversor, y un Link en cada uno', async () => {
     const s = await pide<Api.Sistema>(''), I = s.equipos.filter((x) => x.tipo === 'inversor')
-    expect([I.length, s.equipos.find((x) => x.tipo === 'panel')!.cantidad, s.strings.length]).toEqual([5, 630, 35])
-    expect(I.map((i) => s.strings.filter((x) => x.inversorId === i.id).map((x) => x.mppt))).toEqual(I.map(() => [1, 2, 3, 4, 5, 6, 7]))
+    expect([I.length, s.equipos.find((x) => x.tipo === 'panel')!.cantidad, s.strings.length]).toEqual([5, 630, 45])
+    expect(I.map((i) => s.strings.filter((x) => x.inversorId === i.id).map((x) => x.mppt))).toEqual(I.map(() => [1, 1, 2, 2, 3, 4, 5, 6, 7]))
     expect(s.monitoreo!.links!.map((l) => l.inversorId)).toEqual(I.map((i) => i.id))
     expect((await pide<Api.InstalacionSistema>('/instalacion')).como.pinzaDe).toBe(I[0]!.id)
   })
@@ -38,22 +39,27 @@ describe('la planta de la demostración', () => {
     expect([...vistos].sort()).toEqual([4, 5])
   })
   it('el string flojo da de menos con la misma tensión', async () => {
-    const l = await pide<Api.Lectura>('/ahora'), I = (await pide<Api.Sistema>('')).equipos.filter((x) => x.tipo === 'inversor'), v = l.porInversor![I[2]!.id]!.valores as Record<string, number>
-    expect(v['pv.3.potencia']! / v['pv.2.potencia']!).toBeCloseTo(0.62, 1)
-    expect(Math.abs(v['pv.3.tension']! / v['pv.2.tension']! - 1)).toBeLessThan(0.1)
+    const l = await pide<Api.Lectura>('/ahora'), I = (await pide<Api.Sistema>('')).equipos.filter((x) => x.tipo === 'inversor'), v = l.porInversor![I[1]!.id]!.valores as Record<string, number>
+    expect(v['pv.5.potencia']! / v['pv.4.potencia']!).toBeCloseTo(0.62, 1)
+    expect(Math.abs(v['pv.5.tension']! / v['pv.4.tension']! - 1)).toBeLessThan(0.1)
   })
   it('los días de antes siguen, y lo de cada uno empieza cuando se separó', async () => {
     const mes = await pide<Api.Historia>('/historia?periodo=mes&fecha=2026-12-26'), D = await e.ctx.bd.select().from(t.diariosInversor).where(eq(t.diariosInversor.sistemaId, norte))
     expect(mes.puntos.filter((p) => p.pv !== null || p.van).length).toBeGreaterThan(18)
     expect(new Set(D.map((d) => d.dia)).size).toBeGreaterThanOrEqual(6)
-    // Un día cualquiera de un parque de 372 kWp, leído por separado o de antes.
+    // Un día cualquiera de un parque de 384 kWp, leído por separado o de antes.
     for (const p of mes.puntos.slice(6, 25)) expect(p.pv ?? p.van!.pv!.valor).toBeGreaterThan(500)
     for (const dia of new Set(D.map((d) => d.dia))) {
       const suyos = D.filter((d) => d.dia === dia), [p] = (await e.ctx.bd.select().from(t.diarios).where(eq(t.diarios.sistemaId, norte))).filter((x) => x.dia === dia)
       expect(p!.pv ?? p!.van!.pv!.valor).toBeCloseTo(suyos.reduce((a, d) => a + (d.pv ?? 0), 0), 1)
     }
+    // El string flojo se ve frente a los suyos, y la oficina lo ve en su lista.
+    await compararIguales(e.ctx, norte)
+    const [, flojo] = (await pide<Api.Sistema>('')).inversores!
+    expect((await pide<Api.Sistema>('')).inversores!.map((i) => [i.nombre, i.strings, i.flojos, i.conPinza])).toEqual([1, 2, 3, 4, 5].map((k) => [`Inversor ${k}`, 9, k === 2 ? 1 : 0, k === 1]))
+    expect((await pide<Api.DetalleInversor>(`/inversores/${flojo!.id}`)).alertas.map((a) => a.titulo)).toEqual([expect.stringMatching(/^Inversor 2 · String 14 da un 3\d % menos que los iguales$/)])
     await alimentarFlota(e.ctx)
     const f = (await e.ok<Api.Flota>('GET', '/flota', { token: admin })).sistemas.find((x) => x.id === norte)!
-    expect(f).toMatchObject({ estado: 'bien', inversores: { de: 5 }, potenciaKwp: 371.7 })
+    expect(f).toMatchObject({ estado: 'aviso', situacion: { tono: 'bien' }, inversores: { de: 5 }, potenciaKwp: 384.3 })
   })
 })

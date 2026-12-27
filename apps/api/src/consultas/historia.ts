@@ -1,6 +1,6 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
 import { and, asc, between, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { vecesTope, type Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, crudoInversor, cubos, cubosInversor, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
 import { episodiosDe } from '../alertas.ts'
@@ -10,7 +10,7 @@ import { COLUMNAS } from '../dominio/tramo.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
-import { reservaDe } from './equipos.ts'
+import { kwDe, reservaDe } from './equipos.ts'
 import { consolidarPlanta, conVarios } from './planta.ts'
 
 const HORA = 3_600_000
@@ -18,9 +18,9 @@ type Lugar = { latitud: number; longitud: number }
 
 async function datosDe(ctx: Ctx, sistemaId: string) {
   const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, sistemaId))
-  const [bateria] = await ctx.bd.select({ id: equipos.id }).from(equipos)
-    .where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'bateria'), isNull(equipos.retirado))).limit(1)
-  return { ...s!, conBateria: !!bateria }
+  const E = await ctx.bd.select({ tipo: equipos.tipo, catalogoId: equipos.catalogoId, cantidad: equipos.cantidad }).from(equipos)
+    .where(and(eq(equipos.sistemaId, sistemaId), inArray(equipos.tipo, ['bateria', 'inversor']), isNull(equipos.retirado)))
+  return { ...s!, conBateria: E.some((e) => e.tipo === 'bateria'), veces: vecesTope(kwDe(E.filter((e) => e.tipo === 'inversor'))) }
 }
 
 export const zonaDe = async (ctx: Ctx, sistemaId: string) =>
@@ -273,7 +273,7 @@ export async function consolidarDia(ctx: Ctx, sistemaId: string, dia: string): P
     .where(and(eq(relevos.sistemaId, sistemaId), gte(relevos.ts, new Date(desde.getTime() - 36 * HORA)), lt(relevos.ts, new Date(hasta.getTime() + 36 * HORA))))
   const r = resumirDia(filas, desde, Math.max(transcurridos, 1), {
     antes: mismos.filter((c) => c.ts < desde), despues: mismos.filter((c) => c.ts >= hasta), conBateria: s.conBateria, fin: hasta,
-    relevos: cambios.map((c) => c.ts.getTime()),
+    relevos: cambios.map((c) => c.ts.getTime()), veces: { suyo: s.veces, sitio: s.veces },
   })
   const lugar = s.conBateria ? null : s
   const fila = {

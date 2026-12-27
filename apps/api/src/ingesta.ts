@@ -1,10 +1,10 @@
 /** Lo que llega del Link por MQTT. Un mensaje inválido se descarta; un valor imposible, también. */
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
-import { claveValida, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, TEMA } from '@electsun/contratos'
+import { claveValida, creceConTamano, metricaDe, MsgEquipo, MsgEstado, MsgEvento, MsgRespuesta, MsgTelemetria, pasaPorLaEntrada, TEMA, vecesTope } from '@electsun/contratos'
 import { crudo, cubos, equipos, linkInversores, links, ordenesLink, sistemas, ultimos } from './bd/esquema.ts'
 import type { Ctx } from './contexto.ts'
-import { cerrarComunicacion, deEvento, evaluarReglas } from './alertas.ts'
-import { CUBO_MS } from './dominio/energia.ts'
+import { cerrarComunicacion, deEvento, evaluarInversor, evaluarReglas, nombresDeInversores } from './alertas.ts'
+import { CUBO_MS, type Veces } from './dominio/energia.ts'
 import { acumular, resumirTramo } from './dominio/tramo.ts'
 import { calleSegun } from './dominio/situacion.ts'
 import { anotarConexion } from './consultas/conexion.ts'
@@ -13,23 +13,27 @@ import { duermeAhora, emitirSituacion } from './consultas/situacion.ts'
 import { anotarInversor, inversorQueLee, ponerInversor, revisarEquipoDetectado } from './consultas/inversor.ts'
 import { marcarDia } from './consultas/historia.ts'
 import { linksDe } from './consultas/enlaces.ts'
-import { caminoDe, guardarDeUno, type DeQuien } from './consultas/planta.ts'
+import { caminoDe, guardarDeUno, vecesDelSitio, plantaDe, type DeQuien } from './consultas/planta.ts'
 
-/** Deja solo claves conocidas, del tipo correcto y dentro del rango físico. `inversores`: de cuántos es la suma, que sube el tope de lo que se suma. */
-export function filtrarValores(valores: Record<string, number | string>, inversores = 1): Record<string, number | string> {
+/**
+ * Deja solo claves conocidas, del tipo correcto y dentro del rango físico. `veces`: por cuánto se multiplica el tope de las potencias
+ * y las energías según el tamaño del inversor y, para lo que pasa por la entrada del sitio, del de todos. Sin decirlo, el de una casa.
+ */
+export function filtrarValores(valores: Record<string, number | string>, veces: Veces = { suyo: 1, sitio: 1 }): Record<string, number | string> {
   const limpio: Record<string, number | string> = {}
   for (const [k, v] of Object.entries(valores)) {
     if (!claveValida(k)) continue
     const m = metricaDe(k)
     if (m) {
       if (typeof v !== 'number' || !Number.isFinite(v)) continue
-      const veces = /^\w+\.potencia$|^energia\./.test(k) ? inversores : 1
-      if ((m.min !== undefined && v < m.min * veces) || (m.max !== undefined && v > m.max * veces)) continue
+      const x = !creceConTamano(k) ? 1 : pasaPorLaEntrada(k) ? veces.sitio : veces.suyo
+      if ((m.min !== undefined && v < m.min * x) || (m.max !== undefined && v > m.max * x)) continue
     } else if (typeof v === 'string' && v.length > 200) continue
     limpio[k] = v
   }
   return limpio
 }
+
 
 /** Cuánto se le perdona al reloj de un Link. */
 const MARGEN_MS = 5 * 60_000
@@ -95,7 +99,8 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     // Y si a los demás inversores se les oye, el sistema sigue con conexión.
     if (sistemaId && m.data.activo && m.data.tipo === 'comunicacion' && await otroLee(ctx, sistemaId, linkId)) return
     if (!sistemaId || (m.data.activo && m.data.tipo === 'comunicacion' && (await duermeAhora(ctx, sistemaId, link)))) return
-    await deEvento(ctx, sistemaId, m.data)
+    const p = await plantaDe(ctx, sistemaId), suyo = p.inversores.length > 1 ? p.links.find((l) => l.link.linkId === linkId)?.inversorId : null
+    await deEvento(ctx, sistemaId, m.data, suyo ? nombresDeInversores(p).find((i) => i.inversorId === suyo) : undefined)
     await emitirSituacion(ctx, sistemaId)
   } else if (canal === 'respuesta') {
     const m = MsgRespuesta.safeParse(dato)
@@ -112,12 +117,20 @@ export async function ingerir(ctx: Ctx, linkId: string, tema: string, carga: str
     // Ni del futuro ni más vieja que lo que se conserva en crudo.
     if (ts.getTime() > ahora.getTime() + MARGEN_MS) return avisarDelReloj(ctx, linkId, ts)
     if (ts.getTime() < ahora.getTime() - ctx.config.retencionCrudoDias * 86_400_000) return
-    const valores = filtrarValores(m.data.valores)
+    let valores = filtrarValores(m.data.valores)
+    // Algo pasa de lo de una casa: hay que saber de qué tamaño es el inversor. En las demás no se pregunta.
+    if (sistemaId && Object.keys(m.data.valores).some((k) => creceConTamano(k) && metricaDe(k) && !(k in valores))) valores = filtrarValores(m.data.valores, await vecesDe(ctx, sistemaId, linkId))
     const ajena = deAntes(link, ts)
     await ctx.bd.update(links).set({ enLinea: true, visto: ahora, ...(!ajena && (!link.ultimaLectura || ts > link.ultimaLectura) ? { ultimaLectura: ts } : {}) }).where(eq(links.linkId, linkId))
     if (!link.enLinea || !link.registradoDesde) await anotarConexion(ctx, link, true, ahora)
     if (sistemaId && !ajena) await guardarLectura(ctx, sistemaId, ts, m.data.origen, valores, m.data.fallidas, { linkId })
   }
+}
+
+/** De un inversor sin tamaño conocido, el tope de una casa. */
+async function vecesDe(ctx: Ctx, sistemaId: string, linkId: string): Promise<Veces> {
+  const p = await plantaDe(ctx, sistemaId), suyo = p.inversores.length > 1 ? p.links.find((l) => l.link.linkId === linkId)?.inversorId : p.inversores[0]?.id
+  return { suyo: vecesTope(p.inversores.find((i) => i.id === suyo)?.kw), sitio: vecesDelSitio(p) }
 }
 
 /** Otro Link del mismo sistema ha mandado lecturas hace un momento. */
@@ -155,7 +168,7 @@ export async function guardarLectura(
     const { reciente, ...ultimo } = acumular(previa?.planta ? undefined : previa, { ts, origen, valores, fallidas }), fila = { sistemaId, ...ultimo, planta: null }
     if (!rezagada) await tx.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
     await recalcularCubo(conTx, sistemaId, inicio, tarde)
-    return { reciente: reciente && !rezagada, faltaba, valores, manda: true }
+    return { reciente: reciente && !rezagada, faltaba, valores, manda: true, quien: undefined }
   })
   if (!antes) return
   marcarDia(ctx, sistemaId, inicio)
@@ -163,7 +176,8 @@ export async function guardarLectura(
   // Lo reenviado desde la cola del Link completa la historia, pero no dispara avisos de «ahora».
   if (antes.reciente && !tarde) {
     if (Object.keys(valores).length) await cerrarComunicacion(ctx, sistemaId, ts)
-    if (antes.manda) await evaluarReglas(ctx, sistemaId, antes.valores, ts, antes.faltaba)
+    if (antes.manda) await evaluarReglas(ctx, sistemaId, antes.valores, ts, antes.faltaba, antes.quien !== undefined)
+    if (antes.quien) await evaluarInversor(ctx, sistemaId, antes.quien, valores, ts)
     if (!ctx.vivo.escuchado(sistemaId)) return
     const lectura = await lecturaDe(ctx, sistemaId)
     if (lectura) ctx.vivo.emitir(sistemaId, { event: 'lectura', data: lectura })

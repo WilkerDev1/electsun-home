@@ -1,6 +1,6 @@
 /** Rendimiento, ahorro, batería y la calle de un periodo. Todo sale de los mismos días y cubos que la historia. */
 import { and, asc, desc, eq, gte, isNotNull, lt, lte, or, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { vecesTope, type Api } from '@electsun/contratos'
 import { cubos, diarios, sistemas } from '../bd/esquema.ts'
 import { diasDe, fuenteDe, lugarDe } from '../clima/index.ts'
 import type { Ctx } from '../contexto.ts'
@@ -55,7 +55,7 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   const p = await perfilDe(ctx, s.id)
   const paneles = panelesDe(s, p, await sinVerDe(ctx, s.id))
   const kwp = p.potenciaKwp
-  const { kwh: generacion, van } = pvDe(q.filas)
+  const { kwh: generacion, van, diasIncompletos } = pvDe(q.filas)
   // Contra lo normal y contra el cielo despejado solo se comparan días enteros: el de hoy va a medias.
   const leidos = q.filas.filter((f) => f.pv !== null && f.dia < q.hoy && f.cobertura >= 0.8)
   // Averiado estaba parado con motivo: esos días no dicen cómo rinde.
@@ -93,9 +93,9 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   return {
     periodo, desde: q.primero, hasta: q.ultimo, origen: q.filas.length ? q.origen : null,
     cobertura: await coberturaDe(ctx, s, q.filas, q.primero, q.ultimo),
-    potenciaKwp: kwp,
+    potenciaKwp: kwp, ...(diasIncompletos && { diasIncompletos }),
     generacionKwh: medidoDe(generacion, van),
-    kwhPorKwp: sinPotencia ? falta('sin_potencia') : calculado(generacion === null ? null : generacion / kwp),
+    kwhPorKwp: sinPotencia ? falta('sin_potencia') : diasIncompletos ? falta('incompleto') : calculado(generacion === null ? null : generacion / kwp),
     horasSolPico: estimado(horasSol, conSol.length ? 'sin_clima' : 'sin_datos'),
     frenteALoEsperado: sinPotencia ? falta('sin_potencia') : estimado(esperado ? real! / esperado : null, sinComparar),
     frenteADespejado: sinPotencia ? falta('sin_potencia') : estimado(despejado ? real! / despejado : null, sinComparar),
@@ -105,12 +105,12 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
     record: record && record.pv! > 0 ? { fecha: record.dia, kwh: record.pv! } : null,
     puntos: puntosDe(periodo, q.primero, q.ultimo).map((clave) => {
       const suyas = delPunto(periodo, q.filas, clave)
-      const { kwh, van } = pvDe(suyas)
+      const { kwh, van, diasIncompletos } = pvDe(suyas)
       const dias = periodo === 'anio' ? rangoDias(clave, sumarDias(sumarMeses(clave, 1), -1)) : [clave]
       return {
         fecha: clave,
-        kwh: kwh === null ? null : redondo(kwh), ...(van && { van }),
-        kwhPorKwp: kwh === null || !kwp ? null : redondo(kwh / kwp),
+        kwh: kwh === null ? null : redondo(kwh), ...(van && { van }), ...(diasIncompletos && { diasIncompletos }),
+        kwhPorKwp: kwh === null || !kwp || diasIncompletos ? null : redondo(kwh / kwp),
         diasLlenos: suyas.filter((f) => llenos.has(f.dia)).length,
         esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles), 0)) : null,
       }
@@ -140,7 +140,8 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
     const mismos = cerca.filter((c) => c.origen === q.origen && !c.van)
     const delDia = mismos.filter((c) => c.ts >= inicio && c.ts < fin)
     if (delDia.length) {
-      const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: (await perfilDe(ctx, s.id)).conBateria, fin })
+      const suyo = await perfilDe(ctx, s.id), veces = vecesTope(suyo.inversorKw)
+      const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: suyo.conBateria, fin, veces: { suyo: veces, sitio: veces } })
       const parcial: DiaGuardado = {
         dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
         ...columnasDe(r.origen, r.generador), cobertura: r.cobertura,
@@ -167,7 +168,7 @@ function balance(tipo: Api.TipoSistema, filas: DiaGuardado[], desde: string, has
   const { totales: t, origenConsumo: o } = sumarTotales(filas, null)
   const propio = propioDe(o, t.motivo)
   return {
-    desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura,
+    desde, hasta, hastaHora: hastaHora?.toISOString() ?? null, cobertura, ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
     generacionKwh: medidoDe(t.pv, t.van?.pv),
     consumoKwh: consumo(t),
     compradoKwh: medido(t.importada),
@@ -288,7 +289,7 @@ export async function ahorro(ctx: Ctx, s: Sistema, rol: Api.Rol, periodo: Api.Pe
       const { totales: t, origenConsumo: o } = sumarTotales(delPunto(periodo, q.filas, clave), null)
       const propio = propioDe(o, t.motivo)
       return {
-        fecha: clave,
+        fecha: clave, ...(t.diasIncompletos && { diasIncompletos: t.diasIncompletos }),
         generacionKwh: medidoDe(t.pv, t.van?.pv),
         consumoKwh: consumo(t),
         propioKwh: calculado(propio, t.motivo),

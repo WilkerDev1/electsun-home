@@ -191,6 +191,29 @@ export const Contrato = z.strictObject({
   cuota: Cuota.nullable().optional(),
 })
 
+/** Uno de los inversores de un sistema que tiene varios. */
+export const InversorSistema = z.strictObject({
+  /** El de `equipos`. */
+  id, nombre: z.string(), marca: z.string(), modelo: z.string(),
+  potenciaKw: z.number().nullable(),
+  /** Lo que suman los paneles de sus strings. */
+  potenciaKwp: z.number().nullable(),
+  /** Se le oye ahora. Si no, `vatios` va nulo. */
+  seLee: z.boolean(),
+  /** Nulo: nunca se le ha leído. */
+  ultimaLectura: ts.nullable(),
+  /** Lo que dan ahora sus paneles, en W: solo lo suyo, aunque declare lo del grupo. */
+  vatios: z.number().nullable(),
+  /** Nulo si hoy no se le ha leído entero: entonces, en `hoyVan`, lo que se le llegó a leer. */
+  hoyKwh: z.number().nullable(), hoyVan: z.number().optional(),
+  strings: z.int().min(0),
+  /** Cuántos están ahora sin corriente. */
+  sinCorriente: z.int().min(0),
+  /** Cuántos dan menos que los iguales. Al cliente no le llega. */
+  flojos: z.int().min(0).optional(),
+  /** Tiene la pinza de la entrada: lo que se sabe de la calle lo dice él. */
+  conPinza: z.boolean(),
+})
 export const Sistema = SistemaResumen.extend({
   zonaHoraria: z.string(),
   latitud: z.number(),
@@ -201,6 +224,8 @@ export const Sistema = SistemaResumen.extend({
   potenciaInversorKw: z.number().nullable(),
   equipos: z.array(EquipoInstalado),
   strings: z.array(StringPV),
+  /** Solo con dos o más. En el orden de la ficha. */
+  inversores: z.array(InversorSistema).min(2).optional(),
   /** `visitas`: las del plan y las preventivas ya hechas en su periodo. Nulo si no se anotaron las incluidas. */
   contrato: Contrato.extend({ visitas: z.strictObject({ incluidas: z.int(), usadas: z.int() }).nullable().optional() }).nullable(),
   contacto: Contacto.nullable(),
@@ -257,10 +282,12 @@ export const DeCuantos = z.strictObject({ leidos: z.int().min(0), de: z.int().mi
 /** Lo que suman los que sí se saben, cuando falta alguno. No es el total, y por eso no va en su sitio, que queda nulo. */
 export const Van = z.strictObject({ valor: z.number(), leidos: z.int().min(0), de: z.int().min(1) })
 /**
- * Por qué falta un total con varios inversores: nadie anotó quién tiene la pinza de la entrada, falta lo de alguno, quien tiene la
- * pinza no trajo el dato, cada batería dice una carga distinta, o el contador de uno lleva también lo de los demás.
+ * Por qué falta un total con varios inversores: nadie anotó la pinza de la entrada (`falta_pinza`) o de quién es, falta lo de
+ * alguno, quien tiene la pinza no trajo el dato, cada batería dice una carga distinta, el contador de uno lleva también lo de los
+ * demás, no se sabe si los inversores comparten la batería (`bateria_compartida`), o la casa toma de la planta eléctrica y nadie mide lo que
+ * da (`planta_electrica`).
  */
-export const FaltaTotal = z.enum(['falta_pinza_de', 'faltan_inversores', 'falta_lectura', 'distintas', 'del_grupo'])
+export const FaltaTotal = z.enum(['falta_pinza', 'falta_pinza_de', 'faltan_inversores', 'falta_lectura', 'distintas', 'del_grupo', 'bateria_compartida', 'planta_electrica'])
 
 // ── Datos en vivo e historia ───────────────────────────────────────────────
 export const Lectura = z.strictObject({
@@ -273,8 +300,9 @@ export const Lectura = z.strictObject({
   /**
    * Amperios por conductor, calculados con la potencia y la tensión de esta misma lectura, suponiendo fases parejas y factor
    * de potencia 1. Solo con la red anotada; nulo: falta uno de los dos datos o la tensión no es la de esa red.
+   * `alMenos`: con motores pasa más corriente de la que dicen los vatios, así que cada cifra es lo mínimo.
    */
-  corrientesCalculadas: z.strictObject({ calle: z.number().nullable(), casa: z.number().nullable(), inversor: z.number().nullable() }).optional(),
+  corrientesCalculadas: z.strictObject({ calle: z.number().nullable(), casa: z.number().nullable(), inversor: z.number().nullable(), alMenos: z.literal(true).optional() }).optional(),
   // Lo que sigue solo viene con dos inversores o más. Entonces `valores` es lo de la planta: suma paneles y baterías, la calle es
   // la de quien tiene la pinza, y la casa, lo que
   // sacan los inversores más la calle.
@@ -285,6 +313,8 @@ export const Lectura = z.strictObject({
   cargaCalculada: z.boolean().optional(),
   /** Algún inversor no da sus entradas por separado: no se pudo comprobar que no esté contando también lo de otro. */
   pvEstimado: z.boolean().optional(),
+  /** Dos inversores o más repiten la tensión, el % y la corriente de la batería: se toma por la misma y se cuenta una vez. */
+  bateriaEstimada: z.boolean().optional(),
   /** Por `equipos.id`, todos los inversores de la ficha. El que nunca se ha leído, con `ts` nulo y `valores` vacío. */
   porInversor: z.record(id, z.strictObject({
     ts: ts.nullable(), valores: z.record(z.string(), Valor), fallidas: z.array(z.string()), antigua: z.boolean(),
@@ -314,6 +344,15 @@ export const Alerta = z.strictObject({
   tecnico: z.string().nullable(),
   desde: ts,
   hasta: ts.nullable(),
+  /** Con varios inversores, a cuáles les pasa o les ha pasado: la misma causa a la vez es un solo aviso. Sin él, es del sistema entero. */
+  afectados: z.array(z.strictObject({
+    inversorId: id, nombre: z.string(),
+    /** Los suyos a los que les pasa. Vacío: es de todo el inversor. */
+    strings: z.array(z.strictObject({ id, nombre: z.string() })),
+    desde: ts, hasta: ts.nullable(),
+    /** Lo que da frente a los iguales: -0.2 es un 20 % menos. */
+    diferencia: z.number().optional(),
+  })).optional(),
 })
 
 export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
@@ -369,6 +408,8 @@ export const Historia = z.strictObject({
     diasIncompletos: z.int().min(1).optional(),
     /** Algún inversor no da sus entradas por separado: puede estar contando lo de otro. */
     pvEstimado: z.boolean().optional(),
+    /** Varios inversores leen la misma batería: se contó una vez. */
+    bateriaEstimada: z.boolean().optional(),
   }),
   /** De dónde salió lo consumido, en kWh. Se calcula UNA vez aquí; ninguna pantalla lo recalcula. */
   origenConsumo: OrigenConsumo.nullable(),
@@ -940,6 +981,7 @@ export type StringPV = S<typeof StringPV>
 export type Monitoreo = S<typeof Monitoreo>
 export type Situacion = S<typeof Situacion>
 export type SistemaResumen = S<typeof SistemaResumen>
+export type InversorSistema = S<typeof InversorSistema>
 export type Sistema = S<typeof Sistema>
 export type Lectura = S<typeof Lectura>
 export type Asunto = S<typeof Asunto>

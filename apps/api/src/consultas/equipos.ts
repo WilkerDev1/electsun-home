@@ -11,6 +11,12 @@ import { diaLocal, fechaCorta, inicioDia, sumarDias, sumarMeses } from '../domin
 
 export type Equipo = typeof equipos.$inferSelect & { ficha: EquipoCatalogo | undefined }
 
+/** Los kW de estos inversores, para saber hasta dónde es creíble lo que miden; nulo: de ninguno se sabe. */
+export function kwDe(inversores: { catalogoId: string | null; cantidad: number }[]): number | null {
+  const v = inversores.flatMap((e) => { const kw = e.catalogoId && delCatalogo(e.catalogoId)?.powerKW; return kw ? [kw * e.cantidad] : [] })
+  return v.length ? v.reduce((a, b) => a + b, 0) : null
+}
+
 /** De uno que no está en el catálogo se puede saber el modelo y no la marca. */
 export const nombreDe = (e: { marca: string; modelo: string }) => `${e.marca} ${e.modelo}`.trim()
 
@@ -57,7 +63,7 @@ export type Perfil = ReturnType<typeof armarPerfil>
  */
 export function gruposDe(p: Perfil, sinVer: string[] = []): Grupo[] {
   if (!p.strings.length) return p.potenciaKwp ? [{ kwp: p.potenciaKwp, azimut: null, inclinacion: null }] : []
-  const cuentan = p.strings.filter((x) => !sinVer.includes(x.nombre))
+  const cuentan = p.strings.filter((x) => !sinVer.includes(x.nombre) && !sinVer.includes(x.id))
   // Si de alguno no se sabe la potencia, la suma de los demás no es la del sistema.
   return cuentan.some((x) => !x.wp) ? [] : cuentan.map((x) => ({ kwp: x.wp / 1000, azimut: x.azimut, inclinacion: x.inclinacion }))
 }

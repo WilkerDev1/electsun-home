@@ -163,6 +163,7 @@ export const Pronostico = z.strictObject({
 
 // ── Rendimiento ────────────────────────────────────────────────────────────
 export const PuntoRendimiento = z.strictObject({
+  diasIncompletos: z.int().min(1).optional(),
   /** El día; en `anio`, el primero de cada mes. */
   fecha: dia,
   kwh: numero,
@@ -180,6 +181,8 @@ export const Rendimiento = z.strictObject({
   hasta: dia,
   origen: Origen.nullable(),
   cobertura: z.number().min(0).max(1),
+  /** En varios días, a cuántos les falta algún inversor: suman solo lo que se supo, y no entran en medias, récords ni comparaciones. */
+  diasIncompletos: z.int().min(1).optional(),
   potenciaKwp: numero,
   generacionKwh: Dato,
   /** Producción específica: también las horas equivalentes a potencia nominal. */
@@ -208,6 +211,8 @@ export const Balance = z.strictObject({
   /** En el periodo anterior de un día en curso, hasta qué hora se cuenta. */
   hastaHora: ts.nullable(),
   cobertura: z.number().min(0).max(1),
+  /** En varios días, a cuántos les falta algún inversor: suman solo lo que se supo, y no entran en medias, récords ni comparaciones. */
+  diasIncompletos: z.int().min(1).optional(),
   generacionKwh: Dato,
   consumoKwh: Dato,
   compradoKwh: Dato,
@@ -266,7 +271,7 @@ export const Ahorro = z.strictObject({
   factorCo2: z.strictObject({ kgPorKwh: z.number(), fuente: z.string(), anio: z.int() }),
   /** El periodo, día a día (mes a mes en un año). */
   puntos: z.array(z.strictObject({
-    fecha: dia, generacionKwh: Dato, consumoKwh: Dato,
+    fecha: dia, generacionKwh: Dato, consumoKwh: Dato, diasIncompletos: z.int().min(1).optional(),
     /** Consumo cubierto sin comprar a la calle: del sol o de la batería. */
     propioKwh: Dato,
     compradoKwh: Dato.optional(),
@@ -639,6 +644,8 @@ export const Flota = z.strictObject({
     produccionW: Dato,
     hoyKwh: Dato,
     mesKwh: Dato,
+    /** Los días de este mes, sumando los de todos, a los que les falta algún inversor. */
+    diasIncompletos: z.int().min(1).optional(),
     /** Lo que están gastando ahora los que tienen lectura. */
     consumoW: Dato.optional(),
     /** En las baterías ahora, de las que dicen su carga. */

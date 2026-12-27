@@ -1,7 +1,7 @@
 /** Cualquier parámetro en el tiempo y el mapa de calor. El servidor elige el intervalo: nunca manda más de lo que se ve. */
-import { and, asc, between, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
-import { crudo, cubos, diarios, ultimos } from '../bd/esquema.ts'
+import { crudo, crudoInversor, cubos, cubosInversor, ultimos, ultimosInversor } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { curva, pasoPara, type Muestra } from '../dominio/curva.ts'
@@ -11,7 +11,8 @@ import { CUBO_MS, repartir } from '../dominio/energia.ts'
 import { SIN_CALLE_V } from '../dominio/situacion.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias } from '../dominio/tiempo.ts'
 import type { Sistema } from './analisis.ts'
-import { consolidar, consolidarDia, cubosEntre, origenActual, valorDe } from './historia.ts'
+import { consolidar, consolidarDia, cubosEntre, diasEntre, origenActual, valorDe } from './historia.ts'
+import { diasDeUno, puestoDe, tramosDeUno } from './planta.ts'
 
 const HORA = 3_600_000, DIA = 86_400_000
 export const MAX_PUNTOS = 800
@@ -30,9 +31,15 @@ function etiquetaDe(clave: string) {
   return { clave, etiqueta: n ? `${m.etiqueta} ${n}` : m.etiqueta, unidad: m.unidad, grupo: m.grupo }
 }
 
+/** Con `puesto`, lo de ese inversor. */
+const ultimoDe = (ctx: Ctx, sistemaId: string, puesto: string | null) => (puesto
+  ? ctx.bd.select({ valores: ultimosInversor.valores, ritmo: ultimosInversor.ritmo }).from(ultimosInversor).where(and(eq(ultimosInversor.sistemaId, sistemaId), eq(ultimosInversor.puesto, puesto)))
+  : ctx.bd.select({ valores: ultimos.valores, ritmo: ultimos.ritmo }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId)))
+const tramosEntre = (ctx: Ctx, sistemaId: string, puesto: string | null, desde: Date, hasta: Date) => (puesto ? tramosDeUno(ctx, sistemaId, puesto, desde, hasta) : cubosEntre(ctx, sistemaId, desde, hasta))
+
 /** Todo lo que este sistema ha informado y esa cuenta puede ver. */
-export async function disponiblesDe(ctx: Ctx, sistemaId: string, rol: Api.Rol): Promise<Api.SerieDisponible[]> {
-  const [u] = await ctx.bd.select({ valores: ultimos.valores }).from(ultimos).where(eq(ultimos.sistemaId, sistemaId))
+export async function disponiblesDe(ctx: Ctx, sistemaId: string, rol: Api.Rol, puesto: string | null = null): Promise<Api.SerieDisponible[]> {
+  const [u] = await ultimoDe(ctx, sistemaId, puesto)
   return Object.entries(u?.valores ?? {}).filter(([k, [v]]) => typeof v === 'number' && visible(k, rol)).map(([k]) => k)
     .sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map(etiquetaDe)
 }
@@ -42,7 +49,8 @@ function instante(texto: string, zona: string, fin: boolean): number {
   return texto.length === 10 ? inicioDia(fin ? sumarDias(texto, 1) : texto, zona).getTime() : Date.parse(texto)
 }
 
-export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: string; desde?: string; hasta?: string; intervalo?: 'dia' }): Promise<Api.Series> {
+export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: string; desde?: string; hasta?: string; intervalo?: 'dia'; inversor?: string }): Promise<Api.Series> {
+  const puesto = q.inversor ? await puestoDe(ctx, s.id, q.inversor) : null
   const zona = s.zonaHoraria, ahora = ctx.ahora().getTime()
   const claves = [...new Set((q.claves ?? '').split(',').map((k) => k.trim()).filter(Boolean))]
   if (claves.length > 8) throw new ErrorHttp(400, 'demasiadas_claves', 'Como mucho 8 parámetros a la vez.')
@@ -51,7 +59,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
   if (!(desde < hasta)) throw new ErrorHttp(400, 'rango_invalido', 'El rango termina antes de empezar.')
   if (hasta - desde > MAX_DIAS * DIA) throw new ErrorHttp(400, 'rango_largo', `Como mucho ${MAX_DIAS} días.`)
 
-  const disponibles = await disponiblesDe(ctx, s.id, rol)
+  const disponibles = await disponiblesDe(ctx, s.id, rol, puesto)
   const pedidas = claves.filter((k) => visible(k, rol))
   // Lo que no tiene columna se guarda de cinco en cinco minutos solo un tiempo: más atrás, por días.
   const detalle = ahora - ctx.config.retencionDetalleDias * DIA
@@ -77,7 +85,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
     const medianoche = inicioDia(diaLocal(new Date(desde), zona), zona).getTime()
     const primero = medianoche + Math.floor((desde - medianoche) / paso) * paso
     for (let t = primero; t < hasta; t += paso) instantes.push(t)
-    const filas = (await cubosEntre(ctx, s.id, new Date(primero), new Date(hasta))).filter((c) => c.origen === origen)
+    const filas = (await tramosEntre(ctx, s.id, puesto, new Date(primero), new Date(hasta))).filter((c) => c.origen === origen)
     for (const k of pedidas) {
       const cubetas: number[][] = instantes.map(() => [])
       for (const c of filas) {
@@ -95,8 +103,7 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
     const dias = rangoDias(diaLocal(new Date(desde), zona), diaLocal(new Date(hasta - 1), zona))
     if (dias.includes(hoy)) await consolidarDia(ctx, s.id, hoy)
     instantes = dias.map((d) => inicioDia(d, zona).getTime())
-    const filas = new Map((await ctx.bd.select().from(diarios)
-      .where(and(eq(diarios.sistemaId, s.id), between(diarios.dia, dias[0]!, dias.at(-1)!)))).filter((d) => d.origen === origen).map((d) => [d.dia, d]))
+    const filas = new Map((await (puesto ? diasDeUno(ctx, s.id, puesto, dias[0]!, dias.at(-1)!) : diasEntre(ctx, s.id, dias[0]!, dias.at(-1)!))).filter((d) => d.origen === origen).map((d) => [d.dia, d]))
     for (const k of pedidas) {
       const energia = energiaDe(k)
       if (porDia && !energia) porDias.set(k, { minimos: dias.map((d) => filas.get(d)?.medidas?.[k]?.[0] ?? null), maximos: dias.map((d) => filas.get(d)?.medidas?.[k]?.[2] ?? null) })
@@ -142,16 +149,19 @@ export async function series(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves?: s
 const MAX_DETALLE = 2 * DIA
 
 /** Lo más antiguo que queda de un sistema, de ese origen. */
-async function masAntiguo(ctx: Ctx, tabla: typeof crudo | typeof cubos, sistemaId: string, origen: Api.Lectura['origen'] | null, dias: number): Promise<number | null> {
+async function masAntiguo(ctx: Ctx, tabla: typeof crudo | typeof cubos | typeof crudoInversor | typeof cubosInversor, sistemaId: string, origen: Api.Lectura['origen'] | null, dias: number, puesto?: string): Promise<number | null> {
   if (origen === null) return null
   // Lo que ya toca borrar puede irse en cualquier momento.
   const [f] = await ctx.bd.select({ ts: tabla.ts }).from(tabla)
-    .where(and(eq(tabla.sistemaId, sistemaId), eq(tabla.origen, origen), gte(tabla.ts, new Date(ctx.ahora().getTime() - dias * DIA)))).orderBy(asc(tabla.ts)).limit(1)
+    .where(and(eq(tabla.sistemaId, sistemaId), eq(tabla.origen, origen), gte(tabla.ts, new Date(ctx.ahora().getTime() - dias * DIA)), 'puesto' in tabla ? eq(tabla.puesto, puesto!) : undefined)).orderBy(asc(tabla.ts)).limit(1)
   return f?.ts.getTime() ?? null
 }
 
+const elPrimero = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b))
+
 /** Un rato de cerca: las lecturas tal como llegaron y, donde ya no queden, las medias de cinco minutos. */
-export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: string; desde: string; hasta?: string; puntos: number }): Promise<Api.DetalleSeries> {
+export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: string; desde: string; hasta?: string; puntos: number; inversor?: string }): Promise<Api.DetalleSeries> {
+  const puesto = q.inversor ? await puestoDe(ctx, s.id, q.inversor) : null, deAntes = puesto !== null && s.historiaDe === puesto
   const zona = s.zonaHoraria, ahora = ctx.ahora().getTime()
   const claves = [...new Set(q.claves.split(',').map((k) => k.trim()).filter(Boolean))]
   if (!claves.length || claves.length > 8) throw new ErrorHttp(400, 'demasiadas_claves', 'De 1 a 8 parámetros a la vez.')
@@ -162,8 +172,11 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
   const { retencionCrudoDias, retencionCubosDias } = ctx.config
   const origen = await origenActual(ctx, s.id)
   const [disponibles, lecturasDesde, tramosDesde, [u]] = await Promise.all([
-    disponiblesDe(ctx, s.id, rol), masAntiguo(ctx, crudo, s.id, origen, retencionCrudoDias), masAntiguo(ctx, cubos, s.id, origen, retencionCubosDias),
-    ctx.bd.select({ ritmo: ultimos.ritmo }).from(ultimos).where(eq(ultimos.sistemaId, s.id)),
+    disponiblesDe(ctx, s.id, rol, puesto),
+    // Lo del que hubo primero empieza en las tablas del sistema.
+    !puesto ? masAntiguo(ctx, crudo, s.id, origen, retencionCrudoDias) : elPrimero(await masAntiguo(ctx, crudoInversor, s.id, origen, retencionCrudoDias, puesto), deAntes ? await masAntiguo(ctx, crudo, s.id, origen, retencionCrudoDias) : null),
+    !puesto ? masAntiguo(ctx, cubos, s.id, origen, retencionCubosDias) : elPrimero(await masAntiguo(ctx, cubosInversor, s.id, origen, retencionCubosDias, puesto), deAntes ? await masAntiguo(ctx, cubos, s.id, origen, retencionCubosDias) : null),
+    ultimoDe(ctx, s.id, puesto),
   ])
   const pedidas = claves.filter((k) => visible(k, rol))
   const rejilla = inicioDia(diaLocal(new Date(desde), zona), zona).getTime()
@@ -173,12 +186,13 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
   // Si de parte del rango ya solo quedan medias, van las medias en todo: mezcladas, el pico de un lado parecería de los dos.
   const enteras = lecturasDesde !== null && (tramosDesde === null || Math.max(desde, tramosDesde) >= Math.floor(lecturasDesde / CUBO_MS) * CUBO_MS)
     // Con varios inversores, lo de la planta es una suma por tramos: no hay lecturas suyas.
-    && !(s.variosDesde && hasta > s.variosDesde.getTime())
+    && !(!puesto && s.variosDesde && hasta > s.variosDesde.getTime())
 
   const leidas = new Map<string, Muestra[]>(pedidas.map((k) => [k, []]))
   if (origen !== null && pedidas.length && enteras) {
-    const filas = await ctx.bd.select({ ts: crudo.ts, v: sql<unknown[]>`jsonb_build_array(${sql.join(pedidas.map((k) => sql`${crudo.valores} -> ${k}::text`), sql`, `)})` }).from(crudo)
-      .where(and(eq(crudo.sistemaId, s.id), eq(crudo.origen, origen), gte(crudo.ts, new Date(primero)), lt(crudo.ts, new Date(hasta)))).orderBy(asc(crudo.ts))
+    const de = (t: typeof crudo | typeof crudoInversor, fin: number) => ctx.bd.select({ ts: t.ts, v: sql<unknown[]>`jsonb_build_array(${sql.join(pedidas.map((k) => sql`${t.valores} -> ${k}::text`), sql`, `)})` }).from(t)
+      .where(and(eq(t.sistemaId, s.id), eq(t.origen, origen), gte(t.ts, new Date(primero)), lt(t.ts, new Date(fin)), 'puesto' in t ? eq(t.puesto, puesto!) : undefined)).orderBy(asc(t.ts))
+    const filas = !puesto ? await de(crudo, hasta) : [...(deAntes ? await de(crudo, Math.min(hasta, s.variosDesde?.getTime() ?? hasta)) : []), ...await de(crudoInversor, hasta)]
     for (const f of filas) {
       pedidas.forEach((k, i) => {
         const v = f.v[i]
@@ -187,7 +201,7 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
       })
     }
   } else if (origen !== null && pedidas.length) {
-    for (const c of await cubosEntre(ctx, s.id, new Date(primero), new Date(hasta))) {
+    for (const c of await tramosEntre(ctx, s.id, puesto, new Date(primero), new Date(hasta))) {
       if (c.origen !== origen) continue
       for (const k of pedidas) {
         const v = valorDe(c, k)

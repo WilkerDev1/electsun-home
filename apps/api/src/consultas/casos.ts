@@ -7,16 +7,18 @@ import { and, desc, eq, isNotNull, ne } from 'drizzle-orm'
 import { metricaDe, type Api } from '@electsun/contratos'
 import { PLANTILLA } from '@electsun/contratos/visita'
 import { alertas, links } from '../bd/esquema.ts'
-import { alertaApi, episodiosDe, REGLAS, type Alerta, type Momento } from '../alertas.ts'
+import { abiertos, alertaApi, episodiosDe, nombresDeInversores, REGLAS, type Alerta, type Momento } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { enElBreaker } from '../dominio/acometida.ts'
 import { calculado, estimado, falta, medido, redondo } from '../dominio/dato.ts'
 import { CUBO_MS } from '../dominio/energia.ts'
-import { entradasDe, GRUPO_SIN_VER, type Entrada } from '../dominio/entradas.ts'
+import { entradasDe, GRUPO_SIN_VER, INVERSOR_FLOJO, STRING_FLOJO, type Entrada } from '../dominio/entradas.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal, inicioDia } from '../dominio/tiempo.ts'
 import type { Perfil } from './equipos.ts'
 import { delOrigen, stringsCaidos } from './caidos.ts'
+import { vatiosDe } from './iguales.ts'
+import { plantaDe } from './planta.ts'
 import { diasComparables } from './salud.ts'
 import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 import { situacionDe } from './situacion.ts'
@@ -72,6 +74,14 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
   const equipoDe = (tipo: string) => perfil.equipos.find((e) => e.tipo === tipo)?.id ?? null
   const inversor = equipoDe('inversor'), bateria = equipoDe('bateria')
 
+  // Con varios inversores, lo de cada entrada está en la lectura del suyo, y se dice cuál es.
+  const deInversor = new Map(perfil.equipos.filter((e) => e.tipo === 'inversor').length > 1 ? nombresDeInversores(await plantaDe(ctx, s.id)).map((i) => [i.inversorId, i]) : [])
+  const suya = (id: string | null) => { const u = id ? lectura?.porInversor?.[id] : lectura; return u?.ts ? { valores: u.valores, ts: u.ts } : null }
+  const llamar = (e: Entrada) => { const i = e.inversorId && deInversor.get(e.inversorId); return i ? `${i.nombre} · ${e.nombre}` : e.nombre }
+  const deEntrada = (e: Entrada, que: string, limite: Api.Prueba['limite'] = null, de: { valores: Record<string, unknown>; ts: string } | null = suya(e.inversorId)): Api.Prueba => {
+    const x = prueba(`pv.${e.mppt}.${que}`, limite, de), i = e.inversorId && deInversor.get(e.inversorId)
+    return i ? { ...x, etiqueta: `${x.etiqueta} (${i.nombre})` } : x
+  }
   const prueba = (clave: string, limite: Api.Prueba['limite'] = null, de: { valores: Record<string, unknown>; ts: string } | null = lectura): Api.Prueba => {
     const m = metricaDe(clave)!
     const n = /^\w+\.(\d+)\./.exec(clave)?.[1]
@@ -87,10 +97,10 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     return enElBreaker(s.red, (campo) => deVisita(campo).esperado)?.map((m) => medicion(m.id, `${que}, ${m.nombre}`, 'V', { esperado: m.esperado, segun: 'plantilla' }))
       ?? [{ ...medicion('tension_calle', `${que} (falta anotar la red)`, 'V', sinEsperado), falta: 'red' }]
   }
-  const aislamientos = () => entradas.map((e) => medicion(`aislamiento:${e.mppt}`, `Aislamiento a tierra, ${e.nombre}`, 'MΩ', deVisita('string_aislamiento')))
+  const aislamientos = (id: string | null = null) => entradas.filter((e) => !id || e.inversorId === id).map((e) => medicion(`aislamiento:${e.sitio}`, `Aislamiento a tierra, ${llamar(e)}`, 'MΩ', deVisita('string_aislamiento')))
   const deString = (e: Entrada) => [
-    medicion(`voc:${e.mppt}`, `Tensión en vacío, ${e.nombre}`, 'V', deFicha(e.vocV)),
-    medicion(`aislamiento:${e.mppt}`, `Aislamiento a tierra, ${e.nombre}`, 'MΩ', deVisita('string_aislamiento')),
+    medicion(`voc:${e.sitio}`, `Tensión en vacío, ${llamar(e)}`, 'V', deFicha(e.vocV)),
+    medicion(`aislamiento:${e.sitio}`, `Aislamiento a tierra, ${llamar(e)}`, 'MΩ', deVisita('string_aislamiento')),
   ]
 
   const llevar = (asunto: Api.Asunto | undefined, hallazgo?: string) => proponerLlevar({
@@ -110,39 +120,39 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     medir: campo ? c.medir ?? [] : null, llevar: campo ? c.llevar ?? [] : null, vecinos: campo ? c.vecinos ?? null : null,
   })
 
-  const casos: Caso[] = []
+  const casos: Caso[] = [], puestos = new Map([...deInversor.values()].map((i) => [i.inversorId as string | null, i.puesto]))
 
   // ── Los strings que no dan corriente: un caso por cada aviso que los nombra ─
   const deStrings = new Set<string>()
-  const caidas = new Set<number>()
-  const conStrings = activas.filter((a) => a.strings?.length && a.codigo !== GRUPO_SIN_VER).sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])
+  const caidas = new Set<string>()
+  const conStrings = activas.filter((a) => a.strings?.length && a.codigo !== GRUPO_SIN_VER && a.codigo !== STRING_FLOJO).sort((a, b) => PESO[a.gravedad] - PESO[b.gravedad])
   // Solo para enseñar lo último que se pudo comparar: que haya caso lo decide el aviso.
-  const comparado = conStrings.length ? await stringsCaidos(ctx, s.id, entradas.map((e) => e.mppt), ahora) : null
-  const nombradas = (a: Alerta) => entradas.filter((e) => e.nombre.split(' y ').some((n) => a.strings!.includes(n)))
+  const comparado = conStrings.length && !deInversor.size ? await stringsCaidos(ctx, s.id, entradas.map((e) => e.mppt), ahora) : null
+  const nombradas = (a: Alerta) => entradas.filter((e) => a.afectados ? abiertos(a)!.some((x) => x.strings.some((s) => e.ids.includes(s.id))) : e.nombre.split(' y ').some((n) => a.strings!.includes(n)))
   const grupo = activas.find((a) => a.codigo === GRUPO_SIN_VER)
   const sinVer = grupo ? nombradas(grupo) : []
   const sanas = entradas.filter((e) => !sinVer.includes(e) && !conStrings.some((a) => nombradas(a).includes(e)))
   for (const a of conStrings) {
-    const sinCorriente = nombradas(a).filter((e) => !caidas.has(e.mppt))
+    const sinCorriente = nombradas(a).filter((e) => !caidas.has(e.sitio))
     if (!sinCorriente.length) continue
     deStrings.add(a.id)
-    for (const e of sinCorriente) caidas.add(e.mppt)
-    const visto = comparado ? { valores: comparado.medidas, ts: comparado.ts.toISOString() } : lectura
-    const nombre = sinCorriente.map((e) => e.nombre).join(', ')
-    const claves = [...sinCorriente, ...sanas].map((e) => `pv.${e.mppt}.corriente`).slice(0, 8)
+    for (const e of sinCorriente) caidas.add(e.sitio)
+    const visto = comparado ? { valores: comparado.medidas, ts: comparado.ts.toISOString() } : undefined
+    const nombre = sinCorriente.map(llamar).join(', '), juntas = sanas.filter((o) => sinCorriente.some((e) => e.inversorId === o.inversorId))
+    const claves = [...sinCorriente, ...juntas].map((e) => `pv.${e.mppt}.corriente`).slice(0, 8)
     casos.push(caso({
       clave: 'string_sin_corriente', alertaId: a.id, gravedad: a.gravedad,
       titulo: alertaApi(a, u.rol, momento).titulo, desde: a.desde.toISOString(), equipoId: sinCorriente[0]!.panelId,
       string: { mppt: sinCorriente[0]!.mppt, ids: sinCorriente.flatMap((e) => e.ids), nombre },
       pruebas: [
         ...sinCorriente.flatMap((e) => [
-          prueba(`pv.${e.mppt}.corriente`, e.iscA === null ? null : { min: null, max: e.iscA, de: 'ficha' }, visto),
-          prueba(`pv.${e.mppt}.tension`, e.vocV === null ? null : { min: null, max: e.vocV, de: 'ficha' }, visto),
+          deEntrada(e, 'corriente', e.iscA === null ? null : { min: null, max: e.iscA, de: 'ficha' }, visto),
+          deEntrada(e, 'tension', e.vocV === null ? null : { min: null, max: e.vocV, de: 'ficha' }, visto),
         ]),
-        ...sanas.slice(0, 6).map((e) => prueba(`pv.${e.mppt}.corriente`, null, visto)),
+        ...juntas.slice(0, 6).map((e) => deEntrada(e, 'corriente', null, visto)),
       ],
       grafica: { claves, desde: new Date(a.desde.getTime() - 6 * 3_600_000).toISOString() },
-      perdidaKwh: await perdidoPorStrings(ctx, s.id, sinCorriente, sanas, a.desde, ahora),
+      perdidaKwh: await perdidoPorStrings(ctx, s.id, sinCorriente, sanas, a.desde, ahora, puestos),
       antes: await antesDe(a.codigo, a.id, (x) => !!x.strings?.length),
       toca: ['continua'], medir: sinCorriente.flatMap(deString), llevar: llevar('falla_equipo'),
     }))
@@ -153,10 +163,22 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     deStrings.add(grupo.id)
     casos.push(caso({
       clave: 'aviso_equipo', alertaId: grupo.id, gravedad: grupo.gravedad, titulo: alertaApi(grupo, u.rol, momento).titulo, desde: grupo.desde.toISOString(),
-      equipoId: sinVer[0]!.panelId, string: { mppt: sinVer[0]!.mppt, ids: sinVer.flatMap((e) => e.ids), nombre: sinVer.map((e) => e.nombre).join(', ') },
+      equipoId: sinVer[0]!.panelId, string: { mppt: sinVer[0]!.mppt, ids: sinVer.flatMap((e) => e.ids), nombre: sinVer.map(llamar).join(', ') },
       grupos: { paneles: entradas.reduce((t, e) => t + e.paneles, 0), anotados: entradas.length, vistos: entradas.length - sinVer.length },
-      pruebas: [...sinVer.flatMap((e) => [prueba(`pv.${e.mppt}.corriente`), prueba(`pv.${e.mppt}.tension`)]), ...sanas.slice(0, 6).map((e) => prueba(`pv.${e.mppt}.corriente`))],
+      pruebas: [...sinVer.flatMap((e) => [deEntrada(e, 'corriente'), deEntrada(e, 'tension')]), ...sanas.slice(0, 6).map((e) => deEntrada(e, 'corriente'))],
       toca: ['continua'], medir: sinVer.flatMap(deString), llevar: llevar('aviso_equipo'),
+    }))
+  }
+
+  // ── Con varios inversores, el que da menos que los iguales, entero o alguno de sus strings ─
+  for (const a of activas.filter((x) => x.codigo === STRING_FLOJO || x.codigo === INVERSOR_FLOJO)) {
+    const E = a.codigo === STRING_FLOJO ? nombradas(a) : [], quienes = abiertos(a) ?? [], junto = sanas.filter((o) => E.some((e) => e.grupo === o.grupo) && !E.includes(o))
+    deStrings.add(a.id)
+    casos.push(caso({
+      clave: 'aviso_equipo', alertaId: a.id, gravedad: a.gravedad, titulo: alertaApi(a, u.rol, momento).titulo, desde: a.desde.toISOString(), equipoId: E[0]?.panelId ?? quienes[0]?.inversorId ?? null,
+      ...(E.length && { string: { mppt: E[0]!.mppt, ids: E.flatMap((e) => e.ids), nombre: E.map(llamar).join(', ') } }),
+      pruebas: [...E.flatMap((e) => [deEntrada(e, 'potencia'), deEntrada(e, 'tension')]), ...junto.slice(0, 6).map((e) => deEntrada(e, 'potencia'))],
+      antes: await antesDe(a.codigo, a.id), toca: ['continua'], medir: E.flatMap(deString), llevar: llevar('aviso_equipo'),
     }))
   }
 
@@ -167,7 +189,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     const desde = a.desde
     const grafica = (...claves: string[]) => ({ claves, desde: new Date(desde.getTime() - 6 * 3_600_000).toISOString() })
     const base = { clave, alertaId: a.id, gravedad: a.gravedad, titulo: alertaApi(a, u.rol, momento).titulo, desde: desde.toISOString(), llevar: llevar(a.asunto) }
-    const antes = await antesDe(a.codigo, a.id)
+    const antes = await antesDe(a.codigo, a.id), deCual = abiertos(a)?.[0]?.inversorId ?? null
     const conBateria = perfil.conBateria
     if (clave === 'sin_red') {
       casos.push(caso({
@@ -195,7 +217,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     } else if (clave === 'sin_comunicacion') {
       const senal = x.link?.estado?.senal
       casos.push(caso({
-        ...base, antes, medir: [],
+        ...base, antes, medir: [], ...(deCual && { equipoId: deCual }),
         pruebas: senal === undefined || senal === null ? [] : [{
           clave: 'monitoreo.senal', etiqueta: 'Señal del Wi-Fi', unidad: 'dBm', valor: medido(senal, 'sin_medida', 0), limite: null,
           ts: x.link?.visto?.toISOString() ?? null,
@@ -209,8 +231,8 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       }))
     } else if (clave === 'inversor_caliente') {
       casos.push(caso({
-        ...base, antes, equipoId: inversor, toca: ['continua', 'alterna'], grafica: grafica('inversor.temperatura', 'pv.potencia'),
-        pruebas: [prueba('inversor.temperatura', umbral('inversor.temperatura')), prueba('inversor.disipador.temperatura')],
+        ...base, antes, equipoId: deCual ?? inversor, toca: ['continua', 'alterna'], grafica: grafica('inversor.temperatura', 'pv.potencia'),
+        pruebas: [prueba('inversor.temperatura', umbral('inversor.temperatura'), suya(deCual)), prueba('inversor.disipador.temperatura', null, suya(deCual))],
         medir: [medicion('temperatura_inversor', 'Temperatura del inversor', '°C', deVisita('temp_inversor'))],
       }))
     } else if (clave === 'bateria_baja' || clave === 'bateria_sin_lectura') {
@@ -223,9 +245,9 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       // Lo que dice el propio equipo: el código va en el aviso.
       const deBateria = a.clase === 'bateria'
       casos.push(caso({
-        ...base, antes, equipoId: deBateria ? bateria : inversor, toca: deBateria ? ['bateria', 'continua'] : ['continua', 'alterna'],
-        pruebas: deBateria ? [prueba('bateria.tension'), prueba('bateria.soc')] : [prueba('inversor.temperatura', umbral('inversor.temperatura'))],
-        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [...calle(), ...aislamientos()],
+        ...base, antes, equipoId: deBateria ? bateria : deCual ?? inversor, toca: deBateria ? ['bateria', 'continua'] : ['continua', 'alterna'],
+        pruebas: deBateria ? [prueba('bateria.tension'), prueba('bateria.soc')] : [prueba('inversor.temperatura', umbral('inversor.temperatura'), suya(deCual))],
+        medir: deBateria ? [medicion('tension_bateria', 'Tensión en los bornes de la batería', 'V', sinEsperado)] : [...calle(), ...aislamientos(deCual)],
       }))
     }
   }
@@ -246,8 +268,8 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
         grafica: { claves: ['energia.hoy.pv'], desde },
         perdidaKwh: estimado(dias.reduce((t, d) => t + Math.max(0, d.esperado - d.real), 0), 'sin_datos', 1),
         medir: entradas.flatMap((e) => [
-          medicion(`corriente:${e.mppt}`, `Corriente, ${e.nombre}`, 'A', deFicha(e.iscA)),
-          medicion(`voc:${e.mppt}`, `Tensión en vacío, ${e.nombre}`, 'V', deFicha(e.vocV)),
+          medicion(`corriente:${e.sitio}`, `Corriente, ${llamar(e)}`, 'A', deFicha(e.iscA)),
+          medicion(`voc:${e.sitio}`, `Tensión en vacío, ${llamar(e)}`, 'V', deFicha(e.vocV)),
         ]),
         llevar: llevar(undefined, 'suciedad'),
       }))
@@ -265,18 +287,17 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
 }
 
 /** Lo que han dado por vatio instalado las sanas (las iguales, si las hay), por los vatios de las caídas: no todas llevan el mismo panel. */
-async function perdidoPorStrings(ctx: Ctx, sistemaId: string, caidas: Entrada[], sanas: Entrada[], desde: Date, ahora: Date): Promise<Api.Dato> {
-  const potencia = (m: Medidas, e: Entrada) => {
-    const p = m[`pv.${e.mppt}.potencia`], v = m[`pv.${e.mppt}.tension`], a = m[`pv.${e.mppt}.corriente`]
-    return p ?? (v === undefined || a === undefined ? null : v * a)
-  }
-  const cubos = await delOrigen(ctx, sistemaId, desde, ahora)
+async function perdidoPorStrings(ctx: Ctx, sistemaId: string, caidas: Entrada[], sanas: Entrada[], desde: Date, ahora: Date, puestos: Map<string | null, string>): Promise<Api.Dato> {
+  // Con varios inversores, cada entrada en los tramos del suyo, a la misma hora.
+  const de = new Map<string | null, Map<number, Medidas>>()
+  for (const id of new Set([...caidas, ...sanas].map((e) => e.inversorId))) de.set(id, new Map((await delOrigen(ctx, sistemaId, desde, ahora, puestos.get(id))).map((c) => [c.ts.getTime(), c.medidas])))
+  const cubos = [...new Set([...de.values()].flatMap((m) => [...m.keys()]))], potencia = (t: number, e: Entrada) => { const m = de.get(e.inversorId)!.get(t); return m ? vatiosDe(m, e.mppt) : null }
   let wh = 0, n = 0
   for (const c of cubos) {
     for (const e of caidas) {
       const iguales = sanas.filter((o) => o.grupo === e.grupo)
-      const dadas = (iguales.length ? iguales : sanas).filter((o) => o.wp).flatMap((o) => { const w = potencia(c.medidas, o); return w === null ? [] : [w / o.wp] })
-      if (!dadas.length || (potencia(c.medidas, e) ?? 0) > 20) continue
+      const dadas = (iguales.length ? iguales : sanas).filter((o) => o.wp).flatMap((o) => { const w = potencia(c, o); return w === null ? [] : [w / o.wp] })
+      if (!dadas.length || (potencia(c, e) ?? 0) > 20 || (e.inversorId && potencia(c, e) === null)) continue
       wh += (dadas.reduce((a, b) => a + b, 0) / dadas.length) * e.wp * (CUBO_MS / 3_600_000)
       n++
     }

@@ -6,9 +6,22 @@ import type { Perfil } from '../consultas/equipos.ts'
 
 /** El aviso de un grupo de paneles anotado del que no se ha leído nada nunca. Es para Electsun: al cliente no se le enseña. */
 export const GRUPO_SIN_VER = 'grupo_sin_ver'
+/** Con varios inversores: uno, o alguno de sus strings, da menos que los que son iguales. */
+export const STRING_FLOJO = 'string_flojo'
+export const INVERSOR_FLOJO = 'inversor_flojo'
+/** A uno no se le oye y a los demás sí. */
+export const INVERSOR_CALLADO = 'inversor_sin_lectura'
+/** Para Electsun: hay que ir a mirarlo. Ni se le enseña al cliente ni cambia lo que se dice del sistema. */
+export const DE_CAMPO: ReadonlySet<string> = new Set([GRUPO_SIN_VER, STRING_FLOJO, INVERSOR_FLOJO])
+/** Los que llevan escrito lo suyo. */
+export const CON_SU_TEXTO: ReadonlySet<string> = new Set([...DE_CAMPO, INVERSOR_CALLADO])
 
 export interface Entrada {
   mppt: number
+  /** Solo con varios inversores: de cuál es, y nulo si nadie lo dijo. La entrada 1 de cada uno es otra. */
+  inversorId: string | null
+  /** La nombra entre las del sistema: `3`, o `2.3` si es la 3 del segundo inversor. */
+  sitio: string
   ids: string[]
   nombre: string
   paneles: number
@@ -22,16 +35,17 @@ export interface Entrada {
 }
 
 export function entradasDe(p: Perfil): Entrada[] {
-  const por = new Map<number, Perfil['strings']>()
-  for (const s of p.strings) por.set(s.mppt, [...(por.get(s.mppt) ?? []), s])
+  const I = p.equipos.filter((e) => e.tipo === 'inversor'), cual = (s: Perfil['strings'][number]) => (I.length > 1 ? I.findIndex((i) => i.id === s.inversorId) + 1 : 0)
+  const por = [...Map.groupBy(p.strings, (s) => cual(s) * 1000 + s.mppt).values()]
   const grupos: string[] = []
-  return [...por].sort(([a], [b]) => a - b).map(([mppt, suyos]) => {
+  return por.sort(([a], [b]) => cual(a!) - cual(b!) || a!.mppt - b!.mppt).map((suyos) => {
+    const { mppt } = suyos[0]!, n = cual(suyos[0]!)
     const forma = suyos.map((s) => `${s.catalogoId}×${s.enSerie}@${s.azimut}/${s.inclinacion}`).sort().join('+')
     if (!grupos.includes(forma)) grupos.push(forma)
     // Cada string, con la ficha de sus propios paneles.
     const fichas = suyos.map((s) => ({ enSerie: s.enSerie, ficha: p.equipos.find((e) => e.id === s.panelId)?.ficha }))
     return {
-      mppt, ids: suyos.map((s) => s.id), nombre: suyos.map((s) => s.nombre).join(' y '),
+      mppt, inversorId: n ? I[n - 1]!.id : null, sitio: n ? `${n}.${mppt}` : String(mppt), ids: suyos.map((s) => s.id), nombre: suyos.map((s) => s.nombre).join(' y '),
       paneles: suyos.reduce((a, s) => a + s.enSerie, 0), wp: suyos.reduce((a, s) => a + s.wp, 0),
       grupo: `g${grupos.indexOf(forma) + 1}`, panelId: suyos[0]!.panelId,
       vocV: fichas.every((x) => x.ficha?.voc) ? Math.round(Math.max(...fichas.map((x) => x.ficha!.voc! * x.enSerie))) : null,

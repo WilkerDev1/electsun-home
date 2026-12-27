@@ -238,7 +238,8 @@ describe('lo que admite cada entrada de un inversor', () => {
   it('sale de la hoja del fabricante, entrada por entrada si no son iguales, y sin hoja va ausente', () => {
     expect(tecnica('eq-inv-deye-sun-8k-sg05lp1-eu-sm2')).toMatchObject({ tensionMaxV: 500, corrientePorEntradaA: 26, corrientesPorEntradaA: [26, 26] })
     expect(tecnica('eq-inv-luxpowertek-lxp-lb-us-12k')).toMatchObject({ tensionMaxV: 600, corrientePorEntradaA: null, corrientesPorEntradaA: [25, 15, 15] })
-    expect(tecnica('eq-inv-huawei-sun2000-80k-mgl0')).toMatchObject({ tensionMaxV: null, corrientePorEntradaA: null, corrientesPorEntradaA: null })
+    expect(tecnica('eq-inv-huawei-sun2000-80k-mgl0')).toMatchObject({ tensionMaxV: 750, corrientePorEntradaA: 48 })
+    expect(tecnica('eq-inv-fronius-primo-3-0-1')).toMatchObject({ tensionMaxV: null, corrientePorEntradaA: null, corrientesPorEntradaA: null })
   })
   it('ninguna cifra nueva va sin decir de dónde salió, y cada entrada tiene la suya', () => {
     for (const x of CATALOGO.filter((c) => c.type === 'inverter' && c.brand !== 'WeCo' && c.voc !== undefined)) {

@@ -6,7 +6,7 @@
 import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { and, eq, sql } from 'drizzle-orm'
-import { metricaDe, type Api } from '@electsun/contratos'
+import { metricaDe, vecesTope, type Api } from '@electsun/contratos'
 import { crudo, cubos, cubosInversor, diarios, sistemas, ultimos, ultimosInversor } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { CANTIDADES, columnasDe, CUBO_MS, esContador, origenDe, REGLA, type Cantidad, type Totales } from '../dominio/energia.ts'
@@ -24,7 +24,7 @@ export async function* leerJsonl(archivo: string): AsyncGenerator<unknown> {
 
 export type Linea = { tipo?: 'punto' | 'dia'; ts?: string; fecha?: string; origen?: Api.Lectura['origen']; valores?: Record<string, number | string> }
 
-export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: AsyncIterable<unknown> | Iterable<unknown>, inversores = 1) {
+export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: AsyncIterable<unknown> | Iterable<unknown>, kw: number | null = null) {
   const lote: (typeof cubos.$inferInsert)[] = []
   const totales = new Map<string, Partial<Totales> & { origen: Api.Lectura['origen'] }>()
   let puntos = 0
@@ -45,7 +45,7 @@ export async function importarHistoria(ctx: Ctx, sistemaId: string, lineas: Asyn
   for await (const cruda of lineas) {
     const l = cruda as Linea
     if (l.ts && !Number.isNaN(Date.parse(l.ts))) {
-      const v = filtrarValores(l.valores ?? {}, inversores)
+      const v = filtrarValores(l.valores ?? {}, { suyo: vecesTope(kw), sitio: vecesTope(kw) })
       const n = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : null)
       const contadores = Object.fromEntries(Object.entries(v).filter(([k, x]) => esContador(k) && typeof x === 'number')) as Record<string, number>
       lote.push({

@@ -3,46 +3,61 @@
  * Lo de cada uno va en las tablas `*_inversor`; lo de la planta, en las de siempre. Con un solo inversor aquí no se guarda nada.
  */
 import { createHash } from 'node:crypto'
-import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { lte, and, asc, between, eq, getTableColumns, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { SIN_TAMANO_KW, vecesTope, type Api } from '@electsun/contratos'
 import { crudo, crudoInversor, cubos, cubosInversor, diarios, diariosInversor, equipos, linkInversores, links, relevos, sistemas, strings, ultimos, ultimosInversor } from '../bd/esquema.ts'
-import type { Ctx } from '../contexto.ts'
+import { nombresDeInversores, repartirAvisos, type Suyo } from '../alertas.ts'
+import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { columnasDe, completo, CUBO_MS, REGLA, resumirDia } from '../dominio/energia.ts'
 import { raices } from '../dominio/instalacion.ts'
-import { juntar, juntarDia, pvPropio, type DeDondePv, type DiaDeUno, type Parte, type Sitio, type VanTramo } from '../dominio/planta.ts'
+import { juntar, juntarDia, pvPropio, repartirBaterias, type Baterias, type DeDondePv, type DiaDeUno, type Parte, type Sitio, type VanTramo } from '../dominio/planta.ts'
 import { acumular, COLUMNAS, resumirTramo, type Leida } from '../dominio/tramo.ts'
+import { kwDe } from './equipos.ts'
+import { anotadoDe } from './generador.ts'
 import { medidasDe, seEsperan } from './historia.ts'
-import { lecturaDesde } from './vivo.ts'
+import { lecturaDesde, conSusVA } from './vivo.ts'
 
 type Sistema = typeof sistemas.$inferSelect
 type Link = typeof links.$inferSelect
 type Ultimo = typeof ultimosInversor.$inferSelect
 
+/** El inversor que se pide no es de ese sistema. */
+export const noEsDeAqui = () => new ErrorHttp(404, 'no_existe', 'Ese inversor no es de este sistema.')
+
 export interface Planta {
   /** Los inversores puestos, con el sitio al que pertenece su historia. */
-  inversores: ({ id: string; puesto: string; conPinza: boolean } & Sitio)[]
+  inversores: ({ id: string; puesto: string; conPinza: boolean; /** Nulo: no se sabe de qué tamaño es. */ kw: number | null } & Sitio)[]
   /** Los Links del sistema, el primero que se vinculó delante, y de qué sitio es lo que mandan. */
   links: { link: Link; inversorId: string | null; puesto: string }[]
   /** Lo que se cuenta: los sitios de la ficha y lo de los Links que no se sabe a cuál leen. */
   puestos: string[]
+  conBateria: boolean
+  /** La casa toma ahora de una planta eléctrica que nadie mide. */
+  generadorSuelto: boolean
+  /** Hay una pinza dibujada. Solo cuenta si no se sabe qué inversor la lee. */
+  pinzaSinDueno: boolean
 }
+
+/** Por cuánto crece el tope de lo que pasa por la entrada, que es lo de todos juntos. El que no se sabe de qué tamaño es cuenta con el de siempre. */
+export const vecesDelSitio = (p: Planta): number => vecesTope(p.inversores.reduce((a, i) => a + (i.kw ?? SIN_TAMANO_KW), 0))
 
 /** De un Link sin inversor conocido. Sale de su nombre: al saberse cuál es, se encuentra. */
 const sinSaber = (linkId: string) => { const h = createHash('md5').update(`link:${linkId}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}` }
 
 export async function plantaDe(ctx: Ctx, sistemaId: string): Promise<Planta> {
-  const todos = await ctx.bd.select({ id: equipos.id, reemplazaA: equipos.reemplazaA, retirado: equipos.retirado, orden: equipos.orden, conPinza: equipos.conPinza }).from(equipos)
-    .where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'))).orderBy(asc(equipos.orden))
+  const filas = await ctx.bd.select({ tipo: equipos.tipo, id: equipos.id, reemplazaA: equipos.reemplazaA, retirado: equipos.retirado, orden: equipos.orden, conPinza: equipos.conPinza, catalogoId: equipos.catalogoId, cantidad: equipos.cantidad }).from(equipos)
+    .where(and(eq(equipos.sistemaId, sistemaId), inArray(equipos.tipo, ['inversor', 'bateria']))).orderBy(asc(equipos.orden)), todos = filas.filter((e) => e.tipo === 'inversor')
   const R = raices(todos), puestos = todos.filter((e) => !e.retirado)
   const S = puestos.length < 2 ? [] : await ctx.bd.select({ inversorId: strings.inversorId, mppt: strings.mppt }).from(strings).where(eq(strings.sistemaId, sistemaId))
+  const anotado = puestos.length < 2 ? null : await anotadoDe(ctx, sistemaId)
   const inversores = puestos.map((e) => {
     const suyas = S.filter((x) => x.inversorId === null || x.inversorId === e.id)
-    return { id: e.id, puesto: R.get(e.id) ?? e.id, conPinza: e.conPinza, entradas: [...new Set(suyas.map((x) => `pv.${x.mppt}`))], conPaneles: !S.length || suyas.length > 0 }
+    return { id: e.id, puesto: R.get(e.id) ?? e.id, conPinza: e.conPinza, kw: kwDe([e]), entradas: [...new Set(suyas.map((x) => `pv.${x.mppt}`))], conPaneles: !S.length || suyas.length > 0, ...(anotado?.enBorne.includes(e.id) && { conGenerador: true }) }
   })
   const suyos = (await ctx.bd.select({ link: links, inversorId: linkInversores.inversorId }).from(links).leftJoin(linkInversores, eq(linkInversores.linkId, links.linkId))
     .where(eq(links.sistemaId, sistemaId)).orderBy(asc(links.vinculado), asc(links.linkId)))
     .map((x) => { const i = inversores.find((y) => y.id === x.inversorId); return { link: x.link, inversorId: i?.id ?? null, puesto: i?.puesto ?? sinSaber(x.link.linkId) } })
-  return { inversores, links: suyos, puestos: [...new Set([...inversores.map((i) => i.puesto), ...suyos.filter((l) => !l.inversorId).map((l) => l.puesto)])] }
+  return { inversores, conBateria: filas.some((e) => e.tipo === 'bateria' && !e.retirado), generadorSuelto: !!anotado?.suelto, pinzaSinDueno: !!anotado?.pinza, links: suyos, puestos: [...new Set([...inversores.map((i) => i.puesto), ...suyos.filter((l) => !l.inversorId).map((l) => l.puesto)])] }
 }
 
 /** Uno que calla más que esto ya no se está leyendo. */
@@ -64,26 +79,47 @@ function asientos<T extends { puesto: string }>(p: Planta, filas: T[]) {
 }
 const sueleDe = (U: Ultimo[], puesto: string) => { const u = U.find((x) => x.puesto === puesto); return u ? new Set(Object.keys(u.valores)) : null }
 
+/** Lo que se mira hacia atrás para saber si dos inversores leen la misma batería. */
+const RATO_BATERIA = 6 * 3_600_000
+/** De quién es cada batería, según los tramos de antes de `hasta`. Solo se pregunta si hay más de una que mirar. */
+async function bateriasDe(ctx: Ctx, sistemaId: string, p: Planta, U: Ultimo[], hasta: Date): Promise<Baterias | undefined> {
+  const con = p.inversores.filter((i) => U.some((u) => u.puesto === i.puesto && 'bateria.potencia' in u.valores))
+  if (con.length < 2) return undefined
+  const filas = await ctx.bd.select({ ts: cubosInversor.ts, puesto: cubosInversor.puesto, origen: cubosInversor.origen, bateria: cubosInversor.bateria, soc: cubosInversor.soc, tension: sql<number | null>`(${cubosInversor.medidas} ->> 'bateria.tension')::float`, corriente: sql<number | null>`(${cubosInversor.medidas} ->> 'bateria.corriente')::float` }).from(cubosInversor)
+    .where(and(eq(cubosInversor.sistemaId, sistemaId), inArray(cubosInversor.puesto, con.map((i) => i.puesto)), gte(cubosInversor.ts, new Date(hasta.getTime() - RATO_BATERIA)), lt(cubosInversor.ts, hasta)))
+  return repartir(p, filas)
+}
+/** `filas`: los tramos de cada uno. */
+function repartir(p: Planta, filas: { ts: Date; puesto: string; bateria: number | null; soc: number | null; tension: number | null; corriente: number | null }[]): Baterias {
+  const deUno = (f: (typeof filas)[number]) => Object.fromEntries(Object.entries({ 'bateria.potencia': f.bateria, 'bateria.soc': f.soc, 'bateria.tension': f.tension, 'bateria.corriente': f.corriente }).filter((x): x is [string, number] => x[1] !== null))
+  return repartirBaterias([...Map.groupBy(filas, (f) => f.ts.getTime()).values()].map((L) => p.inversores.map((i) => { const f = L.find((x) => x.puesto === i.puesto); return f ? deUno(f) : null })), p.inversores.length)
+}
+
 /** Lo de la planta en `ref`, y de quién. Con todos callados, lo último que se supo. */
-function sumarAhora(s: Pick<Sistema, 'tipo'>, p: Planta, U: Ultimo[], ahora: Date) {
+function sumarAhora(s: Pick<Sistema, 'tipo'>, p: Planta, U: Ultimo[], ahora: Date, baterias?: Baterias) {
   const T = Math.max(...U.map((u) => u.ts.getTime())), ultimo = U.find((u) => u.ts.getTime() === T)!
   const ref = U.some((u) => fresco(u, ahora.getTime())) ? Math.max(ahora.getTime(), T) : T
   // Una lectura real no se suma con una emulada.
   const leidos = U.filter((u) => fresco(u, ref) && u.origen === ultimo.origen), pinza = conPinza(p)
   const partes = asientos(p, leidos).sitios.map((x): Parte => ({
     valores: x.fila && lecturaDesde(x.fila, p.links.find((l) => l.puesto === x.puesto)?.link.equipo, ahora).valores,
-    pinza: x.conPinza, suele: sueleDe(U, x.puesto), entradas: x.entradas, conPaneles: x.conPaneles,
+    pinza: x.conPinza, suele: sueleDe(U, x.puesto), entradas: x.entradas, conPaneles: x.conPaneles, conGenerador: x.conGenerador,
   }))
-  return { ts: new Date(T), origen: ultimo.origen, ritmo: Math.max(...leidos.map((u) => u.ritmo)), ...juntar(partes, { hayPinza: !!pinza, conCalle: s.tipo !== 'aislado' }) }
+  // El mismo corte para el total y para lo de cada uno. Con todos callados, ninguno es de ahora.
+  const hayAlguno = U.some((u) => fresco(u, ahora.getTime())), contados = new Set(hayAlguno ? leidos.map((u) => u.puesto) : [])
+  return { contados, ts: new Date(T), origen: ultimo.origen, ritmo: Math.max(...leidos.map((u) => u.ritmo)), ...juntar(partes, { hayPinza: !!pinza, conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, baterias }) }
 }
+
+/** Con el tramo de la última lectura dentro. */
+const hastaLoUltimo = (U: Ultimo[]) => new Date(Math.max(...U.map((u) => u.ts.getTime())) + 1)
 
 export async function ponerUltimo(ctx: Ctx, s: Pick<Sistema, 'id' | 'tipo'>, p: Planta) {
   const U = await deLaPlanta(ctx, s.id, p)
   if (!U.length) return null
-  const x = sumarAhora(s, p, U, ctx.ahora())
+  const x = sumarAhora(s, p, U, ctx.ahora(), await bateriasDe(ctx, s.id, p, U, hastaLoUltimo(U)))
   const fila = {
     sistemaId: s.id, ts: x.ts, origen: x.origen, ritmo: x.ritmo, fallidas: [], valores: Object.fromEntries(Object.entries(x.valores).map(([k, v]) => [k, [v, x.ts.getTime()] as [number, number]])),
-    planta: { leidos: x.leidos, de: x.de, ausentes: x.ausentes, pvEstimado: x.pvEstimado, cargaCalculada: x.cargaCalculada },
+    planta: { leidos: x.leidos, de: x.de, ausentes: x.ausentes, pvEstimado: x.pvEstimado, cargaCalculada: x.cargaCalculada, bateriaEstimada: x.bateriaEstimada },
   }
   await ctx.bd.insert(ultimos).values(fila).onConflictDoUpdate({ target: ultimos.sistemaId, set: fila })
   return { ...x, U }
@@ -102,6 +138,7 @@ async function empezarVarios(ctx: Ctx, s: Sistema, p: Planta, desde: Date): Prom
   }
   const x = { variosDesde: desde, historiaDe }
   await ctx.bd.update(sistemas).set(x).where(eq(sistemas.id, s.id))
+  await repartirAvisos(ctx, s.id, p, historiaDe)
   return { ...s, ...x }
 }
 
@@ -127,6 +164,7 @@ export async function revisarPlanta(ctx: Ctx, sistemaId: string): Promise<void> 
     if (!s) return
     if (!s.variosDesde || await venianDeUno(tx, sistemaId)) s = await empezarVarios(tx, s, p, ctx.ahora())
     await ponerUltimo(tx, s, p)
+    await repartirAvisos(tx, sistemaId, p, null)
   })
 }
 
@@ -158,7 +196,7 @@ export async function caminoDe(ctx: Ctx, sistemaId: string, ts: Date, quien: DeQ
 }
 
 /** Guarda la lectura de un inversor y rehace lo de la planta. Nulo: ya estaba. */
-export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto: string }, leida: Leida, inicio: Date, tarde: boolean): Promise<{ reciente: boolean; valores: Record<string, number>; manda: boolean } | null> {
+export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto: string }, leida: Leida, inicio: Date, tarde: boolean): Promise<{ reciente: boolean; valores: Record<string, number>; manda: boolean; quien: Suyo | null } | null> {
   const { p, puesto } = x, sistemaId = x.s.id
   await turno(ctx, sistemaId)
   const nueva = await ctx.bd.insert(crudoInversor).values({ sistemaId, puesto, ...leida }).onConflictDoNothing().returning({ ts: crudoInversor.ts })
@@ -177,7 +215,33 @@ export async function guardarDeUno(ctx: Ctx, x: { s: Sistema; p: Planta; puesto:
   await sumarTramo(ctx, s, p, inicio, tarde)
   const total = await ponerUltimo(ctx, s, p), pinza = conPinza(p), leidos = total!.U.filter((u) => fresco(u, leida.ts.getTime()))
   // La luz de la calle la dice uno: si cada lectura de los demás la repitiera, una sola medida en cero parecería dos.
-  return { reciente, valores: total!.valores, manda: puesto === (leidos.find((u) => u.puesto === pinza) ?? leidos.sort((a, b) => (a.puesto < b.puesto ? -1 : 1))[0])?.puesto }
+  return { quien: nombresDeInversores(p).find((i) => i.puesto === puesto) ?? null, reciente, valores: total!.valores, manda: puesto === (leidos.find((u) => u.puesto === pinza) ?? leidos.sort((a, b) => (a.puesto < b.puesto ? -1 : 1))[0])?.puesto }
+}
+
+/** De cuál se pregunta. Nulo: es el único que hay, y lo suyo es lo del sistema. */
+export async function puestoDe(ctx: Ctx, sistemaId: string, inversorId: string): Promise<string | null> {
+  const p = await plantaDe(ctx, sistemaId), i = p.inversores.find((x) => x.id === inversorId)
+  if (!i) throw noEsDeAqui()
+  return p.inversores.length > 1 ? i.puesto : null
+}
+
+/** Los días de un inversor. Los de antes de separarse, si era el que había, son los del sistema. */
+export async function diasDeUno(ctx: Ctx, sistemaId: string, puesto: string, desde: string, hasta: string) {
+  const suyos = (await ctx.bd.select().from(diariosInversor).where(and(eq(diariosInversor.sistemaId, sistemaId), eq(diariosInversor.puesto, puesto), between(diariosInversor.dia, desde, hasta))).orderBy(asc(diariosInversor.dia))).map((d) => ({ ...d, carga: null as number | null }))
+  const antes = await ctx.bd.select(getTableColumns(diarios)).from(diarios).innerJoin(sistemas, and(eq(sistemas.id, diarios.sistemaId), eq(sistemas.historiaDe, puesto)))
+    .where(and(eq(diarios.sistemaId, sistemaId), between(diarios.dia, desde, hasta), isNull(diarios.pvEstimado))).orderBy(asc(diarios.dia))
+  return [...antes.filter((d) => !suyos.some((x) => x.dia === d.dia)), ...suyos]
+}
+
+/** Los tramos de un inversor, como los del sistema. El que hubo primero sigue con lo de cuando estaba solo. */
+export async function tramosDeUno(ctx: Ctx, sistemaId: string, puesto: string, desde: Date, hasta: Date): Promise<(typeof cubos.$inferSelect)[]> {
+  const [s] = await ctx.bd.select({ variosDesde: sistemas.variosDesde, historiaDe: sistemas.historiaDe }).from(sistemas).where(eq(sistemas.id, sistemaId))
+  const suyos = (await ctx.bd.select().from(cubosInversor).where(and(eq(cubosInversor.sistemaId, sistemaId), eq(cubosInversor.puesto, puesto), gte(cubosInversor.ts, desde), lt(cubosInversor.ts, hasta))).orderBy(asc(cubosInversor.ts)))
+    .map(({ puesto: _, pvDe, ...c }) => ({ ...c, van: null, pvEstimado: pvDe === 'sin_comprobar' }))
+  if (s?.historiaDe !== puesto || !s.variosDesde || s.variosDesde <= desde) return suyos
+  const vistos = new Set(suyos.map((c) => c.ts.getTime()))
+  const antes = await ctx.bd.select().from(cubos).where(and(eq(cubos.sistemaId, sistemaId), gte(cubos.ts, desde), lt(cubos.ts, new Date(Math.min(hasta.getTime(), s.variosDesde.getTime()))))).orderBy(asc(cubos.ts))
+  return [...antes.filter((c) => !vistos.has(c.ts.getTime())), ...suyos]
 }
 
 /** El tramo de uno a partir de sus lecturas, en orden. */
@@ -202,17 +266,17 @@ const POR_COLUMNA = Object.entries(COLUMNAS) as [keyof typeof COLUMNAS, (typeof 
 export async function sumarTramo(ctx: Ctx, s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, inicio: Date, tarde: boolean): Promise<void> {
   const todos = await ctx.bd.select().from(cubosInversor).where(and(eq(cubosInversor.sistemaId, s.id), inArray(cubosInversor.puesto, p.puestos), eq(cubosInversor.ts, inicio)))
   if (!todos.length) return
-  const cubo = tramoDeTodos(s, p, await deLaPlanta(ctx, s.id, p), inicio, todos, tarde), { sistemaId: _, ts: __, ...set } = cubo
+  const U = await deLaPlanta(ctx, s.id, p), cubo = tramoDeTodos(s, p, U, inicio, todos, tarde, await bateriasDe(ctx, s.id, p, U, new Date(inicio.getTime() + CUBO_MS))), { sistemaId: _, ts: __, ...set } = cubo
   await ctx.bd.insert(cubos).values(cubo).onConflictDoUpdate({ target: [cubos.sistemaId, cubos.ts], set })
 }
 
 /** `todos`: los de cada uno en ese tramo; al menos uno. `U`: lo último de cada uno, que dice qué suele dar. */
-export function tramoDeTodos(s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, U: Ultimo[], inicio: Date, todos: Omit<typeof cubosInversor.$inferSelect, 'sistemaId'>[], tarde: boolean) {
+export function tramoDeTodos(s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, U: Ultimo[], inicio: Date, todos: Omit<typeof cubosInversor.$inferSelect, 'sistemaId'>[], tarde: boolean, baterias?: Baterias) {
   const origen = todos.find((c) => c.origen === 'real')?.origen ?? todos[0]!.origen, filas = todos.filter((c) => c.origen === origen)
   const x = juntar(asientos(p, filas).sitios.map(({ fila: c, ...i }): Parte => ({
     valores: c && { ...c.medidas, ...Object.fromEntries(POR_COLUMNA.flatMap(([k, col]) => (c[col] === null ? [] : [[k, c[col]]]))) },
-    ...(c && { pv: { w: c.pv, de: c.pvDe } }), pinza: i.conPinza, suele: sueleDe(U, i.puesto), entradas: i.entradas, conPaneles: i.conPaneles,
-  })), { hayPinza: !!conPinza(p), conCalle: s.tipo !== 'aislado' })
+    ...(c && { pv: { w: c.pv, de: c.pvDe } }), pinza: i.conPinza, suele: sueleDe(U, i.puesto), entradas: i.entradas, conPaneles: i.conPaneles, conGenerador: i.conGenerador,
+  })), { hayPinza: !!conPinza(p), conCalle: s.tipo !== 'aislado', conBateria: p.conBateria, generadorSuelto: p.generadorSuelto, pinzaSinDueno: p.pinzaSinDueno, baterias })
   const van: VanTramo = Object.fromEntries((['pv', 'bateria', 'generador'] as const).flatMap((k) => { const y = x.ausentes[`${k}.potencia`]?.van; return y ? [[k, y]] : [] }))
   return {
     sistemaId: s.id, ts: inicio, origen, van: Object.keys(van).length ? van : null, pvEstimado: x.pvEstimado, contadores: {}, tarde: tarde && filas.every((c) => c.tarde),
@@ -225,18 +289,20 @@ export function tramoDeTodos(s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, U: Ulti
 export async function lecturaDePlanta(ctx: Ctx, s: Pick<Sistema, 'id' | 'tipo'>, p: Planta): Promise<{ lectura: Api.Lectura; valores: Record<string, number>; ts: Date } | null> {
   const U = await deLaPlanta(ctx, s.id, p), ahora = ctx.ahora()
   if (!U.length) return null
-  const x = sumarAhora(s, p, U, ahora)
+  const x = sumarAhora(s, p, U, ahora, await bateriasDe(ctx, s.id, p, U, hastaLoUltimo(U)))
   return {
     valores: x.valores, ts: x.ts,
     lectura: {
-      ts: x.ts.toISOString(), origen: x.origen, valores: x.valores, fallidas: [], antigua: !U.some((u) => fresco(u, ahora.getTime())),
-      inversores: { leidos: x.leidos, de: x.de }, ausentes: x.ausentes, ...(x.pvEstimado && { pvEstimado: true }), ...(x.cargaCalculada && { cargaCalculada: true }),
-      porInversor: Object.fromEntries(p.inversores.map((i) => {
+      ts: x.ts.toISOString(), origen: x.origen, valores: x.valores, fallidas: [], antigua: !x.contados.size,
+      inversores: { leidos: x.leidos, de: x.de }, ausentes: x.ausentes, ...(x.pvEstimado && { pvEstimado: true }), ...(x.bateriaEstimada && { bateriaEstimada: true }), ...(x.cargaCalculada && { cargaCalculada: true }),
+      porInversor: Object.fromEntries(await Promise.all(p.inversores.map(async (i) => {
         const u = U.find((y) => y.puesto === i.puesto)
-        if (!u) return [i.id, { ts: null, valores: {}, fallidas: [], antigua: false }]
-        const l = lecturaDesde(u, p.links.find((y) => y.puesto === i.puesto)?.link.equipo, ahora), suyo = pvPropio(l.valores)
-        return [i.id, { ts: l.ts, valores: l.valores, fallidas: l.fallidas, antigua: l.antigua, ...(suyo.de === 'entradas' && suyo.w !== null && { pvPropio: suyo.w }) }]
-      })),
+        if (!u) return [i.id, { ts: null, valores: {}, fallidas: [], antigua: false }] as const
+        const l = lecturaDesde(u, p.links.find((y) => y.puesto === i.puesto)?.link.equipo, ahora), suyo = pvPropio(l.valores, i.entradas)
+        const valores = await conSusVA(u, l.valores, (desde) => ctx.bd.select({ ts: crudoInversor.ts, valores: crudoInversor.valores }).from(crudoInversor)
+          .where(and(eq(crudoInversor.sistemaId, s.id), eq(crudoInversor.puesto, i.puesto), eq(crudoInversor.origen, u.origen), gte(crudoInversor.ts, desde), lte(crudoInversor.ts, u.ts))).orderBy(asc(crudoInversor.ts)))
+        return [i.id, { ts: l.ts, valores, fallidas: l.fallidas, antigua: !x.contados.has(i.puesto), ...(suyo.de === 'entradas' && suyo.w !== null && { pvPropio: suyo.w }) }] as const
+      }))),
     },
   }
 }
@@ -248,6 +314,9 @@ type CuboDeUno = Pick<typeof cubos.$inferSelect, 'ts' | 'origen' | 'pv' | 'carga
 
 /** ¿Ese día, o cerca, se guardó lo de cada uno? */
 export const conVarios = (s: Pick<Sistema, 'variosDesde'>, hasta: Date) => !!s.variosDesde && s.variosDesde < hasta
+
+/** Se leyó a todos y la calle, y aun así no se supo lo que gastaba la casa: la planta eléctrica, o una batería que no se sabe de quién es. */
+const sinCasa = (T: CuboDeUno[] | (typeof cubos.$inferSelect)[]) => { const L = T.filter((c) => c.pv !== null && c.red !== null); return L.filter((c) => c.carga === null).length > L.length * 0.1 }
 
 /** Los días de cada uno y, sumados, el de la planta. Falso: ese día no hubo nada de cada uno, vale el camino de siempre. */
 export async function consolidarPlanta(ctx: Ctx, s: Sistema & { conBateria: boolean }, dia: string, desde: Date, hasta: Date): Promise<boolean> {
@@ -269,14 +338,14 @@ export async function consolidarPlanta(ctx: Ctx, s: Sistema & { conBateria: bool
   const conSol: number[] = [], enElDia: number[] = []
   for (let t = desde.getTime(); t < hasta.getTime(); t += CUBO_MS) if (seEsperan(t, s)) (t < fin ? conSol : enElDia).push(t)
 
-  const dias = new Map<string, DiaDeUno>()
+  const dias = new Map<string, DiaDeUno>(), sitio = vecesDelSitio(p)
   for (const [puesto, sinOrden] of por) {
     const todos = sinOrden.sort((x, y) => x.ts.getTime() - y.ts.getTime()), hoy = todos.filter(dentro)
     if (!hoy.length) continue
     // El que declara lo del grupo también lo cuenta así: su contador no vale, y se suma lo medido.
     const fiable = !hoy.some((c) => c.pvDe === 'entradas'), limpio = (c: CuboDeUno): CuboDeUno => (fiable ? c : { ...c, contadores: Object.fromEntries(Object.entries(c.contadores).filter(([k]) => !/^energia\.\w+\.pv$/.test(k))) })
     const r = resumirDia(hoy.map(limpio), desde, transcurridos, {
-      antes: todos.filter((c) => c.ts < desde).map(limpio), despues: todos.filter((c) => c.ts >= hasta).map(limpio), fin: hasta, inversores: p.inversores.length,
+      antes: todos.filter((c) => c.ts < desde).map(limpio), despues: todos.filter((c) => c.ts >= hasta).map(limpio), fin: hasta, veces: { suyo: vecesTope(p.inversores.find((i) => i.puesto === puesto)?.kw), sitio },
       relevos: cambios.filter((c) => (c.puesto ?? s.historiaDe) === puesto).map((c) => c.ts.getTime()),
     })
     const tiene = new Set(hoy.filter((c) => c.pv !== null).map((c) => c.ts.getTime())), medidos = conSol.filter((t) => tiene.has(t)).length
@@ -293,12 +362,15 @@ export async function consolidarPlanta(ctx: Ctx, s: Sistema & { conBateria: bool
   }
   const pinza = conPinza(p) ?? solo, U = await deLaPlanta(ctx, s.id, p), { sitios, libres } = asientos(p, [...dias].map(([puesto, d]) => ({ puesto, d })))
   const idos = [...dias].filter(([k]) => !p.puestos.includes(k)).map(([, d]) => d), mismos = suyos.filter((c) => c.origen === origen)
-  const x = juntarDia(sitios.map((i) => ({ conPaneles: i.conPaneles, conBateria: sueleDe(U, i.puesto)?.has('bateria.potencia') ?? s.conBateria, dia: i.fila?.d ?? null })), [...idos, ...libres.map((l) => l.d)],
-    (pinza && dias.get(pinza)) || null, mismos, { conCalle: s.tipo !== 'aislado', conBateria: s.conBateria, deTodoElDia: completo(mismos, 'carga', transcurridos) })
+  // Con todo el día a la vista se sabe mejor que en vivo si dos leen la misma batería.
+  const conBat = sitios.filter((i) => i.fila && i.fila.d.cargaBateria !== null).length > 1
+  const baterias = conBat ? repartir({ ...p, inversores: sitios }, deUno.filter((c) => dentro(c) && c.origen === origen).map((c) => ({ ...c, tension: c.medidas['bateria.tension'] ?? null, corriente: c.medidas['bateria.corriente'] ?? null }))) : undefined
+  const x = juntarDia(sitios.map((i, k) => ({ ...(baterias && { bateriaDe: baterias.de[k]! }), conPaneles: i.conPaneles, conBateria: sueleDe(U, i.puesto)?.has('bateria.potencia') ?? s.conBateria, dia: i.fila?.d ?? null })), [...idos, ...libres.map((l) => l.d)],
+    (pinza && dias.get(pinza)) || null, mismos, { conCalle: s.tipo !== 'aislado', conBateria: s.conBateria, deTodoElDia: completo(mismos, 'carga', transcurridos), bateriaSinSaber: baterias?.duda, sinCasa: sinCasa(mismos) })
   const fila = {
     sistemaId: s.id, dia, origen, pv: x.pv, carga: x.carga, cargaCalculada: x.carga === null ? null : true, importada: x.importada, exportada: x.exportada,
     cargaBateria: x.cargaBateria, descargaBateria: x.descargaBateria, bateriaDeCalle: null, ...columnasDe(x.origen, x.generador), regla: REGLA,
-    cobertura: Math.min(1, x.cobertura), medidas: medidasDe(mismos), van: x.van, pvEstimado: x.pvEstimado,
+    cobertura: Math.min(1, x.cobertura), medidas: medidasDe(mismos), van: x.van, pvEstimado: x.pvEstimado, bateriaEstimada: x.bateriaEstimada,
   }
   await ctx.bd.insert(diarios).values(fila).onConflictDoUpdate({ target: [diarios.sistemaId, diarios.dia], set: fila })
   return true

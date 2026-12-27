@@ -4,6 +4,7 @@ import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visit
 import type { Ctx } from '../contexto.ts'
 import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
 import { equipoApi, inversoresDe, perfilDe } from './equipos.ts'
+import { inversoresDelSistema } from './inversores.ts'
 import { saludDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
 import { situacionDe } from './situacion.ts'
@@ -129,9 +130,9 @@ export function visitasDelPlan(s: Sistema, suyas: { tipo: string; estado: string
 
 export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema> {
   const p = await perfilDe(ctx, s.id), varios = inversoresDe(p).length > 1
-  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria)
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria), inversores = varios ? await inversoresDelSistema(ctx, s, p, rol) : null
   return {
-    ...(await resumenSistema(ctx, s, rol, true)),
+    ...(await resumenSistema(ctx, s, rol, true)), ...(inversores && { inversores }),
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
     almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),

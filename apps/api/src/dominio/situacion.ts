@@ -4,7 +4,7 @@
  */
 import { Api } from '@electsun/contratos'
 import { irradianciaClara, posicionSol } from '@electsun/sol'
-import { GRUPO_SIN_VER } from './entradas.ts'
+import { CON_SU_TEXTO, DE_CAMPO, INVERSOR_CALLADO } from './entradas.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from './tiempo.ts'
 
 /** Por debajo de esto no hay luz de la calle. */
@@ -40,7 +40,7 @@ export function vaPorSuCuenta(valores: Record<string, number | string>): boolean
   return estado === 'respaldo' || estado === 'aislado'
 }
 
-export interface AlertaViva { id: string; asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null }
+export interface AlertaViva { id: string; asunto: Api.Asunto; gravedad: Gravedad; clase: string; codigo: string; strings?: string[] | null; titulo?: string }
 
 export interface Entrada {
   tipo: Api.TipoSistema
@@ -118,9 +118,12 @@ function desde(e: { zona: string; ahora: Date }, t: Date): string {
   return `desde el ${fechaCorta(dia)}`
 }
 
+/** Con varios inversores, los strings se nombran con el suyo delante; y si son más de estos, se cuentan. */
+export const DE_INVERSOR = ' · ', MUCHOS = 3
+
 /** Un aviso que nombra strings se dice igual en la lista, la ficha, la campana y el titular. Lo crítico del equipo conserva su frase. */
 const porStrings = (a: { gravedad: Gravedad; strings?: string[] | null }, campo: boolean): string | null =>
-  a.gravedad === 'critica' || !a.strings?.length ? null : campo ? `${a.strings.join(', ')} sin corriente` : 'Parte de tus paneles no produce'
+  a.gravedad === 'critica' || !a.strings?.length ? null : campo ? `${a.strings.length > MUCHOS && a.strings[0]!.includes(DE_INVERSOR) ? `${a.strings.length} strings` : a.strings.join(', ')} sin corriente` : 'Parte de tus paneles no produce'
 
 const quienDe = (a: { clase: string }) => (a.clase === 'bateria' ? 'La batería' : 'El inversor')
 
@@ -137,8 +140,8 @@ const AVISOS: Partial<Record<Api.Asunto, (a: AlertaViva, v: Voz) => string>> = {
 const PRIORIDAD: Api.Asunto[] = ['voltaje_calle', 'falla_equipo', 'inversor_caliente', 'bateria_caliente', 'bateria_sin_lectura', 'aviso_equipo', 'sin_conexion']
 
 export function situacion(dada: Entrada): Api.Situacion {
-  // Un grupo que nunca se ha visto puede ser solo un dato mal anotado: no cambia lo que se dice del sistema.
-  const e: Entrada = { ...dada, alertas: dada.alertas.filter((a) => a.codigo !== GRUPO_SIN_VER) }
+  // Un grupo que nunca se ha visto puede ser solo un dato mal anotado, y uno flojo sigue dando: no cambian lo que se dice del sistema.
+  const e: Entrada = { ...dada, alertas: dada.alertas.filter((a) => !DE_CAMPO.has(a.codigo)) }
   const l = e.lectura && !e.lectura.antigua ? e.lectura : null
   const n = (k: string): number | null => (l && typeof l.valores[k] === 'number' ? (l.valores[k] as number) : null)
   const pv = n('pv.potencia'), carga = n('carga.potencia'), red = n('red.potencia'), bat = n('bateria.potencia'), soc = n('bateria.soc')
@@ -250,7 +253,7 @@ export function situacion(dada: Entrada): Api.Situacion {
   // 7. Lo que conviene mirar.
   const aviso = e.alertas.filter((a) => a.gravedad === 'aviso' && AVISOS[a.asunto]).concat(e.alertas.filter((a) => a.asunto === 'voltaje_calle'))
     .sort((a, b) => PRIORIDAD.indexOf(a.asunto) - PRIORIDAD.indexOf(b.asunto))[0]
-  if (aviso) return di((v) => porStrings(aviso, !v.tu) ?? AVISOS[aviso.asunto]!(aviso, v), 'aviso', aviso)
+  if (aviso) return di((v) => (aviso.codigo === INVERSOR_CALLADO && aviso.titulo) || (porStrings(aviso, !v.tu) ?? AVISOS[aviso.asunto]!(aviso, v)), 'aviso', aviso)
 
   // 8. Todo en marcha.
   if (casa === 'sin_dato') return di('Conectado, sin lecturas por ahora', 'sin_datos')
@@ -299,7 +302,7 @@ export function textoAlerta(
   const hasta = ahora && min !== null && min > 0 && min <= LEJOS_MIN ? `${campo ? 'Alcanza' : 'Te alcanza'} hasta ${aLas(new Date(Math.round((ahora.momento.getTime() + min * 60_000) / 600_000) * 600_000), ahora.zona)}.` : ''
   const la = a.clase === 'bateria' ? 'la' : 'lo'
   // Lleva escrito lo suyo: cuántos paneles hay anotados y cuántos grupos se ven.
-  if (a.codigo === GRUPO_SIN_VER) return null
+  if (CON_SU_TEXTO.has(a.codigo)) return null
   const caidos = porStrings(a, campo)
   if (caidos) return t(caidos, y('Los demás sí producen.', 'Escríbenos y lo revisamos.'), 'contactar')
   if (a.codigo === 'equipo.distinto') {

@@ -127,7 +127,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const actividad: Api.Flota['actividad'] = []
   const estados = { bien: 0, aviso: 0, falla: 0, sin_conexion: 0, sin_datos: 0 }
   const potencias: (number | null)[] = [], hoyKwh: (number | null)[] = [], mesKwh: (number | null)[] = []
-  let conDatos = 0, incompletos = 0
+  let conDatos = 0, incompletos = 0, diasIncompletos = 0
   const delDia = { pv: [] as number[][], consumo: [] as number[][], esperado: [] as number[][], comparable: [] as number[][], conDatos: [] as number[], puntos: 48 }
   const consumos: (number | null)[] = [], capacidades: (number | null)[] = [], almacenados: (number | null)[] = [], leidas: (number | null)[] = []
   const esCliente = u.rol === 'cliente'
@@ -206,6 +206,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     const hoySuma = hoyPv ?? vanHoy?.valor ?? null
     potencias.push(produccion ?? vanAhora?.valor ?? null)
     hoyKwh.push(hoySuma)
+    diasIncompletos += dias.filter((d) => d.dia >= mes && d.van).length
     mesKwh.push(sumar(dias.filter((d) => d.dia >= mes).map((d) => d.pv ?? d.van?.pv?.valor)))
     const prov = provincias.get(s.provincia) ?? { sistemas: 0, kwp: [], hoy: [] }
     provincias.set(s.provincia, { sistemas: prov.sistemas + 1, kwp: [...prov.kwp, p.potenciaKwp], hoy: [...prov.hoy, hoySuma] })
@@ -355,7 +356,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       potenciaKwp: calculado(conPotencia, 'sin_potencia'),
       produccionW: medido(sumar(potencias), 'sin_datos', 0),
       hoyKwh: medido(sumar(hoyKwh), 'sin_datos', 1),
-      mesKwh: medido(sumar(mesKwh), 'sin_datos', 1),
+      mesKwh: medido(sumar(mesKwh), 'sin_datos', 1), ...(diasIncompletos && { diasIncompletos }),
       consumoW: medido(sumar(consumos), 'sin_datos', 0),
       almacenadoKwh: calculado(sumar(almacenados), capacidades.length ? 'sin_datos' : 'sin_bateria'),
       capacidadKwh: calculado(sumar(capacidades), 'sin_bateria'),

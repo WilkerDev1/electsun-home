@@ -560,7 +560,7 @@ describe('migración 0023', () => {
   })
 })
 
-describe('migraciones 0024 y 0025', () => {
+describe('migraciones 0024 a 0026', () => {
   it('con un inversor, sus lecturas no se tocan; una línea de doce son doce, y lo anotado de cada uno le sigue', async () => {
     const x = await abrir()
     await x.migrar(hasta(23))
@@ -584,7 +584,8 @@ describe('migraciones 0024 y 0025', () => {
     await hacer(`insert into cambios_instalacion (id, sistema_id, cambio, cuando, recibido, quien) values ('${cambio}', '${nave}', '${JSON.stringify({ que: 'armar', piezas: [1, 2, 12].map((k) => ({ id: pieza(k) })), cables: [{ id: `${pieza(12)}>salidas:respaldo` }] })}', now(), now(), 'X')`)
     await hacer(`insert into dibujos (sistema_id, forma, cuando, sitios) values ('${nave}', 'alta', now(), '${JSON.stringify({ [pieza(1)]: [0, 0], [pieza(11)]: [1, 1] })}')`)
     await hacer(`insert into fotos (id, sistema_id, pieza, tipo, rotulo, tomada, sha256, archivo) values ('${foto}', '${nave}', '${pieza(3)}', 'otro', '', now(), 'x', 'a.jpg')`)
-    const leidas = async () => Promise.all(['crudo', 'cubos', 'ultimos', 'diarios'].map((t) => hacer(`select md5(string_agg(y::text, '|' order by y::text)) h, count(*)::int n from (select to_jsonb(x) - array['van', 'pv_estimado', 'planta'] y from ${t} x) z`)))
+    await hacer(`insert into alertas (sistema_id, codigo, asunto, clase, gravedad, titulo, detalle, desde) values ('${casa}', 'inversor_caliente', 'inversor_caliente', 'equipo', 'aviso', 'X', 'Y', now())`)
+    const leidas = async () => Promise.all(['crudo', 'cubos', 'ultimos', 'diarios'].map((t) => hacer(`select md5(string_agg(y::text, '|' order by y::text)) h, count(*)::int n from (select to_jsonb(x) - array['van', 'pv_estimado', 'bateria_estimada', 'planta'] y from ${t} x) z`)))
     const antes = await leidas()
 
     await x.migrar(todas)
@@ -592,7 +593,7 @@ describe('migraciones 0024 y 0025', () => {
     expect(await leidas()).toEqual(antes)
     expect(antes.map(([f]) => f!.n)).toEqual([200, 200, 1, 1])
     // Lo nuevo nace vacío: había uno solo, y nada de lo suyo se copia a otra parte.
-    for (const [de, columnas] of [['cubos', ['van', 'pv_estimado']], ['diarios', ['van', 'pv_estimado']], ['ultimos', ['planta']], ['sistemas', ['varios_desde', 'historia_de']]] as const) expect(await hacer(`select count(*)::int n from ${de} where ${columnas.map((c) => `${c} is not null`).join(' or ')}`)).toEqual([{ n: 0 }])
+    for (const [de, columnas] of [['cubos', ['van', 'pv_estimado']], ['diarios', ['van', 'pv_estimado', 'bateria_estimada']], ['alertas', ['afectados']], ['ultimos', ['planta']], ['sistemas', ['varios_desde', 'historia_de']]] as const) expect(await hacer(`select count(*)::int n from ${de} where ${columnas.map((c) => `${c} is not null`).join(' or ')}`)).toEqual([{ n: 0 }])
     for (const de of ['crudo', 'cubos', 'ultimos', 'diarios']) expect(await hacer(`select count(*)::int n from ${de}_inversor`)).toEqual([{ n: 0 }])
     // El mismo cálculo que hace el servidor.
     const n = (k: number) => (k === 1 ? linea : gemelo(linea, k)), dibujada = (k: number) => `inversor:${k === 1 ? viejo : n(k)}`

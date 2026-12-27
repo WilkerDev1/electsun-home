@@ -4,7 +4,7 @@ import type { Api } from '@electsun/contratos'
 import { alertas, diarios, hallazgos, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
-import { GRUPO_SIN_VER } from '../dominio/entradas.ts'
+import { DE_CAMPO } from '../dominio/entradas.ts'
 import * as i from '../dominio/indice.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -86,7 +86,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
   const activas = await ctx.bd.select().from(alertas).where(and(
     eq(alertas.sistemaId, s.id), lte(alertas.desde, momento), or(isNull(alertas.hasta), gt(alertas.hasta, momento))))
   // La calle, el internet y la poca carga no son averías del equipo.
-  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.clase !== 'red' && a.clase !== 'comunicacion' && a.asunto !== 'bateria_baja' && a.codigo !== GRUPO_SIN_VER)
+  const fallas = activas.filter((a) => a.gravedad !== 'info' && a.clase !== 'red' && a.clase !== 'comunicacion' && a.asunto !== 'bateria_baja' && !DE_CAMPO.has(a.codigo))
   const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
   const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
 

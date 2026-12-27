@@ -79,7 +79,7 @@ export const SITIOS: Sitio[] = [
     contrato: { nombre: 'Plan Cuidado (demo)', venceEnDias: 41 }, estado: 'caliente', tecnico: 2 },
   { clave: 'haina', nombre: 'Nave Industrial Haina', cliente: 'Empaques Ficticios SRL', tipo: 'inyeccion', escena: 'fabrica', sector: 'Haina', provincia: 'San Cristóbal', latitud: 18.417, longitud: -70.033,
     inversor: 'eq-inv-huawei-sun2000-80k-mgl0', identidad: { perfil: 'huawei-sun2000', marca: 'Huawei', modelo: 'SUN2000-80K-MGL0' }, panel: PANEL,
-    strings: [[1, 16, 180, 8], [2, 16, 180, 8], [3, 16, 180, 8], [4, 16, 180, 8], [5, 16, 180, 8], [6, 16, 180, 8]], consumo: 520, factor: 0.93, tarifa: 9.8, costo: 3_900_000, meses: 11,
+    strings: Array.from({ length: 7 }, (_, i) => [i + 1, 13, 180, 8] as [number, number, number, number]), consumo: 520, factor: 0.93, tarifa: 9.8, costo: 3_900_000, meses: 11,
     contrato: { nombre: 'Mantenimiento industrial (demo)', venceEnDias: 210 }, estado: 'falla', tecnico: 1 },
   { clave: 'samana', nombre: 'Finca El Limón', cliente: 'Julio Demo Reyes', tipo: 'aislado', escena: 'finca', sector: 'El Limón', provincia: 'Samaná', latitud: 19.214, longitud: -69.342,
     inversor: 'eq-inv-weco-xts-8k', identidad: { perfil: 'weco-xts', marca: 'WeCo', modelo: 'XTS 8K' }, panel: PANEL,
@@ -101,8 +101,9 @@ export const SITIOS: Sitio[] = [
     inversor: 'eq-inv-luxpower-sna-us-6k', identidad: LUXPOWER_6, panel: PANEL,
     strings: [[1, 5, 180, 15], [2, 5, 180, 15]], bateria: ['eq-bat-luxpower-li-11-8', 1], consumo: 16, factor: 0.97, tarifa: 11.5, costo: 480_000, meses: 0, estado: 'sin_link', tecnico: 1 },
   { clave: 'norte', nombre: 'Parque Industrial Norte', cliente: 'Parque Industrial Norte SRL (demo)', tipo: 'inyeccion', escena: 'fabrica', sector: 'Villa González', provincia: 'Santiago', latitud: 19.54, longitud: -70.79,
-    inversor: 'eq-inv-huawei-sun2000-80k-mgl0', identidad: { perfil: 'huawei-sun2000', marca: 'Huawei', modelo: 'SUN2000-80K-MGL0' }, panel: PANEL,
-    strings: Array.from({ length: 35 }, (_, i) => [(i % 7) + 1, 18, 180, 8] as [number, number, number, number]), inversores: { cuantos: 5, calla: 3, flojo: { string: 16, da: 0.62 } },
+    inversor: 'eq-inv-huawei-sun2000-80k-mgl0', identidad: { perfil: 'huawei-sun2000', marca: 'Huawei', modelo: 'SUN2000-80K-MGL0' }, panel: 'eq-mod-ja-solar-jam66d45-610-lb',
+    // Nueve por inversor: siete entradas, y dos llevan dos. Con 14 en serie, 700 V en frío, y el inversor admite 750.
+    strings: Array.from({ length: 45 }, (_, i) => [((i % 9) % 7) + 1, 14, 180, 8] as [number, number, number, number]), inversores: { cuantos: 5, calla: 3, flojo: { string: 13, da: 0.62 } },
     consumo: 1900, factor: 0.95, tarifa: 9.8, costo: 16_800_000, meses: 13, contrato: { nombre: 'Mantenimiento industrial (demo)', venceEnDias: 160 }, estado: 'bien', tecnico: 2 },
 ]
 
@@ -123,7 +124,7 @@ export function corteDe(s: Sitio, dia: string): [number, number] | null {
   return [desde, desde + (6 + Math.round(azar(semilla, 132, n) ** 2 * 30)) * CUBO_MS]
 }
 
-interface Planta { sitio: Sitio; paneles: Paneles; grupos: { mppt: number; enSerie: number; panel: { kwp: number; azimut: number; inclinacion: number }; /** Qué parte da de lo que debería. */ da?: number }[]; capacidad: number; inversorKw: number }
+interface Planta { sitio: Sitio; paneles: Paneles; grupos: { mppt: number; enSerie: number; /** Tensión de trabajo de un panel. */ vmp: number; panel: { kwp: number; azimut: number; inclinacion: number }; /** Qué parte da de lo que debería. */ da?: number }[]; capacidad: number; inversorKw: number }
 
 export function plantaDe(s: Sitio): Planta {
   const filas = equiposDe(s)
@@ -131,7 +132,7 @@ export function plantaDe(s: Sitio): Planta {
     equipos: filas.map((f) => ({ ...f, retirado: null }) as typeof t.equipos.$inferSelect),
     strings: s.strings.map(([mppt, enSerie, azimut, inclinacion], i) => ({ id: idDemo(`flota:${s.clave}:string${i}`), sistemaId: idSitio(s), mppt, nombre: `String ${i + 1}`, panelId: filas.find((f) => f.catalogoId === s.panel)!.id!, inversorId: filas[inversorDe(s, i)]!.id!, enSerie, azimut, inclinacion })),
   })
-  const grupos = p.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
+  const grupos = p.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, vmp: x.vmp!, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
   return {
     sitio: s, grupos, capacidad: p.almacenamientoKwh ?? 0, inversorKw: p.inversorKw ?? 10,
     paneles: { grupos: grupos.map((g) => g.panel), kwp: p.potenciaKwp ?? 0, inversorKw: p.inversorKw, zona: { latitud: s.latitud, longitud: s.longitud } },
@@ -243,15 +244,15 @@ export function muestra(p: Planta, ts: number, minutos: number, a: Acumulado, { 
     })
   }
   if (suelto) valores['inversor.estado'] = 'respaldo'
-  const entradas = new Map<number, { kw: number; serie: number }>()
+  const entradas = new Map<number, { kw: number; vmp: number }>()
   for (const g of p.grupos) {
-    const x = entradas.get(g.mppt) ?? { kw: 0, serie: g.enSerie }
-    entradas.set(g.mppt, { kw: x.kw + kwEn({ ...p.paneles, grupos: [g.panel], inversorKw: null }, medio, cielo.nubes) * (g.da ?? 1), serie: x.serie })
+    const x = entradas.get(g.mppt) ?? { kw: 0, vmp: g.enSerie * g.vmp }
+    entradas.set(g.mppt, { kw: x.kw + kwEn({ ...p.paneles, grupos: [g.panel], inversorKw: null }, medio, cielo.nubes) * (g.da ?? 1), vmp: x.vmp })
   }
   const total = [...entradas.values()].reduce((x, y) => x + y.kw, 0)
   for (const [mppt, x] of entradas) {
     const w = total > 0 ? Math.round((pv * x.kw) / total) : 0
-    const v = w > 0 || (parado && x.kw > 0) ? Math.round(x.serie * 43.6 * (0.93 + 0.05 * rizo(150 + mppt)) * 10) / 10 : 0
+    const v = w > 0 || (parado && x.kw > 0) ? Math.round(x.vmp * (0.93 + 0.05 * rizo(150 + mppt)) * 10) / 10 : 0
     Object.assign(valores, { [`pv.${mppt}.potencia`]: w, [`pv.${mppt}.tension`]: v, [`pv.${mppt}.corriente`]: v > 0 ? Math.round((w / v) * 100) / 100 : 0 })
   }
   return valores
@@ -363,7 +364,7 @@ export async function rellenarCasa(ctx: Ctx, sistemaId: string, o: OpcionesFlota
   const hasta = primero ? primero.dia : sumarDias(hoy, -1)
   if (hasta <= desde) return
   const perfil = await perfilDe(ctx, sistemaId)
-  const grupos = perfil.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
+  const grupos = perfil.strings.map((x) => ({ mppt: x.mppt, enSerie: x.enSerie, vmp: x.vmp!, panel: { kwp: x.wp / 1000, azimut: x.azimut!, inclinacion: x.inclinacion! } }))
   const enteros = hay.filter((d) => d.cobertura >= 0.9 && d.pv !== null && d.carga !== null)
   const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1)
   const sitio: Sitio = {
@@ -450,7 +451,7 @@ export async function sembrarFlota(ctx: Ctx, o: OpcionesFlota & { claveHash: str
       ultima = v
       cuando = ts
     }
-    await importarHistoria(ctx, id, lineas, cuantos(s))
+    await importarHistoria(ctx, id, lineas, p.inversorKw)
     const visto = new Date(callado ? cuando : ahora.getTime())
     if (s.inversores) {
       const P = porInversor(s), a = deVariosNuevo(P.length), suyos = P.map((_, k) => ({ inversorId: filas[k]!.id!, lineas: [] as { ts: number; valores: Valores }[], callado: false }))

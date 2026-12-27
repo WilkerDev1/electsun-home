@@ -5,6 +5,7 @@ import { sistemas } from '../bd/esquema.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { cadenas } from '../consultas/cadenas.ts'
+import { detalleInversor } from '../consultas/inversores.ts'
 import { fichaSistema } from '../consultas/ficha-sistema.ts'
 import { fotosDelSistema, historial } from '../consultas/hechos.ts'
 import { apuntar, circuitoDe, leerInstalacion, tomarSistema } from '../consultas/instalacion.ts'
@@ -13,7 +14,7 @@ import type { Manejadores } from './tipos.ts'
 
 const DATOS = ['calibre', 'tipo', 'conductores', 'proteccionA'] as const
 
-export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistema' | 'stringsSistema' | 'editarCircuito'> = {
+export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistema' | 'stringsSistema' | 'inversorSistema' | 'editarCircuito'> = {
   async fichaSistema({ ctx, u, s }) {
     return fichaSistema(ctx, u, s)
   },
@@ -24,7 +25,10 @@ export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistem
     return fotosDelSistema(ctx, u, s, consulta)
   },
   async stringsSistema({ ctx, s, consulta }) {
-    return cadenas(ctx, s, consulta.periodo, consulta.fecha)
+    return cadenas(ctx, s, consulta.periodo, consulta.fecha, consulta.inversor)
+  },
+  async inversorSistema({ ctx, u, s, consulta, req }) {
+    return detalleInversor(ctx, s, (req.params as { inversor: string }).inversor, u.rol, consulta.fecha)
   },
   async editarCircuito({ ctx, u, s, entrada }) {
     return ctx.bd.transaction(async (bd) => {

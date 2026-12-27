@@ -20,12 +20,12 @@ afterAll(() => e.cerrar())
 
 interface Nave { id: string; I: string[] }
 /** `n` inversores con un string en cada una de sus dos entradas; `sueltos`: strings que nadie dijo de quién son. */
-const nave = async (cuantos: number, o: { pinza?: number | null; sueltos?: number[]; tipo?: string } = {}): Promise<Nave> => {
+const nave = async (cuantos: number, o: { pinza?: number | null; sueltos?: number[]; tipo?: string; bateria?: boolean } = {}): Promise<Nave> => {
   const I = Array.from({ length: cuantos }, () => randomUUID())
   const string = (nombre: string, mppt: number, inversorId?: string) => ({ nombre, mppt, panelCatalogoId: panel, enSerie: 15, ...(inversorId && { inversorId }) })
   const r = await e.ok<{ sistema: Api.Sistema }>('POST', '/sistemas', { token: admin, cuerpo: {
     cliente: { nombre: `Cliente de prueba ${++n}`, correo: null, telefono: null }, nombre: `Nave ${n}`, tipo: o.tipo ?? 'inyeccion', sector: '', latitud: 18.47, longitud: -69.93,
-    equipos: [...I.map((id) => ({ id, catalogoId: INV, cantidad: 1 })), { catalogoId: panel, cantidad: 30 * cuantos }],
+    equipos: [...I.map((id) => ({ id, catalogoId: INV, cantidad: 1 })), { catalogoId: panel, cantidad: 30 * cuantos }, ...(o.bateria ? [{ catalogoId: 'eq-bat-weco-16k0-lv', cantidad: 1 }] : [])],
     strings: [...I.flatMap((id, i) => [1, 2].map((m) => string(`S${i + 1}.${m}`, m, id))), ...(o.sueltos ?? []).map((m, i) => string(`?${i + 1}`, m))],
   } })
   const id = r.sistema.id, pinza = o.pinza === undefined ? 0 : o.pinza
@@ -96,7 +96,7 @@ describe('lo de ahora', () => {
   it('sin decir quién tiene la pinza, no hay calle ni casa', async () => {
     const s = await nave(2, { pinza: null })
     await vuelta(s)
-    expect((await lectura(s)).ausentes).toMatchObject({ 'red.potencia': { porque: 'falta_pinza_de' }, 'carga.potencia': { porque: 'falta_pinza_de' } })
+    expect((await lectura(s)).ausentes).toMatchObject({ 'red.potencia': { porque: 'falta_pinza' }, 'carga.potencia': { porque: 'falta_pinza' } })
     // Al decirlo, el total de ahora se rehace con lo ya leído.
     await pinzaEn(s.id, s.I[1]!)
     expect((await lectura(s)).valores).toMatchObject({ 'red.potencia': 700, 'carga.potencia': 12_500 })
@@ -155,6 +155,39 @@ describe('dice lo mismo que el paquete de la instalación', () => {
     await pinzaEn(sin.id, null); await vuelta(sin)
     c = await comparar(sin); iguales(c.paneles); iguales(c.casa); iguales(c.porque)
   })
+  it('dos inversores con la misma batería, con dos distintas y sin poder saberlo', async () => {
+    const s = await nave(2, { tipo: 'hibrido', bateria: true }), bat = (a: number, soc = 71) => ({ 'bateria.potencia': Math.round(52.4 * a), 'bateria.tension': 52.4, 'bateria.soc': soc, 'bateria.corriente': a, 'inversor.potencia': 5900 + Math.round(52.4 * a) })
+    const rato = async (de: (i: number) => Record<string, number>, sin: string[] = []) => {
+      for (let k = 0; k < 4; k++) { e.reloj.t += 5 * MIN; for (const i of s.I.keys()) await manda(s, i, lee(3000, de(i), sin)) }
+      const inst = await e.ok<Api.InstalacionSistema>('GET', `/sistemas/${s.id}/instalacion`, { token: admin }), l = await lectura(s)
+      const a = segunPaquete(inst as unknown as Instalacion, lecturasDe(inst as unknown as Instalacion, null, {}, Object.fromEntries(Object.entries(l.porInversor!).map(([id, x]) => [id, x.valores]))))
+      return { l, a: a.planta! as unknown as { bateria: { valor: number | null; porque?: string } } }
+    }
+    let { l, a } = await rato(() => bat(60))
+    expect([l.valores['bateria.potencia'], a.bateria.valor, l.bateriaEstimada]).toEqual([3144, 3144, true])
+    e.reloj.t += 7 * 60 * MIN;
+    ({ l, a } = await rato((i) => bat(i ? 30 : 60)))
+    expect([l.valores['bateria.potencia'], a.bateria.valor]).toEqual([4716, 4716])
+    expect(l).not.toHaveProperty('bateriaEstimada')
+    e.reloj.t += 7 * 60 * MIN;
+    ({ l, a } = await rato(() => bat(60), ['bateria.corriente']))
+    expect([l.valores['bateria.potencia'], l.ausentes!['bateria.potencia'], a.bateria.valor, a.bateria.porque]).toEqual([undefined, { porque: 'bateria_compartida' }, null, 'bateria_compartida'])
+  })
+  it('una entrada que no llega, y la transferencia puesta en la planta eléctrica', async () => {
+    const s = await nave(2)
+    await manda(s, 0, lee(3000, {}, ['pv.2.tension', 'pv.2.corriente'])); await manda(s, 1, lee(3000))
+    let c = await comparar(s); iguales(c.paneles); iguales(c.casa); expect(c.paneles[0]).toEqual({ valor: 12_000 })
+    await cambios(s.id, [{ que: 'como', datos: { generador: 'transferencia' } }])
+    await vuelta(s)
+    c = await comparar(s); iguales(c.casa); expect(c.casa[0]).toBe(12_500)
+    await cambios(s.id, [{ que: 'pieza', pieza: 'transferencia', datos: { posicion: 'breaker-generador' } }])
+    e.reloj.t += MIN; await vuelta(s)
+    c = await comparar(s); iguales(c.casa); expect(c.casa[0]).toBe(null)
+    expect((await lectura(s)).ausentes!['carga.potencia']).toEqual({ porque: 'planta_electrica' })
+    await cambios(s.id, [{ que: 'pieza', pieza: 'transferencia', datos: { posicion: 'principal' } }])
+    e.reloj.t += MIN; await vuelta(s)
+    c = await comparar(s); iguales(c.casa); expect(c.casa[0]).toBe(12_500)
+  })
 })
 
 describe('la historia', () => {
@@ -194,19 +227,22 @@ describe('la historia', () => {
     expect(semana.puntos.length).toBe(7)
     // El récord y el rendimiento no salen de un día a medias.
     const r = await e.ok<Api.Rendimiento>('GET', `/sistemas/${s.id}/rendimiento?periodo=dia&fecha=2026-12-28`, { token: admin })
+    const s2 = async (que: string) => e.ok<Record<string, unknown>>('GET', `/sistemas/${s.id}/${que}`, { token: admin })
+    const mesR = await s2('rendimiento?periodo=mes&fecha=2026-12-28') as unknown as Api.Rendimiento
+    expect(mesR).toMatchObject({ diasIncompletos: 1, kwhPorKwp: { valor: null, motivo: 'incompleto' } })
     expect(r).toMatchObject({ generacionKwh: { valor: null, motivo: 'incompleto', van: { leidos: 1, de: 2 } }, record: { fecha: '2026-12-27' } })
   })
   it('por la calle pasa lo de todos: su contador puede subir más deprisa que el de una vivienda', async () => {
     const s = await nave(5), desde = local('2026-12-27', '00:00').getTime()
     e.reloj.t = local('2026-12-27', '20:00').getTime()
-    // 300 kW entregados de 10 a 12 h, y 40 kWh de fondo comprados de noche.
+    // 130 kW entregados de 10 a 12 h, más de lo que cabe en el tope de una vivienda, y 40 kWh de fondo comprados de noche.
     for (let m = 5; m < 19 * 60; m += 5) {
-      const h = m / 60, sale = Math.min(Math.max(h - 10, 0), 2) * 300, w = h > 10 && h <= 12 ? 30_000 : 0
-      await manda(s, 0, lee(w, { 'red.potencia': w ? -300_000 : 0, 'energia.hoy.pv': sale / 5, 'energia.hoy.exportada': sale, 'energia.hoy.importada': Math.min(h, 5) * 8 }), new Date(desde + m * MIN))
+      const h = m / 60, sale = Math.min(Math.max(h - 10, 0), 2) * 130, w = h > 10 && h <= 12 ? 13_000 : 0
+      await manda(s, 0, lee(w, { 'red.potencia': w ? -130_000 : 0, 'energia.hoy.pv': sale / 5, 'energia.hoy.exportada': sale, 'energia.hoy.importada': Math.min(h, 5) * 8 }), new Date(desde + m * MIN))
       if (m % 30 === 0) for (const i of [1, 2, 3, 4]) await manda(s, i, lee(w, { 'energia.hoy.pv': sale / 5 }), new Date(desde + m * MIN))
     }
     await consolidar(e.ctx, s.id)
-    expect((await dia(s, '2026-12-27')).totales).toMatchObject({ pv: 600, importada: 40, exportada: 600 })
+    expect((await dia(s, '2026-12-27')).totales).toMatchObject({ pv: 260, importada: 40, exportada: 260 })
   })
   it('sin contador, un rato callado es un trozo de día que nadie midió', async () => {
     const s = await nave(2)
