@@ -38,7 +38,7 @@ export function necesidad(x: Item, ahora: number, mediodia: boolean): Necesidad 
 }
 export const calorDe = (_x: Item) => ({ v: 44, limite: 45, tope: 60 })
 export function aguanta(x: Item, d: Dia, ahora: number) { const soc = en(d.soc, ahora) ?? 0; let e = ((soc - 8) / 100) * x.planta.bateriaKwh, t = 0; while (e > 0 && t < 24) { e -= (en(d.casa, (ahora + t) % 24) ?? 0.5) / 6; t += 1 / 6 } return t }
-const DONDE = { falla: ['paneles', 'String 3 sin corriente'], sinluz: ['red', 'Sin luz'], sindatos: ['inversor', 'Link callado'], aviso: ['paneles', 'Produce 18 % menos'], bien: null } as const
+const DONDE = { falla: ['paneles', 'String 3 sin corriente'], sinluz: ['red', 'Sin red eléctrica'], sindatos: ['inversor', 'Link sin respuesta'], aviso: ['paneles', 'Produce 18 % menos'], bien: null } as const
 export const donde = (x: Item): readonly ['paneles' | 'red' | 'inversor' | 'bateria', string] | null => (x.averia ? ['inversor', 'Inversor parado'] : x.sinLink ? ['inversor', 'Sin Electsun Link'] : DONDE[x.estado])
 export const dabaAntes = (x: Item): number | null => en(diaFlota(x, 12).pv, 9.5)
 /** En la demo todo está bajado, menos en su caso. */

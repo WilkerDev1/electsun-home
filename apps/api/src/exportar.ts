@@ -25,13 +25,13 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
       [s.periodo === 'dia' ? 'Momento' : 'Desde', (p) => t(p.ts)],
       [`Sol (${u})`, (p) => p.pv],
       [`Consumo (${u})`, (p) => p.carga],
-      [`Calle neto (${u})`, (p) => p.red],
+      [`Red neto (${u})`, (p) => p.red],
       [`Batería neto (${u})`, (p) => p.bateria],
       ['Carga de la batería (%)', (p) => p.soc],
       [`Del sol (${u})`, (p) => p.origen?.solar],
       [`De la batería (${u})`, (p) => p.origen?.bateria],
-      [`De la calle (${u})`, (p) => p.origen?.red],
-      ['Sin luz (min)', (p) => p.sinLuzMin],
+      [`De la red (${u})`, (p) => p.origen?.red],
+      ['Sin red (min)', (p) => p.sinLuzMin],
     ], s.puntos)
   },
   salud: (s, l) => archivo(`salud-${l.hoy}`, [['Fecha', (p) => p.fecha], ['Salud (0 a 100)', (p) => p.puntaje]], s.historial),
@@ -86,7 +86,7 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
     ['Fecha', (p) => p.fecha],
     ['Generado (kWh)', (p) => v(p.generacionKwh)],
     ['Consumo (kWh)', (p) => v(p.consumoKwh)],
-    ['Sin comprar a la calle (kWh)', (p) => v(p.propioKwh)],
+    ['Sin importar de la red (kWh)', (p) => v(p.propioKwh)],
     ['CO2 evitado (kg, estimado)', (p) => v(p.co2Kg)],
     // Al técnico no le llega ningún importe: tampoco la columna.
     s.puntos.some((p) => p.ahorro !== null) && ['Ahorro (RD$, estimado)', (p) => v(p.ahorro)],
@@ -95,7 +95,7 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
     ['Fecha', (p) => p.fecha], ['Cargado (kWh)', (p) => p.cargadoKwh], ['Usado (kWh)', (p) => p.usadoKwh],
   ], s.puntos),
   calle: (s) => archivo(`calle-${s.periodo}-${s.desde}`, [
-    ['Fecha', (p) => p.fecha], ['Sin luz (min)', (p) => p.minutosSinLuz], ['Apagones', (p) => p.cortes],
+    ['Fecha', (p) => p.fecha], ['Sin red (min)', (p) => p.minutosSinLuz], ['Cortes de red', (p) => p.cortes],
   ], s.puntos),
   calor: (s) => archivo(`calor-${s.dato}-${s.desde}`, [
     ['Fecha', (d) => d.fecha],

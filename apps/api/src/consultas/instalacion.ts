@@ -366,7 +366,7 @@ function faltaEnLaFicha(s: Sistema, inst: Instalacion): NonNullable<Api.Instalac
     ...(hay('inversor') ? [] : [{ que: 'inversor' as const, gana: 'Dibujar el sistema y poder conectar el monitoreo' }]),
     ...(hay('panel') ? [] : [{ que: 'paneles' as const, gana: 'Saber cuánto debería producir' }]),
     ...(inst.strings.length ? [] : [{ que: 'strings' as const, gana: 'Seguir cada grupo de paneles por separado' }]),
-    ...(hay('bateria') || s.tipo === 'inyeccion' ? [] : [{ que: 'bateria' as const, gana: 'Saber cuánto dura sin luz de la calle' }]),
+    ...(hay('bateria') || s.tipo === 'inyeccion' ? [] : [{ que: 'bateria' as const, gana: 'Saber cuánto dura sin red' }]),
   ]
 }
 

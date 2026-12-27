@@ -30,7 +30,7 @@ export const temaDe = (i: Pick<Intercambio, 'pide' | 'grupos'>): string => {
 export const falloDe = (i: Intercambio): string => {
   const f = i.fallo
   if (!f) return ''
-  if (dormido(i)) return 'Dormido'
+  if (dormido(i)) return 'En reposo'
   const ex = /excepci[oó]n\s*(?:0x)?0*(\w+)/i.exec(f)
   return ex ? ({ 1: 'Solo se lee', 2: 'No existe', 3: 'Demasiados' } as Record<string, string>)[ex[1]!] ?? `Error ${ex[1]}` : f.charAt(0).toUpperCase() + f.slice(1)
 }

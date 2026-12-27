@@ -34,6 +34,18 @@ describe('cada string, con su panel', () => {
   it('sin saber el panel, no se dicen vatios', () => expect(textoPanelesDe(entradasDe(FICHA.sistema)[0])).toMatch(/^\d+ × panel$/))
   it('son dos equipos, y cada uno lleva a su string', () => { const { x } = monta(); expect(puestosDe(x).filter((p) => p.id === 'paneles').map((p) => [p.e.modelo, p.e.cantidad, p.cuerdas])).toEqual([['A-550', 6, ['s0']], ['B-595', 6, ['s1']]]) })
 })
+describe('las rayas de límite', () => {
+  const rayas = (curvas: string[]) => pistaDe(monta().s, '°C', curvas).limite?.map((l) => l.t) ?? []
+  it('cada una sale solo con su curva marcada', () => {
+    expect(rayas([])).toEqual([])
+    expect(rayas(['tinv'])).not.toContain('Límite de la batería')
+    expect(rayas(['tbat'])).not.toContain('Límite del inversor')
+    expect(rayas(['tdis'])).toEqual([])
+    expect(rayas(['tbat', 'tinv'])).toEqual([...rayas(['tbat']), ...rayas(['tinv'])])
+    expect(rayas(['tbat', 'tinv']).length).toBeGreaterThan(0)
+  })
+})
+
 describe('el modo del inversor', () => {
   it('es el que dice el equipo', () => expect(monta({ 'config.modoTrabajo': 'Prioridad a la batería' }).C.modo).toBe('Prioridad a la batería'))
   it('si no se leyó, no se deduce', () => { const { C } = monta(); expect(C.modo).toBeNull(); expect(C.sin).toBe(false) })

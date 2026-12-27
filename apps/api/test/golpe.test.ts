@@ -111,7 +111,7 @@ describe('lo que queda anotado', () => {
     const [g, ...mas] = await golpes()
     expect(mas).toEqual([])
     expect(g).toMatchObject({ titulo: 'Inestabilidad en la red', gravedad: 'info', accion: 'ninguna', desde: empezo, hasta: acabo, golpe: { saltos: 3, mayorV: 2.6 } })
-    expect(g!.detalle).toBe('3 saltos de tensión en 3 min, el mayor de 2.6 V, sin que la casa cambiara lo que gasta.')
+    expect(g!.detalle).toBe('3 saltos de tensión en 3 min, el mayor de 2.6 V, sin cambios en el consumo.')
     // Ya cerrado: no es algo que esté pasando.
     expect((await alertas(tecnico, true)).filter((x) => x.codigo === 'red.golpe')).toEqual([])
     expect(await golpes(cliente)).toEqual([])
@@ -161,7 +161,7 @@ describe('lo que queda anotado', () => {
     await lee(a(-2.6, { 'inversor.estado': 'respaldo', 'red.potencia': 0 }))
     const [g] = await golpes()
     expect(g!.golpe).toEqual({ saltos: 3, mayorV: 2.6, soltado: { ts: new Date(e.reloj.t).toISOString(), sinLuz: false } })
-    expect(g!.detalle).toContain('el inversor se soltó de la calle.')
+    expect(g!.detalle).toContain('el inversor se desconectó de la red.')
   })
 
   it('con un solo salto grande y soltándose, también se cuenta', async () => {
@@ -175,7 +175,7 @@ describe('lo que queda anotado', () => {
     await lee(sin)
     const [g] = await golpes()
     expect(g).toMatchObject({ golpe: { saltos: 1, mayorV: 2.8, soltado: { sinLuz: true } } })
-    expect(g!.detalle).toMatch(/^1 salto de tensión de 2\.8 V, .* A la[s]? \d+:\d\d [ap]m se fue la luz\.$/)
+    expect(g!.detalle).toMatch(/^1 salto de tensión de 2\.8 V, .* A la[s]? \d+:\d\d [ap]m se cortó la red\.$/)
   })
 
   it('soltarse mucho después ya no va con él', async () => {

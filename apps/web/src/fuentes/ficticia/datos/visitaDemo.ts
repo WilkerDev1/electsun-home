@@ -36,7 +36,7 @@ export function rellena(p: PasoV, P: PasoV[], t0: Trabajo, x: Item, ahora: numbe
     if (v === null) continue
     t = { ...t, r: { ...t.r, [h.clave]: v } }
     if (!esMala(h.campo, v)) continue
-    if (h.campo.siFalla!.includes('nota')) t = { ...t, r: { ...t.r, [`${h.clave}:nota`]: h.campo.id === 'v_medidor' ? 'Sin luz en el sector' : 'Se revisa en la próxima visita' } }
+    if (h.campo.siFalla!.includes('nota')) t = { ...t, r: { ...t.r, [`${h.clave}:nota`]: h.campo.id === 'v_medidor' ? 'Sin red en el sector' : 'Se revisa en la próxima visita' } }
     if (h.campo.siFalla!.some((q) => q !== 'nota')) t = { ...t, fotos: [...t.fotos, { id: `${h.clave}-0`, campo: h.clave, h: ahora, n: 0, marcas: h.campo.siFalla!.includes('hallazgo') ? [CIRCULO] : undefined }] }
     if (h.campo.siFalla!.includes('hallazgo')) t = { ...t, hallazgos: [...t.hallazgos.filter((q) => q.campo !== h.clave), { id: `h-${h.clave}`, campo: h.clave, tipo: h.campo.hallazgo!.tipo, severidad: h.campo.hallazgo!.severidad, titulo: h.campo.hallazgo!.titulo ?? h.etiqueta, nota: h.campo.id === 'mc4_3' ? 'Quemado' : 'Borne flojo', eq: h.clave.startsWith('mc4') ? 'paneles' : 'bateria', queda: 'aqui' }] }
   }
@@ -59,6 +59,6 @@ export function hastaPunto(id: string, x: Item, tipo: string, ahora: number, pun
   if (punto === 'medias') return { ...t, paso: L[4]!.id }
   const corta = P.find((p) => p.clase === 'corta'); if (corta) t = rellena(corta, P, t, x, ahora - 0.25); if (punto === 'cortado') return { ...t, paso: L.find((q) => q.id === 'bateria' && q.K.length)?.id ?? L.find((q) => q.K.length)?.id ?? 'cierre' }
   L.forEach((q) => { de(q, 'V', ahora - 0.2); de(q, 'K', ahora - 0.15) }); if (corta) t = rellena(P.find((p) => p.clase === 'enciende')!, P, t, x, ahora - 0.08); de(L.find((q) => q.id === 'cierre')!, 'H', ahora - 0.05)
-  t = { ...t, paso: 'cierre', piezas: x.estado === 'falla' ? { mc4: 2 } : {}, propuestas: [{ id: 'p1', tipo: 'mejora', que: 'Protector de sobretensión', n: 1, por: 'Cuida el inversor de los picos de la calle' }] }
+  t = { ...t, paso: 'cierre', piezas: x.estado === 'falla' ? { mc4: 2 } : {}, propuestas: [{ id: 'p1', tipo: 'mejora', que: 'Protector de sobretensión', n: 1, por: 'Cuida el inversor de los picos de la red' }] }
   return punto === 'enviada' ? { ...t, fase: 'enviada', termino: ahora, resumen: borradorDe(x, t, tipo === 'Correctiva'), firma: { trazo: 'M12 52C28 18 44 14 40 40S62 66 74 34 92 22 96 46s22 10 34-10 20-2 26 8 22 4 30-8', nombre: x.cliente, h: ahora } } : t
 }

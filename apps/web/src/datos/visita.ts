@@ -122,7 +122,7 @@ export function contesta(t: Trabajo, P: PasoV[], clave: string, v: Respuesta): T
 /** El técnico elige el orden, así que la visita no es una fila de pasos: son equipos con cosas pendientes. */
 export type PuestoId = 'llegada' | 'paneles' | 'strings' | 'inversor' | 'link' | 'bateria' | 'tablero' | 'medidor' | 'corte' | 'cierre'
 export interface Puesto { id: PuestoId; nombre: string; /** Con el sistema andando. */ H: Hueco[]; /** Se mide con tensión, y no hay otra forma. */ V: Hueco[]; /** Toca bornes: cada uno, con su sitio en cero. */ K: Hueco[] }
-const NOMBRE_PUESTO: Record<PuestoId, string> = { llegada: 'Llegada', paneles: 'Paneles', strings: 'Strings', inversor: 'Inversor', link: 'Electsun Link', bateria: 'Batería', tablero: 'Protecciones', medidor: 'La calle', corte: 'Corte', cierre: 'Cierre' }
+const NOMBRE_PUESTO: Record<PuestoId, string> = { llegada: 'Llegada', paneles: 'Paneles', strings: 'Strings', inversor: 'Inversor', link: 'Electsun Link', bateria: 'Batería', tablero: 'Protecciones', medidor: 'Red eléctrica', corte: 'Corte', cierre: 'Cierre' }
 /** Dónde se hace cada cosa. A la plantilla le falta decirlo: sería un `equipo` en cada campo. Lo que no esté aquí va por su paso. */
 const SITIO: Record<string, PuestoId> = { antes_paneles: 'paneles', despues_paneles: 'paneles', limpieza_hecha: 'paneles', antes_inversor: 'inversor', monitoreo_en_linea: 'link', antes_tablero: 'tablero', terminales_ok: 'tablero', reapriete_hecho: 'tablero', v_respaldo: 'tablero', bornes_ok: 'bateria', string_voc: 'strings', string_aislamiento: 'strings' }
 const POR_PASO: Record<string, PuestoId> = { llegada: 'llegada', inversor_lectura: 'inversor', inversor_estado: 'inversor', paneles: 'paneles', strings: 'strings', protecciones: 'tablero', respaldo: 'tablero', red: 'medidor', bateria: 'bateria', trabajo: 'cierre', cierre: 'cierre' }
@@ -208,15 +208,15 @@ export function averiaDe(h: Hueco, nota: Respuesta | undefined, eq: string): Hal
   return { id: `h-${h.clave}`, campo: h.clave, tipo: h.campo.hallazgo?.tipo ?? 'averia', severidad: z.severidad ?? h.campo.hallazgo?.severidad ?? 'media', titulo: h.campo.hallazgo?.titulo ?? `${h.etiqueta}, fuera de lo normal`, nota: z.nota, eq, queda: z.queda }
 }
 
-export const MOTIVOS = ['Sin luz de la calle', 'Sin sol', 'Sin acceso', 'No era seguro', 'Faltó el equipo', 'No aplica'] as const
+export const MOTIVOS = ['Sin red eléctrica', 'Sin sol', 'Sin acceso', 'No era seguro', 'Faltó el equipo', 'No aplica'] as const
 export const FRASES: Record<string, string[]> = {
-  averia: ['Flojo', 'Quemado', 'Oxidado', 'Mojado', 'Roto', 'Mal instalado'], sombra: ['Creció una mata', 'Construyeron al lado', 'Antena o tinaco'], danio_fisico: ['Cristal roto', 'Punto caliente', 'Marco doblado'], inversor: ['Ventilador ruidoso', 'Huele a quemado', 'Muy caliente'], bateria: ['Borne flojo', 'Bornes sulfatados', 'Hinchada', 'Golpeada', 'Muy caliente'], monitoreo: ['Sin Wi-Fi', 'Cambiaron la clave', 'Cable suelto'], suciedad: ['Polvo', 'Hojas', 'Polvo químico'], aves: ['Nidos debajo', 'Excremento'], otro: ['Flojo', 'Roto', 'Falta'],
+  averia: ['Flojo', 'Quemado', 'Oxidado', 'Mojado', 'Roto', 'Mal instalado'], sombra: ['Creció una mata', 'Construyeron al lado', 'Antena o tinaco'], danio_fisico: ['Cristal roto', 'Punto caliente', 'Marco doblado'], inversor: ['Ventilador ruidoso', 'Huele a quemado', 'Temperatura alta'], bateria: ['Borne flojo', 'Bornes sulfatados', 'Hinchada', 'Golpeada', 'Temperatura alta'], monitoreo: ['Sin Wi-Fi', 'Cambiaron la clave', 'Cable desconectado'], suciedad: ['Polvo', 'Hojas', 'Polvo químico'], aves: ['Nidos debajo', 'Excremento'], otro: ['Flojo', 'Roto', 'Falta'],
 }
 /** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. */
 export function borradorDe(c: Contexto, t: Trabajo, aplazado: Aplazado[] | null = null): string {
   const F: string[] = [], bien = (k: string) => t.r[k] === true
   if (bien('limpieza_hecha')) F.push('Se lavaron los paneles.'); if (bien('reapriete_hecho')) F.push('Se apretaron todas las conexiones.')
-  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0) F.push(Math.min(...s) > Math.max(...s) * 0.9 ? `Los ${s.length} grupos de paneles dan parejo.` : 'Un grupo de paneles da menos que los demás.')
+  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0) F.push(Math.min(...s) > Math.max(...s) * 0.9 ? `Los ${s.length} grupos de paneles rinden igual.` : 'Un grupo de paneles rinde menos que los demás.')
   const A = t.hallazgos.filter((h) => h.queda === 'aqui'); if (A.length) F.push(`Encontramos y arreglamos: ${A.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   const P = t.hallazgos.filter((h) => h.queda === 'pendiente'); if (P.length) F.push(`Queda pendiente: ${P.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   if (aplazado) F.push(`Queda para otra visita: ${aplazado.flatMap((q) => q.que).map((q) => q.toLowerCase()).join('; ')}.`)
@@ -226,9 +226,9 @@ export function borradorDe(c: Contexto, t: Trabajo, aplazado: Aplazado[] | null 
 /** Mejoras que los propios datos sugieren. Nada de catálogo a ciegas. `hoy`: lo que va del día. */
 export function propuestasPara(x: Item, hoy: { solCalle: number | null; comprada: number | null }): { tipo: 'mejora' | 'expansion'; que: string; por: string }[] {
   const L: { tipo: 'mejora' | 'expansion'; que: string; por: string }[] = [], { solCalle: s, comprada: k } = hoy
-  if (x.planta.bateriaKwh > 1 && s !== null && s > x.planta.bateriaKwh * 0.25) L.push({ tipo: 'expansion', que: 'Otra batería', por: `Hoy sobran unos ${num(s, 0)} kWh que se van a la calle` })
-  if (!x.planta.bateriaKwh) L.push({ tipo: 'expansion', que: 'Batería de respaldo', por: 'Sin batería, un apagón lo deja sin nada' })
-  if (k !== null && k > 4) L.push({ tipo: 'expansion', que: 'Más paneles', por: `Hoy compra unos ${num(k, 0)} kWh a la calle` })
-  L.push({ tipo: 'mejora', que: 'Lavado cada tres meses', por: '' }, { tipo: 'mejora', que: 'Protector de sobretensión', por: 'Cuida el inversor de los picos de la calle' })
+  if (x.planta.bateriaKwh > 1 && s !== null && s > x.planta.bateriaKwh * 0.25) L.push({ tipo: 'expansion', que: 'Otra batería', por: `Hoy se exportan unos ${num(s, 0)} kWh a la red` })
+  if (!x.planta.bateriaKwh) L.push({ tipo: 'expansion', que: 'Batería de respaldo', por: 'Sin batería, un corte de red lo deja sin energía' })
+  if (k !== null && k > 4) L.push({ tipo: 'expansion', que: 'Más paneles', por: `Hoy importa unos ${num(k, 0)} kWh de la red` })
+  L.push({ tipo: 'mejora', que: 'Lavado cada tres meses', por: '' }, { tipo: 'mejora', que: 'Protector de sobretensión', por: 'Cuida el inversor de los picos de la red' })
   return L.slice(0, 4)
 }

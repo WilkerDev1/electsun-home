@@ -51,8 +51,8 @@ describe('va por su cuenta con luz en la calle', () => {
     await lee(SUELTO, 2)
     const [suya, ...mas] = await abiertas(cliente)
     expect(mas).toEqual([])
-    expect(suya).toMatchObject({ asunto: 'suelto_de_calle', gravedad: 'aviso', desde: empezo, titulo: 'Hay luz en la calle, pero tu villa va con el sol y la batería', accion: 'contactar', tecnico: null })
-    expect(suya!.detalle).toMatch(/^Va así desde las 9:0\d am\. .*Si sigue así, escríbenos\.$/)
+    expect(suya).toMatchObject({ asunto: 'suelto_de_calle', gravedad: 'aviso', desde: empezo, titulo: 'Inversor desconectado de la red', accion: 'contactar', tecnico: null })
+    expect(suya!.detalle).toMatch(/^Hay red, pero .*\. Así desde las 9:0\d am\. .*Si sigue así, escríbenos\.$/)
 
     const f = await ficha(), [caso, ...otros] = f.casos.filter((c) => c.alertaId)
     expect(otros).toEqual([])
@@ -62,7 +62,7 @@ describe('va por su cuenta con luz en la calle', () => {
     expect(caso!.pruebas.map((p) => [p.clave, p.valor.valor])).toEqual([['red.tension', 126.4], ['red.frecuencia', 59.9], ['bateria.soc', 96]])
     expect(caso!.medir!.map((m) => m.id)).toEqual(expect.arrayContaining(['frecuencia', 'alarmas_inversor', 'limites_red']))
     const campo = (await abiertas())[0]!
-    expect(campo.titulo).toBe('Hay luz en la calle, pero la villa va con el sol y la batería')
+    expect(campo.titulo).toBe('Inversor desconectado de la red')
     expect(campo.detalle).toMatch(/tensión y la frecuencia en la entrada, las alarmas del inversor y los límites de red/)
     // Mirar sí; abrir, cortar o cambiar algo, no.
     expect(JSON.stringify([suya, campo, caso])).not.toMatch(/\b(abr[ea]|cort[ea]|apag[au]|cambi[ae]|ajust[ae]|reinici)/i)
@@ -80,7 +80,7 @@ describe('va por su cuenta con luz en la calle', () => {
     await lee(SUELTO, 30)
     const h = await hoy()
     expect(h.puntos.reduce((s, p) => s + (p.sinLuzMin ?? 0), 0)).toBe(0)
-    expect(h.puntos.some((p) => p.situacion?.frase.startsWith('Hay luz en la calle'))).toBe(true)
+    expect(h.puntos.some((p) => p.situacion?.frase.startsWith('Hay red, pero'))).toBe(true)
     expect((await filas()).some((a) => a.asunto === 'apagon')).toBe(false)
   })
 
@@ -154,7 +154,7 @@ describe('va por su cuenta con luz en la calle', () => {
     expect(await asuntos()).toEqual([])
     await lee(baja, 3)
     expect(await asuntos()).toEqual(['bateria_baja', 'suelto_de_calle'])
-    expect((await ficha(cliente)).sistema.situacion).toMatchObject({ tono: 'urgente', frase: expect.stringMatching(/^Hay luz en la calle, pero queda poca batería/) })
+    expect((await ficha(cliente)).sistema.situacion).toMatchObject({ tono: 'urgente', frase: expect.stringMatching(/^Desconectado de la red\. Batería baja/) })
     await lee({ ...EN_RED, 'bateria.soc': 15 })
     expect(await asuntos()).toEqual([])
   })
@@ -166,7 +166,7 @@ describe('lo que el inversor dice de la calle sin decir qué', () => {
     await lee(EN_RED)
     const [a, ...mas] = await abiertas()
     expect(mas).toEqual([])
-    expect(a).toMatchObject({ asunto: 'aviso_equipo', gravedad: 'info', titulo: 'Aviso sobre la calle', tecnico: 'alarma.red.4: Red anormal' })
+    expect(a).toMatchObject({ asunto: 'aviso_equipo', gravedad: 'info', titulo: 'Aviso de la red', tecnico: 'alarma.red.4: Red anormal' })
     const f = await ficha()
     expect(f.sistema.situacion.tono).toBe('bien')
     expect(f.casos.find((c) => c.alertaId === a!.id)!.pruebas.map((p) => p.clave)).toEqual(['red.tension', 'red.frecuencia'])

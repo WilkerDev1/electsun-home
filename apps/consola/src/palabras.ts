@@ -17,10 +17,10 @@ export const di = (c: Cifra) => (c.unidad === '%' ? `${c.valor}%` : `${c.valor} 
 export const PERDIDAS: Record<Motivo, string> = {
   sombra: 'Sombra', suciedad: 'Polvo', cables: 'Cables y edad', temperatura: 'Calor del panel', seguimiento: 'Ajuste del inversor', string_caido: 'Desconectado', aislamiento: 'Parado por la fuga', limite_inversor: 'El inversor no da más', sin_destino: 'Nadie la necesita',
 }
-export const DENTRO: Record<keyof Detalle['inversor']['perdidas'], string> = { conversion: 'Al convertir', seguidor: 'Al ajustar los paneles', propio: 'Lo que gasta él', bateria: 'En la batería' }
+export const DENTRO: Record<keyof Detalle['inversor']['perdidas'], string> = { conversion: 'Al convertir', seguidor: 'Al ajustar los paneles', propio: 'Consumo propio', bateria: 'En la batería' }
 
 /** La energía que podría salir y no sale: porque sobra, o porque el inversor no tiene a dónde mandarla. */
-export const sinDestino = (d: Detalle) => (d.inversor.estado === 'falla' ? 'Parado por la falla' : d.inversor.comprobando !== null ? 'Espera a la red' : !d.red.presente && !d.bateria ? 'Parado sin la calle' : 'Nadie necesita más')
+export const sinDestino = (d: Detalle) => (d.inversor.estado === 'falla' ? 'Parado por la falla' : d.inversor.comprobando !== null ? 'Espera a la red' : !d.red.presente && !d.bateria ? 'Parado sin red' : 'Nadie necesita más')
 
 /** Por qué da lo que da un string, en dos o tres palabras. */
 export function porque(s: String_, d: Detalle): string {
@@ -32,31 +32,31 @@ export function porque(s: String_, d: Detalle): string {
   const mayor = (['sombra', 'sin_destino', 'limite_inversor', 'suciedad'] as const).map((m) => [m, parte(m)] as const).sort((a, b) => b[1] - a[1])[0]!
   if (mayor[1] > 0.12 && mayor[0] === 'sin_destino') return sinDestino(d)
   if (mayor[1] > 0.12) return { sombra: 'A la sombra', limite_inversor: 'El inversor no da más', suciedad: 'Sucio' }[mayor[0] as 'sombra']
-  if (sol.directaNormal < 120) return 'Luz de nubes'
+  if (sol.directaNormal < 120) return 'Luz difusa'
   const f = s.directa / sol.directaNormal
   return f > 0.82 ? 'Le da de frente' : f > 0.45 ? 'Le da de lado' : f > 0.12 ? 'Casi de canto' : 'El sol está detrás'
 }
 
 /** Lo que le está quitando energía a un string, si es algo más que la hora. */
-export const pega = (s: String_, d: Detalle): string | null => { const p = porque(s, d); return /^(De noche|Luz de nubes|Le da|Casi|El sol)/.test(p) ? null : p }
+export const pega = (s: String_, d: Detalle): string | null => { const p = porque(s, d); return /^(De noche|Luz difusa|Le da|Casi|El sol)/.test(p) ? null : p }
 
 export const FALLAS: Record<Falla, { nombre: string; detalle: string; signo: NombreSigno }> = {
-  string_caido: { nombre: 'String suelto', detalle: 'Como un conector flojo en el techo', signo: 'suelta' },
+  string_caido: { nombre: 'String desconectado', detalle: 'Como un conector flojo en el techo', signo: 'suelta' },
   panel_sucio: { nombre: 'Polvo', detalle: 'Un año sin lavarlos', signo: 'polvo' },
   aislamiento: { nombre: 'Fuga a tierra', detalle: 'El inversor se para por seguridad', signo: 'fuga' },
   sobretemperatura: { nombre: 'Calor', detalle: 'Al calentarse, da menos', signo: 'calor' },
-  bms_sin_comunicacion: { nombre: 'Batería muda', detalle: 'El inversor deja de usarla', signo: 'muda' },
+  bms_sin_comunicacion: { nombre: 'Batería sin comunicación', detalle: 'El inversor deja de usarla', signo: 'muda' },
 }
 export const ORDEN_FALLAS = Object.keys(FALLAS) as Falla[]
-export const ACHAQUES: Record<Achaque, { nombre: string; signo: NombreSigno }> = { celda_floja: { nombre: 'Celda floja', signo: 'floja' }, caliente: { nombre: 'Batería caliente', signo: 'caliente' }, corte: { nombre: 'En el corte', signo: 'vacia' } }
+export const ACHAQUES: Record<Achaque, { nombre: string; signo: NombreSigno }> = { celda_floja: { nombre: 'Celda desbalanceada', signo: 'floja' }, caliente: { nombre: 'Temperatura alta en la batería', signo: 'caliente' }, corte: { nombre: 'En el corte', signo: 'vacia' } }
 export const ORDEN_ACHAQUES = Object.keys(ACHAQUES) as Achaque[]
 export const MODOS: Record<Modo, string> = { auto: 'Automático', horario: 'Por horario', bateria: 'Batería primero' }
 
-export const haceCalle = (d: Detalle) => (!d.red.presente ? 'se fue la luz' : d.red.potencia >= 5 ? 'comprando' : d.red.potencia <= -5 ? 'mandando' : 'sin uso')
-export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? '' : !b.comunica ? 'no contesta' : b.potencia >= QUIETO_W ? 'dando luz' : b.potencia <= -QUIETO_W ? 'cargando' : 'en reposo' }
+export const haceCalle = (d: Detalle) => (!d.red.presente ? 'sin red' : d.red.potencia >= 5 ? 'importando' : d.red.potencia <= -5 ? 'exportando' : 'sin uso')
+export const haceBateria = (d: Detalle) => { const b = d.bateria; return !b ? '' : !b.comunica ? 'sin comunicación' : b.potencia >= QUIETO_W ? 'entregando' : b.potencia <= -QUIETO_W ? 'cargando' : 'en reposo' }
 
 /** Lo que hace la batería y, si se mueve, cuánto. */
-export const bateriaAhora = (d: Detalle) => { const que = haceBateria(d); return que === 'dando luz' || que === 'cargando' ? `${que}, ${di(vatios(d.bateria!.potencia))}` : que }
+export const bateriaAhora = (d: Detalle) => { const que = haceBateria(d); return que === 'entregando' || que === 'cargando' ? `${que}, ${di(vatios(d.bateria!.potencia))}` : que }
 
 /** Lo que se ha provocado a propósito, sin contar el cielo ni los aparatos, que tienen su propio mando. */
 export const averias = (d: Detalle) => d.fallas.length + (d.bateria?.achaques.length ?? 0) + (d.provocados?.length ?? 0) + (d.puerto?.suelto ? 1 : 0) + (d.internet?.cortado ? 1 : 0)

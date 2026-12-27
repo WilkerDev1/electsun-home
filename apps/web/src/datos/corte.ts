@@ -37,7 +37,7 @@ export const MANIOBRAS: Maniobra[] = [
 ]
 interface Sitio { corte: string; /** El equipo donde está su breaker. */ eq: string; nombre: string; /** «Hay 52 V en…». */ en: string; /** Dónde van las puntas del multímetro. */ puntas: string; /** Alterna o continua: en la escala equivocada, un cable vivo marca cero. */ u: 'CA' | 'CC'; /** Depende de lo que el inversor guarda por dentro: hay que esperar. */ espera: boolean }
 const SITIOS: Record<SitioId, Sitio> = {
-  calle: { corte: 'Breaker de la calle', eq: 'medidor', nombre: 'La calle', en: 'el breaker de la calle', puntas: 'Breaker de la calle, lado de la casa', u: 'CA', espera: false },
+  calle: { corte: 'Breaker de la red', eq: 'medidor', nombre: 'La red', en: 'el breaker de la red', puntas: 'Breaker de la red, lado de la casa', u: 'CA', espera: false },
   salida: { corte: 'Breaker de salida', eq: 'tablero', nombre: 'La salida', en: 'el breaker de salida', puntas: 'Breaker de salida, los dos lados', u: 'CA', espera: true },
   dc: { corte: 'Seccionador DC', eq: 'inversor', nombre: 'La entrada de paneles', en: 'la entrada de paneles', puntas: 'Entrada de paneles del inversor', u: 'CC', espera: true },
   bat: { corte: 'Breaker de la batería', eq: 'bateria', nombre: 'La batería', en: 'los bornes de la batería', puntas: 'Bornes de la batería, después de su breaker', u: 'CC', espera: true },
@@ -81,7 +81,7 @@ export const dondes = (k: PlanCorte): Donde[] => [...k.sitios, ...k.strings.map(
 /** Algo vivo a mano para probar el multímetro, en alterna y en continua según lo que se vaya a medir. */
 export function vivoCerca(x: Item, k: PlanCorte, ahora: number): { u: 'CA' | 'CC'; donde: string; /** Nulo: no se sabe cuánto debería marcar. */ v: number | null }[] {
   const U = new Set(k.sitios.map((q) => SITIOS[q].u)), abierta = k.abre.some((a) => a.id === 'calle'), va = voltios(x)
-  return [...(U.has('CA') && x.tipo !== 'aislado' ? [x.estado === 'sinluz' ? { u: 'CA' as const, donde: 'La salida del inversor', v: va.calle } : { u: 'CA' as const, donde: abierta ? 'La calle, antes de su breaker' : 'El tablero, lado de la calle', v: va.calle }] : []),
+  return [...(U.has('CA') && x.tipo !== 'aislado' ? [x.estado === 'sinluz' ? { u: 'CA' as const, donde: 'La salida del inversor', v: va.calle } : { u: 'CA' as const, donde: abierta ? 'La red, antes de su breaker' : 'El tablero, lado de la red', v: va.calle }] : []),
     ...(U.has('CC') ? (x.planta.bateriaKwh > 0 ? [{ u: 'CC' as const, donde: 'La batería, antes de su breaker', v: va.bat }] : sol(ahora).altura > 0 ? [{ u: 'CC' as const, donde: 'Un string, antes del seccionador', v: va.strings[0] ?? null }] : []) : [])]
 }
 /** Lo que hay en cada fuente aunque se abra todo, estimado con el sistema. */
@@ -190,4 +190,4 @@ export function vivosDe(x: Item, abierto: Record<string, number>, cerrado: Recor
   ]
 }
 /** «los paneles, la batería y la calle». */
-export const nombraVivos = (V: Vivo[]) => lista([...new Set(V.map((q) => q.de).filter((q): q is NonNullable<Vivo['de']> => !!q))].map((q) => ({ paneles: 'los paneles', batería: 'la batería', calle: 'la calle', generador: 'el generador' })[q]))
+export const nombraVivos = (V: Vivo[]) => lista([...new Set(V.map((q) => q.de).filter((q): q is NonNullable<Vivo['de']> => !!q))].map((q) => ({ paneles: 'los paneles', batería: 'la batería', calle: 'la red eléctrica', generador: 'el generador' })[q]))

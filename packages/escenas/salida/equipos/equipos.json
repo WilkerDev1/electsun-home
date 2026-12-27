@@ -2020,7 +2020,7 @@
      }
     }
    },
-   "nombre": "Medidor de la calle",
+   "nombre": "Medidor de red",
    "medidas_mm": [
     212,
     340,
@@ -2029,7 +2029,7 @@
    "catalogo": {
     "type": "meter",
     "category": [
-     "Medidor de la calle",
+     "Medidor de red",
      "Pinza de corriente"
     ]
    }
@@ -2882,7 +2882,7 @@
      }
     }
    },
-   "nombre": "La calle",
+   "nombre": "Red eléctrica",
    "medidas_mm": [
     2100,
     4500,
@@ -4083,7 +4083,7 @@
    },
    "luces": {
     "luz-bien": {
-     "dice": "Con la calle",
+     "dice": "Con red",
      "color": "verde",
      "ritmo": "fija",
      "sin_calle": {

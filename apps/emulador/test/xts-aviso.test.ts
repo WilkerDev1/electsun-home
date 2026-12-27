@@ -58,21 +58,21 @@ describe('del bit a la app', () => {
     expect((await avisos(tecnico)).filter((a) => /^(red|falla|alarma)\./.test(a.codigo))).toEqual([])
   })
 
-  it('un apagón llega como «Se fue la luz», una sola vez aunque lo digan el A2 y la tensión, y se va al volver', async () => {
+  it('un apagón llega como «Sin red eléctrica», una sola vez aunque lo digan el A2 y la tensión, y se va al volver', async () => {
     provocar({ A2: true })
     const v = await vuelta()
     await vuelta(); await vuelta()
     expect(v.avisos.map((a) => a.codigo)).toEqual(['A2'])
     expect(v.valores).toMatchObject({ 'inversor.estado': 'respaldo', 'red.potencia': 0, 'red.tension': 0 })
     expect(v.valores['bateria.potencia']).toBeGreaterThan(200)
-    expect((await avisos(cliente)).filter((a) => a.codigo.startsWith('red.')).map((a) => a.titulo)).toEqual(['Se fue la luz'])
+    expect((await avisos(cliente)).filter((a) => a.codigo.startsWith('red.')).map((a) => a.titulo)).toEqual(['Sin red eléctrica'])
     provocar({ A2: false })
     await vuelta(); await vuelta(); await vuelta()
     expect((await avisos(cliente)).filter((a) => a.codigo.startsWith('red.'))).toEqual([])
   })
 
   it.each([
-    ['A0', 'La luz de la calle llega mal'], ['A1', 'La luz de la calle llega mal'], ['D8', 'El inversor no lee la batería'], ['C5', 'El inversor está muy caliente'], ['D5', 'La batería está muy caliente'],
+    ['A0', 'Tensión de red fuera de rango'], ['A1', 'Tensión de red fuera de rango'], ['D8', 'Sin lectura de la batería'], ['C5', 'Temperatura alta en el inversor'], ['D5', 'Temperatura alta en la batería'],
     ['B1', 'El inversor reporta una falla'], ['C8', 'El inversor reporta un aviso'], ['D2', 'La batería reporta un aviso'], ['CL', 'Aviso del inversor'],
   ])('%s llega al cliente como «%s», al técnico con su código, y se apaga', async (codigo, titulo) => {
     const antes = new Set((await avisos(cliente)).map((a) => a.codigo))

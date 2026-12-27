@@ -10,10 +10,10 @@ import { SERIES, trozos, type Dato, type Hoy, type Rato, type Serie } from './le
 import { useZoom } from './useZoom'
 import { cadaHora, DIA, esDia, inicial, type Ventana } from './ventana'
 
-const NOMBRE: Record<Serie, string> = { pv: 'Paneles', carga: 'Casa', red: 'Calle' }, DE: Record<Serie, string> = { pv: 'sol', carga: 'casa', red: 'calle' }
+const NOMBRE: Record<Serie, string> = { pv: 'Paneles', carga: 'Consumo', red: 'Red' }, DE: Record<Serie, string> = { pv: 'sol', carga: 'casa', red: 'calle' }
 const LIMPIOS = [500, 1000, 2000, 3000, 4000, 5000, 6000, 8000, 10_000, 12_000, 15_000, 20_000, 30_000, 50_000, 100_000]
 const redondo = (w: number) => LIMPIOS.find((x) => x >= w) ?? w
-const nombreCalle = (w: number | null | undefined) => (!w || Math.abs(w) < 50 ? 'Calle' : w > 0 ? 'Comprando' : 'Mandando')
+const nombreCalle = (w: number | null | undefined) => (!w || Math.abs(w) < 50 ? 'Red' : w > 0 ? 'Importando' : 'Exportando')
 
 /** Una hora corta: «9 am», «9:30 am». */
 const corta = (h: number) => horaDe(Math.round(h * 60) % 1440).replace(':00', '')
@@ -49,7 +49,7 @@ export const DiaLeido = memo(function DiaLeido({ p, jornada, alto = 132 }: { p: 
             {Z.marco ? <rect className="marco" x={X(Math.min(...Z.marco))} width={Math.abs(X(Z.marco[1]) - X(Z.marco[0]))} height={alto} /> : null}
           </svg>
         ) : null}
-        <small className="tope">{di(vatios(g.arriba))}</small>{g.abajo ? <small className="tope fondo">{di(vatios(g.abajo))} a la calle</small> : null}
+        <small className="tope">{di(vatios(g.arriba))}</small>{g.abajo ? <small className="tope fondo">{di(vatios(g.abajo))} a la red</small> : null}
         {p.length ? null : <p className="nada-aun">Sin lecturas hoy</p>}
         {mira !== null && dentro(mira) ? <b className="hora-dia" style={{ left: X(mira) } as CSSProperties}>{horaDe(Math.floor(mira * 60))}</b> : null}
         <input ref={barra} type="range" min={0} max={1439} step={5} value={Math.round(donde * 60)} disabled={!p.length} aria-label="Hora del día" aria-keyshortcuts="+ - 0" aria-valuetext={`${horaDe(Math.floor(donde * 60) % 1440)}: ${SERIES.map((k) => `${(k === 'red' ? nombreCalle(q?.red) : NOMBRE[k]).toLowerCase()} ${dicho(k) ?? 'sin lectura'}`).join(', ')}`}
@@ -61,7 +61,7 @@ export const DiaLeido = memo(function DiaLeido({ p, jornada, alto = 132 }: { p: 
   )
 })
 
-const FILAS: [Exclude<keyof Hoy, 'deducido'>, string, NombreSigno, string][] = [['producido', 'Producido', 'sol', 'sol'], ['gastado', 'Gastado', 'casa', 'casa'], ['comprado', 'Comprado', 'calle', 'calle'], ['vendido', 'Vendido', 'calle', 'calle'], ['cargado', 'Cargado', 'bateria', 'bateria'], ['usado', 'Usado', 'bateria', 'bateria']]
+const FILAS: [Exclude<keyof Hoy, 'deducido'>, string, NombreSigno, string][] = [['producido', 'Producido', 'sol', 'sol'], ['gastado', 'Consumido', 'casa', 'casa'], ['comprado', 'Importado', 'calle', 'calle'], ['vendido', 'Exportado', 'calle', 'calle'], ['cargado', 'Cargado', 'bateria', 'bateria'], ['usado', 'Usado', 'bateria', 'bateria']]
 /** Lo de hoy en seis números. El gasto es una cuenta, y se dice con «≈». */
 export function Totales({ h, hayBateria }: { h: Hoy; hayBateria: boolean }) {
   const cifra = (d: Dato | null, cerca: boolean) => (d ? <Dudoso si={!d.verificado}>{cerca ? <i className="cerca" title="Calculado">≈</i> : null}<Cifra c={energia(Number(d.valor))} /></Dudoso> : <b className="palabra nada">—</b>)

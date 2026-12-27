@@ -21,7 +21,7 @@ async function papel(cuenta, donde, width, height) {
   /** Hay pantalla: contenido propio, sin desborde ni valores rotos, y sin el aviso de que falta. */
   const sana = async () => { await p.waitForFunction(() => document.body.innerText.trim().length > 25 && !document.querySelector('.ca-nada .carga')); await quieta(200); const m = await p.evaluate(() => ({ sobra: document.documentElement.scrollWidth - innerWidth, roto: document.body.innerText.match(/NaN|undefined|Infinity|próxima entrega|Nos vemos/)?.[0], largo: document.body.innerText.trim().length })); que(m.sobra <= 0, `se sale ${m.sobra} px`); que(!m.roto, `dice «${m.roto}»`); que(m.largo > 25, 'está vacía') }
   await p.goto(APP); await p.getByRole('button', { name: cuenta, exact: true }).first().click(); await quieta(2000)
-  await abre(); const entradas = (await menu().allInnerTexts()).map((t) => llano(t).replace(/ ?\d+$/, '')).filter((t) => !/^(Inicio|Ordenar el inicio|Algo va mal)$/.test(t)); que(entradas.length > 5, `${quien}: el menú no se abre`)
+  await abre(); const entradas = (await menu().allInnerTexts()).map((t) => llano(t).replace(/ ?\d+$/, '')).filter((t) => !/^(Inicio|Ordenar el inicio|Reportar problema)$/.test(t)); que(entradas.length > 5, `${quien}: el menú no se abre`)
   const rutas = new Set()
   for (const t of entradas) await paso(`«${t}» del menú`, async () => {
     await abre(); const antes = dir(); await menu().filter({ hasText: t }).filter({ hasText: new RegExp(`^\\s*${t}\\s*\\d*\\s*$`) }).first().click(); await quieta(500)
@@ -30,10 +30,10 @@ async function papel(cuenta, donde, width, height) {
   })
   await paso('recargar una dirección abre la misma', async () => { const r = [...rutas].at(-1); await va(r); await quieta(900); que(dir() === r, `${r} acaba en ${dir()}`); await sana() })
   // No es una pantalla: se abre encima de donde se esté. El cliente pide servicio.
-  await paso('«Algo va mal» abre su hoja sin irse de la pantalla', async () => {
-    await abre(); const antes = dir(), boton = menu().filter({ hasText: 'Algo va mal' })
+  await paso('«Reportar problema» abre su hoja sin irse de la pantalla', async () => {
+    await abre(); const antes = dir(), boton = menu().filter({ hasText: 'Reportar problema' })
     if (cuenta === 'Cliente') { que(!(await boton.count()), 'al cliente le sale'); if (movil) await p.keyboard.press('Escape'); return }
-    await boton.first().click(); await quieta(600); que(await p.getByRole('dialog', { name: 'Algo va mal' }).getByRole('button', { name: 'Enviar' }).count(), 'no se abre'); que(dir() === antes, `se va a ${dir()}`); await p.keyboard.press('Escape'); await quieta(500)
+    await boton.first().click(); await quieta(600); que(await p.getByRole('dialog', { name: 'Reportar problema' }).getByRole('button', { name: 'Enviar' }).count(), 'no se abre'); que(dir() === antes, `se va a ${dir()}`); await p.keyboard.press('Escape'); await quieta(500)
   })
   // El inicio de la oficina en el teléfono no lleva campana.
   if (!movil || cuenta !== 'Administración') await paso('la campana', async () => { await va(); await quieta(700); await p.getByRole('button', { name: /^Avisos/ }).first().click(); await quieta(600); que(cuenta === 'Cliente' ? await p.getByRole('dialog').count() : dir() === '/alertas', dir()); await sana() })

@@ -41,14 +41,14 @@ const v = (x: number | null, u: string, dec = 0) => (x === null ? '—' : `${num
 export function ajustesDe(s: Sistema): Ajustes {
   const kw = s.planta.inversorKw, bat = s.planta.bateriaKwh > 0, calle = s.tipo !== 'aislado', w = loDice(s), nom = 240, l = limitesDe(s), noche = bat && calle && s.planta.semilla % 2 === 0
   return {
-    modo: !calle ? 'Sin calle' : !bat ? 'Vende lo que sobra' : noche ? 'Por horario' : 'Autoconsumo',
+    modo: !calle ? 'Sin red' : !bat ? 'Exporta el excedente' : noche ? 'Por horario' : 'Autoconsumo',
     franjas: noche ? [{ que: 'carga', de: 1, a: 5, kw: kw * 0.4, soc: 80 }, { que: 'descarga', de: 18.5, a: 22.5, kw: kw * 0.6, soc: 30 }] : [],
-    bateria: bat ? { marcas: [...(s.planta.reserva === undefined ? [] : [{ v: s.planta.reserva, t: 'Reserva' }]), { v: 30, t: 'Respaldo' }, ...(calle ? [{ v: 80, t: 'De la calle' }] : [{ v: 90, t: 'Apaga generador' }]), { v: 100, t: 'Llena' }], filas: [['Tipo', 'Litio, con BMS'], ['Guarda en un apagón', s.planta.reserva === undefined ? '—' : `${s.planta.reserva} %`], ['Carga máxima', v(kw * 0.8, 'kW', 1)], ['Entrega máxima', v(kw, 'kW', 1)]] } : null,
+    bateria: bat ? { marcas: [...(s.planta.reserva === undefined ? [] : [{ v: s.planta.reserva, t: 'Reserva' }]), { v: 30, t: 'Respaldo' }, ...(calle ? [{ v: 80, t: 'De la red' }] : [{ v: 90, t: 'Apaga generador' }]), { v: 100, t: 'Llena' }], filas: [['Tipo', 'Litio, con BMS'], ['Reserva para cortes de red', s.planta.reserva === undefined ? '—' : `${s.planta.reserva} %`], ['Carga máxima', v(kw * 0.8, 'kW', 1)], ['Descarga máxima', v(kw, 'kW', 1)]] } : null,
     grupos: [
-      ...(calle && bat ? [{ t: 'Cargar de la calle', filas: [['Permitido', si(noche)], ['Potencia', noche ? v(kw * 0.4, 'kW', 1) : '—'], ['Hasta', noche ? '80 %' : '—']] as [string, string][] }] : []),
-      ...(bat ? [{ t: 'Respaldo', filas: [['Encendido', 'Sí'], ['Tensión', `${nom} V`], ['Frecuencia', '60 Hz'], ['Vuelve a dar desde', '30 %']] as [string, string][] }] : []),
+      ...(calle && bat ? [{ t: 'Cargar desde la red', filas: [['Permitido', si(noche)], ['Potencia', noche ? v(kw * 0.4, 'kW', 1) : '—'], ['Hasta', noche ? '80 %' : '—']] as [string, string][] }] : []),
+      ...(bat ? [{ t: 'Respaldo', filas: [['Encendido', 'Sí'], ['Tensión', `${nom} V`], ['Frecuencia', '60 Hz'], ['Reactiva desde', '30 %']] as [string, string][] }] : []),
       ...(!calle ? [{ t: 'Generador', filas: [['Arranca a', '20 %'], ['Para a', '90 %'], ['Carga con', v(kw * 0.5, 'kW', 1)], ['Tope seguido', '6 h'], ['Descansa', '30 min']] as [string, string][] }] : []),
-      ...(calle ? [{ t: 'Vender a la calle', filas: [['Permitido', 'Sí'], ['Tope', v(kw, 'kW', 1)]] as [string, string][] }] : []),
+      ...(calle ? [{ t: 'Exportar a la red', filas: [['Permitido', 'Sí'], ['Tope', v(kw, 'kW', 1)]] as [string, string][] }] : []),
       { t: 'Paneles', filas: [['Trabaja entre', `${l.mppt[0]} y ${l.mppt[1]} V`], ['Aislamiento mínimo', v(w ? 100 : null, 'kΩ')], ['Busca sombras', si(w ? false : null)]] },
     ],
     red: calle ? { nominal: nom, cortes: [{ lado: 'baja', v: 120, ms: 160 }, { lado: 'baja', v: 211, ms: 2000 }, { lado: 'alta', v: 264, ms: 1000 }, { lado: 'alta', v: 288, ms: 160 }], hz: [59.3, 60.5], filas: [['Norma', w ? 'IEEE 1547' : '—'], ['Vuelve a conectar', '300 s'], ['Antiisla', 'Sí'], ['Factor de potencia', '1.00']] } : null,

@@ -88,8 +88,8 @@ describe('la batería por dentro', () => {
     const frase = (soc: number, kwh: number | null, reserva: number | null) => { const g = paraLaFrase(soc, kwh, reserva); return situar({ pv: 0, carga: 1000, red: 0, bateria: 1000, soc: g.soc }, { tipo: 'hibrido', sinLuz: true, bateriaKwh: g.bateriaKwh, nube: null, minuto: 1200, escena: 'casa' }) }
     expect(paraLaFrase(60, 16, 10)).toEqual({ soc: 60, bateriaKwh: 16 })
     expect([frase(60, 10, 10).autonomiaMin, frase(60, 10, 30).autonomiaMin, frase(60, 10, 0).autonomiaMin]).toEqual([300, 180, 360])
-    expect(frase(30, 10, 30).fraseCampo).toBe('Se fue la luz y no queda batería')
-    expect(frase(60, 10, null).fraseCampo).toBe('Se fue la luz. Va con la batería')
+    expect(frase(30, 10, 30).fraseCampo).toBe('Sin red eléctrica y batería agotada')
+    expect(frase(60, 10, null).fraseCampo).toBe('Sin red eléctrica. Con la batería')
   })
   it('los ciclos que salen de una cuenta llevan «≈»; los que dice la batería, no', () => {
     expect(ciclosDe(null, { n: 1280 }, { n: 16 })).toMatchObject({ n: 80, cuenta: true })
@@ -109,6 +109,6 @@ describe('la batería real dando luz', () => {
     const l = leer(v, perfil, 1e12 + 500), n = (k: string) => l.n(k)!
     const c = mezclar({ strings: [{ w: 0, perdido: 0 }], bat: n('bateria.potencia'), red: n('red.potencia'), recibe: n('carga.potencia'), ac: n('carga.potencia') - n('red.potencia'), aparatos: [], calor: 0 })
     expect([c.bateria.w, c.inversor.w, c.casa.mezcla]).toEqual([910, 910, [0, 1, 0]])
-    expect(situar({ pv: 0, carga: 910, red: 0, bateria: 910, soc: 61 }, { tipo: 'hibrido', sinLuz: false, bateriaKwh: Number.MIN_VALUE, nube: null, minuto: 1200, escena: 'casa' })).toMatchObject({ fraseCampo: 'La casa va con la batería', bateria: 'en_uso' })
+    expect(situar({ pv: 0, carga: 910, red: 0, bateria: 910, soc: 61 }, { tipo: 'hibrido', sinLuz: false, bateriaKwh: Number.MIN_VALUE, nube: null, minuto: 1200, escena: 'casa' })).toMatchObject({ fraseCampo: 'Con la batería', bateria: 'en_uso' })
   })
 })

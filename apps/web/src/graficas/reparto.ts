@@ -11,5 +11,5 @@ export interface ParteCasa { id: 'sol' | 'bateria' | 'calle' | 'planta' | 'sin';
 export function repartoCasa(b: Bal, tiene: { bateria: boolean; calle: boolean }): ParteCasa[] {
   if (b.casa === null) return []
   const sin = b.reparto ? b.reparto.sinOrigen.casa : b.sinOrigen, cuenta = (v: number | null) => v !== null && v >= Math.max(0.05, b.casa! * 0.005)
-  return [{ id: 'sol', t: 'Del sol', v: b.solCasa }, ...(tiene.bateria ? [{ id: 'bateria' as const, t: 'De la batería', v: b.bateriaCasa }] : []), ...(tiene.calle ? [{ id: 'calle' as const, t: 'De la calle', v: b.calleCasa }] : []), ...(cuenta(b.plantaCasa) ? [{ id: 'planta' as const, t: 'De la planta', v: b.plantaCasa }] : []), ...(cuenta(sin) ? [{ id: 'sin' as const, t: 'Sin saber', v: sin }] : [])]
+  return [{ id: 'sol', t: 'Del sol', v: b.solCasa }, ...(tiene.bateria ? [{ id: 'bateria' as const, t: 'De la batería', v: b.bateriaCasa }] : []), ...(tiene.calle ? [{ id: 'calle' as const, t: 'De la red', v: b.calleCasa }] : []), ...(cuenta(b.plantaCasa) ? [{ id: 'planta' as const, t: 'De la planta', v: b.plantaCasa }] : []), ...(cuenta(sin) ? [{ id: 'sin' as const, t: 'Sin saber', v: sin }] : [])]
 }

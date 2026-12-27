@@ -60,7 +60,7 @@ export function Heroe({ d, e, cielo, foco, pista, alTocarCasa, children }: { d: 
   return (
     <section className="heroe" aria-label="La planta" data-cerca={(foco && !e.dos) || undefined} data-funde={!e.dos || undefined} style={{ height: e.alto }}>
       <Paisaje e={e} cielo={cielo} escena={d.escena} tipo={tipo} flujos={flujos} luces={!aOscuras} nubes={Math.round(d.clima.nubes * 25) / 25} foco={foco} sol={vatios(pv)} luna={d.bateria ? porciento(d.bateria.soc) : null} etiqueta={`${ed.nombre} con ${d.strings.length} grupos de paneles${d.bateria ? ' y batería' : ''}`} />
-      <Mando marco={cielo.plano.marco} astros={cielo.astros as SharedValue<Astros>} alto={e.alto} pista={pista} tamano={e.sol} voz={`${horaDe(minuto)}. Paneles ${di(vatios(pv))}, casa ${di(vatios(d.casa.recibe))}`} alTocarCasa={alTocarCasa} />
+      <Mando marco={cielo.plano.marco} astros={cielo.astros as SharedValue<Astros>} alto={e.alto} pista={pista} tamano={e.sol} voz={`${horaDe(minuto)}. Paneles ${di(vatios(pv))}, consumo ${di(vatios(d.casa.recibe))}`} alTocarCasa={alTocarCasa} />
       {children}
     </section>
   )

@@ -127,10 +127,10 @@ export function valores(p: Planta): Valores {
 export const TEXTO_ALARMA: Record<Exclude<Alarma, 'red_ausente'>, RegExp> = {
   string_caido: /p[ée]rdida de string|string (perdido|desconectado|anormal)/i,
   aislamiento: /aislamiento/i,
-  sobretemperatura: /sobretemperatura|temperatura del (disipador|radiador)|(disipador|igbt|inversor) (demasiado )?caliente/i,
+  sobretemperatura: /sobretemperatura|temperatura (del|alta en (el|los)) (disipador|radiador|igbt)|(disipador|igbt|inversor) (demasiado )?caliente/i,
   bms_sin_comunicacion: /comunicaci[oó]n con (el |la )?(bms|bater[ií]a)/i,
   panel_sucio: /panel(es)? suci/i,
-  bateria_caliente: /bater[ií]a demasiado caliente|sobretemperatura de (la )?bater/i,
+  bateria_caliente: /bater[ií]a demasiado caliente|temperatura alta en la bater[ií]a|sobretemperatura de (la )?bater/i,
   celda_floja: /celdas? (desequilibrad|desbalancead|floja)|desequilibrio (de|entre) (las )?celdas/i,
   bateria_baja: /baja tensi[oó]n de bater|bater[ií]a con baja|(capacidad de )?bater[ií]a baja/i,
   sobrecarga: /^sobrecarga$|sobrecarga (de|en) (la )?(salida|respaldo)/i,

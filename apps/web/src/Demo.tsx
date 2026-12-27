@@ -28,7 +28,7 @@ export function Demo() {
       {c.papel === 'cliente' && !mirando && <Grupo bajo nombre="Sistema" v={c.sistema.id} poner={c.ponerSistema} de={SISTEMAS.map((s) => [s.id, s.nombre.split(' ')[0]!] as const)} />}
       <Grupo bajo nombre="Hora" v={hora} poner={(v) => c.ponerAhora(HORAS[v as keyof typeof HORAS])} de={[['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche']]} />
       <label className="fila"><input type="range" min={0.2} max={23.8} step={0.1} value={c.ahora} onChange={(e) => c.ponerAhora(+e.target.value)} aria-label="Hora exacta" /><span className="mini" style={{ width: 62, textAlign: 'right' }}>{reloj(c.ahora)}</span></label>
-      {c.papel === 'cliente' && <Grupo bajo nombre="Estado" v={c.estado} poner={c.ponerEstado} de={[['normal', 'Normal'], ['sinluz', 'Sin luz'], ['falla', 'Falla'], ['sindatos', 'Sin datos']]} />}
+      {c.papel === 'cliente' && <Grupo bajo nombre="Estado" v={c.estado} poner={c.ponerEstado} de={[['normal', 'Normal'], ['sinluz', 'Sin red'], ['falla', 'Falla'], ['sindatos', 'Sin datos']]} />}
       {c.papel === 'tecnico' && <DemoVisita />}
       <label className="fila demo-caso"><span className="etiqueta crece">Caso</span><select value={CASO ?? ''} onChange={(e) => ponerCaso(e.target.value)}>{CASOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       <Grupo bajo nombre="Movimiento" v={q ? 'no' : 'si'} poner={(v) => ponerQuieto(v === 'no')} de={[['si', 'Con movimiento'], ['no', 'Reducido']]} />

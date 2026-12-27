@@ -16,7 +16,7 @@ export function Contar({ papel }: { papel: Papel }) {
   const como = useProblemaAbierto(), ancha = useMedia('(min-width: 1120px)')
   useEffect(() => cierraProblema, [])
   if (papel === 'cliente') return null
-  return <Capa abierta={!!como} cerrar={cierraProblema} lado={ancha ? 'der' : 'abajo'} nombre="Algo va mal" clase="cl-capa">{como && <Formulario como={como} />}</Capa>
+  return <Capa abierta={!!como} cerrar={cierraProblema} lado={ancha ? 'der' : 'abajo'} nombre="Reportar problema" clase="cl-capa">{como && <Formulario como={como} />}</Capa>
 }
 
 function Formulario({ como }: { como: Como }) {
@@ -42,7 +42,7 @@ function Formulario({ como }: { como: Como }) {
   if (hecho === 'memoria' && +n > 0) return <div className="cl-h vi-hoja pb-hecho" role="alert"><Icono n="alerta" t={40} /><b className="titular">Sin guardar</b><p className="tinta2">El aparato no tiene espacio. No cierres la app hasta que salga: se envía al volver la señal.</p><button type="button" className="bt tono" onClick={cierraProblema}>Entendido</button></div>
   if (hecho) return <div className="cl-h vi-hoja pb-hecho" role="status"><Icono n={hecho === 'guardado' ? 'reloj' : 'hecho'} t={40} /><b className="titular">{hecho === 'guardado' ? 'Guardado' : 'Enviado'}</b>{hecho === 'guardado' && <p className="tinta2">Se envía solo. No hace falta repetirlo.</p>}</div>
   return <form className="cl-h vi-hoja" onSubmit={(e) => void manda(e)} onPaste={(e) => { const a = [...e.clipboardData.files].find((f) => f.type.startsWith('image/')); if (a) { e.preventDefault(); void pon(a) } }}>
-    <h2 className="titular">Algo va mal</h2>
+    <h2 className="titular">Reportar problema</h2>
     <label className="cl-c"><span className="oculto">¿Qué pasó?</span><textarea ref={campo} className="vi-in" rows={4} maxLength={2000} placeholder="¿Qué pasó?" value={texto} onChange={(e) => escribir(e.target.value)} /></label>
     <input ref={elige} type="file" accept="image/*" hidden onChange={(e) => { void pon(e.target.files?.[0]); e.target.value = '' }} />
     {url ? <div className="pb-foto"><img src={url} alt="La foto que va con esto" /><BotonIcono n="cerrar" nombre="Quitar la foto" chico onClick={() => ponFoto(null)} /></div> : <button type="button" className="bt chico tono pb-mas" onClick={() => elige.current?.click()}><Icono n="foto" t={18} />Foto o captura</button>}

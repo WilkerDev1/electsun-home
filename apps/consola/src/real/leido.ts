@@ -4,7 +4,7 @@ import type { DiaReal, PuntoReal, Vista } from '../datos'
 import { esEstado, nombreEstado } from '../estado'
 import { di, vatios } from '../palabras'
 
-const SENTIDOS: Record<string, readonly [string, string]> = { 'bateria.potencia': ['dando', 'cargando'], 'red.potencia': ['comprando', 'mandando'] }
+const SENTIDOS: Record<string, readonly [string, string]> = { 'bateria.potencia': ['entregando', 'cargando'], 'red.potencia': ['importando', 'exportando'] }
 
 export interface Dato { clave: string; valor: number | string; ts: number; /** Hace rato que no se lee: ya no vale como «ahora». */ viejo: boolean; /** Comprobado contra un equipo de verdad, no solo sacado de un manual. */ verificado: boolean }
 export interface Leido { de: (clave: string) => Dato | null; n: (clave: string) => number | null; todos: Dato[]; /** Hora del Link, no la del teléfono. */ ahora: number }

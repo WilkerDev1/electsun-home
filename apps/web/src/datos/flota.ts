@@ -107,7 +107,7 @@ export function totalFlota(ahora: number) {
   ponerViva(pv, ahora, ya); ponerViva(casa, ahora, gasta)
   return { pv, esperado, casa, ahora: ya, /** De cuántos sistemas falta algún inversor: la suma lleva lo que se sabe de ellos. */ incompletos: ya === null ? 0 : r.incompletos ?? 0, hoy: r.hoyKwh.valor, gasta, kwp: r.potenciaKwp.valor ?? NaN, almacen: viene ? r.almacenadoKwh?.valor ?? NaN : NaN, capacidad: r.capacidadLeidaKwh ?? NaN }
 }
-export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
+export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin red eléctrica', sindatos: 'Sin datos' }
 /** Como se dice en una etiqueta corta: quien no tiene Link no está callado, está sin monitoreo. */
 export const nombreEstado = (x: Item) => (x.sinLink ? 'Sin monitoreo' : NOMBRE_ESTADO[x.estado])
 

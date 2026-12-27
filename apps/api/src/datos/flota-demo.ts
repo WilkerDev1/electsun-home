@@ -575,7 +575,7 @@ async function agendaDeFlota(ctx: Ctx, tecnicos: [string, string], plantilla: Ap
     if (s.estado === 'sin_conexion') await programada('correctiva', 'correctiva', 2, 10, 'El equipo dejó de reportar')
     // La llevaba él ayer, el día se alargó y la soltó: espera en la oficina, con su porqué.
     if (s.estado === 'caliente') {
-      const v = await programada('soltada', 'correctiva', 0, 16, 'El inversor se calienta demasiado'), [quien] = await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, tecnicoId))
+      const v = await programada('soltada', 'correctiva', 0, 16, 'Temperatura alta en el inversor'), [quien] = await ctx.bd.select({ nombre: t.usuarios.nombre }).from(t.usuarios).where(eq(t.usuarios.id, tecnicoId))
       await ctx.bd.update(t.visitas).set({
         dia: null, tecnicoId: null, orden: 0, tuvieron: [tecnicoId], dejaron: { [tecnicoId]: a(-1, 15.5).toISOString() }, soltada: { id: idDemo('flota:soltar'), quien: quien!.nombre, motivo: 'La visita anterior se alargó y no llego antes de que cierren.', dia: sumarDias(hoy, -1), fecha: a(-1, 15.5).toISOString() },
       }).where(eq(t.visitas.id, v.id))

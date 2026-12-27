@@ -41,7 +41,7 @@ export function FichaServicio({ D, A, aislado, cerrar }: { D: Datos; A: Acciones
   const s = servicioDe(D.p), [a, medio] = useState<Pick<Servicio, 'voltaje' | 'fases'>>({ voltaje: s.voltaje, fases: s.fases })
   useEffect(() => medio({ voltaje: s.voltaje, fases: s.fases }), [s.voltaje, s.fases])
   const pon = (q: Partial<typeof a>) => { const n = { ...a, ...q }; medio(n); if (n.voltaje && n.fases) A.guardar(ponServicio(D.p, n), 'Anotado') }
-  return <div className="insp al-ficha"><div className="bloque"><div className="celda insp-t"><h2 className="titular">{aislado ? 'El voltaje de la casa' : 'La calle'}</h2><BotonIcono n="cerrar" nombre="Cerrar" chico className="insp-x" onClick={cerrar} /></div>
+  return <div className="insp al-ficha"><div className="bloque"><div className="celda insp-t"><h2 className="titular">{aislado ? 'El voltaje de la casa' : 'Red eléctrica'}</h2><BotonIcono n="cerrar" nombre="Cerrar" chico className="insp-x" onClick={cerrar} /></div>
     <div className="celda"><Campo t="Voltaje"><Grupo bajo nombre="Voltaje" v={a.voltaje ?? ''} poner={(v) => pon({ voltaje: v as '120/240', fases: v === '120/240' ? 1 : v === '277/480' ? 3 : a.fases })} de={VOLTIOS} /></Campo><Campo t="Fases"><Grupo bajo nombre="Fases" v={String(a.fases ?? '')} poner={(v) => pon({ fases: +v as 1 })} de={[['1', 'Una'], ['3', 'Tres']]} /></Campo>
       {!aislado && <Campo t="De cuánto es la acometida"><Tira nombre="Amperios de la acometida" de={ACOMETIDA} v={s.amperios} u=" A" poner={(v) => A.guardar(ponServicio(D.p, { amperios: v }), 'Anotado')} /></Campo>}
       {!aislado && <Campo t="Medición neta"><Grupo bajo nombre="Medición neta" v={s.medicionNeta === null ? '' : s.medicionNeta ? 'si' : 'no'} poner={(v) => A.guardar(ponServicio(D.p, { medicionNeta: v === 'si' }), 'Anotado')} de={[['si', 'Sí'], ['no', 'No']]} /></Campo>}</div></div></div>
@@ -56,7 +56,7 @@ export function FichaLink({ x, cerrar, abrir }: { x: Item; cerrar: () => void; a
       : d.links.map((l) => <UnLink key={l.linkId} x={x} l={l} fila={null} avisa de={d.inversores.length > 1 ? d.inversores.find((i) => i.id === l.inversorId)?.nombre ?? 'Sin decir de qué inversor' : null} abrir={abrir} />)}</div>
 }
 const DONDE: [RegExp, string][] = [[/string/i, 'panel'], [/bater|uso/i, 'bateria']]
-const estaDe = (f: LinkUno) => (f.hace === '—' ? 'esperando su primera lectura' : !f.enLinea ? `sin conexión, ${haceDe(f.hace)}` : f.calla ? `no contesta, ${haceDe(f.hace)}` : haceDe(f.hace))
+const estaDe = (f: LinkUno) => (f.hace === '—' ? 'esperando su primera lectura' : !f.enLinea ? `sin conexión, ${haceDe(f.hace)}` : f.calla ? `sin respuesta, ${haceDe(f.hace)}` : haceDe(f.hace))
 /** `fila`: con varios inversores leídos, cuál. Si no se sabe de quién es lo que dijo, no se compara con nada. */
 function UnLink({ x, l, fila, de, avisa, abrir }: { x: Item; l: { linkId: string; inversorId: string | null }; fila: LinkUno | null; de: string | null; avisa: boolean; abrir: (id: string) => void }) {
   const { avisar } = usar(), m = marchaDe(x.id, l.linkId), E = escaneoDe(x, fila), S = dichoDe(x, de === null ? null : l.inversorId, fila), [va, ir] = useState<string | null>(null)

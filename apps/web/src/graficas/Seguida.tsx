@@ -3,7 +3,7 @@ import { muelles } from '../../tokens'
 import { diaDeHace, fuenteDias } from '../datos/periodos.ts'
 import { num, reloj } from '../datos/modelo.ts'
 import { useAncho, useMedia, useMuelle } from '../movimiento'
-import { area, Asas, escala, franja, grosor, horaEje, linea, Noches, useIds } from './comun'
+import { area, Asas, escala, franja, grosor, horaEje, Limites, linea, Noches, useIds } from './comun'
 import type { Linea } from './Traza'
 import { useTramo, useZoom, type Tramo } from './useZoom'
 import { alcance, barrasDe, cadaHora, conPuntos, esDia, horaFina, junta, MINIMO_DIAS, trozoDias, valorSuelto, type Fina, type Ventana } from './ventana.ts'
@@ -61,7 +61,7 @@ export function Seguida({ L, n, k0, dia, tramo, mirada, mirar, fin, u, dec = 0, 
     <g clipPath={`url(#${id('m')})`}><Noches v={V} n={n} k={k0} x={x} y={8} alto={alto - 8 - B} /></g>
     {banda && banda[1] > lo && banda[0] < hi && <rect x={IZQ} y={y(Math.min(hi, banda[1]))} width={W} height={Math.max(0, y(Math.max(lo, banda[0])) - y(Math.min(hi, banda[1])))} rx="6" fill="var(--bien)" opacity=".1" />}
     {marcas.map((v, i) => <g key={i}><path d={`M${IZQ} ${y(v)}H${w - DER}`} stroke="var(--rejilla)" /><text x={IZQ - 7} y={y(v) + (i === marcas.length - 1 ? 8 : i ? 4 : 0)} textAnchor="end" className="eje">{Q || limite?.length ? num(v, Math.max(decE, hi - lo < 4 && paso < 1 ? 1 : 0)) : ''}</text></g>)}
-    {limite?.filter((l) => l.v <= hi && l.v >= lo).map((l) => <g key={l.t}><path d={`M${IZQ} ${y(l.v)}H${w - DER}`} stroke="var(--fallaViva)" strokeWidth="1.800" strokeDasharray="7 5" /><text x={w - DER - 4} y={y(l.v) + (y(l.v) < 24 ? 15 : -6)} textAnchor="end" className="eje" style={{ opacity: 0.9 }}>{l.t}</text></g>)}
+    <Limites L={limite?.filter((l) => l.v <= hi && l.v >= lo)} y={y} izq={IZQ} der={w - DER} />
     <g clipPath={`url(#${id('m')})`}>{L.map((l) => { const [a, b] = corta(l.f), X = (i: number) => x(horaFina(l.f, i)), op = resalta && resalta !== l.id; if (l.hasta) return <path key={l.id} d={franja(l.f.v.slice(a, b + 1), l.hasta.slice(a, b + 1), (i) => X(i + a), y)} fill={l.color} opacity={op ? 0.14 : 0.34} />; const M = conPuntos(l.mueve); return <g key={l.id}>{M?.min && M.max && <path className="franja" d={franja(M.min, M.max, (i) => x(horaFina(M, i)), nivel)} fill={l.color} opacity={op ? 0.08 : 0.26} />}{l.relleno && <path d={area(l.f.v, X, nivel, a, b)} fill={`url(#${id('g' + l.id)})`} />}<path className="linea-d" d={linea(l.f.v, X, y, a, b)} fill="none" stroke={l.color} strokeWidth={resalta === l.id ? 3.2 : grosor(l, ancho < 26 ? 1.8 : 2.2)} opacity={op ? 0.28 : 1} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={l.punteada ? '7 5' : undefined} /></g> })}
     {marco && <rect x={x(Math.min(...marco))} y="8" width={Math.abs(x(marco[1]) - x(marco[0]))} height={alto - 8 - B} fill="var(--bateria)" opacity=".24" />}
     {dice && <path d={`M${x(h)} 4V${alto - B}`} stroke="var(--tinta)" strokeWidth="1.500" opacity=".4" />}

@@ -85,7 +85,7 @@ function PorString({ H, d, hacer, abre, midiendo }: Vis & { H: Hueco[] }) {
 }
 /** Un string flojo no está en la plantilla como fallo: se ofrece anotarlo, con el número ya puesto. */
 function Desparejo({ H, d, abre, esp }: Vis & { H: Hueco[]; esp: number }) {
-  const z = d.t.hallazgos.find((q) => q.campo === 'flojo'), n = H.map((h) => ordenDe(h.de!)), w = d.t.r[H[0]!.clave] as number, t = H.length > 1 ? `Los strings ${n.join(', ')} dan menos` : `El string ${n[0]} da ${Math.round((1 - w / esp) * 100)} % menos`
+  const z = d.t.hallazgos.find((q) => q.campo === 'flojo'), n = H.map((h) => ordenDe(h.de!)), w = d.t.r[H[0]!.clave] as number, t = H.length > 1 ? `Los strings ${n.join(', ')} rinden menos` : `El string ${n[0]} rinde ${Math.round((1 - w / esp) * 100)} % menos`
   return <div className="celda mala">{z ? <FilaAveria z={z} abre={abre} /> : <div className="fila entre"><b className="vi-p">{t}</b><button type="button" className="bt mal" onClick={() => abre({ q: 'averia', nueva: true, h: { ...averiaNueva(), campo: 'flojo', titulo: t, eq: 'paneles', severidad: w < esp * 0.1 ? 'alta' : 'media' } })}><Icono n="mas" t={22} />Anotar</button></div>}</div>
 }
 /** Una foto que no se pudo hacer. Con la foto hecha no sale. */
@@ -98,7 +98,7 @@ function Texto({ h, d, hacer }: Vis & { h: Hueco }) {
   const v = (d.t.r[h.clave] as string | undefined) ?? '', L = SUGIERE[h.campo.id] ?? []
   return <div className="celda" data-clave={h.clave}><h2 className="vi-p" style={{ marginBottom: 10 }}>{h.etiqueta}</h2><Frases L={L} v={v} poner={(x) => hacer.responde(h.clave, x || null)} nombre={h.etiqueta} /></div>
 }
-const SUGIERE: Record<string, string[]> = { reporte_cliente: ['Se va la luz y no entra', 'Baja la producción', 'No ve datos en la app', 'Hace ruido', 'Todo bien'], codigos: [], trabajo_notas: ['Sellé una filtración', 'Ordené cables', 'Cambié rótulos'], cargas: ['Nevera', 'Luces', 'Internet', 'Bomba de agua', 'Aire'] }
+const SUGIERE: Record<string, string[]> = { reporte_cliente: ['Con corte de red no entra el respaldo', 'Baja la producción', 'No ve datos en la app', 'Hace ruido', 'Todo bien'], codigos: [], trabajo_notas: ['Sellé una filtración', 'Ordené cables', 'Cambié rótulos'], cargas: ['Nevera', 'Luces', 'Internet', 'Bomba de agua', 'Aire'] }
 /** Piezas con su cantidad: se cuentan tocando. */
 export function Piezas({ d, hacer, titulo = 'Piezas usadas' }: Vis & { titulo?: string }) {
   return <section className="bloque" data-clave="piezas"><div className="celda vi-op-t"><h2 className="vi-p">{titulo}</h2></div>{d.piezas.map((q) => { const n = d.t.piezas[q.valor] ?? 0; return <div key={q.valor} className="celda vi-pz"><span className="vi-p">{q.etiqueta}</span>{n > 0 && <button type="button" aria-label={`Quitar ${q.etiqueta}`} onClick={() => hacer.pieza(q.valor, n - 1)}><Icono n="menos" t={26} /></button>}<b className={n ? '' : 'cero'}>{n || ''}</b><button type="button" className="mas" aria-label={`Añadir ${q.etiqueta}`} onClick={() => hacer.pieza(q.valor, n + 1)}><Icono n="mas" t={26} /></button></div> })}</section>

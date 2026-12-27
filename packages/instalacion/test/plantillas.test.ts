@@ -97,7 +97,7 @@ describe('cambiarla', () => {
     expect(mal({ cables: [...i.cables, { id: 'x', de: 'principal', a: 'nadie' }] })).toEqual(['El cable no llega a ninguna pieza'])
     expect(mal({ cables: [...i.cables, { id: 'x', de: 'carga', a: 'principal' }] })).toEqual(['El cable va al revés'])
     expect(mal({ cables: [...i.cables, { id: 'x', de: 'principal', a: 'inversor:inv' }] })).toEqual(['Falta decir a qué borne del inversor va'])
-    expect(mal({ piezas: [...i.piezas, i.piezas.find((p) => p.id === 'calle')!] })).toEqual(['Ese identificador ya existe', 'Hay más de una calle'])
+    expect(mal({ piezas: [...i.piezas, i.piezas.find((p) => p.id === 'calle')!] })).toEqual(['Ese identificador ya existe', 'Hay más de una entrada de red'])
     expect(mal({ strings: [cadena(1, 1)] })).toEqual(['Ese string ya no está en la ficha'])
   })
 })

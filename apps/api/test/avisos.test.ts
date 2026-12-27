@@ -51,7 +51,7 @@ describe('I7: un apagón no es una avería del inversor', () => {
     await l.evento({ tipo: 'red', codigo: 'sin_red', activo: true })
     const abiertas = await delLink(finca)
     expect(abiertas).toHaveLength(1)
-    expect(abiertas[0]).toMatchObject({ gravedad: 'info', titulo: 'Se fue la luz' })
+    expect(abiertas[0]).toMatchObject({ gravedad: 'info', titulo: 'Sin red eléctrica' })
     expect(await equipos(finca)).toBe(antes)
     adelante()
     await l.telemetria({ 'red.tension': 121, 'pv.potencia': 1900 })
@@ -76,7 +76,7 @@ describe('la batería se agota en un apagón', () => {
     await l.evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', activo: true })
     await e.vigilar()
     const ver = async () => (await e.ok<Api.Sistema>('GET', `/sistemas/${finca}`, { token })).situacion
-    expect(await ver()).toMatchObject({ frase: 'Se fue la luz y parece que se acabó la batería', tono: 'urgente', casa: 'apagada', calle: 'sin_luz' })
+    expect(await ver()).toMatchObject({ frase: 'Sin red eléctrica. Batería posiblemente agotada', tono: 'urgente', casa: 'apagada', calle: 'sin_luz' })
     expect(await salud(finca)).toMatchObject({ estado: 'revisar' })
     expect((await salud(finca)).resumen).not.toContain('orden')
     for (const a of await delLink(finca)) expect(a.detalle).not.toMatch(/internet|No tienes que hacer nada|sigue con energía/)
@@ -84,7 +84,7 @@ describe('la batería se agota en un apagón', () => {
     await l.telemetria({ 'red.tension': 121, 'red.potencia': 900, 'pv.potencia': 0, 'carga.potencia': 800, 'bateria.potencia': 0, 'bateria.soc': 15 })
     await l.evento({ tipo: 'red', codigo: 'sin_red', activo: false })
     await l.evento({ tipo: 'comunicacion', codigo: 'inversor_sin_respuesta', activo: false })
-    expect((await ver()).frase).toBe('Tu finca va con la luz de la calle')
+    expect((await ver()).frase).toBe('Con la red eléctrica')
     await l.cerrar()
   })
   it('sin lectura vigente la salud no dice «bien»', async () => {

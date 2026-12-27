@@ -40,7 +40,7 @@ export function plantilla(m: Modelo): Instalacion {
   // La entrada: de la calle, o del generador si no la hay, hasta el inversor.
   let llega: Id | null = null
   if (m.tipo !== 'aislado') {
-    llega = fila(pon('calle', 'calle', 'La calle'), pon('medidor', 'medidor', 'Medidor'), ...(m.pinza === 'entrada' ? [pon('pinza', 'pinza', 'Pinza')] : []), pon('principal', 'breaker', 'Breaker principal'))
+    llega = fila(pon('calle', 'calle', 'Red eléctrica'), pon('medidor', 'medidor', 'Medidor'), ...(m.pinza === 'entrada' ? [pon('pinza', 'pinza', 'Pinza')] : []), pon('principal', 'breaker', 'Breaker principal'))
     pon('protector', 'protector', 'Protector de sobretensión'); pon('tierra', 'tierra', 'Tierra')
   }
   let genera: Id | null = null
@@ -57,7 +57,7 @@ export function plantilla(m: Modelo): Instalacion {
   const reparte = m.tipo === 'inyeccion' || parte ? pon('tablero', 'tablero', respaldo ? 'Tablero principal' : 'Tablero')
     : llega && (varios || m.bypass) ? pon('entrada', 'tablero', 'Derivación', { completo: true }) : null
   if (reparte) { if (llega) une(llega, reparte); llega = reparte }
-  if (reparte === 'tablero') une(reparte, pon('casa', 'carga', parte ? 'Lo demás de la casa' : 'La casa', { resto: true }))
+  if (reparte === 'tablero') une(reparte, pon('casa', 'carga', parte ? 'Resto del consumo' : 'Consumo', { resto: true }))
 
   // La salida: del inversor a la casa.
   let sale: Id | null = null
@@ -66,7 +66,7 @@ export function plantilla(m: Modelo): Instalacion {
     let a = pon('salida', 'breaker', 'Breaker de salida')
     if (sale) une(sale, a); else sale = a
     if (m.bypass && llega) { pon('bypass', 'bypass', 'Bypass', { puesto: null }); une(a, 'bypass'); une(llega, 'bypass'); a = 'bypass' }
-    fila(a, pon('tablero-casa', 'tablero', parte ? 'Tablero de respaldo' : 'Tablero'), pon('carga', 'carga', parte ? 'Lo de respaldo' : 'La casa', { resto: true }))
+    fila(a, pon('tablero-casa', 'tablero', parte ? 'Tablero de respaldo' : 'Tablero'), pon('carga', 'carga', parte ? 'Lo de respaldo' : 'Consumo', { resto: true }))
   }
   for (const { id, n, k } of inversores) {
     if (respaldo) une(id, sale!, 'respaldo')
@@ -157,7 +157,7 @@ export function revisar(inst: Instalacion): { donde: Id; que: string }[] {
   const P = new Map(inst.piezas.map((p) => [p.id, p])), mal: { donde: Id; que: string }[] = [], di = (donde: Id, que: string) => mal.push({ donde, que })
   const repetido = (L: { id: Id }[]) => L.filter((x, i) => L.findIndex((y) => y.id === x.id) !== i).forEach((x) => di(x.id, 'Ese identificador ya existe'))
   repetido(inst.piezas); repetido(inst.cables)
-  if (inst.piezas.filter((p) => p.clase === 'calle').length > 1) di('calle', 'Hay más de una calle')
+  if (inst.piezas.filter((p) => p.clase === 'calle').length > 1) di('calle', 'Hay más de una entrada de red')
   for (const c of inst.cables) {
     const de = P.get(c.de), a = P.get(c.a)
     if (!de || !a) { di(c.id, 'El cable no llega a ninguna pieza'); continue }

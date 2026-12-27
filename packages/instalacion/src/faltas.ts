@@ -104,7 +104,7 @@ export function faltas(inst: Instalacion, { conLectura = false }: { conLectura?:
   if (g.de('medidor').length && inst.servicio?.medicionNeta == null) prueba('servicio', ['medicionNeta'], 'Saber cómo cuenta el medidor lo entregado', servicio({ medicionNeta: true }), { lectura: true, base: conMarca })
   if (varios && !g.de('monitoreo').length) { const I = g.de('inversor'); prueba(I[0]!.id, ['monitoreo'], 'Ver en vivo lo que pasa por cada pieza', { ...inst, piezas: [...inst.piezas, { id: '+monitoreo', clase: 'monitoreo', nombre: 'Monitoreo' }], cables: [...inst.cables, ...I.map((x) => ({ id: `+datos:${x.id}`, de: '+monitoreo', a: x.id, puerto: 'datos' as const }))] }) }
   if (varios && g.de('calle').length && !lector(g)) {
-    const I = g.de('inversor'), ya = pinzaDeEntrada(g), sitio = g.cables.find((c) => g.piezas.get(c.de)!.clase === 'medidor'), gana = 'Saber lo que entra de la calle y lo que gasta la casa'
+    const I = g.de('inversor'), ya = pinzaDeEntrada(g), sitio = g.cables.find((c) => g.piezas.get(c.de)!.clase === 'medidor'), gana = 'Saber lo que se importa de la red y lo que se consume'
     // Da igual con cuál se pruebe: lo que abre es lo mismo.
     if (ya) prueba(ya.id, ['pinzaDe'], gana, pieza(ya, { inversor: I[0]!.id }))
     else if (sitio && !g.de('pinza').length && I.some((x) => !x.sinPinza)) prueba(I[0]!.id, ['pinza'], gana, insertar(inst, sitio.id, { id: '+pinza', clase: 'pinza', nombre: 'Pinza', inversor: I[0]!.id }, '+cable'))
@@ -127,8 +127,8 @@ export function faltas(inst: Instalacion, { conLectura = false }: { conLectura?:
       deCerca(p.id, ['polos'], 'Saber sus amperios', { ...nada, piezas: inst.piezas.filter((x) => P.has(x.id)).map((x) => g.piezas.get(x.id)!), cables: g.cables.filter((c) => C.has(c)) })
     })
     if (p.clase === 'medidor' && p.directo == null) prueba(p.id, ['directo'], 'Saber si cuelga algo antes del inversor, que él no vería', pieza(p, { directo: true }))
-    if (p.clase === 'medidor' && !conLectura) pon(p.id, ['lectura'], vivo ? 'Seguir lo que debería marcar' : 'Saber cuánto se compra a la calle', conMarca)
-    if (p.clase === 'transferencia' && p.posicion == null) { const c = g.pares.find((x) => x.pieza === p.id); if (c) prueba(p.id, ['posicion'], 'Saber si toma de la calle o del generador', pieza(p, { posicion: c.a.de })) }
+    if (p.clase === 'medidor' && !conLectura) pon(p.id, ['lectura'], vivo ? 'Seguir lo que debería marcar' : 'Saber cuánto se importa de la red', conMarca)
+    if (p.clase === 'transferencia' && p.posicion == null) { const c = g.pares.find((x) => x.pieza === p.id); if (c) prueba(p.id, ['posicion'], 'Saber si toma de la red o del generador', pieza(p, { posicion: c.a.de })) }
     const e = equipoDe(g, p)
     if (e && !e.tecnica && FICHA[p.clase]) prueba(p.id, ['modelo'], 'Comparar lo que hace con lo que da su ficha', { ...inst, equipos: inst.equipos.map((x) => (x.id === e.id ? { ...x, tecnica: FICHA[p.clase]! } : x)) })
     if (['protector', 'tierra'].includes(p.clase) && !p.visto) pon(p.id, ['visto'], 'Saber cómo estaba la última vez', new Map(), hoy, true)

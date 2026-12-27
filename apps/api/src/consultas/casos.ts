@@ -203,7 +203,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
       casos.push(caso({
         ...base, antes, equipoId: inversor, grafica: grafica('red.tension', 'red.frecuencia', ...(conBateria ? ['bateria.soc'] : [])),
         medir: [
-          ...calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia')),
+          ...calle(), medicion('frecuencia', 'Frecuencia de red', 'Hz', deVisita('frecuencia')),
           medicion('alarmas_inversor', 'Lista de alarmas del inversor', null, sinEsperado), medicion('limites_red', 'Límites de red que tiene puestos', null, sinEsperado),
         ],
         pruebas: [prueba('red.tension'), prueba('red.frecuencia'), ...(conBateria ? [prueba('bateria.soc')] : [])],
@@ -211,7 +211,7 @@ export async function casosDe(x: Mirando): Promise<Caso[]> {
     } else if (clave === 'voltaje_calle' || (clave === 'aviso_equipo' && a.clase === 'red')) {
       casos.push(caso({
         ...base, antes, toca: ['alterna'], grafica: grafica('red.tension', 'red.frecuencia'),
-        medir: [...calle(), medicion('frecuencia', 'Frecuencia de la calle', 'Hz', deVisita('frecuencia'))],
+        medir: [...calle(), medicion('frecuencia', 'Frecuencia de red', 'Hz', deVisita('frecuencia'))],
         pruebas: [prueba('red.tension'), prueba('red.frecuencia')],
       }))
     } else if (clave === 'sin_comunicacion') {

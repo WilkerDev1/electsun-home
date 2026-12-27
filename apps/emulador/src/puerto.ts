@@ -101,7 +101,7 @@ export class Puerto {
   }
 
   private recibir(d: Buffer): void {
-    if (this.opciones.suelto) { this.cuentas.perdidas++; return this.anotar('rx', d, reconocer(d, this.opciones.esclavo.lux)?.peticion ?? null, 'el cable está suelto') }
+    if (this.opciones.suelto) { this.cuentas.perdidas++; return this.anotar('rx', d, reconocer(d, this.opciones.esclavo.lux)?.peticion ?? null, 'el cable está desconectado') }
     const { eco } = this.opciones.imperfecciones
     if (eco) this.hijo?.stdin?.write(d)
     if (this.ocupado) { this.cuentas.ilegibles++; return } // en un bus de dos hilos, hablar a la vez es chocar

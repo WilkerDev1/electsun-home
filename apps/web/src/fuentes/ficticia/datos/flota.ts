@@ -62,7 +62,7 @@ const F: [string, string, string, number, number, EscenaId, Tipo, number, string
   ['Colmado Sabana', 'Sabana de la Mar', 'Hato Mayor', 19.06, -69.39, 'comercio', 'hibrido', 9.4, 'Wendy Rosario'],
   ['Casa Piantini', 'Piantini', 'Distrito Nacional', 18.471, -69.941, 'casa', 'hibrido', 10.6, 'Sofía Lantigua'],
 ]
-const ASUNTO: Record<string, string> = { 'Colmado La Fe': 'Se fue la luz', 'Casa Gazcue': 'Sin conexión', 'Nave Haina': 'String 3 sin corriente', 'Finca Constanza': 'Batería a 44 °C', 'Casa Alma Rosa': 'Produce 18 % menos' }
+const ASUNTO: Record<string, string> = { 'Colmado La Fe': 'Sin red eléctrica', 'Casa Gazcue': 'Sin conexión', 'Nave Haina': 'String 3 sin corriente', 'Finca Constanza': 'Batería a 44 °C', 'Casa Alma Rosa': 'Produce 18 % menos' }
 type Bat = [marca: string, modelo: string, kwh: number, cat: string]
 interface Modelo { marca: string; m: string; kw: number; cat: string; bat?: Bat }
 /** Lo que se instala, con su ficha del catálogo: de ahí sale la foto de cada equipo. */
@@ -81,7 +81,7 @@ const estadoCaso = (n: string, e?: string) => (CASO === 'inversor' && n === 'Tal
 export const FLOTA: Item[] = F.map((f, i) => {
   const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e0] = f, e = estadoCaso(nombre, e0), grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'
   return {
-    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: !e ? undefined : CASO === 'inversor' && nombre === 'Taller Herrera' ? 'Inversor parado' : CASO === 'sinlink' && nombre === 'Casa Piantini' ? 'Sin Electsun Link' : CASO === 'suelto' && nombre === 'Villa Naco' ? 'Suelto de la calle' : ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
+    id: `s${i}`, nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, estado: (e ?? 'bien') as EstadoFlota, asunto: !e ? undefined : CASO === 'inversor' && nombre === 'Taller Herrera' ? 'Inversor parado' : CASO === 'sinlink' && nombre === 'Casa Piantini' ? 'Sin Electsun Link' : CASO === 'suelto' && nombre === 'Villa Naco' ? 'Desconectado de la red' : ASUNTO[nombre], inversor: propio?.equipos.find((q) => q.id === 'inversor')!.modelo ?? M.m, desde: nuevo ? 9.17 : undefined,
     salud: nuevo ? null : e === 'falla' ? 58 : e === 'aviso' && !propio ? 74 : e === 'sindatos' ? 81 : 86 + Math.round(azar(i * 5) * 13), garantia: nuevo ? 730 : Math.round(20 + azar(i * 9) * 900), proxima: ((d) => (d % 7 === 5 ? d + 1 : d))(Math.round(13 + azar(i * 3 + 2) * 75)), foto: i % 5 === 1 || i % 7 === 4,
     planta: propio?.planta ?? { kwp, inversorKw: M.kw * n, bateriaKwh: +(b * (M.bat?.[2] ?? 0)).toFixed(1), reserva: M.bat && i % 5 ? [10, 15, 20][i % 3] : undefined, tipo, consumo: kwp * (0.085 + 0.05 * azar(i)), semilla: i * 3 + 4, nubes: 0.12 + 0.42 * azar(i * 7 + 1), negocio: grande || escena === 'comercio' },
     ...delCaso(nombre),
@@ -122,7 +122,7 @@ export function totalFlota(ahora: number) {
   const i = Math.round(ahora * 6)
   return { pv, esperado, casa, ahora: FLOTA.reduce((a, x) => a + (vivoDe(x, ahora).pv ?? 0), 0), hoy: suma(pv, i), gasta: en(casa, ahora) ?? 0, kwp: FLOTA.reduce((a, x) => a + x.kwp, 0), almacen: FLOTA.reduce((a, x) => a + (x.planta.bateriaKwh * ((x.estado === 'sindatos' ? 0 : en(diaFlota(x, ahora).soc, ahora)) ?? 0)) / 100, 0), capacidad: FLOTA.reduce((a, x) => a + x.planta.bateriaKwh, 0) }
 }
-export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
+export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin red eléctrica', sindatos: 'Sin datos' }
 /** Como se dice en una etiqueta corta: quien no tiene Link no está callado, está sin monitoreo. */
 export const nombreEstado = (x: Item) => (x.sinLink ? 'Sin monitoreo' : NOMBRE_ESTADO[x.estado])
 
@@ -191,7 +191,7 @@ export function ponSistema(x: Item, equiposSuyos: Sistema['equipos'], reparto?: 
 }
 /** Lo último que pasó. Las horas son del día; el apagón va con la hora de la demo, igual que en su sistema. */
 export const actividadDe = (ahora: number) => [
-  { h: ahora - 1.2, que: 'sinluz', quien: 'Colmado La Fe', texto: 'Se fue la luz' }, ...(CASO === 'suelto' ? [{ h: ahora - 0.185, que: 'suelto', quien: 'Villa Naco', texto: 'Se soltó de la calle' }] : []), { h: 10.87, que: 'sindatos', quien: 'Casa Gazcue', texto: 'El Link dejó de responder' }, { h: 9.67, que: 'falla', quien: 'Nave Haina', texto: 'String 3 sin corriente' },
+  { h: ahora - 1.2, que: 'sinluz', quien: 'Colmado La Fe', texto: 'Sin red eléctrica' }, ...(CASO === 'suelto' ? [{ h: ahora - 0.185, que: 'suelto', quien: 'Villa Naco', texto: 'Se desconectó de la red' }] : []), { h: 10.87, que: 'sindatos', quien: 'Casa Gazcue', texto: 'El Link dejó de responder' }, { h: 9.67, que: 'falla', quien: 'Nave Haina', texto: 'String 3 sin corriente' },
   { h: 9.1, que: 'vinculo', quien: 'Villa Cabrera', texto: 'Link vinculado' }, { h: 8.6, que: 'cotizacion', quien: 'Clínica Duarte', texto: 'Cotización aceptada' }, { h: 8.2, que: 'visita', quien: 'Casa Moca', texto: 'Informe validado' },
 ].map((a) => ({ ...a, ayer: a.h < 0 || a.h > ahora, h: (a.h + 24) % 24 })).sort((x, y) => +x.ayer - +y.ayer || y.h - x.h)
 /** Cuánto lleva callado un Link, en horas. */

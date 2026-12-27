@@ -33,8 +33,8 @@ export function BotonFoto({ t, hecho, on, clase = 'tono' }: { t: string; hecho: 
 
 // ── Cómo es ──
 export const PLANTILLAS: { id: PlantillaId; t: string; d: string }[] = [
-  { id: 'toda', t: 'Toda la casa', d: 'Todo pasa por el inversor' }, { id: 'respaldo', t: 'Un tablero de respaldo', d: 'Lo demás va directo a la calle' },
-  { id: 'inyeccion', t: 'Sin batería', d: 'Lo que sobra va a la calle' }, { id: 'aislado', t: 'Sin calle', d: 'Solo paneles y batería' },
+  { id: 'toda', t: 'Toda la casa', d: 'Todo pasa por el inversor' }, { id: 'respaldo', t: 'Un tablero de respaldo', d: 'Lo demás va directo a la red' },
+  { id: 'inyeccion', t: 'Sin batería', d: 'El excedente va a la red' }, { id: 'aislado', t: 'Sin red', d: 'Solo paneles y batería' },
 ]
 export const Plantillas = ({ v, poner, generador, bypass, escena }: { v: PlantillaId | null; poner: (p: PlantillaId) => void; generador: boolean; bypass: boolean; escena: EscenaId }) => <div className="al-pl" role="radiogroup" aria-label="Cómo es">{PLANTILLAS.map((p) => <button type="button" role="radio" key={p.id} className="al-p" aria-checked={v === p.id} onClick={() => poner(p.id)}><Muestra id={p.id} generador={generador} bypass={bypass} escena={escena} /><span className="al-p-t"><b>{p.t}</b><small className="tinta2">{p.d}</small></span>{v === p.id && <i className="al-p-s"><Icono n="hecho" t={20} /></i>}</button>)}</div>
 

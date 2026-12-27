@@ -169,7 +169,7 @@ function resumirAfectados(codigo: string, L: Afectado[]): Partial<Alerta> {
   const dif = Math.min(0, ...L.map((x) => x.diferencia ?? 0)), menos = `${L.length > 1 || S.length > 1 ? 'hasta ' : ''}un ${porciento(dif)} menos`, da = (n: number) => (n > 1 ? 'dan' : 'da')
   const propio = codigo === STRING_FLOJO ? { titulo: `${cuales} ${da(S.length)} ${menos} que los iguales`, detalle: `${nombres.length > MUCHOS ? `${nombres.join(', ')}. ` : ''}Puede ser sombra, suciedad o una conexión.` }
     : codigo === INVERSOR_FLOJO ? { titulo: `${quienes} ${da(L.length)} ${menos} que los demás`, detalle: `${L.length > 2 ? `${L.map((x) => x.nombre).join(', ')}. ` : ''}Con los mismos paneles y a las mismas horas.` }
-    : codigo === INVERSOR_CALLADO ? { titulo: `${quienes} no ${L.length > 1 ? 'contestan' : 'contesta'}`, detalle: 'Los demás sí. Lo que produzca no está en el total.' }
+    : codigo === INVERSOR_CALLADO ? { titulo: `${quienes} sin comunicación`, detalle: 'Los demás sí responden. Lo que produzca no está en el total.' }
     : codigo === GRUPO_SIN_VER ? { titulo: `De ${cuales} no se ha leído nada nunca`, detalle: 'Sin tensión ni corriente desde la primera lectura. Comprueba si está conectado o corrige lo anotado.' } : {}
   return { ...propio, strings: nombres.length ? nombres : null, tecnico: L.flatMap((x) => (x.tecnico ? [`${x.nombre}: ${x.tecnico}`] : [])).join(' · ') || null }
 }

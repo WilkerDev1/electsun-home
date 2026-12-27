@@ -30,7 +30,7 @@ export function Pistas({ alto = 180, libre, sola }: { alto?: number; libre?: boo
     return [
       ...(s.tipo !== 'inyeccion' ? [{ id: 'soc', nombre: 'Batería', u: '%', dec: 0, color: 'var(--bateria)', v: dia.soc, min: 0, max: 100 }] : []),
       { id: 'temp', nombre: 'Inversor', u: '°C', dec: 0, color: 'var(--solTrazo)', v: L((l) => l.inversorTemp) },
-      ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'La calle', u: 'V', dec: 0, color: 'var(--calle)', v: serieCalle(s, dia) }] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
+      ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'Red', u: 'V', dec: 0, color: 'var(--calle)', v: serieCalle(s, dia) }] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
     ]
   }, [s, dia, estado]) // eslint-disable-line
   const cuerpo = (h: number, n: number) => <><GraficaDia alto={h} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.slice(0, n).map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</>

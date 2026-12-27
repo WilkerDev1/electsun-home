@@ -65,7 +65,7 @@ export function Pulso({ cinta, elegido, quieta, alElegir }: { cinta: Cinta; eleg
   }
   const dicho = i ?? cinta.lista.find((x) => x.cerrado)
   return (
-    <div ref={ref} className="lona" role="slider" tabIndex={0} aria-label="El pulso del cable" aria-valuemin={0} aria-valuemax={cinta.lista.length} aria-valuenow={i ? cinta.lista.length - cinta.lista.indexOf(i) : cinta.lista.length} aria-valuetext={dicho ? `${temaDe(dicho)}, ${tramoDe(dicho)}, ${dicho.fallo ? falloDe(dicho) : `${dicho.ms} milisegundos`}` : 'Callado'} style={{ height: ALTO }}
+    <div ref={ref} className="lona" role="slider" tabIndex={0} aria-label="El pulso del cable" aria-valuemin={0} aria-valuemax={cinta.lista.length} aria-valuenow={i ? cinta.lista.length - cinta.lista.indexOf(i) : cinta.lista.length} aria-valuetext={dicho ? `${temaDe(dicho)}, ${tramoDe(dicho)}, ${dicho.fallo ? falloDe(dicho) : `${dicho.ms} milisegundos`}` : 'Sin respuesta'} style={{ height: ALTO }}
       onPointerDown={baja} onPointerMove={mueve} onPointerUp={() => { asa.current = null }} onPointerCancel={() => { asa.current = null }} onKeyDown={tecla}><canvas ref={lona} style={{ width: '100%', height: ALTO }} /></div>
   )
 }

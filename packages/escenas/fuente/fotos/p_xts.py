@@ -21,7 +21,7 @@ BX, BD0, BD1, BZ0, BZ1 = .376, .1023, .2400, -.3975, .3878             # caja pr
 RX, RD0, RZ0 = .372, .0146, -.1220                                     # caja trasera del disipador
 BIS = (-W/2 - .0030, -.2445)                                           # eje de las bisagras (x, y)
 SC = "_sin_confirmar"                                                  # detrás de la contratapa: del dibujo del manual, con colores supuestos
-RITMOS = {"luz-bien": dict(dice="Con la calle", color="verde", ritmo="fija", sin_calle=dict(enciende=3, apaga=1)), "luz-aviso": dict(dice="Aviso", color="rojo", enciende=1, apaga=1),
+RITMOS = {"luz-bien": dict(dice="Con red", color="verde", ritmo="fija", sin_calle=dict(enciende=3, apaga=1)), "luz-aviso": dict(dice="Aviso", color="rojo", enciende=1, apaga=1),
           "luz-falla": dict(dice="Falla", color="rojo", ritmo="fija"), "luz-espera": dict(dice="Espera, bypass o apagado parcial", color="azul", ritmo="fija", actualizando=dict(enciende=.5, apaga=.5))}
 
 

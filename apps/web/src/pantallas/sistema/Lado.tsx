@@ -9,7 +9,7 @@ import { Llena } from '../../ui/base'
 import { ListaInversores, usePlanta } from './Partes'
 
 /** Lo que se sigue junto al dibujo. Paneles y casa no están: ya van en la barra del día, justo debajo del dibujo. */
-const SIGUE: [string, string][] = [['soc', 'Batería'], ['calle', 'La calle'], ['vca', 'Tensión de la calle'], ['tinv', 'Inversor'], ['v0', 'Tensión de los strings']]
+const SIGUE: [string, string][] = [['soc', 'Batería'], ['calle', 'Red'], ['vca', 'Tensión de red'], ['tinv', 'Inversor'], ['v0', 'Tensión de los strings']]
 const VENTANA: [number, number] = [0, 24]
 interface Pulso { p: Param; nombre: string; v: (number | null)[]; de: number; a: number; bueno?: [number, number] }
 /** Un dato y su día. La franja es lo normal; el cursor, el mismo de la barra. */

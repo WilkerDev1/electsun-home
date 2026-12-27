@@ -87,10 +87,10 @@ describe('un Link, varios inversores', () => {
     await e.vigilar()
     const A = await avisos(s.id)
     expect(A.filter((x) => x.codigo === 'sin_comunicacion')).toEqual([])
-    expect(A.filter((x) => x.titulo.includes('no contesta')).map((x) => x.titulo)).toEqual(['Inversor 2 no contesta'])
+    expect(A.filter((x) => x.titulo.includes('sin comunicación')).map((x) => x.titulo)).toEqual(['Inversor 2 sin comunicación'])
 
     await l.lee(2, 4100)
-    expect((await avisos(s.id)).filter((x) => x.titulo.includes('no contesta'))).toEqual([])
+    expect((await avisos(s.id)).filter((x) => x.titulo.includes('sin comunicación'))).toEqual([])
     await l.cerrar()
   })
 

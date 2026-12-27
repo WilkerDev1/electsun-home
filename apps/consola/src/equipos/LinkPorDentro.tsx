@@ -45,12 +45,12 @@ function Vueltas({ r }: { r: Enlace['reciente'] }) {
   )
 }
 
-/** Cómo contesta el inversor. Con un Link que no lo cuenta, lo que se ha visto pasar desde que se mira. */
+/** Cómo responde el inversor. Con un Link que no lo cuenta, lo que se ha visto pasar desde que se mira. */
 export function PulsoLink({ enlace: e, cinta, voz, alAbrir }: { enlace: Enlace | undefined; cinta: Cinta; /** Cómo se llama lo que se abre. */ voz: string; alAbrir: () => void }) {
   if (!e?.reciente.length) { const x = pulso(cinta); return <button type="button" className="pulso" onClick={alAbrir} aria-label={voz}><Latidos cinta={cinta} cuantos={30} /><span><b>{x.ms ?? '—'}</b> ms</span><span><b>{x.bien ?? '—'}</b> %</span><Signo n="delante" t={16} /></button> }
   const hechas = e.reciente.reduce((s, x) => s + x.hechas, 0), bien = hechas ? (e.reciente.reduce((s, x) => s + x.contestadas, 0) / hechas) * 100 : null, m = e.msPregunta
   return (
-    <section className="contesta" aria-label="Cómo contesta">
+    <section className="contesta" aria-label="Cómo responde">
       <Vueltas r={e.reciente} />
       <div className="cuentas">
         {m ? <span title={`Media ${Math.round(m.media)}, peor ${Math.round(m.peor)}`}><b>{Math.round(m.ultimo)}<i>ms</i></b><small>por pregunta</small></span> : null}
@@ -67,7 +67,7 @@ export const DatosEnlace = ({ e, leyendo = false }: { e: Enlace; /** Entre una l
     {e.desde ? <Dato nombre="Conectado desde">{hora(e.desde)}</Dato> : <Dato nombre="Conectado">{leyendo ? 'Al leer' : 'No'}</Dato>}
     <Dato nombre="Cortes">{miles(e.cortes)}</Dato>
     <Dato nombre="Preguntas">{miles(e.preguntas.hechas)}</Dato>
-    {e.preguntas.hechas > e.preguntas.contestadas ? <Dato nombre="Sin contestar">{miles(e.preguntas.hechas - e.preguntas.contestadas)}</Dato> : null}
+    {e.preguntas.hechas > e.preguntas.contestadas ? <Dato nombre="Sin respuesta">{miles(e.preguntas.hechas - e.preguntas.contestadas)}</Dato> : null}
     {e.preguntas.ilegibles ? <Dato nombre="Ilegibles">{miles(e.preguntas.ilegibles)}</Dato> : null}
     {e.msPregunta ? <Dato nombre="Tarda, de media">{Math.round(e.msPregunta.media)} ms</Dato> : null}{e.msPregunta ? <Dato nombre="La que más tardó">{Math.round(e.msPregunta.peor)} ms</Dato> : null}
   </>

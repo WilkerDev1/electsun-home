@@ -13,8 +13,8 @@ import { deCuantos } from '../ui/van.ts'
 import { Faltan } from '../ui/base'
 
 export const SERIES = [
-  { id: 'pv', nombre: 'Sol', color: 'var(--sol)', trazo: 'var(--solTrazo)' }, { id: 'casa', nombre: 'Casa', color: 'var(--casa)', trazo: 'var(--casa)' },
-  { id: 'bateria', nombre: 'Batería', color: 'var(--bateria)', trazo: 'var(--bateriaTrazo)' }, { id: 'calle', nombre: 'La calle', color: 'var(--calle)', trazo: 'var(--calle)' },
+  { id: 'pv', nombre: 'Sol', color: 'var(--sol)', trazo: 'var(--solTrazo)' }, { id: 'casa', nombre: 'Consumo', color: 'var(--casa)', trazo: 'var(--casa)' },
+  { id: 'bateria', nombre: 'Batería', color: 'var(--bateria)', trazo: 'var(--bateriaTrazo)' }, { id: 'calle', nombre: 'Red', color: 'var(--calle)', trazo: 'var(--calle)' },
 ] as const
 export type Serie = (typeof SERIES)[number]['id']
 /** Donde falta algún inversor, lo que suman los demás: a trazos, porque no es el total. */
@@ -53,7 +53,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
   const apagones: [number, number][] = []; dia.sinLuz.forEach((s, i) => { if (s && i <= ic) { const u = apagones.at(-1); if (u && u[1] === i - 1) u[1] = i; else apagones.push([i, i]) } })
   return (
     <div ref={ref} className="gdia" style={{ height: alto }}>
-      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW${m.van?.pv ? `, ${deCuantos(m.van.pv)} inversores` : ''}, casa ${num(m.casa)} kW, batería ${num(m.bateria)} kW, la calle ${num(m.calle)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
+      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW${m.van?.pv ? `, ${deCuantos(m.van.pv)} inversores` : ''}, consumo ${num(m.casa)} kW, batería ${num(m.bateria)} kW, red ${num(m.calle)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
         style={{ touchAction: 'pan-y', cursor: acercar ? 'crosshair' : 'ew-resize', display: 'block', overflow: 'visible', borderRadius: 12 }} {...Z.raton}>
         <defs>
           <linearGradient id={id('s')} x1="0" y1={arr} x2="0" y2={cero} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="var(--sol)" stopOpacity=".95" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".28" /></linearGradient>

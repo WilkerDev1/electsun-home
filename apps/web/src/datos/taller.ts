@@ -125,20 +125,20 @@ export function pendientesDe(x: Item, p: Perfil, e: Esquema, F: Falta[]): Pendie
   const r: Pendiente[] = [], inv = deTipo(p, 'inversor'), pan = deTipo(p, 'panel'), bat = deTipo(p, 'bateria'), sin = (L: Equipo[]) => !L.length || L.some((q) => !q.modelo), f = fichaDe(x.id)
   if (sin(inv)) r.push({ id: 'inversor', donde: 'inversor', clase: 'inversor', t: 'Qué inversor', gana: 'Saber cuánto da y cuánto aguanta', momento: 'oficina', n: 1 })
   if (sin(pan)) r.push({ id: 'panel', donde: 'panel', clase: 'panel', t: 'Qué paneles', gana: 'Saber cuánto debería producir', momento: 'oficina', n: 1 })
-  if (p.como.tipo !== 'inyeccion' && sin(bat)) r.push({ id: 'bateria', donde: 'bateria', clase: 'bateria', t: 'Qué batería', gana: 'Saber cuánto dura sin luz', momento: 'oficina', n: 1 })
+  if (p.como.tipo !== 'inyeccion' && sin(bat)) r.push({ id: 'bateria', donde: 'bateria', clase: 'bateria', t: 'Qué batería', gana: 'Saber cuánto dura sin red', momento: 'oficina', n: 1 })
   else if (bat.length && f && !f.sistema.usoBateria) r.push({ id: 'uso', donde: 'bateria', clase: 'bateria', t: 'Para qué es la batería', gana: 'Saber si va como debe', momento: 'oficina', n: 1 })
   // Uno a uno: los de un modelo pueden estar repartidos y los del otro no.
   const cuenta = (id: Id) => p.inst.strings.filter((s) => suPanel(p)(s) === id).reduce((s, q) => s + q.enSerie, 0)
   if (!sin(pan) && pan.some((q) => cuenta(q.id) !== q.cantidad)) r.push({ id: 'reparto', donde: 'panel', clase: 'panel', t: 'Cuántos en cada string', gana: 'Ver cada string y saber cuál falla', momento: 'casa', n: 1 })
   const sinSerie = f ? inv.filter((q) => q.modelo && !serieDe(x.id, q.id)).length : 0
   if (sinSerie) r.push({ id: 'serie', donde: 'inversor', clase: 'inversor', t: inv.length > 1 ? (sinSerie === inv.length ? 'Las series de los inversores' : `La serie de ${sinSerie === 1 ? 'un inversor' : `${sinSerie} inversores`}`) : 'Serie del inversor', gana: 'Reclamar su garantía', momento: 'casa', n: sinSerie })
-  const DE: Partial<Record<Clase, string>> = { panel: 'los paneles', bateria: 'la batería', inversor: inv.length > 1 ? 'los inversores' : 'el inversor', medidor: 'el medidor', calle: 'la calle', carga: 'la casa', generador: 'el generador', monitoreo: 'el Link', bypass: 'el bypass', transferencia: 'la transferencia', transformador: 'el transformador' }
+  const DE: Partial<Record<Clase, string>> = { panel: 'los paneles', bateria: 'la batería', inversor: inv.length > 1 ? 'los inversores' : 'el inversor', medidor: 'el medidor', calle: 'la red', carga: 'el consumo', generador: 'el generador', monitoreo: 'el Link', bypass: 'el bypass', transferencia: 'la transferencia', transformador: 'el transformador' }
   const nombre = (id: Id) => { const g = e.grupos.find((q) => q.id === id); if (!g || g.union) return 'la derivación'; const n = g.piezas[0]!.nombre; return DE[g.clase] ?? (/^(Tablero|Breaker|Seccionador|Fusible)/.test(n) ? `el ${n.toLowerCase()}` : n.toLowerCase()) }
   for (const q of deVerdad(p, F)) {
     if (q.datos.includes('monitoreo') || q.datos.includes('modelo')) continue
     const donde = q.donde === 'servicio' ? (p.como.tipo === 'aislado' ? 'carga' : 'calle') : dondeEsta(e, q.donde), id = `casa:${donde}`; if (!donde) continue
     const h = e.hilos.find((z) => z.id === donde), g = e.grupos.find((z) => z.id === donde), ya = r.find((z) => z.id === id); if (ya) { ya.n += q.datos.length; continue }
-    const que = q.datos.includes('inversor') || q.datos.includes('strings') ? 'De qué inversor es cada string' : q.datos.includes('pinzaDe') ? 'De qué inversor es la pinza' : g?.clase === 'inversor' ? 'Dónde va la pinza' : g?.clase === 'calle' ? 'El servicio de la calle' : g?.clase === 'carga' ? 'El voltaje de la casa' : g?.piezas[0]!.nombre
+    const que = q.datos.includes('inversor') || q.datos.includes('strings') ? 'De qué inversor es cada string' : q.datos.includes('pinzaDe') ? 'De qué inversor es la pinza' : g?.clase === 'inversor' ? 'Dónde va la pinza' : g?.clase === 'calle' ? 'El servicio de la red' : g?.clase === 'carga' ? 'El voltaje de la casa' : g?.piezas[0]!.nombre
     // Para decir de qué inversor es cada string se abren los paneles: allí se reparten.
     const abre = q.datos.includes('strings') ? 'panel' : q.datos.includes('pinzaDe') ? 'inversor' : donde
     if (que === 'De qué inversor es cada string' && r.some((z) => z.t === que)) continue

@@ -77,7 +77,7 @@ def poste():
     t.placa("gris_claro", .46, .17, .060, .07, q @ T(-.03, 0, 0), canto=.025, seg=6)
     t.placa(emisor("F_farola", "pantalla", 3.0, color=(1, .80, .48), apagado=(.55, .56, .58), rug=.2), .36, .125, .008, .05, q @ T(-.03, 0, -.008), canto=.003)
     t.fin()
-    return dict(nombre="La calle", medidas=[2100, 4500, 1300], brillo=0, catalogo=dict(type="grid", category=["Red eléctrica"]),
+    return dict(nombre="Red eléctrica", medidas=[2100, 4500, 1300], brillo=0, catalogo=dict(type="grid", category=["Red eléctrica"]),
                 margen={"tres-cuartos": (.06, .06, .05, .03), "frontal": (.06, .06, .05, .03)},
                 anclas=dict(calle=P[2], transformador=X @ Vector((0, -.24, .4)), casa=A + Vector((1.12, -.28, -.25)), luz=q @ Vector((0, 0, -.01))))
 

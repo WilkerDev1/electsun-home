@@ -17,8 +17,8 @@ export const malo = (s: Sistema, estado: Estado): Equipo['id'] | null => (estado
 export interface AvisoCasa { tono: 'mal' | 'cal'; icono: NombreIcono; titulo: string; detalle: string; lado: 'dura' | { t: string; boton: string; hace: 'pedir' | 'mirar' } | null; consejos: boolean }
 export function avisoDe(s: Sistema, estado: Estado, ahora: number): AvisoCasa | null {
   const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
-  if (estado === 'sinluz') return { tono: 'mal', icono: 'sinluz', titulo: 'Se fue la luz', detalle: `Hoy, ${reloj(ahora - 0.783)}, lleva 47 min`, lado: 'dura', consejos: true }
-  if (estado === 'falla') return { tono: 'mal', icono: s.averia ? 'inversor' : 'panel', titulo: s.averia ? 'El inversor está parado' : `${stringsDe(s).length === 2 ? 'Medio techo' : 'Parte del techo'} sin producir`, detalle: `${s.averia ? '' : `Es el string ${caidoDe(s) + 1}. `}Hoy, 9:40 am, lleva ${duracion(Math.max(0.1, ahora - 9.67))}`, lado: PEDIR, consejos: false }
+  if (estado === 'sinluz') return { tono: 'mal', icono: 'sinluz', titulo: 'Sin red eléctrica', detalle: `Hoy, ${reloj(ahora - 0.783)}, lleva 47 min`, lado: 'dura', consejos: true }
+  if (estado === 'falla') return { tono: 'mal', icono: s.averia ? 'inversor' : 'panel', titulo: s.averia ? 'El inversor está parado' : `${stringsDe(s).length === 2 ? 'La mitad de los paneles' : 'Parte de los paneles'} sin producir`, detalle: `${s.averia ? '' : `Es el string ${caidoDe(s) + 1}. `}Hoy, 9:40 am, lleva ${duracion(Math.max(0.1, ahora - 9.67))}`, lado: PEDIR, consejos: false }
   if (estado === 'sindatos') return { tono: 'cal', icono: 'sindatos', titulo: 'Tu Link no responde', detalle: `Hoy, ${reloj(ahora - 0.95)}, lleva 57 min`, lado: { t: `Mira si el wifi de ${s.nombre} funciona.`, boton: 'Reconectar', hace: 'mirar' }, consejos: false }
   return null
 }
@@ -29,7 +29,7 @@ export const mirarLink = (_s: Sistema) => {}
 
 export interface AvisoLista { id: string; titulo: string; detalle: string; cuando: string; icono: NombreIcono; mal: boolean; pedir: boolean; sistema: string }
 export const avisosAbiertos = (): AvisoLista[] => [
-  { id: 'a1', titulo: 'Se fue la luz', detalle: 'La batería cubrió la casa 48 min.', cuando: 'Ayer, 6:24 am', icono: 'sinluz', mal: false, pedir: false, sistema: 'Villa Naco' },
+  { id: 'a1', titulo: 'Corte de red', detalle: 'La batería cubrió la casa 48 min.', cuando: 'Ayer, 6:24 am', icono: 'sinluz', mal: false, pedir: false, sistema: 'Villa Naco' },
   { id: 'a2', titulo: 'Tu plan vence el 10 feb', detalle: 'Plan Cuidado', cuando: '10 ene', icono: 'documento', mal: false, pedir: false, sistema: 'Villa Naco' },
 ]
 export const sistemaDelAviso = (_id: string): string | null => null

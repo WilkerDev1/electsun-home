@@ -45,7 +45,7 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   // Lo urgente manda, aunque el sol esté de sobra.
   ['falla crítica con sol de sobra', { v: sobra, alertas: [alerta('falla_equipo', 'critica')] }, 'El inversor reporta una falla. Escríbenos', 'urgente'],
   ['falla crítica de la batería', { v: sobra, alertas: [alerta('falla_equipo', 'critica', 'bateria')] }, 'La batería reporta una falla. Escríbenos', 'urgente'],
-  ['averiado con sol de sobra', { v: sobra, averiado: true }, 'Tu sistema está averiado. Ya lo sabemos', 'urgente'],
+  ['averiado con sol de sobra', { v: sobra, averiado: true }, 'Tu sistema tiene una avería. Ya estamos al tanto', 'urgente'],
   // Sin datos no se dice «todo bien».
   ['sin monitoreo', { v: null, monitoreo: null }, 'Tu sistema aún no está conectado', 'sin_datos'],
   ['recién vinculado', { v: null }, 'Esperando los primeros datos', 'sin_datos'],
@@ -53,66 +53,66 @@ const TABLA: [string, Caso, string, Api.Situacion['tono'], Partial<Api.Situacion
   ['datos de hace rato', { v: sobra, hace: 40 }, 'Sin datos desde las 11:20 am', 'sin_datos', { casa: 'sin_dato', fuentes: [] }],
   ['datos de anoche', { v: sobra, hace: 15 * 60 }, 'Sin datos desde ayer a las 9:00 pm', 'sin_datos'],
   ['datos de hace días', { v: sobra, hace: 3 * 1440 }, 'Sin datos desde el 23 dic', 'sin_datos'],
-  ['inversor dormido de noche', { tipo: 'inyeccion', hora: '21:00', v: sobra, hace: 180, dormido: true }, 'Es de noche. El inversor descansa', 'descanso', { casa: 'sin_dato' }],
+  ['inversor dormido de noche', { tipo: 'inyeccion', hora: '21:00', v: sobra, hace: 180, dormido: true }, 'Es de noche. Inversor en reposo', 'descanso', { casa: 'sin_dato' }],
   // Apagón sin batería.
-  ['apagón de día sin batería', { tipo: 'inyeccion', v: { ...sinLuz, 'pv.potencia': 0 }, alertas: [apagon] }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada', fuentes: [], autonomiaMin: null }],
-  ['apagón de noche sin batería', { tipo: 'inyeccion', hora: '21:00', v: sinLuz }, 'Se fue la luz. Tu casa está sin energía', 'aviso', { casa: 'apagada' }],
+  ['apagón de día sin batería', { tipo: 'inyeccion', v: { ...sinLuz, 'pv.potencia': 0 }, alertas: [apagon] }, 'Sin red eléctrica. Tu casa está sin energía', 'aviso', { casa: 'apagada', fuentes: [], autonomiaMin: null }],
+  ['apagón de noche sin batería', { tipo: 'inyeccion', hora: '21:00', v: sinLuz }, 'Sin red eléctrica. Tu casa está sin energía', 'aviso', { casa: 'apagada' }],
   // Apagón con respaldo.
-  ['apagón con sol y batería', { v: { ...sinLuz, 'pv.potencia': 800, 'carga.potencia': 1800, 'bateria.potencia': 1000, 'bateria.soc': 80 } }, 'Se fue la luz. Vas con el sol y la batería hasta las 7:00 pm', 'aviso', { fuentes: ['bateria', 'sol'], autonomiaMin: 420 }],
-  ['apagón solo con batería', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300 }],
-  ['apagón con el sol sobrado', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 900, 'bateria.potencia': -2000, 'bateria.soc': 70 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso', { bateria: 'cargando', autonomiaMin: null }],
+  ['apagón con sol y batería', { v: { ...sinLuz, 'pv.potencia': 800, 'carga.potencia': 1800, 'bateria.potencia': 1000, 'bateria.soc': 80 } }, 'Sin red eléctrica. Con energía solar y la batería hasta las 7:00 pm', 'aviso', { fuentes: ['bateria', 'sol'], autonomiaMin: 420 }],
+  ['apagón solo con batería', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Sin red eléctrica. Con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300 }],
+  ['apagón con el sol sobrado', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 900, 'bateria.potencia': -2000, 'bateria.soc': 70 } }, 'Sin red eléctrica. Con energía solar', 'aviso', { bateria: 'cargando', autonomiaMin: null }],
   // La reserva anotada es hasta donde se cuenta; sin anotar, la de siempre, y se dice que es supuesta.
-  ['apagón con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 12:00 am', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
-  ['apagón sin reserva anotada', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300, reservaSupuesta: true }],
-  ['en la reserva y ya no sale nada: se cortó', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 30, 'pv.potencia': 0 } }, 'Se fue la luz y no queda batería', 'urgente', { casa: 'apagada' }],
-  ['por debajo de lo anotado pero aún da luz: manda lo medido', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 25, 'pv.potencia': 0 } }, 'Se fue la luz. Vas con la batería', 'aviso', { casa: 'encendida', autonomiaMin: 0 }],
+  ['apagón con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Sin red eléctrica. Con la batería hasta las 12:00 am', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
+  ['apagón sin reserva anotada', { hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Sin red eléctrica. Con la batería hasta las 2:00 am', 'aviso', { autonomiaMin: 300, reservaSupuesta: true }],
+  ['en la reserva y ya no sale nada: se cortó', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 30, 'pv.potencia': 0 } }, 'Sin red eléctrica y batería agotada', 'urgente', { casa: 'apagada' }],
+  ['por debajo de lo anotado pero aún da luz: manda lo medido', { hora: '23:00', reserva: { pct: 30, supuesta: false }, v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 25, 'pv.potencia': 0 } }, 'Sin red eléctrica. Con la batería', 'aviso', { casa: 'encendida', autonomiaMin: 0 }],
   // El inversor puede seguir diciendo «en red»: manda la tensión.
-  ['apagón con el inversor diciendo «en red»', { v: { ...sinLuz, 'inversor.estado': 'en_red', 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 90, 'pv.potencia': 0 }, hora: '21:00' }, 'Se fue la luz. Vas con la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
-  ['apagón con poca batería', { hora: '21:00', v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18, 'pv.potencia': 0 } }, 'Se fue la luz y queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],
-  ['apagón con poca batería pero el sol cargando', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 500, 'bateria.potencia': -2400, 'bateria.soc': 15 } }, 'Se fue la luz. Tu casa sigue con el sol', 'aviso'],
-  ['apagón y batería agotada', { hora: '23:00', v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Se fue la luz y no queda batería', 'urgente', { casa: 'apagada', autonomiaMin: null }],
+  ['apagón con el inversor diciendo «en red»', { v: { ...sinLuz, 'inversor.estado': 'en_red', 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 90, 'pv.potencia': 0 }, hora: '21:00' }, 'Sin red eléctrica. Con la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
+  ['apagón con poca batería', { hora: '21:00', v: { ...sinLuz, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18, 'pv.potencia': 0 } }, 'Sin red eléctrica y batería baja: te alcanza hasta las 10:40 pm', 'urgente'],
+  ['apagón con poca batería pero el sol cargando', { v: { ...sinLuz, 'pv.potencia': 3000, 'carga.potencia': 500, 'bateria.potencia': -2400, 'bateria.soc': 15 } }, 'Sin red eléctrica. Con energía solar', 'aviso'],
+  ['apagón y batería agotada', { hora: '23:00', v: { ...sinLuz, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Sin red eléctrica y batería agotada', 'urgente', { casa: 'apagada', autonomiaMin: null }],
   // El inversor calla justo cuando la batería iba en las últimas: es que se apagó, no el internet.
-  ['se agotó la batería y ya no contesta', { hora: '23:00', hace: 5, v: { ...sinLuz, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 16, 'pv.potencia': 0 }, alertas: [apagon] }, 'Se fue la luz y parece que se acabó la batería', 'urgente', { calle: 'sin_luz', casa: 'apagada', fuentes: [], autonomiaMin: null }],
-  ['se agotó la batería de un aislado', { tipo: 'aislado', hora: '23:00', hace: 5, v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 13, 'pv.potencia': 0 } }, 'Parece que se acabó la batería', 'urgente', { calle: 'no_tiene', casa: 'apagada' }],
+  ['se agotó la batería y ya no contesta', { hora: '23:00', hace: 5, v: { ...sinLuz, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 16, 'pv.potencia': 0 }, alertas: [apagon] }, 'Sin red eléctrica. Batería posiblemente agotada', 'urgente', { calle: 'sin_luz', casa: 'apagada', fuentes: [], autonomiaMin: null }],
+  ['se agotó la batería de un aislado', { tipo: 'aislado', hora: '23:00', hace: 5, v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 13, 'pv.potencia': 0 } }, 'Batería posiblemente agotada', 'urgente', { calle: 'no_tiene', casa: 'apagada' }],
   ['callado en un apagón con batería de sobra: no se deduce nada', { hora: '23:00', hace: 5, v: { ...sinLuz, 'carga.potencia': 900, 'bateria.potencia': 900, 'bateria.soc': 60 }, alertas: [apagon] }, 'Sin datos desde las 10:55 pm', 'sin_datos', { casa: 'sin_dato' }],
   ['callado con poca batería pero con calle', { hora: '23:00', hace: 5, v: { 'red.tension': 121, 'red.potencia': 900, 'bateria.potencia': 0, 'bateria.soc': 12 } }, 'Sin datos desde las 10:55 pm', 'sin_datos'],
   ['callado con poca batería, pero el sol la cargaba', { hace: 5, v: { ...sinLuz, 'pv.potencia': 3000, 'bateria.potencia': -2000, 'bateria.soc': 15 }, alertas: [apagon] }, 'Sin datos desde las 11:55 am', 'sin_datos'],
   ['al día siguiente ya no se deduce', { hora: '23:00', hace: 13 * 60, v: { ...sinLuz, 'bateria.potencia': 900, 'bateria.soc': 14 }, alertas: [apagon] }, 'Sin datos desde las 10:00 am', 'sin_datos'],
-  ['apagón con planta eléctrica', { v: { ...sinLuz, 'generador.potencia': 2000, 'carga.potencia': 900, 'bateria.potencia': -900, 'bateria.soc': 40 } }, 'Se fue la luz. Vas con la planta eléctrica', 'aviso'],
+  ['apagón con planta eléctrica', { v: { ...sinLuz, 'generador.potencia': 2000, 'carga.potencia': 900, 'bateria.potencia': -900, 'bateria.soc': 40 } }, 'Sin red eléctrica. Con la planta eléctrica', 'aviso'],
   // Aislado: la batería es lo único.
-  ['aislado de noche', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 70, 'pv.potencia': 0 } }, 'Tu casa va con la batería hasta las 6:00 am', 'bien', { calle: 'no_tiene' }],
-  ['aislado con poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Queda poca batería: te alcanza hasta las 9:30 pm', 'urgente'],
-  ['aislado sin batería útil', { tipo: 'aislado', v: { 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Se acabó la batería', 'urgente'],
-  ['poca batería pero con luz de la calle', { v: { 'red.tension': 121, 'red.potencia': 900, 'carga.potencia': 900, 'bateria.potencia': 0, 'bateria.soc': 12, 'pv.potencia': 0 } }, 'Tu casa va con la luz de la calle', 'bien'],
+  ['aislado de noche', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 70, 'pv.potencia': 0 } }, 'Con la batería hasta las 6:00 am', 'bien', { calle: 'no_tiene' }],
+  ['aislado con poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Batería baja: te alcanza hasta las 9:30 pm', 'urgente'],
+  ['aislado sin batería útil', { tipo: 'aislado', v: { 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10, 'pv.potencia': 0 } }, 'Batería agotada', 'urgente'],
+  ['poca batería pero con luz de la calle', { v: { 'red.tension': 121, 'red.potencia': 900, 'carga.potencia': 900, 'bateria.potencia': 0, 'bateria.soc': 12, 'pv.potencia': 0 } }, 'Con la red eléctrica', 'bien'],
   // Lo que conviene mirar.
-  ['voltaje malo', { v: sobra, alertas: [alerta('voltaje_calle', 'info', 'red')] }, 'La luz de la calle llega mal', 'aviso'],
+  ['voltaje malo', { v: sobra, alertas: [alerta('voltaje_calle', 'info', 'red')] }, 'Tensión de red fuera de rango', 'aviso'],
   ['aviso del inversor', { v: sobra, alertas: [alerta('aviso_equipo')] }, 'El inversor reporta un aviso', 'aviso'],
-  ['un aviso informativo no cambia el titular', { v: sobra, alertas: [alerta('aviso_equipo', 'info')] }, 'El sol cubre tu casa y sobra', 'bien'],
-  ['batería sin lectura', { v: sobra, alertas: [alerta('bateria_sin_lectura', 'aviso', 'bateria')] }, 'El inversor no lee la batería', 'aviso'],
-  ['inversor caliente', { v: sobra, alertas: [alerta('inversor_caliente')] }, 'El inversor está muy caliente', 'aviso'],
-  ['batería caliente', { v: sobra, alertas: [alerta('bateria_caliente', 'aviso', 'bateria')] }, 'La batería está muy caliente', 'aviso'],
-  ['el Link no logra leer', { v: sobra, alertas: [alerta('sin_conexion', 'aviso', 'comunicacion')] }, 'No podemos leer el inversor', 'aviso'],
+  ['un aviso informativo no cambia el titular', { v: sobra, alertas: [alerta('aviso_equipo', 'info')] }, 'Con energía solar y exportando a la red', 'bien'],
+  ['batería sin lectura', { v: sobra, alertas: [alerta('bateria_sin_lectura', 'aviso', 'bateria')] }, 'Sin lectura de la batería', 'aviso'],
+  ['inversor caliente', { v: sobra, alertas: [alerta('inversor_caliente')] }, 'Temperatura alta en el inversor', 'aviso'],
+  ['batería caliente', { v: sobra, alertas: [alerta('bateria_caliente', 'aviso', 'bateria')] }, 'Temperatura alta en la batería', 'aviso'],
+  ['el Link no logra leer', { v: sobra, alertas: [alerta('sin_conexion', 'aviso', 'comunicacion')] }, 'Sin comunicación con el inversor', 'aviso'],
   // Hay calle y el inversor no la toma: la frase espera al aviso, y la batería se cuenta como en un apagón.
-  ['suelto con sol y batería', { v: suelta, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con el sol y la batería', 'aviso', { calle: 'con_luz', casa: 'encendida', fuentes: ['bateria', 'sol'], autonomiaMin: 3127, alertaId: 'id-suelto_de_calle' }],
-  ['suelto de noche', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con la batería', 'aviso', { autonomiaMin: 300 }],
-  ['suelto con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero tu casa va con la batería', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
-  ['suelto y parte de la casa sigue con la calle', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'red.potencia': 400, 'carga.potencia': 1400, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay luz en la calle, pero el inversor va por su cuenta', 'aviso', { autonomiaMin: 300 }],
-  ['suelto y con poca batería', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18 }, alertas: [suelto] }, 'Hay luz en la calle, pero queda poca batería: te alcanza hasta las 10:40 pm', 'urgente'],
-  ['suelto y sin batería', { hora: '23:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10 }, alertas: [suelto] }, 'Hay luz en la calle, pero no queda batería', 'urgente', { calle: 'con_luz', casa: 'apagada' }],
-  ['suelto con poca batería y el inversor calla', { hora: '23:00', hace: 5, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 13 }, alertas: [suelto] }, 'Parece que se acabó la batería', 'urgente', { calle: 'sin_dato', casa: 'apagada' }],
-  ['las mismas medidas sin el aviso: aún no se dice', { v: suelta }, 'El sol y la batería mueven tu casa', 'bien', { autonomiaMin: null }],
-  ['suelto y se va la luz: es un apagón', { v: { ...suelta, ...sinLuz, 'red.2.tension': 0, 'red.frecuencia': 0 }, alertas: [suelto] }, 'Se fue la luz. Vas con el sol y la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
-  ['suelto y se deja de leer la tensión: no se afirma', { v: { 'pv.potencia': 95, 'carga.potencia': 260, 'bateria.potencia': 165, 'bateria.soc': 96 }, alertas: [suelto] }, 'El sol y la batería mueven tu casa', 'bien', { calle: 'sin_dato', autonomiaMin: null }],
-  ['suelto porque el voltaje llega mal: primero, con qué va la casa', { v: suelta, alertas: [alerta('voltaje_calle', 'info', 'red'), suelto] }, 'Hay luz en la calle, pero tu casa va con el sol y la batería', 'aviso'],
+  ['suelto con sol y batería', { v: suelta, alertas: [suelto] }, 'Hay red, pero el inversor no está conectado. Con energía solar y la batería', 'aviso', { calle: 'con_luz', casa: 'encendida', fuentes: ['bateria', 'sol'], autonomiaMin: 3127, alertaId: 'id-suelto_de_calle' }],
+  ['suelto de noche', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay red, pero el inversor no está conectado. Con la batería', 'aviso', { autonomiaMin: 300 }],
+  ['suelto con la reserva anotada', { hora: '21:00', reserva: { pct: 30, supuesta: false }, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay red, pero el inversor no está conectado. Con la batería', 'aviso', { autonomiaMin: 180, reservaSupuesta: false }],
+  ['suelto y parte de la casa sigue con la calle', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'red.potencia': 400, 'carga.potencia': 1400, 'bateria.potencia': 1000, 'bateria.soc': 60 }, alertas: [suelto] }, 'Hay red, pero el inversor no está conectado', 'aviso', { autonomiaMin: 300 }],
+  ['suelto y con poca batería', { hora: '21:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 500, 'bateria.potencia': 500, 'bateria.soc': 18 }, alertas: [suelto] }, 'Desconectado de la red. Batería baja: te alcanza hasta las 10:40 pm', 'urgente'],
+  ['suelto y sin batería', { hora: '23:00', v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 0, 'bateria.potencia': 0, 'bateria.soc': 10 }, alertas: [suelto] }, 'Desconectado de la red. Batería agotada', 'urgente', { calle: 'con_luz', casa: 'apagada' }],
+  ['suelto con poca batería y el inversor calla', { hora: '23:00', hace: 5, v: { ...suelta, 'pv.potencia': 0, 'carga.potencia': 1500, 'bateria.potencia': 1500, 'bateria.soc': 13 }, alertas: [suelto] }, 'Batería posiblemente agotada', 'urgente', { calle: 'sin_dato', casa: 'apagada' }],
+  ['las mismas medidas sin el aviso: aún no se dice', { v: suelta }, 'Con energía solar y la batería', 'bien', { autonomiaMin: null }],
+  ['suelto y se va la luz: es un apagón', { v: { ...suelta, ...sinLuz, 'red.2.tension': 0, 'red.frecuencia': 0 }, alertas: [suelto] }, 'Sin red eléctrica. Con energía solar y la batería por muchas horas', 'aviso', { calle: 'sin_luz' }],
+  ['suelto y se deja de leer la tensión: no se afirma', { v: { 'pv.potencia': 95, 'carga.potencia': 260, 'bateria.potencia': 165, 'bateria.soc': 96 }, alertas: [suelto] }, 'Con energía solar y la batería', 'bien', { calle: 'sin_dato', autonomiaMin: null }],
+  ['suelto porque el voltaje llega mal: primero, con qué va la casa', { v: suelta, alertas: [alerta('voltaje_calle', 'info', 'red'), suelto] }, 'Hay red, pero el inversor no está conectado. Con energía solar y la batería', 'aviso'],
   // Todo en marcha.
-  ['sol de sobra', { v: sobra }, 'El sol cubre tu casa y sobra', 'bien'],
-  ['el sol carga la batería', { v: { 'pv.potencia': 3000, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': -2200, 'bateria.soc': 50 } }, 'El sol cubre tu casa y carga la batería', 'bien'],
-  ['la calle carga la batería', { hora: '02:00', v: { 'pv.potencia': 0, 'carga.potencia': 400, 'red.potencia': 2000, 'red.tension': 122, 'bateria.potencia': -1600, 'bateria.soc': 30 } }, 'Cargando la batería con la luz de la calle', 'bien'],
-  ['sol y batería', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 700, 'bateria.soc': 60 } }, 'El sol y la batería mueven tu casa', 'bien'],
-  ['batería y calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 1600, 'red.potencia': 800, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Tu casa va con la batería y la calle', 'bien'],
-  ['solo batería con calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Tu casa va con la batería', 'bien'],
-  ['sol y calle', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 700, 'red.tension': 122 }, tipo: 'inyeccion' }, 'Tu casa va con el sol y la calle', 'bien'],
-  ['solo calle', { tipo: 'inyeccion', hora: '19:00', v: { 'pv.potencia': 0, 'carga.potencia': 700, 'red.potencia': 700, 'red.tension': 122 } }, 'Tu casa va con la luz de la calle', 'bien'],
+  ['sol de sobra', { v: sobra }, 'Con energía solar y exportando a la red', 'bien'],
+  ['el sol carga la batería', { v: { 'pv.potencia': 3000, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': -2200, 'bateria.soc': 50 } }, 'Con energía solar y cargando la batería', 'bien'],
+  ['la calle carga la batería', { hora: '02:00', v: { 'pv.potencia': 0, 'carga.potencia': 400, 'red.potencia': 2000, 'red.tension': 122, 'bateria.potencia': -1600, 'bateria.soc': 30 } }, 'Cargando la batería desde la red', 'bien'],
+  ['sol y batería', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 700, 'bateria.soc': 60 } }, 'Con energía solar y la batería', 'bien'],
+  ['batería y calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 1600, 'red.potencia': 800, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Con la batería y la red', 'bien'],
+  ['solo batería con calle', { hora: '21:00', v: { 'pv.potencia': 0, 'carga.potencia': 800, 'red.potencia': 0, 'red.tension': 122, 'bateria.potencia': 800, 'bateria.soc': 60 } }, 'Con la batería', 'bien'],
+  ['sol y calle', { v: { 'pv.potencia': 900, 'carga.potencia': 1600, 'red.potencia': 700, 'red.tension': 122 }, tipo: 'inyeccion' }, 'Con energía solar y la red', 'bien'],
+  ['solo calle', { tipo: 'inyeccion', hora: '19:00', v: { 'pv.potencia': 0, 'carga.potencia': 700, 'red.potencia': 700, 'red.tension': 122 } }, 'Con la red eléctrica', 'bien'],
   ['conectado sin medidas', { v: { 'inversor.temperatura': 30 }, tipo: 'inyeccion' }, 'Conectado, sin lecturas por ahora', 'sin_datos'],
 ]
 
@@ -138,20 +138,20 @@ describe('situación', () => {
   })
 
   it.each<[string, Caso, string, string]>([
-    ['fábrica de sobra', { escena: 'fabrica', v: sobra }, 'El sol cubre tu fábrica y sobra', 'El sol cubre la fábrica y sobra'],
-    ['negocio sin energía', { escena: 'comercio', tipo: 'inyeccion', v: sinLuz }, 'Se fue la luz. Tu negocio está sin energía', 'Se fue la luz. El negocio está sin energía'],
-    ['finca con batería', { escena: 'finca', hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Se fue la luz. Vas con la batería hasta las 2:00 am', 'Se fue la luz. Va con la batería hasta las 2:00 am'],
-    ['edificio a la calle', { escena: 'edificio', v: { ...sobra, 'pv.potencia': 0 } }, 'Le mandas luz a la calle', 'El edificio le manda luz a la calle'],
+    ['fábrica de sobra', { escena: 'fabrica', v: sobra }, 'Con energía solar y exportando a la red', 'Con energía solar y exportando a la red'],
+    ['negocio sin energía', { escena: 'comercio', tipo: 'inyeccion', v: sinLuz }, 'Sin red eléctrica. Tu negocio está sin energía', 'Sin red eléctrica. El negocio está sin energía'],
+    ['finca con batería', { escena: 'finca', hora: '21:00', v: { ...sinLuz, 'pv.potencia': 0, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60 } }, 'Sin red eléctrica. Con la batería hasta las 2:00 am', 'Sin red eléctrica. Con la batería hasta las 2:00 am'],
+    ['edificio a la calle', { escena: 'edificio', v: { ...sobra, 'pv.potencia': 0 } }, 'Exportando a la red', 'Exportando a la red'],
     ['falla crítica', { escena: 'villa', v: sobra, alertas: [alerta('falla_equipo', 'critica')] }, 'El inversor reporta una falla. Escríbenos', 'El inversor reporta una falla'],
-    ['averiado', { v: sobra, averiado: true }, 'Tu sistema está averiado. Ya lo sabemos', 'El sistema está averiado'],
-    ['poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Queda poca batería: te alcanza hasta las 9:30 pm', 'Queda poca batería: alcanza hasta las 9:30 pm'],
+    ['averiado', { v: sobra, averiado: true }, 'Tu sistema tiene una avería. Ya estamos al tanto', 'El sistema tiene una avería'],
+    ['poca batería', { tipo: 'aislado', hora: '20:00', v: { 'carga.potencia': 600, 'bateria.potencia': 600, 'bateria.soc': 19, 'pv.potencia': 0 } }, 'Batería baja: te alcanza hasta las 9:30 pm', 'Batería baja: alcanza hasta las 9:30 pm'],
   ])('dos voces: %s', (_nombre, caso, frase, fraseCampo) => {
     expect(de(caso)).toMatchObject({ frase, fraseCampo })
   })
 
   it('la alerta del apagón dice lo mismo que el titular', () => {
     const con = (s: Api.Situacion) => textoAlerta(apagon, 'casa', { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '21:00') })!
-    expect(con(de({ tipo: 'inyeccion', hora: '21:00', v: sinLuz }))).toMatchObject({ titulo: 'Se fue la luz', detalle: 'Tu casa está sin energía hasta que vuelva. No tienes que hacer nada.' })
+    expect(con(de({ tipo: 'inyeccion', hora: '21:00', v: sinLuz }))).toMatchObject({ titulo: 'Sin red eléctrica', detalle: 'Tu casa está sin energía hasta que vuelva. No tienes que hacer nada.' })
     expect(con(de({ hora: '21:00', v: { ...sinLuz, 'carga.potencia': 1000, 'bateria.potencia': 1000, 'bateria.soc': 60, 'pv.potencia': 0 } })).detalle)
       .toBe('Tu casa sigue con energía. Te alcanza hasta las 2:00 am.')
     const nave = de({ tipo: 'inyeccion', escena: 'fabrica', v: sinLuz })
@@ -163,11 +163,11 @@ describe('situación', () => {
     const s = de({ hora: '23:00', hace: 5, escena: 'finca', v: { ...sinLuz, 'bateria.potencia': 1500, 'bateria.soc': 16 }, alertas: [apagon] })
     const ahora = { s, zona: 'America/Santo_Domingo', momento: local('2026-12-26', '23:00') }
     const sin = alerta('sin_conexion', 'aviso', 'comunicacion', 'sin_comunicacion'), baja = alerta('bateria_baja', 'aviso', 'bateria')
-    const hecho = 'Desde las 10:55 pm no contesta el inversor: tu finca debe de estar sin energía.'
-    expect(textoAlerta(apagon, 'finca', ahora)!.detalle).toBe(`${hecho} Vuelve sola cuando llegue la luz o salga el sol.`)
-    expect(textoAlerta(baja, 'finca', ahora)).toMatchObject({ titulo: 'Parece que se acabó la batería', detalle: `${hecho} Vuelve sola cuando llegue la luz o salga el sol.` })
-    expect(textoAlerta(sin, 'finca', ahora)!.detalle).toBe(`${hecho} Los datos vuelven con la luz.`)
-    expect(textoAlerta(sin, 'finca', ahora, true)!.detalle).toBe('Desde las 10:55 pm no contesta el inversor: la finca debe de estar sin energía.')
+    const hecho = 'Sin respuesta del inversor desde las 10:55 pm: tu finca debe de estar sin energía.'
+    expect(textoAlerta(apagon, 'finca', ahora)!.detalle).toBe(`${hecho} Vuelve sola cuando regrese la red o salga el sol.`)
+    expect(textoAlerta(baja, 'finca', ahora)).toMatchObject({ titulo: 'Batería posiblemente agotada', detalle: `${hecho} Vuelve sola cuando regrese la red o salga el sol.` })
+    expect(textoAlerta(sin, 'finca', ahora)!.detalle).toBe(`${hecho} Los datos vuelven cuando regrese la red.`)
+    expect(textoAlerta(sin, 'finca', ahora, true)!.detalle).toBe('Sin respuesta del inversor desde las 10:55 pm: la finca debe de estar sin energía.')
   })
 
   it('una falla dice si hay luz y que no se toque; al técnico, solo los hechos', () => {
