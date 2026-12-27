@@ -6,14 +6,22 @@ export interface Foto { nodo: DocumentFragment; y: number; /** Lo que tenía des
 interface Entrada { key: string; index: number }
 const nav = () => (globalThis as { navigation?: { currentEntry: Entrada | null; entries: () => Entrada[] } }).navigation
 const fotos = new Map<string, Foto>(), CUANTAS = 5, AIRE = 60, FUERA = '.sobre, .avisos, .demo, .pu-red, .asoma, style, script'
+/** Lo que se ha desplazado por dentro. Preguntárselo a cada pieza al copiar costaba más que copiarlas. */
+const corridos = new Set<Element>()
+export const sigueCorridos = () => addEventListener('scroll', (e) => { if (e.target instanceof Element) corridos.add(e.target) }, { capture: true, passive: true })
+const APARTE = `canvas, input, textarea, ${FUERA}`
 /** Copia de lo que se ve, y solo de eso: de lo que queda por encima o por debajo va el hueco, para que nada se mueva. */
 export function fotografia(raiz: Element): Foto {
-  const nodo = document.createDocumentFragment(), corre: Foto['corre'] = [], alto = innerHeight
+  const nodo = document.createDocumentFragment(), corre: Foto['corre'] = [], alto = innerHeight; for (const c of corridos) if (!c.isConnected) corridos.delete(c)
+  const conRollo = (n: Element) => { for (const c of corridos) if (n.contains(c)) return true; return false }, pinta = (c: HTMLImageElement) => { c.decoding = 'sync'; c.loading = 'eager' }
   const copia = (n: Element): Element => {
     if (n instanceof HTMLCanvasElement) { const c = n.cloneNode(false) as HTMLCanvasElement; if (n.width && n.height) c.getContext('2d')?.drawImage(n, 0, 0); return c }
     if (n instanceof SVGElement || n instanceof HTMLTableElement) return n.cloneNode(true) as Element
-    if (n instanceof HTMLImageElement) { const c = n.cloneNode(false) as HTMLImageElement; c.decoding = 'sync'; c.loading = 'eager'; return c }
-    const r = n.getBoundingClientRect(), c = n.cloneNode(false) as HTMLElement; c.removeAttribute('id'); c.removeAttribute('autofocus')
+    if (n instanceof HTMLImageElement) { const c = n.cloneNode(false) as HTMLImageElement; pinta(c); return c }
+    const r = n.getBoundingClientRect()
+    // Lo que se ve entero y no tiene nada especial va de una vez, sin medir lo de dentro.
+    if (r.height > 0 && r.top >= -AIRE && r.bottom <= alto + AIRE && !n.querySelector(APARTE) && !conRollo(n)) { const c = n.cloneNode(true) as Element; c.removeAttribute('id'); c.querySelectorAll('img').forEach(pinta); return c }
+    const c = n.cloneNode(false) as HTMLElement; c.removeAttribute('id'); c.removeAttribute('autofocus')
     if (r.height > 0 && (r.bottom < -AIRE || r.top > alto + AIRE) && getComputedStyle(n).position !== 'fixed') { c.style.boxSizing = 'border-box'; c.style.height = c.style.minHeight = `${r.height}px`; return c }
     if (n.scrollLeft || n.scrollTop) corre.push([c, n.scrollLeft, n.scrollTop])
     if (n instanceof HTMLInputElement && n.type !== 'file') (c as HTMLInputElement).value = n.value

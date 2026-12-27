@@ -1,20 +1,26 @@
 /**
- * Un binario de mentira para ver las pantallas en Chromium como en la app: contesta a las órdenes por el mismo sitio que Tauri, pinta la barra de la hora
+ * Un binario de mentira para ver las pantallas en Chromium como en la app: contesta a las órdenes desde `window.electsunNativo`, como el de verdad, pinta la barra de la hora
  * y la de gestos, saca un teclado al escribir y manda el gesto de atrás al arrastrar desde un borde. Al desarrollar, con `?movil=1`.
  * La función va sola, sin nada de fuera: los guiones de `herramientas/` la meten también en la app construida (`movil.mjs`).
  */
 export interface Mandos { ordenes: { orden: string; con: Record<string, unknown> }[]; atiende: boolean; fondo: string; salio: number; atras: (fase: string, p?: number, borde?: string) => void; bordes: (b: Partial<Record<'arriba' | 'abajo' | 'izq' | 'der' | 'teclado', number>>) => void }
 export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?: number; teclado?: number; pinta?: boolean } = {}) {
-  const G = globalThis as unknown as Record<string, unknown> & Window, F = new Map<number, (x: unknown) => void>(), C: Record<string, { id: number; n: number }[]> = {}, caja = new Map<string, string>()
-  const B = { arriba: o.arriba ?? 36, abajo: o.abajo ?? 24, izq: o.izq ?? 0, der: o.der ?? 0, teclado: 0 }, ALTO = o.teclado ?? 312; let serie = 1
-  const manda = (que: string, x: unknown) => { for (const c of C[que] ?? []) F.get(c.id)?.({ index: c.n++, message: x }) }
+  const G = globalThis as unknown as Record<string, unknown> & Window, C: Record<string, ((x: unknown) => void)[]> = {}, caja = new Map<string, string>()
+  const B = { arriba: o.arriba ?? 36, abajo: o.abajo ?? 24, izq: o.izq ?? 0, der: o.der ?? 0, teclado: 0 }, ALTO = o.teclado ?? 312
+  const manda = (que: string, x: unknown) => { for (const f of [...(C[que] ?? [])]) f(x) }
   const M: Mandos = { ordenes: [], atiende: false, fondo: 'claro', salio: 0, atras: (fase, p = 0, borde = 'izq') => { if (!M.atiende) { if (fase === 'hecho') M.salio++; return } manda('atras', { fase, p, borde }) }, bordes: (b) => { Object.assign(B, b); manda('bordes', { ...B }); dibuja() } }
   const hace: Record<string, (c: Record<string, unknown>) => unknown> = {
-    capa: () => ({ capa: 1, version: '0.0.0', paquete: 'de mentira', canal: 'pruebas' }), atras: (c) => { M.atiende = !!c.atiende }, barras: (c) => { M.fondo = String(c.fondo); dibuja() },
-    registerListener: (c) => { const id = +String((c.handler as { toJSON: () => string }).toJSON()).split(':')[1]!; (C[String(c.event)] ??= []).push({ id, n: 0 }); if (c.event === 'bordes') queueMicrotask(() => manda('bordes', { ...B })) },
+    capa: () => ({ capa: 1, version: '0.0.0', paquete: null, canal: 'pruebas' }), atras: (c) => { M.atiende = !!c.atiende }, barras: (c) => { M.fondo = String(c.fondo); dibuja() },
+    actualiza_mira: () => ({ pantallas: null, apk: null, fallo: null }), actualiza_instala: () => ({ que: 'nada' }),
     secreto_lee: (c) => caja.get(String(c.clave)) ?? null, secreto_guarda: (c) => { caja.set(String(c.clave), String(c.valor)) }, secreto_borra: (c) => { caja.delete(String(c.clave)) },
   }
-  G.__TAURI_INTERNALS__ = { transformCallback: (f: (x: unknown) => void) => { F.set(serie, f); return serie++ }, invoke: (orden: string, con: Record<string, unknown> = {}) => { const k = orden.replace('plugin:electsun|', ''); M.ordenes.push({ orden: k, con }); if (M.ordenes.length > 400) M.ordenes.shift(); return Promise.resolve(hace[k]?.(con) ?? null) } }
+  const pide = (orden: string, con: Record<string, unknown> = {}) => { M.ordenes.push({ orden, con }); if (M.ordenes.length > 400) M.ordenes.shift(); return Promise.resolve(hace[orden]?.(con) ?? null) }
+  G.electsunNativo = {
+    capa: () => pide('capa'), listo: () => pide('listo'), barras: (c: Record<string, unknown>) => pide('barras', c), vibra: (c: Record<string, unknown>) => pide('vibra', c), atras: (c: Record<string, unknown>) => pide('atras', c),
+    secreto: { lee: (clave: string) => pide('secreto_lee', { clave }), guarda: (clave: string, valor: string) => pide('secreto_guarda', { clave, valor }), borra: (clave: string) => pide('secreto_borra', { clave }) },
+    actualiza: { mira: () => pide('actualiza_mira'), instala: () => pide('actualiza_instala') },
+    al: (que: string, f: (x: unknown) => void) => { (C[que] ??= []).push(f); if (que === 'bordes') queueMicrotask(() => f({ ...B })); return () => { C[que] = C[que]!.filter((q) => q !== f) } },
+  }
   G.__movil = M
   // ── Lo que pinta el sistema por encima ──
   let raiz: HTMLElement | null = null
@@ -30,7 +36,8 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
   const escribe = (n: EventTarget | null) => !!(n as Element | null)?.matches?.('input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=date],[type=time]), textarea') && !(n as HTMLInputElement).readOnly
   // Como el WebView: un campo que se enfoca solo, sin que nadie haya tocado, no saca el teclado.
   addEventListener('focusin', (e) => { if (escribe(e.target) && navigator.userActivation?.hasBeenActive !== false) M.bordes({ teclado: ALTO }) }); addEventListener('focusout', (e) => { if (escribe(e.target) && !escribe(e.relatedTarget)) M.bordes({ teclado: 0 }) })
-  // ── El gesto, arrastrando desde un borde ──
+  // ── El gesto, arrastrando desde un borde. Al medir no: escuchar así frena el desplazamiento, y el binario no lo hace ──
+  if (o.pinta === false) return
   let de: { x: number; borde: 'izq' | 'der'; p: number } | null = null
   const deja = (e: Event) => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault() }
   addEventListener('touchstart', (e) => { const x = e.touches[0]!.clientX; if (e.touches.length > 1 || (x > 20 && x < innerWidth - 20)) return; deja(e); de = { x, borde: x <= 20 ? 'izq' : 'der', p: 0 }; M.atras('empieza', 0, de.borde) }, { capture: true, passive: false })

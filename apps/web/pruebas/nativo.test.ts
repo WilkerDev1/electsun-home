@@ -9,9 +9,9 @@ import { cabe, deAviso } from '../src/nativo/tacto.ts'
 import { cuanto } from '../src/nativo/teclado.ts'
 import { conDedo } from '../src/nativo/tocar.ts'
 
-type G = { __TAURI_INTERNALS__?: unknown; __movil?: { ordenes: { orden: string; con: Record<string, unknown> }[]; atiende: boolean; salio: number; atras: (f: string, p?: number, b?: string) => void; bordes: (b: object) => void }; localStorage?: unknown; addEventListener?: unknown; document?: unknown }
+type G = { electsunNativo?: unknown; __movil?: { ordenes: { orden: string; con: Record<string, unknown> }[]; atiende: boolean; salio: number; atras: (f: string, p?: number, b?: string) => void; bordes: (b: object) => void }; localStorage?: unknown; addEventListener?: unknown; document?: unknown }
 const g = globalThis as G, espera = () => new Promise((r) => setTimeout(r, 0))
-afterEach(() => { delete g.__TAURI_INTERNALS__; delete g.__movil; vi.unstubAllGlobals(); vi.resetModules() })
+afterEach(() => { delete g.electsunNativo; delete g.__movil; vi.unstubAllGlobals(); vi.resetModules() })
 const enApp = async () => { vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('document', { body: null, documentElement: null }); vi.resetModules(); (await import('../src/nativo/mentira.ts')).mentira({ pinta: false }); return import('../src/nativo/puente.ts') }
 
 test('en el navegador no hay app: ninguna orden falla ni hace nada, y la sesión va donde siempre', async () => {
@@ -29,12 +29,8 @@ test('en la app, cada orden sale con su nombre y sus datos, y los avisos llegan'
   await P.secreto.guarda('s', 'x'); assert.equal(await P.secreto.lee('s'), 'x'); await P.secreto.borra('s'); assert.equal(await P.secreto.lee('s'), null)
 })
 test('si el binario no conoce una orden, o falla, se sigue como en el navegador', async () => {
-  vi.resetModules(); g.__TAURI_INTERNALS__ = { invoke: () => Promise.reject(new Error('no está')), transformCallback: () => 1 }; const P = await import('../src/nativo/puente.ts')
-  assert.equal(await P.capa(), null); await P.vibra('toque'); assert.equal(await P.secreto.lee('k'), null); assert.equal(await P.actualiza.mira(), null)
-})
-test('los avisos se entregan en orden aunque lleguen cambiados', async () => {
-  vi.resetModules(); let da: (x: unknown) => void = () => {}; g.__TAURI_INTERNALS__ = { invoke: () => Promise.resolve(null), transformCallback: (f: (x: unknown) => void) => { da = f; return 1 } }
-  const P = await import('../src/nativo/puente.ts'), L: number[] = []; P.alAtras((x) => L.push(x.p)); da({ index: 1, message: { p: 0.2 } }); assert.deepEqual(L, []); da({ index: 0, message: { p: 0.1 } }); da({ index: 2, message: { p: 0.3 } }); assert.deepEqual(L, [0.1, 0.2, 0.3])
+  vi.resetModules(); const no = () => Promise.reject(new Error('no está')); g.electsunNativo = { vibra: no, secreto: { lee: no }, actualiza: {} }; const P = await import('../src/nativo/puente.ts')
+  assert.equal(await P.capa(), null); await P.vibra('toque'); assert.equal(await P.secreto.lee('k'), null); assert.equal(await P.actualiza.mira(), null); P.alAtras(() => {})()
 })
 test('los bordes que lleguen mal no rompen nada: valen cero', () => {
   const E = new Map<string, string>(), r = { style: { setProperty: (k: string, v: string) => E.set(k, v) }, dataset: {} as Record<string, string> } as unknown as HTMLElement

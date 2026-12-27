@@ -26,7 +26,8 @@ export function rotula(n: Element) {
   return sig
 }
 export function sigueTeclado() {
-  let t = 0; const luego = () => { clearTimeout(t); t = window.setTimeout(aLaVista, 60) }
+  // Dos veces: enseguida, y cuando la hoja ya ha terminado de subir con el teclado.
+  let t = 0, u = 0; const luego = () => { clearTimeout(t); clearTimeout(u); t = window.setTimeout(aLaVista, 60); u = window.setTimeout(aLaVista, 420) }
   alCambiarBordes(luego)
   addEventListener('focusin', (e) => { if (e.target instanceof Element && e.target.matches(CAMPO)) { rotula(e.target); luego() } })
   // La tecla hace lo que dice. En un formulario, la última lo manda, que ya es lo suyo.
