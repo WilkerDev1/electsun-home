@@ -2,7 +2,7 @@
   "esquema": 1,
   "id": "weco-xts",
   "hereda": "senergy",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "marca": "WeCo",
   "familia": "XTS (mapa Senergy, en parte sin confirmar)",
   "modelos": ["XTS-8K", "XTS-10K", "XTS-12K"],

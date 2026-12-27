@@ -47,9 +47,9 @@ describe('recorrer zonas', () => {
   })
 
   it('la clave del Wi-Fi, la serie y las órdenes no se preguntan ni pidiendo la zona entera', async () => {
-    const e = equipo(['1A00-1AFF', '2F00-32FF', '5F00-61FF']), r = await correr(e, ['1A00-1AFF', '2F00-32FF', '5F00-61FF'])
+    const Z = ['15F0-160F', '1A00-1AFF', '2F00-32FF', '5F00-61FF'], e = equipo(Z), r = await correr(e, Z)
     expect(r.parada).toBeNull()
-    expect(FUERA.map(({ desde, hasta }) => [desde, hasta])).toEqual([[0x1a10, 0x1a17], [0x3000, 0x31ff], [0x6000, 0x60ff]])
+    expect(FUERA.map(({ desde, hasta }) => [desde, hasta])).toEqual([[0x1a10, 0x1a17], [0x1600, 0x1600], [0x3000, 0x31ff], [0x6000, 0x60ff]])
     for (const z of FUERA) expect(e.tocadas().filter((d) => dentro({ ...z, funcion: 3 }, d))).toEqual([])
     for (const d of [0x1a0f, 0x1a18, 0x2fff, 0x3200, 0x5fff, 0x6100]) expect([d, r.v.registros[3]![d]]).toEqual([d, 0])
     // Y aunque un fallo del recorrido lo pidiera, el Maestro se niega antes de que salga nada.

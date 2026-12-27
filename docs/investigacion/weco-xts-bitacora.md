@@ -337,6 +337,16 @@ Los var son una cuenta: la raíz de VA² − W².
 
 Los de 0x5000 en adelante parecen protecciones y ajustes de la red. Con nombre: los del perfil, más los cinco que solo repiten (0x100F y 0x139A-139D). Sin nombre: también los 11 que el perfil lleva «sin interpretar», y los que en `weco-xts.md` solo tienen una sospecha.
 
+### El segundo día, 27-dic-2026
+
+Cuatro recorridos más: dos de madrugada, uno a las 11:00 am y uno a las 3:26 pm, este con 1.009 registros.
+
+- **Los contadores de «hoy» vuelven a 0 a medianoche** (visto): 0x1025, 0x1027, 0x103B, 0x1332, 0x1334, 0x1360, 0x1368, 0x200B y 0x200F. Los totales siguen.
+- **0x1368 es lo directo de los paneles a la casa**, y no todo lo que no se vendió. A las 3:26 pm: 21,49 kWh producidos son 15,59 vendidos, 5,18 directos y 0,72 a la batería. Y los 13,16 de la casa son esos 5,18 más 8,16 comprados, menos 0,18 que la batería tomó de la calle. 0,72 y 0,18 son los 0,90 cargados; el equipo dice 0,88.
+- **Los porcentajes, comprobados** en siete pasadas con sol: 0x2160 = 1 − vendido ÷ producido (27 %, y la cuenta da 27,5) y 0x2161 = 1 − comprado ÷ consumido (38 %, y da 38,0). Los totales, 0x2164 y 0x2165, dan 34 y 40 %; la cuenta, 34,0 y 40,1.
+- **La batería se gasta sola.** De 98 a 95 % en 18 horas con 0 W según 0x2009. Son unos 30 W, lo que dicen 0x209D y 0x209F. El 27-dic, tras casi tres horas en 95 %, se recargó de golpe: unos 4 kW durante cuatro minutos, al principio en parte de la calle. Visto una vez.
+- **El bloque 0x1600** da el dibujo entero en una respuesta: está en `weco-xts.md`.
+
 ### Qué hay publicado
 
 **Nada oficial.** Ni WeCo ni Senergy publican cómo hablar con el inversor por Bluetooth. Lo mejor es de un usuario que lo lee en un Duracell Dura-i5, gemelo de Senergy ([mensajes 4 y 17](https://community.home-assistant.io/t/duracell-home-battery/945885)). No publicó tramas ni el código.
@@ -378,3 +388,8 @@ El servicio `02F00000-…-FE00` no sale en ningún sitio público que hayamos en
 - 5:27 pm. Vuelve solo a la calle.
 - 7:00 pm. Recorrido de noche: la casa con la calle y la batería quieta.
 - 10:11 pm. Recorrido con los aires encendidos: los VA de la casa.
+
+**27-dic-2026**
+- 12:50 y 1:10 am. Dos recorridos de madrugada: los contadores de hoy, a cero.
+- 11:00 am. Recorrido con sol. A las 11:08, otro sin conexión.
+- 3:14 a 3:29 pm. Zonas nuevas (0x1100-12FF, 0x1400-14FF, 0x1600 y 0x2200-22FF), una serie corta del bloque 0x1600 y un recorrido completo. Todo con la función 03.

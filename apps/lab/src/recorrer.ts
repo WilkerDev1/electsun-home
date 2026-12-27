@@ -15,14 +15,15 @@ const VIGILA = 10_000
 /** Al recorrer a ciegas no se pregunta nada de esto, además de lo vedado siempre. */
 export const FUERA: readonly Vedado[] = [
   { funcion: 3, desde: 0x1a10, hasta: 0x1a17, que: 'el número de serie' },
+  { funcion: 3, desde: 0x1600, hasta: 0x1600, que: 'un bloque de 126 registros, se pidan los que se pidan' },
   { funcion: 3, desde: 0x3000, hasta: 0x31ff, que: 'el reloj, la red y la clave del módulo' },
   { funcion: 3, desde: 0x6000, hasta: 0x60ff, que: 'las órdenes de encender y apagar' },
 ]
 /** Lo que ya se vio en un equipo real: dónde hay algo y dónde no. */
 export const VISTO: Record<string, { vivas: string[]; huecos: string[] }> = {
   'weco-xts': {
-    vivas: ['1001-105F', '1300-133F', '134C-13FF', '2000-203F', '2046-205F', '2080-20BF', '2100-219F', '21B4-21BF', '1A00-1A0F', '1A18-1A9F', '5000-509F', '5100-511F'],
-    huecos: ['1000-1000', '1060-10FF', '1340-134B', '2040-2045', '2060-207F', '20C0-20FF', '21A0-21B3', '21C0-21D2', '1AA0-1AFF', '50A0-50FF'],
+    vivas: ['1001-105F', '1248-124F', '1300-133F', '134C-13FF', '1400-145F', '2000-203F', '2046-205F', '2080-20BF', '2100-219F', '21B4-21BF', '1A00-1A0F', '1A18-1A9F', '5000-509F', '5100-511F'],
+    huecos: ['1000-1000', '1060-10FF', '1100-1247', '1250-12FF', '1340-134B', '1460-14FF', '2040-2045', '2060-207F', '20C0-20FF', '21A0-21B3', '21C0-21D2', '1AA0-1AFF', '50A0-50FF', '2200-22FF'],
   },
 }
 
