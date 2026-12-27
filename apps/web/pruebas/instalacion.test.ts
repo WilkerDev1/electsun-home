@@ -12,6 +12,7 @@ import { monta, type Geos } from '../src/instalacion/montaje.ts'
 import { juntaStrings, pinta, type Aparte, type Fila } from '../src/instalacion/pintura.ts'
 import { ordena } from '../src/instalacion/orden.ts'
 import { sinRedSupuesta } from '../src/instalacion/red.ts'
+import { sumaDe } from '../src/instalacion/FichaPieza.tsx'
 import { marcasDe } from '../src/instalacion/Pantalla.tsx'
 import { enDibujo, enFicha } from '../src/instalacion/useInstalacion.tsx'
 
@@ -31,6 +32,12 @@ describe('lo guardado se dibuja', () => {
     const { inst } = leidaDe(guardada(n), 400, ZONA), { hilos } = esquema(inst)
     expect(hilos.some((h) => h.de === 'panel')).toBe(true)
     for (const h of hilos) expect(enFicha(h.id, inst), h.id).toBeNull()
+  })
+  it('lo que suman dos strings lleva «≈» si lo lleva uno, y sin suma no se inventa', () => {
+    const medido = { valor: 400, tipo: 'medido' } as const, supuesto = { valor: 380, tipo: 'estimado', supone: ['factor_potencia'] } as const
+    expect(sumaDe(0.8, [medido, medido])).toEqual({ valor: 800, tipo: 'calculado' })
+    expect(sumaDe(0.78, [medido, { ...supuesto, supone: [...supuesto.supone] }])).toEqual({ valor: 780, tipo: 'estimado', supone: ['factor_potencia'] })
+    expect(sumaDe(null, [medido, undefined])).toBeUndefined()
   })
   it('un circuito suelto no es otra casa', () => { const p = leidaDe(guardada('naco'), 400, ZONA), o = monta(p.inst, {}, geos); expect(o.tarjetas.filter((t) => t.m!.que === 'casa').map((t) => t.g.id)).toEqual(['carga']); expect(o.tarjetas.find((t) => t.g.id === 'aire')!.m!.que).toBe('carta') })
   it('con la borna de la batería a la izquierda, su breaker cabe en el lienzo', () => { const p = leidaDe(guardada('naco'), 400, ZONA), o = monta(p.inst, {}, (g) => (g.clase === 'bateria' ? { prop: 0.5, anclas: { inversor: [0, 0.1] } } : geos(g))), t = o.trazos.find((q) => q.h.de === 'bateria' || q.h.a === 'bateria')!; expect(t.simbolo![0]).toBeGreaterThanOrEqual(13) })

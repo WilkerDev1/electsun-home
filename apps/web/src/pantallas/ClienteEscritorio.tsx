@@ -8,6 +8,7 @@ import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
 import { fabricaDe, hayDe } from '../datos/inicio.ts'
 import { haLeido, inversionDe, malo, papelesDe } from '../datos/hogar.ts'
+import { esNoche } from '../escena/Escena'
 import { CasaViva, cieloALaDerecha } from '../escena/CasaViva'
 import { Chispa } from '../graficas/comun'
 import { Pistas } from '../graficas/Pistas'
@@ -42,8 +43,8 @@ function Ahora({ t = 0 }: { t?: number }) {
 function EnElCielo() {
   const { clima: c, b, previsto } = useResumen(), { h, foco, estado } = usar(), falta = previsto !== null && b.sol !== null && previsto - b.sol > 0.2 && estado !== 'sindatos', N = { despejado: 'Despejado', parcial: 'Sol y nubes', nublado: 'Nublado', lluvia: 'Lluvia', tormenta: 'Tormenta', noche: 'Despejado' }
   const bajo = cieloALaDerecha(h)
-  if (c.temp === null) return falta ? <div className={`en-cielo ${foco ? 'fuera' : ''} ${bajo ? 'der' : ''}`}><span><b>Hoy</b><small>≈ {num(previsto, 0)} kWh</small></span></div> : null
-  return <div className={`en-cielo ${foco ? 'fuera' : ''} ${bajo ? 'der' : ''}`}><span className="n">{num(c.temp, 0)}°</span><span><b>{N[c.cielo]}</b><small>{falta ? `≈ ${num(previsto, 0)} kWh hoy` : `Viento ${num(c.viento, 0)} km/h`}</small></span></div>
+  if (c.temp === null) return falta ? <div data-noche={esNoche(h)} className={`en-cielo ${foco ? 'fuera' : ''} ${bajo ? 'der' : ''}`}><span><b>Hoy</b><small>≈ {num(previsto, 0)} kWh</small></span></div> : null
+  return <div data-noche={esNoche(h)} className={`en-cielo ${foco ? 'fuera' : ''} ${bajo ? 'der' : ''}`}><span className="n">{num(c.temp, 0)}°</span><span><b>{N[c.cielo]}</b><small>{falta ? `≈ ${num(previsto, 0)} kWh hoy` : `Viento ${num(c.viento, 0)} km/h`}</small></span></div>
 }
 type Orden = 'nombre' | 'garantia' | 'estado'
 /** Tabla de equipos: se ordena, se recorre con el teclado y abre la ficha al lado sin perder el sitio. */
