@@ -10,6 +10,7 @@ import { Rango } from '../../graficas/Varias'
 import { Icono } from '../../iconos'
 import { useAncho } from '../../movimiento'
 import { BotonIcono, Cifra } from '../../ui/base'
+import { tantosPaneles } from '../../ui/van.ts'
 
 /** Lo que enseñan las listas: cada inversor con sus strings y contra lo normal de la planta. */
 export interface PlantaV extends Planta { /** Se anotó qué string es de cuál. */ sabe: boolean; equipos: number; modelo: string; kwCada: number; temp: number | null; /** Otra hora con varios inversores, sin lo de cada uno: solo se sabe la suma. */ pasado: boolean }
@@ -26,7 +27,7 @@ const pct = (f: number) => { const q = Math.round((f - 1) * 100); return `${q > 
 /** La barra mide contra lo normal de ahora, que es la raya. */
 const Barra = ({ f }: { f: number | null }) => <span className="pt-b" aria-hidden>{f !== null && <em style={{ width: `${Math.min(1, f / 1.15) * 100}%` }} />}<s /></span>
 export function FilaString({ q, on, elegir, noche }: { q: StringP; on?: boolean; elegir: (id: string) => void; noche: boolean }) {
-  return <button type="button" className={`pt-f n-${q.nota}`} aria-pressed={on} aria-label={`String ${q.nombre}, ${q.paneles} paneles, ${q.nota === 'sin' ? 'sin leer' : `${num(q.kw)} kW`}`} onClick={() => elegir(q.id)}><b className="pt-n">{q.nombre}</b><Barra f={q.f} />{q.nota === 'nada' || q.nota === 'bajo' ? <small>{pct(q.f!)}</small> : null}<b className="pt-v">{q.kw === null || noche ? '—' : <>{num(q.kw)}<span className="u">kW</span></>}</b></button>
+  return <button type="button" className={`pt-f n-${q.nota}`} aria-pressed={on} aria-label={`String ${q.nombre}, ${tantosPaneles(q.paneles)}, ${q.nota === 'sin' ? 'sin leer' : `${num(q.kw)} kW`}`} onClick={() => elegir(q.id)}><b className="pt-n">{q.nombre}</b><Barra f={q.f} />{q.nota === 'nada' || q.nota === 'bajo' ? <small>{pct(q.f!)}</small> : null}<b className="pt-v">{q.kw === null || noche ? '—' : <>{num(q.kw)}<span className="u">kW</span></>}</b></button>
 }
 /** `alta`: con sitio, debajo de su barra van las de sus strings, para ver de un vistazo cuál se queda atrás. */
 function FilaInversor({ q, on, elegir, noche, alta }: { q: InversorP; on?: boolean; elegir: (id: string) => void; noche: boolean; alta?: boolean }) {
@@ -38,7 +39,7 @@ export function ListaInversores({ P, sel, elegir, alta }: { alta?: boolean; P: P
 }
 const ORDEN = { nada: 0, bajo: 1, bien: 2, sin: 2 }
 export function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: boolean; sel?: string | null; elegir: (id: string) => void }) {
-  return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Strings</h3><span className="etiqueta tinta2">{L.length}, {L.reduce((a, q) => a + q.paneles, 0)} paneles</span></div>{[...L].sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota] || (a.f ?? 0) * +(ORDEN[a.nota] < 2) - (b.f ?? 0) * +(ORDEN[b.nota] < 2)).map((q) => <FilaString key={q.id} q={q} on={sel === q.id} noche={noche} elegir={elegir} />)}</div></div>
+  return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Strings</h3><span className="etiqueta tinta2">{L.length}, {tantosPaneles(L.reduce((a, q) => a + q.paneles, 0))}</span></div>{[...L].sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota] || (a.f ?? 0) * +(ORDEN[a.nota] < 2) - (b.f ?? 0) * +(ORDEN[b.nota] < 2)).map((q) => <FilaString key={q.id} q={q} on={sel === q.id} noche={noche} elegir={elegir} />)}</div></div>
 }
 /** Lleva a corregir ese equipo en el taller. El cliente no lo ve. */
 export function Corregir({ x, en }: { x: Item; en: string }) { const { papel, ir } = usar(); return !TALLER || papel === 'cliente' ? null : <button type="button" className="bt chico tono insp-corrige" onClick={() => ir({ id: 'taller', de: x.id, eq: en })}>Corregir</button> }
@@ -54,7 +55,7 @@ export function FichaInversor({ x, k, cerrar, elegir }: { x: Item; k: number; ce
 /** Todos los strings juntos, cuando nadie ha anotado a qué inversor llega cada uno. */
 export function FichaTecho({ cerrar, elegir }: { cerrar: () => void; elegir: (id: string) => void }) {
   const P = usePlanta(), L = P.inversores.flatMap((q) => q.strings)
-  return <div className="insp"><div className="bloque"><div className="celda pt-h"><span className="crece"><h2 className="titular">{L.length} strings</h2><p className="etiqueta tinta2">{P.paneles} paneles</p></span><span className="cifra-m"><Cifra v={P.kw} dec={1} u="kW" /></span><BotonIcono n="cerrar" nombre="Volver al diagnóstico" chico onClick={cerrar} /></div>
+  return <div className="insp"><div className="bloque"><div className="celda pt-h"><span className="crece"><h2 className="titular">{L.length} strings</h2><p className="etiqueta tinta2">{tantosPaneles(P.paneles)}</p></span><span className="cifra-m"><Cifra v={P.kw} dec={1} u="kW" /></span><BotonIcono n="cerrar" nombre="Volver al diagnóstico" chico onClick={cerrar} /></div>
     {!P.sabe && <div className="celda pt-sin"><Icono n="alerta" t={22} /><b>Falta anotar a cuál de los {P.equipos} inversores llega cada string</b></div>}</div>
     {P.sabe && P.inversores.length > 1 ? <ListaInversores P={P} elegir={elegir} /> : <ListaStrings L={L} noche={P.noche} elegir={elegir} />}</div>
 }

@@ -215,8 +215,8 @@ alPublicar(() => {
     const otros = new Map<string, string>(); for (const v of [...(f?.agenda ?? []), ...(f?.hechas ?? [])]) if (v.tecnicoId && v.tecnico && !T.has(v.tecnicoId)) (soy ? otros : T).set(v.tecnicoId, v.tecnico)
     const suyo = (id: string, nombre: string, i: number, dichas: string[] = []): Tecnico => {
       const n = new Map<string, number>(); for (const s of f?.sistemas ?? []) if (s.tecnico?.id === id && s.provincia) n.set(s.provincia, (n.get(s.provincia) ?? 0) + 1)
-      // Sin sistemas todavía, valen las que se anotaron en su cuenta.
-      const provincias = n.size ? [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([p]) => p) : dichas; return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
+      // Mandan las que se anotaron en su cuenta: si la oficina las cambia, cambia su zona. Sin anotar, las de sus sistemas.
+      const provincias = (dichas.length ? dichas : [...n.keys()]).toSorted((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || a.localeCompare(b, 'es')); return { id, nombre, ini: iniciales(nombre), zona: provincias.slice(0, 2).join(' y '), forma: FORMAS_T[i % FORMAS_T.length]!, base: null, provincias }
     }
     TECNICOS = [...T].map(([id, nombre], i) => suyo(id, nombre, i, gente?.find((q) => q.id === id)?.provincias))
     FUERA = [...otros].map(([id, nombre], i) => suyo(id, nombre, i))
