@@ -137,8 +137,10 @@ describe('I12: lo que se crea se puede corregir', () => {
     expect((await descartar(h.id)).cuerpo).toMatchObject({ estado: 'descartado', motivoDescarte: 'No era nada' })
     await enviada(v.id)
     await cerrar(v.id)
-    const suyo = (await e.ok<Api.Visita>('GET', `/visitas/${v.id}`, { token: cliente })).hallazgos[0]!
-    expect(suyo).toMatchObject({ estado: 'descartado', motivoDescarte: null })
+    // Lo descartado no es parte del informe: al cliente no le llega, y en Electsun sigue con su motivo.
+    const que = async (token: string) => (await e.ok<Api.Visita>('GET', `/visitas/${v.id}`, { token })).hallazgos
+    expect(await que(cliente)).toEqual([])
+    expect(await que(admin)).toMatchObject([{ id: h.id, estado: 'descartado', motivoDescarte: 'No era nada' }])
     expect((await descartar(idDemo('c:aves'))).cuerpo).toMatchObject({ codigo: 'resuelto' })
     expect((await descartar(idDemo('a:mejora'))).cuerpo).toMatchObject({ codigo: 'cotizado' })
   })
