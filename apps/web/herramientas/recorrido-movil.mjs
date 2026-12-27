@@ -1,7 +1,7 @@
 /**
  * Las pantallas dentro de la app de Android, con el binario de mentira, contra una demostración con su API.
  *
- *   node herramientas/recorrido-movil.mjs http://127.0.0.1:8150 bordes-cliente|bordes-tecnico|bordes-admin|atras|teclado|tacto
+ *   node herramientas/recorrido-movil.mjs http://127.0.0.1:8150 bordes-cliente|bordes-tecnico|bordes-admin|atras|teclado|tacto|lapiz
  *
  * `bordes`: en cada pantalla del menú y en sus hojas, nada que se toque queda debajo de la hora ni de la barra de gestos, y la página no se sale de lado. `atras`: el gesto
  * acompaña, se arrepiente sin perder nada, cierra y vuelve; en el inicio es del sistema. `teclado`: el campo y su botón, a la vista. `tacto`: cuándo vibra y cuándo no.
@@ -66,6 +66,16 @@ const casos = {
     await menu(); await p.locator('.menu-i', { hasText: 'Energía' }).tap(); await pausa(1200); L = await V(async () => { await p.getByRole('button', { name: 'Mes', exact: true }).first().tap(); await pausa(200) }); ok('elegir en un grupo, un toque y solo uno', L.join() === 'toque', L.join()); await pausa(1200)
     const c = p.locator('.cols [role=slider], [role=slider][data-tramo]').first(); await c.evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' })); await pausa(400); const b = await c.boundingBox(); L = await V(async () => { await dedo([b.x + b.width * 0.35, b.y + b.height / 2], [b.x + b.width * 0.75, b.y + b.height / 2], 40); await pausa(200) }); ok('de barra en barra, un paso por barra', cuenta(L, 'paso') >= 5 && cuenta(L, 'paso') <= 14 && !cuenta(L, 'toque'), L.join())
     await p.evaluate(() => scrollTo(0, 0)); await menu(); L = await V(async () => { await p.locator('.menu-i', { hasText: 'Ordenar el inicio' }).tap(); await pausa(1300) }); const h = p.locator('.capa-abajo.hj'); if (await h.count()) { const alt = () => h.getAttribute('data-altura'), a = await alt(); L = await V(async () => { const r = await h.boundingBox(); await dedo([W / 2, r.y + 8], [W / 2, r.y - 260]); await pausa(700) }); ok('al soltar una hoja en su punto, una vez', cuenta(L, 'umbral') === (a === 'media' ? 1 : 0), `${a} → ${await alt()}: ${L.join()}`) } else ok('se abre la hoja de ordenar', false)
+  },
+  // La tableta del técnico, con el S Pen: `TAM=800x1280`. No guarda la firma.
+  async lapiz() {
+    await m.entra(APP, 'Técnico'); await p.getByRole('button', { name: /Seguir la visita|Empezar/ }).first().tap(); await p.locator('.vi-modo').waitFor(); await pausa(900); if (!(await p.locator('.vi-firma-c').count())) await p.locator('.vi-modo button', { hasText: 'Cierre' }).first().tap(); await pausa(500); await p.locator('.vi-firma-c').tap(); await pausa(700)
+    const r = await p.locator('.vi-firma-p').boundingBox(), pen = (type, x, y, force = 0, b = 1) => m.cdp.send('Input.dispatchMouseEvent', { type, x, y, force, pointerType: 'pen', button: type === 'mouseMoved' && !b ? 'none' : 'left', buttons: b, clickCount: 1 }), N = () => p.locator('.vi-firma-p path').count(), X = (k) => r.x + 40 + k * 8, Y = (k) => r.y + r.height * (0.45 + 0.15 * Math.sin(k / 3)), palma = [r.x + r.width * 0.7, r.y + r.height * 0.85]
+    ok('la firma aprovecha el ancho', r.width > W * 0.5, `${Math.round(r.width)} de ${W}`); await pen('mouseMoved', X(0), Y(0), 0, 0); await manda('touchStart', [palma]); await manda('touchMove', [[palma[0] + 30, palma[1] + 5]]); await manda('touchEnd', []); await pausa(100); ok('con el lápiz cerca, la palma no pinta', !(await N()), `${await N()} trazos`)
+    // La palma llega antes que el lápiz, y el sistema la cancela a mitad del trazo.
+    await pausa(700); await manda('touchStart', [palma]); await pausa(60); await pen('mousePressed', X(0), Y(0), 0.1); for (let k = 1; k <= 30; k++) { await pen('mouseMoved', X(k), Y(k), 0.1 + 0.8 * Math.sin((k / 30) * Math.PI)); if (k === 15) await manda('touchCancel', []) } await pen('mouseReleased', X(30), Y(30), 0, 0); await pausa(200)
+    const L = await p.locator('.vi-firma-p path').evaluateAll((P) => P.map((n) => { const b = n.getBBox(); return { d: n.getAttribute('d'), w: b.width, tinta: n.classList.contains('tinta') } })); ok('un trazo entero y solo uno', L.length === 1 && L[0].w > (200 * 200) / r.width, JSON.stringify(L.map((q) => [Math.round(q.w), q.tinta]))); ok('con su presión', !!L[0]?.tinta && /Z$/.test(L[0].d)); await foto('lapiz')
+    await pausa(700); await manda('touchStart', [[X(5), r.y + r.height * 0.75]]); for (let k = 6; k < 20; k++) await manda('touchMove', [[X(k), r.y + r.height * 0.75]]); await manda('touchEnd', []); await pausa(200); ok('y con el dedo también se firma', (await N()) === 2, `${await N()}`)
   },
 }
 try { await casos[cual]() } catch (e) { mal++; console.log('MAL  se paró:', e.message.split('\n').slice(0, 6).join(' ')); await foto(`${cual}-parado`) }

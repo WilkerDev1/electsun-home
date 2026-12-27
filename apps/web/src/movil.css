@@ -44,3 +44,12 @@
 [data-letra] .fuentes { flex-wrap: wrap; justify-content: flex-start; gap: 2px 16px; } [data-letra] .ad-tram { flex-wrap: wrap; row-gap: 12px; } [data-letra] .ad-tram button { min-width: calc(92px * var(--letra)); }
 [data-letra=enorme] .ad-tz .avatar, [data-letra=enorme] .ad-tz > span > i { display: none; }
 [data-letra] .grupo { flex-wrap: wrap; } [data-letra=enorme] .dos > .celda .dinero > .rd { display: block; } [data-letra=enorme] .ad-r3 .cifra-l { font-size: min(44px, 25cqi); } [data-letra] .ad-v-h { width: auto; margin-right: 8px; }
+
+/* ── Tableta: la disposición ancha, con el dedo en vez del ratón. Lo dibujado mide igual; lo que se toca llega a 44 px ── */
+@media (pointer: coarse) {
+  .lateral .menu-i.menu-i.menu-i.menu-i { min-height: 44px; } .e-busca kbd { display: none; }
+  :is(th button, .casilla, .ad-chips button, .grupo.bajo button, .cl-bus, .tit-a, .ficha-serie) { position: relative; }
+  :is(th button, .casilla, .ad-chips button, .ficha-serie)::after { content: ''; position: absolute; inset: -4px -3px; } th button::after { inset: -9px -3px; }
+  .casilla::after { inset: -4px -6px; } .cl-bus { min-height: 44px; border-radius: 22px; } .tit-a::after { content: ''; position: absolute; inset: -7px 0; } .grupo.bajo button::before { inset: -6px 0; }
+  .ad-chips { row-gap: 10px; }
+}

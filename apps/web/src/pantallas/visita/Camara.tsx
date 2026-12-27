@@ -24,7 +24,7 @@ export function Pizarra({ w, h, L, poner, lapiz = 'fino', clase, nombre }: { w: 
   return <svg ref={ref} viewBox={`0 0 ${w} ${h}`} className={`trazos ${clase ?? ''}`} role="img" aria-label={nombre} style={{ touchAction: 'none' }} onContextMenu={(e) => e.preventDefault()}
     onPointerDown={(e) => { if (P.length && !(e.pointerType === 'pen' && !pluma.current)) return; e.currentTarget.setPointerCapture(e.pointerId); pluma.current = e.pointerType === 'pen'; borra.current = conBoton(e); if (borra.current) quita(e); else puntos([en(e)]) }}
     onPointerMove={(e) => { if (borra.current) return quita(e); if (!P.length || (pluma.current && e.pointerType !== 'pen')) return; const T = e.nativeEvent.getCoalescedEvents?.() ?? [], N = (T.length ? T : [e]).map(en); puntos((Q) => [...Q, ...N]) }}
-    onPointerUp={(e) => { if (borra.current) { borra.current = false; return } if (pluma.current && e.pointerType !== 'pen') return; if (P.length) poner([...L, hecho(P)]); puntos([]) }} onPointerCancel={() => { borra.current = false; puntos([]) }}>{L.map((t, i) => <path key={i} d={dDe(t)} className={claseDe(t)} />)}{P.length > 0 && (() => { const t = hecho(P); return <path d={dDe(t)} className={claseDe(t)} /> })()}</svg>
+    onPointerUp={(e) => { if (borra.current) { borra.current = false; return } if (pluma.current && e.pointerType !== 'pen') return; if (P.length) poner([...L, hecho(P)]); puntos([]) }} onPointerCancel={(e) => { if (pluma.current && e.pointerType !== 'pen') return; borra.current = false; puntos([]) }}>{L.map((t, i) => <path key={i} d={dDe(t)} className={claseDe(t)} />)}{P.length > 0 && (() => { const t = hecho(P); return <path d={dDe(t)} className={claseDe(t)} /> })()}</svg>
 }
 
 /**
