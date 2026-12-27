@@ -55,7 +55,7 @@ describe('una casa con un solo día leído', () => {
     const c = lee('cliente-calle') as Api.Calle, r = lee('cliente-rendimiento') as Api.Rendimiento, a = lee('cliente-ahorro') as Api.Ahorro, uno = { ...a.propia!.hoy, desde: HOY, dias: 1 }
     poner('calle', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...c, cortes: [], cubrio: { si: 0, no: 0, noSeSabe: 0 }, puntos: c.puntos.map((p) => (p.fecha === HOY ? { ...p, minutosSinLuz: 0, cortes: 0 } : { ...p, minutosSinLuz: null, cortes: null })) })
     for (const periodo of ['semana', 'mes', 'anio'] as const) poner('rendimiento', { id: ID, consulta: { periodo, corridos: 'true' } }, { ...r, periodo, frenteALoEsperado: falta, puntos: r.puntos.map((p, i) => ({ ...p, kwh: i === r.puntos.length - 1 ? 18.2 : null })) })
-    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: [dia(2), dia(1)], sistemas: [{ sistemaId: ID, kwh: [null, null], esperadoKwh: [40, 40], rinde: [null, null], sinMedir: ['sin_datos', 'sin_datos'], supuesto: [] }] })
+    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: [dia(2), dia(1)], sistemas: [{ sistemaId: ID, desde: '2026-12-01', kwh: [null, null], esperadoKwh: [40, 40], rinde: [null, null], sinMedir: ['sin_datos', 'sin_datos'], supuesto: [] }] })
     poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...a, propia: { hoy: uno, mes: uno, anio: uno, siempre: uno } }); publicar()
   })
   it('la calle: los seis días sin leer van vacíos, y la cifra dice de cuántos sale', () => { const q = calleSemana(yo(), 'normal', hora.h); expect(q.dias.map((d) => d.leido)).toEqual([false, false, false, false, false, false, true]); expect(q).toMatchObject({ leidos: 1, veces: 0, horas: 0 }) })
@@ -76,7 +76,7 @@ describe('una casa con un solo día leído', () => {
 describe('la producción', () => {
   it('la parte de lo esperado es la del servidor, y la de cada día también', () => {
     const r = lee('cliente-rendimiento') as Api.Rendimiento; poner('rendimiento', { id: ID, consulta: { periodo: 'semana', corridos: 'true' } }, { ...r, periodo: 'semana', frenteALoEsperado: { valor: 0.97, tipo: 'estimado' } })
-    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: ['2026-12-24', '2026-12-25'], sistemas: [{ sistemaId: ID, kwh: [41, 9], esperadoKwh: [42, 42], rinde: [0.976, null], sinMedir: [null, 'sin_datos'], supuesto: [] }] })
+    poner('rendimientoFlota', { consulta: { dias: 30 } }, { dias: ['2026-12-24', '2026-12-25'], sistemas: [{ sistemaId: ID, desde: '2026-12-01', kwh: [41, 9], esperadoKwh: [42, 42], rinde: [0.976, null], sinMedir: [null, 'sin_datos'], supuesto: [] }] })
     const q = produccionDe(yo(), 'sem', { v: 10, e: 40 }); expect(q.parte).toBe(0.97); expect(q.d.map((x) => x.rinde)).toEqual([null, null, null, null, 0.976, null, null])
   })
 })

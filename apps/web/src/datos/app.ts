@@ -269,7 +269,7 @@ export const porQueNoRinde = (x: Item): string | null => { const r = DATOS?.sist
 /** Con qué se compara el rendimiento. El esperado es el del servidor (`apps/api/src/dominio/produccion.ts`): sol medio del mes, sus kWp y su orientación. */
 export const rindeQue = () => `de lo normal en ${mesDeHoy()}`
 export const conQueCompara = (): string | null => `Se compara con un día normal de ${mesDeHoy()}: el sol medio de ese mes, de 2001 a 2025, sobre sus paneles. Las nubes de estos días no se descuentan.`
-export { sinRinde } from './negocio.ts'
+export { esNuevo, huecoDe, sinRinde } from './negocio.ts'
 /** Lo que sale abierto en escritorio al entrar en cada pantalla. */
 export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | null => (que === 'tecnico' ? TECNICOS[0]?.id : que === 'cotizacion' ? (lee().cotizaciones.find((c) => c.estado === 'enviada') ?? lee().cotizaciones[0])?.id : FLOTA.filter((x) => vivoDe(x, 0).rinde !== null).sort((a, b) => vivoDe(a, 0).rinde! - vivoDe(b, 0).rinde!)[0]?.id) ?? null
 /** Solo se ofrece «Deshacer» si de verdad se puede. */

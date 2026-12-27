@@ -283,6 +283,12 @@ describe('el rendimiento día a día', () => {
     for (const q of ['?dias=0', '?dias=32', '?dias=x']) expect((await e.pedir('GET', `/flota/rendimiento${q}`, { token: admin })).estado).toBe(400)
   })
 
+  it('desde qué día lee cada uno: a quien se acaba de conectar no le faltan los de antes', async () => {
+    const r = await de(), filas = await e.ctx.bd.select({ s: t.diarios.sistemaId, dia: t.diarios.dia, origen: t.diarios.origen }).from(t.diarios), ultimos = await e.ctx.bd.select().from(t.ultimos)
+    for (const s of r.sistemas) expect(s.desde, s.sistemaId).toBe(filas.filter((f) => f.s === s.sistemaId && f.origen === ultimos.find((u) => u.sistemaId === s.sistemaId)?.origen).map((f) => f.dia).sort()[0] ?? null)
+    expect(new Set(r.sistemas.map((s) => s.desde)).size).toBeGreaterThan(1)
+  })
+
   it('cuadra con el rendimiento de la semana que da /flota', async () => {
     const r = await de(admin, '?dias=7'), { sistemas } = await e.ok<Api.Flota>('GET', '/flota', { token: admin })
     let vistos = 0

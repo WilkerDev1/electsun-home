@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
 import { elegidoDe, kmTexto, seDeshace, suyosDe, tecnicoDeItem } from '../src/datos/app.ts'
 import { FLOTA, linkDeItem, totalFlota, vivoDe } from '../src/datos/flota.ts'
-import { abre, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cosaDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, idSuelta, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
+import { abre, mediaRinde, esNuevo, huecoDe, agendar, alFallar, anotarRespuesta, atender, borrar, cancelar, caminoDe, confirmar, corregir, cotizacionDe, cosaDe, cotizar, cuantasPorAgendar, cubre, deQuien, deshacerRespuesta, sePuedeBorrar, sePuedeDesdecir, huecosPara, enviar, pasarASistema, horasDe, idSuelta, lee, llego, lunes, mesesDinero, mover, pagar, porAgendar, porCobrar, renovar, rindeDe, rindeHoy, sinRinde, tecnico, TECNICOS } from '../src/datos/negocio.ts'
 import { diaDeSistema, momentoDe } from '../src/datos/sistemas.ts'
 import { enMoneda, mixta, monedaDe } from '../src/pantallas/admin/comun.tsx'
 import { cifraEscrita, saludEscrita } from '../src/ui/cifraEscrita.ts'
@@ -53,8 +53,14 @@ describe('lo que aún no ha llegado no es cero', () => {
     entra('administrador'); const x = FLOTA.find((q) => q.id === NACO)!; expect(rindeDe(x, 0).slice(0, 14).every((v) => Number.isNaN(v))).toBe(true)
     // El 20 el Link empezó a media tarde: llegó algo, pero no dice cómo rinde.
     const dias = Array.from({ length: 14 }, (_, i) => `2026-12-${12 + i}`), M: Record<string, Api.SinMedir> = { '2026-12-19': 'sin_datos', '2026-12-20': 'sin_datos', '2026-12-21': 'bateria_llena' }
-    poner('rendimientoFlota', { consulta: { dias: 14 } }, { dias, sistemas: [{ sistemaId: NACO, kwh: dias.map((d) => (d === '2026-12-19' ? null : d === '2026-12-20' ? 9 : 40)), esperadoKwh: dias.map(() => 42), rinde: dias.map((d) => (M[d] ? null : 0.952)), sinMedir: dias.map((d) => M[d] ?? null), supuesto: [] }] }); ponerAhora(hora.ms + 1000)
-    const r = rindeDe(x, 0), k = (d: number) => 14 - (26 - d); expect(r).toHaveLength(15); expect(r[k(23)]).toBe(0.952); expect(r[14]).toBe(rindeHoy(x)); expect([19, 20, 21].map((d) => [r[k(d)], sinRinde(x, k(d), r[k(d)])])).toEqual([[null, 'sin lecturas'], [null, 'faltan lecturas'], [null, 'batería llena']])
+    poner('rendimientoFlota', { consulta: { dias: 14 } }, { dias, sistemas: [{ sistemaId: NACO, desde: '2026-12-01', kwh: dias.map((d) => (d === '2026-12-19' ? null : d === '2026-12-20' ? 9 : 40)), esperadoKwh: dias.map(() => 42), rinde: dias.map((d) => (M[d] ? null : 0.952)), sinMedir: dias.map((d) => M[d] ?? null), supuesto: [] }] }); ponerAhora(hora.ms + 1000)
+    const r = rindeDe(x, 0), k = (d: number) => 14 - (26 - d); expect(r).toHaveLength(15); expect(r[k(23)]).toBe(0.952); expect(r[14]).toBe(rindeHoy(x)); expect([19, 20, 21].map((d) => [r[k(d)], sinRinde(x, k(d), r[k(d)])])).toEqual([[null, 'sin lecturas'], [null, '9 kWh, faltan lecturas'], [null, 'batería llena']]); expect([19, 20, 21].map((d) => huecoDe(x, k(d)))).toEqual(['sin', 'medias', 'sin']); expect(esNuevo(x)).toBe(false)
+  })
+  it('a un sistema recién conectado no le faltan los días de antes', () => {
+    entra('administrador'); const x = FLOTA.find((q) => q.id === NACO)!, dias = Array.from({ length: 14 }, (_, i) => `2026-12-${12 + i}`), pon = (desde: string | null) => { poner('rendimientoFlota', { consulta: { dias: 14 } }, { dias, sistemas: [{ sistemaId: NACO, desde, kwh: dias.map((d) => (d === '2026-12-25' && desde ? 19 : null)), esperadoKwh: dias.map(() => 42), rinde: dias.map(() => null), sinMedir: dias.map(() => 'sin_datos' as const), supuesto: [] }] }); ponerAhora(hora.ms + 1000) }
+    pon('2026-12-25'); const r = rindeDe(x, 0); expect([huecoDe(x, 0), huecoDe(x, 12), huecoDe(x, 13)]).toEqual(['antes', 'antes', 'medias']); expect(sinRinde(x, 12, r[12])).toBe('aún sin conectar'); expect(sinRinde(x, 13, r[13])).toBe('19 kWh, faltan lecturas'); expect(mediaRinde(r)).toBeNull(); expect(esNuevo(x)).toBe(true)
+    // Quien nunca ha leído tampoco tiene días perdidos, y no es nuevo: está sin conectar.
+    pon(null); expect(huecoDe(x, 13)).toBe('antes'); expect(esNuevo(x)).toBe(false)
   })
   it('lo de hoy solo cuenta las medias horas leídas, y un aislado con la batería llena no rinde menos', () => {
     entra('administrador', (f) => ({ ...f, sistemas: f.sistemas.map((s) => (s.id === NACO ? { ...s, dia: { esperadoKw: Array<number>(48).fill(1), pvKw: Array.from({ length: 48 }, (_, i) => (i < 20 ? 0.5 : null)) } } : s)) })); expect(rindeHoy(FLOTA.find((q) => q.id === NACO)!)).toBe(0.5); const a = FLOTA.find((q) => q.tipo === 'aislado')!; expect(rindeHoy(a)).toBeNaN(); expect(sinRinde(a, 14, NaN)).toBe('batería llena'); expect(sinRinde(a, 3, NaN)).toBe('cargando')
