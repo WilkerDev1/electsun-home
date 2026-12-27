@@ -5,6 +5,8 @@ import { deContadorDiario, deContadorTotal, origenDe, resumirDia, SOL_A_CASA, su
 import * as i from '../src/dominio/indice.ts'
 import { saludVisita, type StringMedido } from '../src/dominio/salud-visita.ts'
 import { diaLocal, inicioDia, sumarMeses } from '../src/dominio/tiempo.ts'
+import { irradianciaMedia } from '../src/dominio/irradiancia.ts'
+import { enPanel, irradianciaClara, posicionSol } from '@electsun/sol'
 import { esperadoDia, factorPlano, supuestosDe } from '../src/dominio/produccion.ts'
 import { esMala, PLANTILLA } from '@electsun/contratos/visita'
 import { CATALOGO, equipo } from '@electsun/catalogo'
@@ -167,13 +169,23 @@ describe('producción esperada y compatibilidad', () => {
     const inclinado = [5.2392, 5.802, 5.9482, 5.7358, 5.2438, 5.069, 5.1926, 5.2066, 5.3522, 5.1346, 5.1038, 5.1096]
     for (const [m, x] of inclinado.entries()) expect(Math.abs(factorPlano(m + 1, 18.47, 180, 18.47) / (x / suelo[m]!) - 1)).toBeLessThan(0.02)
   })
+  it('con cualquier cielo, los dos extremos dan lo mismo que sumar el día entero', () => {
+    for (const [mes, azimut, inclinacion] of [[12, 180, 18], [6, 90, 25], [3, null, 10]] as const) {
+      const soles = Array.from({ length: 144 }, (_, i) => posicionSol(Date.UTC(2026, mes - 1, 15) + (i + 0.5) * 600_000, 18.5, 0)).filter((x) => x.altura > 0)
+      const claro = soles.map((x) => irradianciaClara(x)), dia = claro.reduce((a, b) => a + b, 0) / 6000
+      for (const llega of [0.4, 1.3, 2.5, 4, 5.7, 8]) {
+        const entero = soles.reduce((a, x, i) => a + enPanel(x, claro[i]! * (llega / dia), azimut, inclinacion), 0) / 6000 / llega
+        expect(factorPlano(mes, 18.47, azimut, inclinacion, llega)).toBeCloseTo(entero, 8)
+      }
+    }
+  })
   it('cada grupo pone lo suyo; sin inclinación se supone horizontal y se dice', () => {
     const zona = { latitud: 18.47, longitud: -69.93 }
     const sur = { kwp: 3.3, azimut: 180, inclinacion: 10 }, este = { kwp: 3.57, azimut: 90, inclinacion: 20 }, llano = { kwp: 2, azimut: null, inclinacion: null }
     const de = (...grupos: { kwp: number; azimut: number | null; inclinacion: number | null }[]) => esperadoDia('2026-12-15', { grupos, zona })
     expect(de(sur, este)).toBeCloseTo(de(sur) + de(este), 8)
     expect(de(sur) / 3.3).toBeGreaterThan(de(este) / 3.57)
-    expect(de(llano)).toBeCloseTo(2 * 4.4 * 0.77, 8)
+    expect(de(llano)).toBeCloseTo(2 * irradianciaMedia(12, 18.47, -69.93) * 0.77, 8)
     expect(supuestosDe([sur, este])).toEqual([])
     expect(supuestosDe([sur, llano])).toEqual(['inclinacion'])
     expect(supuestosDe([{ ...sur, azimut: null }])).toEqual(['orientacion'])

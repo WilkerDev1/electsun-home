@@ -1,4 +1,4 @@
-/** Cada sistema, día a día, frente a lo que da un día normal de esa época. Las mismas reglas que `/flota` y que el rendimiento de cada uno. */
+/** Cada sistema, día a día, frente a lo esperado: con el sol que hubo si es real, o con el de un día normal de esa época. Las mismas reglas que `/flota` y que el rendimiento de cada uno. */
 import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { sinVer } from '../alertas.ts'
@@ -6,6 +6,7 @@ import { alertas, diarios, equipos, strings, ultimos } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { redondo } from '../dominio/dato.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
+import { solReal } from '../clima/nasa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { diasParados, tapaElDia } from './averias.ts'
 import { panelesDe } from './analisis.ts'
@@ -40,6 +41,7 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
   const deSistema = <T extends { sistemaId: string }>(filas: T[]) => Map.groupBy(filas, (f) => f.sistemaId)
   const [deEquipos, deStrings, deDiarios, deAlertas] = [deSistema(filasEquipos), deSistema(filasStrings), deSistema(filasDiarios), deSistema(filasAlertas)]
   const ultimoDe = new Map(filasUltimos.map((x) => [x.sistemaId, x]))
+  const sol = filasUltimos.some((x) => x.origen === 'real') ? await solReal(ctx, dias[0]!, ayer) : null
 
   return {
     dias,
@@ -50,7 +52,7 @@ export async function rendimientoFlota(ctx: Ctx, u: Quien, cuantos: number): Pro
       const graves = suyas.filter((a) => a.gravedad === 'critica')
       const averiado = (dia: string) => parados.get(s.id)?.has(dia) || graves.some((a) => tapaElDia(dia, s.zonaHoraria, a.desde.getTime(), a.hasta?.getTime() ?? Infinity))
       const filas = dias.map((dia) => {
-        const d = leidos.get(dia), kwh = d?.pv ?? null, esperado = paneles.grupos.length ? esperadoDia(dia, paneles) : null
+        const d = leidos.get(dia), kwh = d?.pv ?? null, esperado = paneles.grupos.length ? esperadoDia(dia, paneles, origen === 'real' ? sol : null) : null
         const motivo: Api.SinMedir | null = averiado(dia) ? 'averia'
           : kwh === null || d!.cobertura < ENTERO ? 'sin_datos'
           : !esperado ? 'sin_potencia'

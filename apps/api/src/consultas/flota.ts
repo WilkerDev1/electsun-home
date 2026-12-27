@@ -14,6 +14,7 @@ import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '..
 import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
+import { solReal } from '../clima/nasa.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { porAgendar } from '@electsun/agenda'
 import { cargar, conHora } from './agenda.ts'
@@ -126,6 +127,8 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const saludDe = new Map(filasSaludes.map((x) => [x.sistemaId, x.puntaje]))
   const llenos = await diasLlenos(ctx, lista.filter((s) => (mapaEquipos.get(s.id) ?? []).some((e) => e.tipo === 'bateria')).map((s) => s.id), new Date(medianoche.getTime() - 7 * 86_400_000), ahora)
   const parados = await diasParados(ctx, lista, new Date(medianoche.getTime() - 7 * 86_400_000), ahora)
+  // El sol de la semana, una vez para todos los reales.
+  const sol = filasUltimos.some((x) => x.origen === 'real') ? await solReal(ctx, sumarDias(hoy, -8), hoy) : null
   const perfiles = new Map<string, Perfil>(lista.map((s) => [s.id, armarPerfil({ equipos: mapaEquipos.get(s.id) ?? [], strings: mapaStrings.get(s.id) ?? [] })]))
 
   const provincias = new Map<string | null, { sistemas: number; kwp: (number | null)[]; hoy: (number | null)[] }>()
@@ -163,7 +166,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     const paneles = panelesDe(s, p, sinVer(todas))
     const semana = dias.filter((d) => d.dia < elHoy && d.dia >= sumarDias(elHoy, -7) && d.pv !== null && d.cobertura >= 0.8)
     const andando = semana.filter((d) => !parados.get(s.id)?.has(d.dia)), libres = andando.filter((d) => !llenos.get(s.id)?.has(d.dia))
-    const esperado = paneles.grupos.length ? sumar(libres.map((d) => esperadoDia(d.dia, paneles))) : null
+    const esperado = paneles.grupos.length ? sumar(libres.map((d) => esperadoDia(d.dia, paneles, origen === 'real' ? sol : null))) : null
     const chispa = new Array<number | null>(24).fill(null)
     for (const h of mapaHoras.get(s.id) ?? []) {
       const i = Number(h.hora) - hace24

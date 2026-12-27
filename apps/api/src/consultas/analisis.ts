@@ -8,6 +8,7 @@ import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '..
 import { columnasDe, conMezcla, CUBO_MS, DIAS_ANTES, faltaOrigen, pvDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { kwhDespejado, type Paneles } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
+import { solReal } from '../clima/nasa.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
@@ -68,7 +69,14 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
   const llena = libres.length < completos.length && libres.length < 4
   const enteros = llena ? [] : libres, sinComparar: Api.Motivo = llena ? 'bateria_llena' : completos.length < leidos.length ? 'averiado' : 'sin_historia'
   const real = sumar(enteros.map((f) => f.pv))
-  const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles))) : null
+  const sol = q.origen === 'real' ? await solReal(ctx, q.primero, q.ultimo) : null
+  const esperado = paneles.grupos.length ? sumar(enteros.map((f) => esperadoDia(f.dia, paneles, sol))) : null
+  // En un año, del mes de ahora solo cuenta lo que ha pasado: con el sol real no vale repartir el mes a partes iguales.
+  const primerDato = q.filas.reduce<string | undefined>((a, f) => (a === undefined || f.dia < a ? f.dia : a), undefined)
+  const alDia = (dias: string[]) => {
+    const parte = (ctx.ahora().getTime() - inicioDia(q.hoy, q.zona).getTime()) / 86_400_000
+    return dias.filter((d) => d <= q.hoy && d >= (primerDato ?? d)).reduce((a, d) => a + esperadoDia(d, paneles, sol) * (d === q.hoy ? parte : 1), 0)
+  }
   const despejado = paneles.grupos.length ? sumar(enteros.map((f) => kwhDespejado(paneles, inicioDia(f.dia, q.zona).getTime()))) : null
 
   // La irradiación estimada solo de los días que el clima cubre enteros, y solo si cubre casi todos.
@@ -112,7 +120,8 @@ export async function rendimiento(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fe
         kwh: kwh === null ? null : redondo(kwh), ...(van && { van }), ...(diasIncompletos && { diasIncompletos }),
         kwhPorKwp: kwh === null || !kwp || diasIncompletos ? null : redondo(kwh / kwp),
         diasLlenos: suyas.filter((f) => llenos.has(f.dia)).length,
-        esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles), 0)) : null,
+        esperadoKwh: paneles.grupos.length ? redondo(dias.reduce((a, d) => a + esperadoDia(d, paneles, sol), 0)) : null,
+        ...(periodo === 'anio' && paneles.grupos.length && dias.includes(q.hoy) && { esperadoAlDiaKwh: redondo(alDia(dias)) }),
       }
     }),
   }

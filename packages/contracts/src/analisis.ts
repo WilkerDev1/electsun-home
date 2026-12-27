@@ -170,8 +170,13 @@ export const PuntoRendimiento = z.strictObject({
   /** Un día al que le falta algún inversor: `kwh` va nulo, y aquí lo que suman los demás. */
   van: Van.optional(),
   kwhPorKwp: numero,
-  /** Lo que da un día normal de esa época: la línea de objetivo. */
+  /**
+   * La línea de objetivo. En los sistemas reales, los días pasados van con el sol que hubo; los demás, y lo que no es
+   * real, como un día normal de esa época.
+   */
   esperadoKwh: numero,
+  /** Solo en `anio`, en el mes en curso: lo esperado de lo que va del mes, desde el primer día con lecturas. */
+  esperadoAlDiaKwh: z.number().optional(),
   /** Días con la batería llena y sin adónde mandar lo que sobra: ahí producir menos no es una falla. */
   diasLlenos: z.int().min(0).optional(),
 })
@@ -193,7 +198,7 @@ export const Rendimiento = z.strictObject({
   supuesto: z.array(Supuesto).optional(),
   /** Los días que no entran en `frenteALoEsperado` ni en `frenteADespejado` por tener la batería llena. */
   diasLlenos: z.int().min(0).optional(),
-  /** Producido entre lo normal de la época. */
+  /** Producido entre lo esperado de esos mismos días: en los reales, con el sol que hubo. */
   frenteALoEsperado: Dato,
   /** Producido entre lo que habría dado sin una sola nube. */
   frenteADespejado: Dato,
@@ -575,7 +580,7 @@ export const EquipoDetalle = z.strictObject({
 // ── Flota ──────────────────────────────────────────────────────────────────
 /** Por qué un día no dice cómo rinde un sistema. `averia`: estaba averiado o con una falla grave del equipo. `sin_potencia`: no están anotados sus paneles. */
 export const SinMedir = z.enum(['sin_datos', 'bateria_llena', 'averia', 'sin_potencia'])
-/** Cada sistema, día a día, frente a un día normal de esa época. Las listas van en el orden de `dias`. */
+/** Cada sistema, día a día, frente a lo esperado: en los reales, con el sol que hubo; si no, el de un día normal. Las listas van en el orden de `dias`. */
 export const RendimientoFlota = z.strictObject({
   /** Días enteros, del más viejo a ayer. */
   dias: z.array(z.iso.date()),
@@ -620,7 +625,7 @@ export const SistemaFlota = z.strictObject({
   inversores: DeCuantos.optional(),
   /** Marcado a mano como averiado, por qué y desde cuándo. Al cliente no le llega aquí. */
   averiado: z.strictObject({ motivo: z.string(), desde: ts }).nullable().optional(),
-  /** Últimos 7 días completos frente a lo normal de la época. */
+  /** Últimos 7 días completos frente a lo esperado: en los reales, con el sol que hubo. */
   rendimiento: Dato,
   /** Lo supuesto en lo esperado de `rendimiento` y de `dia`. */
   supuesto: z.array(Supuesto).optional(),

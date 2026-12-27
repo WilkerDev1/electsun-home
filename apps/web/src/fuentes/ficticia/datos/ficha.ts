@@ -163,6 +163,11 @@ export const aireDe = (s: Sistema, h: number) => 25.6 + 4.1 * Math.cos(((h - 14.
 export const vecinosDe = (x: Item) => FLOTA.filter((q) => q.id !== x.id && q.tipo !== 'aislado' && q.estado !== 'sindatos').map((q) => ({ x: q, km: kmEntre(x, q), luz: q.estado !== 'sinluz' })).sort((a, b) => a.km - b.km).slice(0, 3)
 
 /** Los cuatro componentes de la salud, con los pesos de la API: 40, 25, 15 y 20. Los que no aplican no salen. */
+export interface Porque { id: string; t: string; v: number | null; peso: number | null; dice: string }
+export const porqueSalud = (x: Item): { total: number | null; partes: Porque[]; tope: boolean } | null => {
+  const L = partesDe(x), peso: Record<string, number> = { Producción: 40, Equipos: 25, Batería: 15, Mantenimiento: 20 }, P = L.reduce((a, q) => a + peso[q.t]!, 0); if (!L.length) return null
+  return { total: x.salud, tope: false, partes: L.map((q) => ({ id: q.t, t: q.t, v: q.v, peso: Math.round((peso[q.t]! / P) * 100), dice: q.t === 'Producción' ? `Produce el ${Math.min(99, q.v)} % de lo esperado.` : q.t === 'Equipos' ? (q.v > 85 ? 'Sin fallas activas.' : 'Hay un aviso activo.') : q.t === 'Batería' ? `${q.v} % de salud según la batería.` : q.v > 85 ? 'Al día.' : 'Mantenimiento vencido hace 20 días.' })) }
+}
 export function partesDe(x: Item): { t: string; v: number }[] {
   if (x.salud === null) return []
   const i = nDe(x), v = x.estado === 'falla' ? [60, 40, 0, 77] : x.nombre === 'Finca Constanza' ? [88, 70, 40, 78] : x.nombre === 'Casa Alma Rosa' ? [47, 100, 96, 80] : x.estado === 'sindatos' ? [82, 75, 0, 87] : [x.salud, Math.min(100, x.salud + 6), Math.min(100, x.salud + 2), Math.max(40, Math.round(x.salud - 9 - azar(i) * 2))]
