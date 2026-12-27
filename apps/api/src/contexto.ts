@@ -8,6 +8,8 @@ export interface Ctx {
   config: Config
   vivo: Vivo
   ahora(): Date
+  /** Desde cuándo atiende este servidor. Lo que un Link calló antes no es cosa suya: no había quien lo oyera. */
+  arranque: Date
   /** Publica en MQTT. Solo existe el canal `orden`, y ninguna orden escribe en el inversor. */
   publicar(tema: string, carga: string): Promise<void>
   /** Respuestas de escaneo que se esperan, por id de la orden. */

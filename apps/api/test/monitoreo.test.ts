@@ -172,6 +172,51 @@ describe('la ficha del monitoreo', () => {
     await estado(DE_EL)
     expect((await ficha(admin)).cortes[0]!.hasta).toBe(new Date(e.reloj.t).toISOString())
   })
+
+  it('si el que faltó fue el servidor, el Link tiene su rato para volver antes de que se le culpe', async () => {
+    const era = e.ctx.arranque, visto = e.reloj.t
+    const abierta = async () => (await e.ok('GET', `/sistemas/${casa}/alertas?activas=true`, { token: admin })).some((x: Api.Alerta) => x.codigo === 'sin_comunicacion')
+    const enLista = async () => (await e.ok<Api.Flota>('GET', '/flota', { token: cliente })).sistemas.find((x) => x.id === casa)!.monitoreo!
+    const cortes = (await ficha(admin)).totalCortes
+    await link.telemetria({ 'bateria.soc': 60 })
+    try {
+      // Veinte minutos caído. Al volver nadie está en línea todavía.
+      avanzar(20 * MINUTO)
+      await e.ctx.bd.update(t.links).set({ enLinea: false }).where(eq(t.links.linkId, link.linkId))
+      e.ctx.arranque = new Date(e.reloj.t)
+      await e.vigilar()
+      expect((await ficha(cliente)).monitoreo).toMatchObject({ enLinea: false, volviendo: true })
+      expect(await enLista()).toMatchObject({ enLinea: false, volviendo: true })
+      expect([await abierta(), (await ficha(admin)).totalCortes]).toEqual([false, cortes])
+
+      // Ya tuvo tiempo: deja de disculparse, pero la alerta espera a sus diez minutos.
+      avanzar(4 * MINUTO)
+      await e.vigilar()
+      expect((await ficha(cliente)).monitoreo).not.toHaveProperty('volviendo')
+      expect(await enLista()).not.toHaveProperty('volviendo')
+      expect(await abierta()).toBe(false)
+
+      avanzar(7 * MINUTO)
+      await e.vigilar()
+      expect(await abierta()).toBe(true)
+      expect((await ficha(admin)).cortes[0]).toEqual({ desde: new Date(visto).toISOString(), hasta: null, minutos: 31 })
+
+      // Uno que ya se sabía caído no estrena plazo porque el servidor arranque otra vez.
+      e.ctx.arranque = new Date(e.reloj.t)
+      expect((await ficha(cliente)).monitoreo).not.toHaveProperty('volviendo')
+    } finally { e.ctx.arranque = era }
+    await estado(DE_EL)
+    await link.telemetria({ 'bateria.soc': 60 })
+    expect(await abierta()).toBe(false)
+  })
+
+  it('el que se acaba de caer también puede volver solo', async () => {
+    await estado({ ...DE_EL, enLinea: false })
+    expect((await ficha(cliente)).monitoreo).toMatchObject({ enLinea: false, volviendo: true })
+    avanzar(3 * MINUTO)
+    expect((await ficha(cliente)).monitoreo).not.toHaveProperty('volviendo')
+    await estado(DE_EL)
+  })
 })
 
 describe('las órdenes al Link', () => {

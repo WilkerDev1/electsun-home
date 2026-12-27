@@ -354,7 +354,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(1)
   }
   const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: join(config.datos, 'bd') })
-  const ctx: Ctx = { bd: base.bd, config, vivo: crearVivo(), ahora: () => new Date(), publicar: async () => {}, esperas: new Map() }
+  const ctx: Ctx = { bd: base.bd, config, vivo: crearVivo(), ahora: () => new Date(), arranque: new Date(), publicar: async () => {}, esperas: new Map() }
   const clave = process.env.CLAVE_DEMO || randomBytes(9).toString('base64url')
   try {
     const carpeta = arg('--historico')

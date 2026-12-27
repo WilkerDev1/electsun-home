@@ -34,17 +34,24 @@ const suyos = (l: Link, desde?: Date) => and(
   eq(linkCortes.linkId, l.linkId), eq(linkCortes.sistemaId, l.sistemaId!), desde && or(isNull(linkCortes.hasta), gt(linkCortes.hasta, desde)),
 )
 
-/** Desde cuándo está como está. */
-export async function desdeCuando(ctx: Ctx, l: Link): Promise<Date | null> {
-  if (!l.sistemaId) return null
+/** Un Link que pierde al servidor vuelve solo antes de esto. Mientras, su silencio no dice nada de su wifi. */
+const VOLVER_MS = 3 * 60_000
+
+type Estar = { desde: Date | null; volviendo: boolean }
+/** Desde cuándo está como está, y si aún está a tiempo de volver solo. */
+export async function comoEsta(ctx: Ctx, l: Link): Promise<Estar> {
+  if (!l.sistemaId) return { desde: null, volviendo: false }
   const [ultimo] = await ctx.bd.select().from(linkCortes).where(suyos(l)).orderBy(desc(linkCortes.desde)).limit(1)
-  return desdeSegun(l, ultimo)
+  return estarSegun(ctx, l, ultimo)
 }
 
 /** Lo mismo, con su último corte ya leído. */
-export function desdeSegun(l: Link, ultimo: { desde: Date; hasta: Date | null } | undefined): Date | null {
-  if (l.enLinea) return ultimo?.hasta ?? l.registradoDesde
-  return ultimo && !ultimo.hasta ? ultimo.desde : (l.visto ?? l.ultimaLectura)
+export function estarSegun(ctx: Pick<Ctx, 'ahora' | 'arranque'>, l: Link, ultimo: { desde: Date; hasta: Date | null } | undefined): Estar {
+  if (l.enLinea) return { desde: ultimo?.hasta ?? l.registradoDesde, volviendo: false }
+  const corte = ultimo && !ultimo.hasta ? ultimo.desde : null, desde = corte ?? l.visto ?? l.ultimaLectura
+  // Sin corte anotado, quien faltó fue el servidor: se cuenta desde que volvió a atender.
+  const falta = corte?.getTime() ?? Math.max(desde?.getTime() ?? 0, ctx.arranque.getTime())
+  return { desde, volviendo: ctx.ahora().getTime() - falta < VOLVER_MS }
 }
 
 /** La disponibilidad y los cortes de los últimos días, contando solo lo que se ha podido ver. */

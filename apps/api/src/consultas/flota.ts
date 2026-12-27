@@ -21,7 +21,7 @@ import { diasParados } from './averias.ts'
 import { cobroDelPlan, cuotaApi, type Cobrado } from './cuotas.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { panelesDe } from './analisis.ts'
-import { desdeSegun } from './conexion.ts'
+import { estarSegun } from './conexion.ts'
 import { armarPerfil, inversoresDe, nombreDe as nombreEquipo, type Perfil } from './equipos.ts'
 import { contarLlegadas, diasLlenos } from './historia.ts'
 import { EQUIPO_DISTINTO } from './inversor.ts'
@@ -256,7 +256,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       mantenimiento: tocan.get(s.id) ?? null,
       monitoreo: !link ? null : armarMonitoreo(link, {
         ...enlacesApi(link.linkId, (leidos.get(s.id) ?? []).map((x) => ({ ...x, inversorId: p.equipos.find((i) => i.id === x.inversorId)?.id ?? null })), inversoresDe(p).length),
-        origen: ultimo?.origen, planta: s.plantaEmulada, desde: desdeSegun(link, corteDe.get(`${link.linkId}|${s.id}`)),
+        origen: ultimo?.origen, planta: s.plantaEmulada, estar: estarSegun(ctx, link, corteDe.get(`${link.linkId}|${s.id}`)),
         llegaron: desdeQueLlego
           ? contarLlegadas({ ...s, conBateria: p.conBateria }, desdeQueLlego, ahora, (mapaCubos.get(s.id) ?? []).map((c) => c.ts), mapaDiarios.get(s.id) ?? [])
           : { hoy: null, dias30: null },
