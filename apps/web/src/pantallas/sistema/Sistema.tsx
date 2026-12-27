@@ -12,8 +12,7 @@ import { cosaDe, cuando, huecosPara, tecnico, visitaAbierta, type Hueco, type Ne
 import { enPalabras } from '../../datos/dicho.ts'
 import { Dibujo, type Mando } from '../../instalacion/Dibujo'
 import { FichaPieza } from '../../instalacion/FichaPieza'
-import { LENTES, marcasDe, useMesa } from '../../instalacion/Pantalla'
-import { monta } from '../../instalacion/montaje.ts'
+import { Faltan, LENTES, marcasDe, useMesa } from '../../instalacion/Pantalla'
 import { ordena } from '../../instalacion/orden.ts'
 import { PlanoSvg } from '../../instalacion/Plano'
 import { Tiempo } from '../../diagrama/Tiempo'
@@ -22,7 +21,7 @@ import { Cielo } from '../../escena/Cielo'
 import { Luces, usePaquete } from '../../escena/Escena'
 import { trazo } from '../../formas'
 import { Icono } from '../../iconos'
-import { quieto, useAncho } from '../../movimiento'
+import { quieto, useAncho, useMedia } from '../../movimiento'
 import { BotonIcono, Cifra, Grupo } from '../../ui/base'
 import { Escritorio } from '../../ui/Escritorio'
 import { Avatar, useNegocio, useOficina, verVisita } from '../admin/comun'
@@ -109,21 +108,21 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
 function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
-  const { avisar, papel } = usar(), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
+  const { avisar } = usar(), /** Una pantalla baja: la barra del día se encoge para dejarle sitio al dibujo. */ baja = useMedia('(max-height: 820px)'), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), { sel, elegir, paso, pisar } = f
   useAtras(llena || edita, () => (pone ? Q.poner(null) : edita ? Q.termina() : transita(() => llenar(false))))
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
   useEffect(() => { if (!llena) return; document.documentElement.style.overflow = 'hidden'; return () => { document.documentElement.style.overflow = '' } }, [llena])
   useEffect(() => { const t = (e: KeyboardEvent) => { if (e.key !== 'Escape' || e.defaultPrevented || Q.anade) return; if (sel) elegir(null); else if (pone) Q.poner(null); else if (edita) Q.termina(); else if (llena) transita(() => llenar(false)) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [llena, sel, edita, pone, Q.anade]) // eslint-disable-line
   const pisa = (n: number | null) => { pisar(n); const p = f.caso?.pasos.find((q) => q.n === n); const en = p && enDibujo(D.inst, D.e, p.en); if (en) f.mando.current?.centra(en.startsWith('string:') ? 'panel' : en); else f.mando.current?.encaja() }
   const alAnalisis = (ids: string[]) => { f.elegirVe(ids); irASeccion('analisis') }
-  // La cabina crece si el dibujo no cabe a su tamaño: la página se desplaza y nada queda debajo de los mandos.
-  const real = Q.forma === 'montaje', alto = useMemo(() => { if (!real) return ordena(D.inst, 'ancha', D.disp, D.e).h; const o = monta(D.inst, D.disp, D.geos, 1, D.e); return o.h * 0.97 * Math.min(1.1, 944 / o.w) }, [D.inst, D.disp, D.e, D.geos, real]), marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
-  return <div className={`cabina ${llena ? 'llena' : ''}`} style={llena ? undefined : { minHeight: alto + (real ? 160 : 184) }}><div className="esc-d" data-edita={edita}><Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={real ? { t: 62, r: 10, b: 98, l: 10 } : { t: 78, r: 20, b: edita ? 96 : 92, l: 20 }} mando={(m) => { f.mando.current = m }} falta={papel !== 'cliente'} mira={Q.mira} editar={Q.mano} pide={Q.pide}>
-      <div className="dg-ui dg-bar">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><span className="crece" /></> : <><Grupo bajo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><Grupo bajo nombre="Dibujo" v={modo} poner={Q.ponerModo} de={[['real', 'Equipos'], ['plano', 'Plano']]} /><span className="crece" /></>}
+  // La cabina tiene su alto y el dibujo se reduce a lo que quepa; el plano, que son letras, no: crece y la página se desplaza.
+  const real = Q.forma === 'montaje', alto = useMemo(() => (real ? 0 : ordena(D.inst, 'ancha', D.disp, D.e).h), [D.inst, D.disp, D.e, real]), marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
+  return <div className={`cabina ${llena ? 'llena' : ''}`} style={llena || real ? undefined : { minHeight: alto + 184 }}><div className="esc-d" data-edita={edita}><Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={real ? { t: 66, r: 10, b: baja ? 82 : 98, l: 10 } : { t: 78, r: 20, b: edita ? 96 : 92, l: 20 }} mando={(m) => { f.mando.current = m }} falta={Q.marca} entero suelto={llena} mira={Q.mira} editar={Q.mano} pide={Q.pide}>
+      <div className="dg-ui dg-bar">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><span className="crece" /></> : <><Grupo bajo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><Grupo bajo nombre="Dibujo" v={modo} poner={Q.ponerModo} de={[['real', 'Equipos'], ['plano', 'Plano']]} />{Q.faltan > 0 && <Faltan Q={Q} />}<span className="crece" /></>}
         <div className="dg-z"><BotonIcono n="menos" nombre="Alejar (−)" chico claro onClick={() => f.mando.current?.acerca(1 / 1.5)} /><BotonIcono n="encajar" nombre="Verlo entero (0)" chico claro onClick={() => f.mando.current?.encaja()} /><BotonIcono n="mas" nombre="Acercar (+)" chico claro onClick={() => f.mando.current?.acerca(1.5)} /></div>
         {!edita && modo === 'plano' && <BotonIcono n="descargar" nombre="Guardar el plano como imagen" chico claro onClick={() => { if (svg.current) { void guardarImagen(svg.current, `${x.nombre}, plano.png`, getComputedStyle(document.documentElement).getPropertyValue('--celda')); avisar('Plano descargado') } }} />}
         {!edita && Q.puede && <BotonIcono n="mover" nombre="Mover y añadir piezas" chico claro onClick={Q.editar} />}<BotonIcono n={llena ? 'cerrar' : 'ampliar'} nombre={llena ? 'Salir de pantalla completa' : 'Pantalla completa'} chico claro onClick={() => transita(() => llenar(!llena))} />{edita && <button type="button" className="bt chico en-sol" onClick={() => (pone ? Q.poner(null) : Q.termina())}>{pone ? 'Cancelar' : 'Listo'}</button>}</div>
-      {edita ? <div className="dg-ui">{Q.herramientas}</div> : <Tiempo />}</Dibujo>{modo === 'plano' && <PlanoSvg D={D} titulo={x.nombre} refer={(n) => { svg.current = n }} />}{Q.anadir('der')}</div>
+      {edita ? <div className="dg-ui">{Q.herramientas}</div> : <Tiempo compacto={baja && real} />}</Dibujo>{modo === 'plano' && <PlanoSvg D={D} titulo={x.nombre} refer={(n) => { svg.current = n }} />}{Q.anadir('der')}</div>
     <aside ref={lado} className="cab-l" aria-label={sel ? 'Equipo elegido' : 'Diagnóstico'}><AnimatePresence initial={false} mode="popLayout"><motion.div key={sel ? 'equipo' : 'diagnostico'} initial={quieto() ? { opacity: 0 } : { opacity: 0, x: sel ? 36 : -36 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, transition: { duration: 0.1 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}>{sel && vieja && !edita ? <Inspector x={x} id={vieja} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={alAnalisis} /> : sel && id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={() => elegir(null)} /> : <Diagnostico x={x} sel={sel} elegir={elegir} paso={paso} pisar={pisa} verHistoria={verHistoria} agendar={() => { document.querySelector<HTMLButtonElement>('.s-acc .burbuja button')?.click(); scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) }} />}</motion.div></AnimatePresence></aside></div>
 }
 export const Sec = ({ id, titulo, children }: { id: Seccion; titulo?: string; children: ReactNode }) => <section id={`sec-${id}`} className="sec" aria-label={SECCIONES.find((s) => s[0] === id)![1]}>{titulo && <div className="sec-c"><h2 className="titular sec-t">{titulo}</h2><Chincheta id={id} nombre={titulo} /></div>}{children}</section>

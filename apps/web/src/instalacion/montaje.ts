@@ -4,7 +4,7 @@
  */
 import type { Clase, Id, Instalacion } from './motor.ts'
 import { esquema, type Esquema, type Grupo, type Hilo } from './grupos.ts'
-import { acomoda, alPaso, ANCHO, choca, EN_MEDIO, llevaSimbolo, medida, PASO, SIMBOLO, traza, type Borne, type Caja, type Cuerda, type Disposicion, type Montado, type Orden, type P, type Tarjeta } from './orden.ts'
+import { acomoda, alPaso, ANCHO, choca, EN_MEDIO, llevaSimbolo, medida, MUCHOS, PASO, SIMBOLO, traza, type Borne, type Caja, type Cuerda, type Disposicion, type Montado, type Orden, type P, type Tarjeta } from './orden.ts'
 
 /** Lo que se sabe de la foto de una pieza. `anclas`: sus bornas, de 0 a 1 dentro del equipo. */
 export interface Geo { /** Ancho entre alto. */ prop: number; anclas: Readonly<Record<string, P>>; /** Alto de verdad: un equipo chico se ve chico. */ mm?: number }
@@ -22,7 +22,7 @@ const RIEL = 6
 
 /** Los strings: tantas columnas como dejen los paneles más grandes, y encima de cada fila cabe su rótulo entero. */
 function strings(g: Grupo, serie: (id: Id) => number, ancho: number, z: number): Tarjeta {
-  const S = g.piezas.map((p) => ({ id: p.id, n: Math.max(1, serie(p.id)) })), k = S.length, max = Math.max(...S.map((s) => s.n)), rot = 26 * z, hueco = 7 * z, gx = 26, tope = k > 6 ? 176 : 150, holgada = 138 * z, corta = 98 * z
+  const S = g.piezas.map((p) => ({ id: p.id, n: Math.max(1, serie(p.id)) })), k = S.length, max = Math.max(...S.map((s) => s.n)), /** Con muchos, sus rótulos solo salen de cerca y no se les guarda sitio. */ rot = k > MUCHOS ? 8 : 26 * z, hueco = k > MUCHOS ? 7 : 7 * z, gx = 26, tope = k > 6 ? 176 : 150, holgada = 138 * z, corta = k > MUCHOS ? 60 : 98 * z
   const de = (c: number) => { const f = Math.ceil(k / c), cw = (ancho - gx * (c - 1)) / c; return { c, f, cw, pw: Math.min(k * max < 15 ? 38 : 33, cw / max, Math.max(12, (tope - (f - 1) * hueco) / f - rot) / 2.1) } }
   const C = Array.from({ length: k }, (_, i) => de(i + 1)), vale = C.filter((q) => q.cw >= corta || q.c === 1), { c, f, pw } = vale.reduce((a, q) => (q.pw * 1.18 > a.pw ? q : a)), larga = pw * Math.min(...S.map((s) => s.n)) >= holgada * 1.02 && k < 5, etiqueta = larga ? holgada : corta
   const col = Math.max(max * pw, etiqueta) + gx, ph = pw * 2.1, paso = rot + ph + hueco, cuerdas: Cuerda[] = S.map((s, i) => ({ id: s.id, n: i, paneles: s.n, pw, x: (i % c) * col, y: rot + Math.floor(i / c) * paso, w: s.n * pw, h: ph })), abajo = rot + (f - 1) * paso + ph, w = arriba(c * col - gx + (f > 1 ? 14 : 0)), h = arriba(abajo + 8 + RIEL * Math.min(k, 8))
@@ -33,7 +33,7 @@ function pieza(g: Grupo, e: Esquema, inst: Instalacion, geos: Geos, z: number, z
   const geo = geos(g), base = { g, x: 0, y: 0, foto: 0 }
   const planta = g.clase === 'generador' && e.grupos.some((q) => q.clase === 'calle' || q.clase === 'transferencia')
   if (g.clase === 'carga' && geo && esCasa(g, e)) { const h = Math.min(150, 248 / geo.prop), w = h * geo.prop, bw = arriba(w), bh = arriba(h); return { ...base, w: bw, h: bh, foto: h, m: { que: 'casa', unidades: [{ x: (bw - w) / 2, y: bh - h, w, h }] } } }
-  if (g.clase === 'carga' || !geo || !ALTO[g.clase]) { const m = g.clase === 'carga' ? { w: 104, h: 88, foto: 30 } : medida(g, 1), k = Math.max(1, z); return { ...base, w: arriba(m.w * k), h: arriba(m.h * k), foto: m.foto, m: { que: 'carta', unidades: [] } } }
+  if (g.clase === 'carga' || !geo || !ALTO[g.clase]) { const m = g.clase === 'carga' ? { w: 104, /** Con la letra crecida el nombre va en dos líneas y el enchufe, pequeño. */ h: z > 1.15 ? 104 : 88, foto: z > 1.15 ? 20 : 30 } : medida(g, 1), k = Math.max(1, z); return { ...base, w: arriba(m.w * k), h: arriba(m.h * k), foto: m.foto, m: { que: 'carta', unidades: [] } } }
   const n = Math.min(3, g.piezas.length)
   if (g.clase === 'bateria') {
     // Juntas caben en su sitio; de cada una baja su cable a uno común.
@@ -162,5 +162,5 @@ export function tramos(e: Esquema): Hilo[][] {
 /** Lo que ocupa cada equipo, sin el aire de su tarjeta. */
 export const cuerposDe = (o: Orden): Caja[] => o.tarjetas.flatMap((t) => (t.g.union ? [] : t.m!.que === 'carta' ? [t] : t.m!.que === 'strings' ? t.m!.cuerdas!.map((c) => ({ x: t.x + c.x, y: t.y + c.y, w: c.w, h: c.h })) : t.m!.unidades.map((u) => ({ x: t.x + u.x, y: t.y + u.y, w: u.w, h: u.h }))))
 export const simbolosDe = (o: Tendido, letra: number): Aviso[] => o.trazos.flatMap((t) => (t.simbolo && llevaSimbolo(t.h) ? [{ id: t.h.id, x: t.simbolo[0], y: t.simbolo[1], w: (t.h.de === 'panel' ? Math.max(SIMBOLO, o.mazo.length > 1 ? o.mazo.length * separa(o.mazo.length) + 12 : 0) : SIMBOLO) * letra, h: SIMBOLO * letra }] : []))
-export { choca, type Montado }
+export { choca, MUCHOS, type Montado }
 export const CON_FOTO: Partial<Record<Clase, string>> = { calle: 'poste', medidor: 'medidor', tablero: 'tablero', generador: 'generador', monitoreo: 'electsun-link', inversor: 'inversor-hibrido', bateria: 'bateria-pared' }

@@ -7,7 +7,7 @@ import { duerme, sinAhora } from '../src/datos/app.ts'
 import { casoDe, revisionesDe } from '../src/datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, sistemaDe, vivoDe } from '../src/datos/flota.ts'
 import { balance } from '../src/datos/modelo.ts'
-import { calleDe, finDe, lecturas, momentoDe } from '../src/datos/sistemas.ts'
+import { calleDe, entradasDeSistema, finDe, lecturas, lecturasDe, momentoDe } from '../src/datos/sistemas.ts'
 import { circuito } from '../src/diagrama/circuito.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { cuandoFue, diaDe } from '../src/fuentes/real/adaptar/tiempo.ts'
@@ -43,3 +43,4 @@ it('el inversor que se apaga sin sol descansa: ni bien ni falta de datos', () =>
 it('un apagón se sigue viendo aunque el inversor haya callado: lo deduce el servidor', () => { const { d } = abre(60); expect(momentoDe(d, hora.h, hora.h, 'sinluz')).toMatchObject({ pv: null, sinLuz: true }) })
 it('si llega otra lectura después de saber que cayó, vuelve a valer', () => { const { x } = abre(2, caido); vivas.set(ID, { ...FICHA.lectura!, ts: new Date(MS + 60_000).toISOString() }); ponerAhora(MS + 70_000); expect(sinAhora(x)).toBeNull() })
 it('cuándo fue, como se dice', () => { const h = diaDe('2026-12-26'); expect([cuandoFue({ dia: h, h: 13.1 }, h), cuandoFue({ dia: h, h: 15.34 }, h), cuandoFue({ dia: h, h: 10 }, h), cuandoFue({ dia: h - 2, h: 9 }, h)]).toEqual(['a la 1:06\u00a0pm', 'a las 3:20\u00a0pm', 'a las 10:00\u00a0am', 'el 24 dic']) })
+it('lo pedido antes de conocer los strings no se queda: el techo entero no es el primer string', () => { const { s, d } = abre(0.2), sin = { ...s, entradas: undefined }; expect(lecturasDe(sin, d)[72]!.strings).toHaveLength(1); expect(lecturasDe(s, d)[72]!.strings).toHaveLength(entradasDeSistema(s).length); expect(entradasDeSistema(s).length).toBeGreaterThan(1) })

@@ -31,6 +31,8 @@ export const PIE = 45
 export const llevaSimbolo = (h: Hilo) => h.pasa.some((g) => !g.union) || h.ramas.length > 0
 /** Hasta cuántos strings se ven de uno en uno. */
 export const FILAS = 4
+/** A partir de cuántos strings no cabe el rótulo de cada uno. */
+export const MUCHOS = 12
 export const medida = (g: Grupo, cargas = 1): { w: number; h: number; foto: number } => {
   const M = (w: number, foto: number) => ({ w, h: foto + PIE + 10, foto }), n = g.piezas.length
   if (g.union) return { w: 16, h: 16, foto: 0 }

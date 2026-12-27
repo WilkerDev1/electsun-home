@@ -6,7 +6,7 @@ export interface Margen { t: number; r: number; b: number; l: number }
  * Lienzo que se arrastra, se acerca con la rueda, el pellizco, el teclado o el doble toque. Mueve el DOM a mano, sin pasar por React;
  * React solo se entera cuando cambia el `nivel` de detalle. En nativo: las mismas cuentas en un gesto de Gesture Handler.
  */
-export function useLienzo(W: number, H: number, m: Margen, cortes: [number, number], /** Por debajo de esta escala no se encoge para que quepa a lo alto: se desplaza. */ suelo = 0) {
+export function useLienzo(W: number, H: number, m: Margen, cortes: [number, number], /** Por debajo de esta escala no se encoge para que quepa a lo alto: se desplaza. */ suelo = 0, /** Entero a la vista, de esta escala no pasa aunque sobre sitio: depende del alto de la caja. */ techo?: (alto: number) => number) {
   const caja = useRef<HTMLDivElement>(null), mundo = useRef<HTMLDivElement>(null), visor = useRef<SVGRectElement>(null), e = useRef({ x: 0, y: 0, k: 0.4, min: 0.3, id: 0, tocado: false, quieta: 0 }), [nivel, ponerNivel] = useState(0), [lejos, ponerLejos] = useState(true), /** La escala con todo a la vista: lo que mide un píxel de una marca, en el plano. */ [escala, ponerEscala] = useState(0), /** Cuánto se ha acercado, en saltos de un 15 %: los rótulos se recolocan al pasar de uno a otro, no en cada fotograma. */ [salto, ponerSalto] = useState(0)
   const M = useRef(m); M.current = m
   const pinta = useCallback(() => {
@@ -25,13 +25,13 @@ export function useLienzo(W: number, H: number, m: Margen, cortes: [number, numb
     let v = [0, 0, 0], t0 = performance.now(); const paso = (t: number) => { let dt = Math.min(0.05, (t - t0) / 1000); t0 = t; while (dt > 0) { const h2 = Math.min(dt, 1 / 240), a = [s.x, s.y, Math.log(s.k)], b = [z.x, z.y, Math.log(z.k)]; v = v.map((q, i) => q + (-190 * (a[i]! - b[i]!) - 27.5 * q) * h2); s.x += v[0]! * h2; s.y += v[1]! * h2; s.k = Math.exp(Math.log(s.k) + v[2]! * h2); dt -= h2 } const fin = Math.abs(s.x - z.x) + Math.abs(s.y - z.y) < 0.4 && Math.abs(s.k / z.k - 1) < 0.001; if (fin) Object.assign(s, z); pinta(); s.id = fin ? 0 : requestAnimationFrame(paso) }
     s.id = requestAnimationFrame(paso)
   }, [pinta, W, H]) // eslint-disable-line
-  const minimo = () => { const c = caja.current!, q = M.current; const kw = (c.clientWidth - q.l - q.r) / W; return Math.min(kw, Math.max(suelo, (c.clientHeight - q.t - q.b) / H)) }
+  const minimo = () => { const c = caja.current!, q = M.current; const kw = (c.clientWidth - q.l - q.r) / W; return Math.min(techo?.(c.clientHeight) ?? Infinity, kw, Math.max(suelo, (c.clientHeight - q.t - q.b) / H)) }
   const encaja = useCallback((suave = true) => { if (!caja.current) return; const s = e.current; s.min = minimo(); s.tocado = false; va(M.current.l, M.current.t, s.min, suave) }, [va]) // eslint-disable-line
   const acerca = useCallback((f: number, cx?: number, cy?: number, suave = true) => { if (!caja.current) return; const s = e.current, c = caja.current, q = M.current, X = cx ?? (c.clientWidth - q.r + q.l) / 2, Y = cy ?? (c.clientHeight - q.b + q.t) / 2, k = Math.min(s.min * 7, Math.max(s.min, s.k * f)); s.tocado = k > s.min * 1.01; va(X - ((X - s.x) / s.k) * k, Y - ((Y - s.y) / s.k) * k, k, suave) }, [va])
   /** Lleva una zona al centro de lo que queda libre. */
   const centra = useCallback((r: { x: number; y: number; w: number; h: number }, aire = 0.62) => { if (!caja.current) return; const s = e.current, c = caja.current, q = M.current, aw = c.clientWidth - q.l - q.r, ah = c.clientHeight - q.t - q.b, k = Math.min(s.min * 5, Math.max(s.min, Math.min((aw * aire) / r.w, (ah * aire) / r.h))); s.tocado = true; va(q.l + aw / 2 - (r.x + r.w / 2) * k, q.t + ah / 2 - (r.y + r.h / 2) * k, k) }, [va])
   useEffect(() => { const c = caja.current!; let primero = true; const o = new ResizeObserver(() => { if (!caja.current) return; const s = e.current; s.min = minimo(); if (primero || !s.tocado) encaja(false); else va(s.x, s.y, Math.max(s.k, s.min), false); primero = false }); o.observe(c); return () => { o.disconnect(); cancelAnimationFrame(e.current.id) } }, [encaja]) // eslint-disable-line
-  useEffect(() => { const s = e.current; s.min = minimo(); if (!s.tocado) encaja() }, [m.t, m.r, m.b, m.l]) // eslint-disable-line
+  useEffect(() => { const s = e.current; s.min = minimo(); if (!s.tocado) encaja() }, [m.t, m.r, m.b, m.l, techo]) // eslint-disable-line
   // Gestos
   useEffect(() => {
     const c = caja.current!, D = new Map<number, { x: number; y: number }>(); let movido = 0, ult = { x: 0, y: 0, d: 0 }, vel = { x: 0, y: 0, t: 0 }

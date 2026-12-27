@@ -119,6 +119,10 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **Al validar, lo que dijo cada técnico** si fueron varios (`Validar.tsx`): hecho aquí con la celda de las averías.
 - **«Sin saber»**, rayado, y **«Planta»** en «De dónde y adónde» (`Balance.tsx`) y «en 138 h leídas» en «La calle, 7 días»: hechos aquí con piezas del sistema.
 - **Una escena que no llegó por falta de señal** no se volvía a pedir y dejaba un error en la consola. Corregido aquí (`revelador.ts`, `Escena.tsx`); falta en el prototipo.
+- **El tamaño del diagrama** en escritorio crecía con el sistema. Aquí lo pide la pantalla (tabla en `LEEME.md`), con la barra del día baja en ventanas de menos de
+  820 px de alto. Además: la pastilla «Faltan N por anotar», trazos solo para lo que no se sabe si existe, «× 5» si hay más de los tres que se dibujan, y una
+  sola cifra cuando todos los strings dan lo mismo o a varios les falta la lectura. Falta en el prototipo.
+- **Los inversores apaisados** (la nave) se ven bajos: 95 px de alto a 1366×768 y 172 a 2560×1440. Con dos filas de strings no cabe más sin quitar algo.
 - **Un circuito suelto anotado** (un aire) salía como otra casa, encima de la primera. Corregido aquí: la casa es la que lleva `resto`, y lo demás va en tarjeta
   con un enchufe (`montaje.ts`, `simbolos.tsx`). Falta en el prototipo.
 - **Con la borna de la batería a la izquierda** (WeCo), el símbolo de su breaker quedaba cortado en el borde. Corregido aquí en `montaje.ts`; falta en el prototipo.

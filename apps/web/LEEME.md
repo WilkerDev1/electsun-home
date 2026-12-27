@@ -86,6 +86,18 @@ pnpm --filter @electsun/web recorrido:visita http://127.0.0.1:8150   # ANCHO=390
 `src/instalacion/` es el del prototipo. El cálculo (qué pasa por cada cable, qué falta, qué no aguanta) es de `@electsun/instalacion`, el mismo paquete que usa
 el servidor. Si la guardada no se puede leer y no hay copia, sale la de partida con lo que dice la ficha (`deLaFicha`), sin nada anotado.
 
+En el escritorio el tamaño lo pide la pantalla, no el sistema (regla 1 de `docs/sistemas-grandes.md`): el alto está en `.cabina` (`sistema.css`) y el tope de
+los equipos en `TECHO` (`Dibujo.tsx`). A pantalla completa crece hasta donde quepa. Los rótulos miden siempre lo mismo, 13 px o más.
+
+| Ventana | Alto de la caja | Inversor |
+| --- | --- | --- |
+| 1366×768 | 401 px | 119 px |
+| 1440×900 | 480 px | 148 px |
+| 1920×1080 | 588 px | 198 px |
+| 2560×1440 | 660 px | 221 px |
+
+Con más de 12 strings no va un rótulo por string, y los trazos quedan para lo que no se sabe si existe. Lo que falta por anotar se enciende con «Faltan N».
+
 Los pasos del corte no salen, ni en «Qué revisar» ni en el dibujo, mientras `REVISADO` y `PASOS_REVISADOS` sigan vacíos (`pruebas/instalacion.test.ts`).
 
 ```sh

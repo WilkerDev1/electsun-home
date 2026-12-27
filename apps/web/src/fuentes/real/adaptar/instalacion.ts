@@ -31,10 +31,11 @@ export function deLaFicha(f: Api.FichaSistema): Leida {
   return { como, inst: conMonitoreo(plantilla({ ...como, servicio: r ? { voltaje: v, fases: r.fases, amperios: null, medicionNeta: null } : null, equipos, strings: s.strings.map(({ id, mppt, nombre, panelId, enSerie }) => ({ id, mppt, nombre, panelId, enSerie })) })), lecturas: [], marca: null, disp: SUELTAS }
 }
 /** Lo que se sabe de una hora que ya pasó, con las claves de una lectura. Lo que no quedó guardado no va: el paquete dirá que falta. */
-export function valoresDe(m: { pv: number | null; casa: number | null; bateria: number | null; calle: number | null; sinLuz: boolean }, t: { strings: { mppt: number | null; kw: number | null; v: number | null; a: number | null }[]; bateriaV: number | null; bateriaA: number | null; calleV: number | null }): Record<string, number> {
+export function valoresDe(m: { pv: number | null; casa: number | null; bateria: number | null; calle: number | null; sinLuz: boolean }, t: { strings: { mppt: number | null; kw: number | null; v: number | null; a: number | null }[]; bateriaV: number | null; bateriaA: number | null; calleV: number | null }, /** Lo guardado de cada línea, con sus claves. */ lineas: Readonly<Record<string, number>> = {}): Record<string, number> {
   const r: Record<string, number> = {}, pon = (k: string, v: number | null, f = 1) => { if (v !== null) r[k] = v * f }
   for (const s of t.strings) if (s.mppt !== null) { pon(`pv.${s.mppt}.potencia`, s.kw, 1000); pon(`pv.${s.mppt}.tension`, s.v); pon(`pv.${s.mppt}.corriente`, s.a) }
   pon('pv.potencia', m.pv, 1000); pon('carga.potencia', m.casa, 1000); pon('bateria.potencia', m.bateria, 1000); pon('bateria.tension', t.bateriaV); pon('bateria.corriente', t.bateriaA)
+  for (const [k, v] of Object.entries(lineas)) if (!m.sinLuz || k.startsWith('crudo.respaldo.')) r[k] = v
   if (m.sinLuz) Object.assign(r, { 'red.potencia': 0, 'red.tension': 0 }); else { pon('red.potencia', m.calle, 1000); pon('red.tension', t.calleV) }
   return r
 }

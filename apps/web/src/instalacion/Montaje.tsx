@@ -9,9 +9,9 @@ import { FotoEstudio } from '../pantallas/estudio'
 import { Valor, type Foto } from './Dibujo'
 import type { Clase, Id } from './motor.ts'
 import type { Grupo, Hilo } from './grupos.ts'
-import { CON_FOTO, cuerposDe, separa, simbolosDe, tramos, type Tendido } from './montaje.ts'
+import { CON_FOTO, cuerposDe, MUCHOS, separa, simbolosDe, tramos, type Tendido } from './montaje.ts'
 import { choca, llevaSimbolo, mide, pisa, type Caja, type P, type Tarjeta } from './orden.ts'
-import type { Cifra, Lente, Pintura, PinturaH } from './pintura.ts'
+import { juntaStrings, type Cifra, type Fila, type Lente, type Pintura, type PinturaH } from './pintura.ts'
 import { Simbolo } from './simbolos'
 
 export const COLOR = { sol: '#F7A230', bateria: '#31B6EF', calle: '#9AA8BE', nada: '#5CCF90' }
@@ -19,12 +19,14 @@ export const COLOR = { sol: '#F7A230', bateria: '#31B6EF', calle: '#9AA8BE', nad
 export interface Marca { n: number; rot: string; tipo: TipoPaso; peligro?: boolean; en: Id; pieza: boolean; k?: number; j?: number; on?: boolean }
 const GRUESO: Partial<Record<Clase, number>> = { bateria: 8, monitoreo: 2.4 }
 const AC = 6
+/** Por debajo de esto un panel no se distingue del de al lado: el string entero es un solo elemento. */
+const CHICO = 18
 export const grosor = (o: Tendido, h: Hilo) => { const c = o.e.grupos.find((g) => g.id === h.de)?.clase; return GRUESO[c!] ?? AC }
 
 // ── Los cables ──
 interface HiloP { une: string; id: Id; d: string[]; g: number; v: PinturaH; on: boolean; falta: boolean; dc?: boolean; nombre: string; toca: () => void }
 function Hebra({ d, g, v, on, falta, dc, nombre, toca, id, une }: HiloP) {
-  const dato = v.color === 'nada', hay = Math.abs(v.kw ?? 0) > 0.04, a = falta && v.falta, color = v.cortado || v.calla ? '#EA4C3A' : dato ? (v.falta ? '#8A96AA' : COLOR.nada) : v.abierto ? COLOR.calle : hay ? COLOR[v.color] : '#5E6B82'
+  const dato = v.color === 'nada', hay = Math.abs(v.kw ?? 0) > 0.04, a = v.noEsta || (falta && v.falta), color = v.cortado || v.calla ? '#EA4C3A' : dato ? (v.noEsta ? '#8A96AA' : COLOR.nada) : v.abierto ? COLOR.calle : hay ? COLOR[v.color] : '#5E6B82'
   return <g role="button" tabIndex={-1} data-hilo={id} data-une={une} aria-label={nombre} className={`cable dm-h ${on ? 'on' : ''} ${v.mal ? 'mal' : ''}`} onClick={(e) => { e.stopPropagation(); toca() }}>
     {d.map((q, i) => <path key={i} d={q} stroke="transparent" strokeWidth={Math.max(26, g * 3)} />)}{d.map((q, i) => <path key={i} d={q} className="c-halo" strokeWidth={g + 5} />)}{!a && d.map((q, i) => <path key={i} d={q} className="c-sombra" strokeWidth={g} transform="translate(1.5 3)" />)}
     {d.map((q, i) => <g key={i}><path d={q} className="c-funda" strokeWidth={g} strokeDasharray={a ? '8 9' : undefined} /><path d={q} stroke={color} strokeWidth={dato ? 1.1 : g * 0.46} strokeDasharray={v.cortado ? '1.500 8' : v.calla ? '2 5' : dato ? '5 4' : a ? '8 9' : undefined} />{dc && !a && <path d={q} stroke="#fff" strokeOpacity=".28" strokeWidth=".7" />}</g>)}</g>
@@ -54,8 +56,8 @@ export function Corrientes({ o, pintura, falta }: Pick<Comun, 'o' | 'pintura' | 
 interface EquipoP { t: Tarjeta; p: Pintura['t'][string]; f: Foto; on: boolean; sel: Id | null; falta: boolean; elegir: (id: Id) => void; editar: boolean; aire: { px: number; py: number; mal: boolean } | null; nivel: number; manos: Record<string, unknown>; dice: string }
 /** Un equipo como es: su foto con su sombra, apoyada en el lienzo. */
 export function Equipo({ t, p, f, on, sel, falta, elegir, editar, aire, nivel, manos, dice }: EquipoP) {
-  const { g, m } = t, marco: CSSProperties = { left: t.x, top: t.y, width: t.w, height: t.h, ...(aire && { transform: `translate(${aire.px - t.x}px, ${aire.py - t.y}px) scale(1.02)` }) }, U = m!.unidades, clase = `dm-e c-${g.clase} ${on ? 'on' : ''} ${p.mal ? 'mal' : ''} ${falta && p.falta ? 'falta' : ''} ${f.vacia ? 'porpon' : ''} ${aire ? 'aire' : ''} ${aire?.mal ? 'nocabe' : ''}`
-  if (m!.que === 'strings') return <div className={`${clase} dm-techo`} style={{ ...marco, ['--luz' as string]: f.brillo ?? 1 }} data-id={g.id} tabIndex={editar ? 0 : -1} role="group" aria-label={p.nombre} {...manos}>{m!.cuerdas!.map((c) => { const q = p.filas!.find((x) => x.id === c.id)!; return <button type="button" key={c.id} data-id={c.id} className={`dg-string dm-string ${c.pw < 18 ? 'chico' : ''} ${q.mal ? 'mal' : ''} ${sel === c.id ? 'on' : ''}`} style={{ left: c.x, top: c.y, width: c.w, height: c.h }} tabIndex={editar ? -1 : 0} aria-pressed={sel === c.id} aria-label={`String ${q.n}, ${q.paneles} paneles${q.v === null ? '' : `, ${num(q.v, q.dec)} ${q.u}`}`} onClick={() => elegir(c.id)}>{Array.from({ length: c.paneles }, (_, i) => <i key={i} style={{ left: i * c.pw, width: c.pw * 0.94 }} />)}</button> })}</div>
+  const { g, m } = t, marco: CSSProperties = { left: t.x, top: t.y, width: t.w, height: t.h, ...(aire && { transform: `translate(${aire.px - t.x}px, ${aire.py - t.y}px) scale(1.02)` }) }, U = m!.unidades, clase = `dm-e c-${g.clase} ${on ? 'on' : ''} ${p.mal ? 'mal' : ''} ${falta && p.falta ? 'falta' : ''} ${p.noEsta ? 'noesta' : ''} ${f.vacia ? 'porpon' : ''} ${aire ? 'aire' : ''} ${aire?.mal ? 'nocabe' : ''}`
+  if (m!.que === 'strings') return <div className={`${clase} dm-techo`} style={{ ...marco, ['--luz' as string]: f.brillo ?? 1 }} data-id={g.id} tabIndex={editar ? 0 : -1} role="group" aria-label={p.nombre} {...manos}>{m!.cuerdas!.map((c) => { const q = p.filas!.find((x) => x.id === c.id)!; return <button type="button" key={c.id} data-id={c.id} className={`dg-string dm-string ${c.pw < CHICO ? 'chico' : ''} ${q.mal ? 'mal' : ''} ${sel === c.id ? 'on' : ''}`} style={{ left: c.x, top: c.y, width: c.w, height: c.h }} tabIndex={editar ? -1 : 0} aria-pressed={sel === c.id} aria-label={`String ${q.n}, ${q.paneles} paneles${q.v === null ? '' : `, ${num(q.v, q.dec)} ${q.u}`}`} onClick={() => elegir(c.id)}>{c.pw < CHICO ? <i style={{ left: 0, width: c.w, ['--pw' as string]: `${c.pw}px` }} /> : Array.from({ length: c.paneles }, (_, i) => <i key={i} style={{ left: i * c.pw, width: c.pw * 0.94 }} />)}</button> })}</div>
   const pieza = f.pieza ?? CON_FOTO[g.clase]
   return <button type="button" className={clase} style={marco} data-id={g.id} aria-pressed={on} aria-label={dice} onClick={() => elegir(g.id)} {...manos}>
     {[...U].reverse().map((u, i) => <span key={i} className="dm-u" style={{ left: u.x, top: u.y, width: u.w, height: u.h }}>{m!.que === 'casa' ? f.propia?.(u.h, u.w, true) : <FotoEstudio id={pieza!} vista="frontal" alto={u.h} estado={f.estado} nitida={nivel === 2} luz={f.luz} pantalla={f.pantalla} carga={f.carga} interior={pieza === 'bateria-pared'} />}</span>)}
@@ -69,39 +71,45 @@ const anchoT = (t: string) => t.length * 7.6 + 20
 const anchoN = (t: string) => [...t].reduce((s, q) => s + (q === ',' || q === '.' ? 4.4 : 8.9), 0)
 const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(num(c.v, c.dec))) + (c.aprox ? 13 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + 30 + icono)
 const TERMO: NombreIcono = 'termometro'
+/** Se dibujan tres como mucho: si hay más, se dice cuántos. */
+const cuantos = (t: Tarjeta): ReturnType<typeof lee> => { const U = t.m!.unidades, n = t.g.piezas.length; return U.length && n > U.length ? [{ x: t.x + U[0]!.x + U[0]!.w / 2, y: t.y + U[0]!.y + U[0]!.h * 0.2, w: 52, h: 26, ve: <b className="dm-modo">× {n}</b> }] : [] }
+const encima = (...a: Parameters<typeof lee>) => [...lee(...a), ...cuantos(a[0])]
 /** Lo que se lee sobre el propio equipo: su carga, lo que está haciendo, su temperatura. */
-function encima(t: Tarjeta, p: Pintura['t'][string], l: Lente, z: number): { x: number; y: number; w: number; h: number; ve: ReactNode; mal?: boolean }[] {
+function lee(t: Tarjeta, p: Pintura['t'][string], l: Lente, z: number): { x: number; y: number; w: number; h: number; ve: ReactNode; mal?: boolean }[] {
   const C = (c: Cifra, k: number, icono?: NombreIcono) => t.m!.unidades.slice(0, t.g.clase === 'inversor' ? 1 : 9).map((u) => ({ x: t.x + u.x + u.w / 2, y: t.y + u.y + u.h * k, w: anchoC(c, icono ? 20 : 0), h: 26, mal: c.mal, ve: <>{icono && <Icono n={icono} t={15} />}<Valor c={c} /></> }))
   // Varias pegadas y con cifra ancha: una sola, en la del medio.
   const una = (L: ReturnType<typeof C>) => (L.length > 1 && Math.abs(L[1]!.x - L[0]!.x) < (L[0]!.w + 4) * z ? [L[Math.floor(L.length / 2)]!] : L)
   if (t.g.clase === 'bateria') return l === 'c' && p.cifra ? una(C(p.cifra, 0.5, TERMO)) : p.junto ? C({ v: +p.junto.replace(/\D/g, ''), dec: 0, u: '%' }, 0.5) : p.cifra?.tope ? C(p.cifra, 0.5) : []
   if (t.g.clase === 'inversor') { if (l === 'c' && p.cifra) return C(p.cifra, 0.72, TERMO); if (p.cifra?.texto || p.cifra?.tope) return C(p.cifra, 0.72); if (!p.modo) return []; const L = dosLineas(p.modo).split('\n'); return C({ v: null, dec: 0, u: '' }, 0.72).map((q) => ({ ...q, w: Math.max(...L.map(anchoT)), h: L.length > 1 ? 44 : 26, ve: <b className="dm-modo">{L.join('\n')}</b> })) }
-  if (t.g.clase === 'monitoreo' && p.cifra && (p.cifra.mal || p.falta)) return [{ x: t.x + t.w / 2, y: t.y + t.h * 0.66, w: anchoT(p.cifra.texto!), h: 26, mal: p.cifra.mal, ve: <b className="dm-modo">{p.cifra.texto}</b> }]
+  if (t.g.clase === 'monitoreo' && p.cifra && (p.cifra.mal || p.noEsta)) return [{ x: t.x + t.w / 2, y: t.y + t.h * 0.66, w: anchoT(p.cifra.texto!), h: 26, mal: p.cifra.mal, ve: <b className="dm-modo">{p.cifra.texto}</b> }]
   return []
 }
 const NOMBRE_TRAMO = (L: Hilo[], o: Tendido, t: Pintura['t']): [string, string] => { const C = (id: Id) => o.e.grupos.find((g) => g.id === id)!.clase, ids = new Set(L.flatMap((h) => [h.de, h.a])), hay = (c: Clase) => [...ids].find((id) => C(id) === c); if (hay('bateria')) return ['Batería', 'var(--bateria)']; if (hay('calle')) return ['La calle', 'var(--calle)']; if (hay('generador')) return ['Generador', 'var(--calle)']; const c = hay('carga'); if (c) return [t[c]?.nombre ?? 'La casa', 'var(--casa)']; if (hay('medidor')) return ['La calle', 'var(--calle)']; return ['Salida', 'var(--sol)'] }
 
-export interface RotulosP { o: Tendido; pintura: Pintura; lente: Lente; z: number; letra: number; nivel: number; marcas?: Marca[]; sel: Id | null; elegir: (id: Id | null) => void; falta: boolean; quietos: boolean }
+export interface RotulosP { o: Tendido; pintura: Pintura; lente: Lente; z: number; letra: number; nivel: number; marcas?: Marca[]; sel: Id | null; elegir: (id: Id | null) => void; falta: boolean; quietos: boolean; /** Lo que sobra a cada lado del dibujo cuando manda el alto: ahí también cabe un rótulo. */ holgura?: number }
 /**
  * Las cifras, los símbolos de los cables, los nombres y los pasos: cada cosa busca un sitio donde no tape a otra. `z`, lo que mide en el plano un
  * píxel de rótulo a la distancia de ahora: al acercarse hay más sitio y salen los nombres y los calibres.
  */
-export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegir, falta, quietos }: RotulosP) {
+export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegir, falta, quietos, holgura = 0 }: RotulosP) {
   const zm = useDeferredValue(z), T = o.tarjetas.filter((t) => !t.g.union), dos = T.filter((t) => t.g.clase === 'tablero').length > 1, tec = T.find((t) => t.m!.que === 'strings'), filas = tec ? pintura.t['panel']!.filas! : []
+  /** Lo que sería igual en todos los strings se dice una vez, en su cable. Con muchos, cada cifra sale al acercarse; el que no da, siempre. */
+  const junto = useMemo(() => juntaStrings(filas, lente), [pintura, lente]), calla = (q: Fila) => junto.calla(q) || (!q.mal && filas.length > MUCHOS && nivel < 2), rotulada = (q: Fila) => q.mal || filas.length <= MUCHOS || nivel > 1 || sel === q.id
   const dentro = useMemo(() => T.flatMap((t) => encima(t, pintura.t[t.g.id]!, lente, zm).map((q, i) => ({ ...q, id: `${t.g.id}${i}` }))), [o, pintura, lente, zm])
   /** Los tramos con lo que pasa por ellos y por dónde se puede poner. */
   const cifras = useMemo(() => { const X = tramos(o.e).flatMap((L) => {
     const largo = (h: Hilo) => mide(o.trazos.find((t) => t.h.id === h.id)?.pts ?? []), [nombre, color] = NOMBRE_TRAMO(L, o, pintura.t), mira = (h: Hilo) => pintura.h[h.id]!, corte = L.find((h) => mira(h).cortado), H = [...L].sort((a, b) => +!!mira(b).cortado - +!!mira(a).cortado || +(b.a === 'inversor' || b.de === 'inversor') - +(a.a === 'inversor' || a.de === 'inversor') || largo(b) - largo(a)), c0 = mira(H[0]!).cifra; if (!c0 || lente === 'c') return []
     const gen = L.some((h) => o.e.grupos.find((g) => g.id === h.de)!.clase === 'generador'), c: Cifra = corte ? { v: null, dec: 0, u: '', texto: 'Sin luz', mal: true } : gen && c0.v === 0 ? { v: null, dec: 0, u: '', texto: 'Parado' } : c0
     return [{ id: `c-${L[0]!.id}`, hilo: H[0]!.id, c, nombre, color, H }]
-  }), sabe = X.some((q) => q.c.v !== null || q.c.texto); return X.filter((q) => !sabe || q.c.v !== null || q.c.texto) }, [o, pintura, lente])
+  }), P = o.e.hilos.find((h) => h.de === 'panel'); if (P) for (const c of junto.dice) X.push({ id: `p-${c.texto ?? 'total'}`, hilo: P.id, c, nombre: 'Paneles', color: 'var(--sol)', H: [P] })
+    const sabe = X.some((q) => q.c.v !== null || q.c.texto); return X.filter((q) => !sabe || q.c.v !== null || q.c.texto) }, [o, pintura, lente, junto])
   const R = useMemo(() => {
     const caja = (x: number, y: number, w: number, h = 26): Caja => ({ x: x - (w / 2) * zm, y: y - (h / 2) * zm, w: w * zm, h: h * zm }), n1 = nivel > 0, S = simbolosDe(o, letra).map((s) => ({ x: s.x - s.w / 2, y: s.y - s.h / 2, w: s.w, h: s.h }))
-    const ocupa: Caja[] = [...cuerposDe(o), ...S, ...dentro.map((d) => caja(d.x, d.y, d.w, d.h)), ...(tec?.m!.cuerdas ?? []).flatMap((c) => [{ x: tec!.x + c.x, y: tec!.y + c.y - 30 * zm, w: tec!.m!.etiqueta! * (zm / letra), h: 30 * zm }, ...(nivel > 1 ? [{ x: tec!.x + c.x + c.w - 178 * zm, y: tec!.y + c.y - 30 * zm, w: 178 * zm, h: 30 * zm }] : [])])]
-    const otros = (id: Id[]) => [...o.trazos.filter((t) => !id.includes(t.h.id) && t.h.de !== 'panel').map((t) => t.pts), ...o.mazo.map((m) => m.pts), ...o.ramales.filter((r) => !id.includes(r.h)).map((r) => r.pts)], puesto: Record<string, P> = {}, lleno = [...ocupa]
+    const ocupa: Caja[] = [...cuerposDe(o), ...S, ...dentro.map((d) => caja(d.x, d.y, d.w, d.h)), ...(tec?.m!.cuerdas ?? []).filter((c) => rotulada(filas.find((f) => f.id === c.id)!)).flatMap((c) => [{ x: tec!.x + c.x, y: tec!.y + c.y - 30 * zm, w: tec!.m!.etiqueta! * (zm / letra), h: 30 * zm }, ...(nivel > 1 ? [{ x: tec!.x + c.x + c.w - 178 * zm, y: tec!.y + c.y - 30 * zm, w: 178 * zm, h: 30 * zm }] : [])])]
+    const otros = (id: Id[]) => [...o.trazos.filter((t) => !id.includes(t.h.id) && t.h.de !== 'panel').map((t) => t.pts), ...(id.some((q) => o.trazos.find((t) => t.h.id === q)?.h.de === 'panel') ? [] : o.mazo.map((m) => m.pts)), ...o.ramales.filter((r) => !id.includes(r.h)).map((r) => r.pts)], puesto: Record<string, P> = {}, lleno = [...ocupa]
     /** Primero, donde no tape a nadie ni pise un cable ajeno; si no hay, el hueco más cercano, y pasar por encima de un cable cuesta. */
     const pon = (id: string, w: number, h: number, sitios: P[], suyos: Id[], sobra: boolean) => {
-      const X = otros(suyos), c = ([x, y]: P): Caja => ({ x: x - w / 2, y: y - h / 2, w, h }), cabe = ([x, y]: P) => x - w / 2 >= -0.5 && x + w / 2 <= o.w + 0.5 && y - h / 2 >= -4 * zm && y + h / 2 <= o.h + 6 * zm, cruza = (p: P) => X.some((k) => pisa(k, c(p), 2 * zm)), dentroDe = ([x, y]: P): P => [Math.max(w / 2, Math.min(o.w - w / 2, x)), y]
+      const X = otros(suyos), c = ([x, y]: P): Caja => ({ x: x - w / 2, y: y - h / 2, w, h }), cabe = ([x, y]: P) => x - w / 2 >= -0.5 - holgura && x + w / 2 <= o.w + 0.5 + holgura && y - h / 2 >= -4 * zm && y + h / 2 <= o.h + 6 * zm, cruza = (p: P) => X.some((k) => pisa(k, c(p), 2 * zm)), dentroDe = ([x, y]: P): P => [Math.max(w / 2 - holgura, Math.min(o.w - w / 2 + holgura, x)), y]
       let q = rotula([{ id, w, h, sitios: sitios.map(dentroDe).filter((p) => cabe(p) && !cruza(p)), sobra: true } as Rotulo], lleno, 3 * zm)[id]
       if (!q && !sobra) { const [x0, y0] = dentroDe(sitios[0]!); q = Array.from({ length: 41 * 41 }, (_, i): P => [x0 + ((i % 41) - 20) * 9, y0 + (Math.floor(i / 41) - 20) * 9]).filter((p) => cabe(p) && !lleno.some((k) => choca(c(p), k, 1.2 * zm))).map((p) => ({ p, m: Math.hypot(p[0] - x0, p[1] - y0) + (cruza(p) ? 50 : 0) })).reduce<{ p: P | null; m: number }>((a, b) => (b.m < a.m ? b : a), { p: null, m: Infinity }).p ?? [x0, y0] }
       if (q) { puesto[id] = q; lleno.push(c(q)) } return !!q
@@ -117,7 +125,7 @@ export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegi
     for (const t of nombres) { const w = anchoT(rotuloDe(t, pintura)) * zm, h = 24 * zm, [bajo, sobre, ...resto] = vera(t, w, h); pon(`n-${t.g.id}`, w, h, t.g.clase === 'tablero' ? [sobre!, bajo!, ...resto] : [bajo!, sobre!, ...resto], [], n1 || !dos) }
     if (nivel > 1) for (const t of o.trazos) { const k = pintura.h[t.h.id]!.conductor; if (!k) continue; const w = anchoT(k) * zm, h = 24 * zm, s = t.simbolo, l = mide(t.pts), F: P[] = [...(s ? [[s[0], s[1] + 28 * zm], [s[0], s[1] - 28 * zm], [s[0] + w / 2 + 18 * zm, s[1]], [s[0] - w / 2 - 18 * zm, s[1]]] as P[] : []), ...Array.from({ length: Math.ceil(l / 14) }, (_, i) => enPts(t.pts, (i * 14) / l).q as P).flatMap(([x, y]): P[] => [[x, y], [x, y + 20 * zm], [x, y - 20 * zm]])]; pon(`k-${t.h.id}`, w, h, F, [t.h.id], true) }
     return { puesto, lleno }
-  }, [o, zm, nivel, cifras, dentro, letra]) // eslint-disable-line
+  }, [o, zm, nivel, cifras, dentro, letra, holgura]) // eslint-disable-line
   /** Los pasos de «Qué revisar», junto a lo que señalan. */
   const pasos = useMemo(() => {
     if (!marcas?.length) return []
@@ -136,9 +144,9 @@ export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegi
   }, [marcas, R]) // eslint-disable-line
   const s0 = letra
   return <>
-    {tec?.m!.cuerdas!.map((c) => { const q = filas.find((f) => f.id === c.id)!, x = tec.x + c.x, y = tec.y + c.y - 4; return <span key={c.id}><Eti id={c.id} x={x} y={y} ancla="ia" clase={q.mal ? 'mal' : ''}><b className={tec.m!.larga ? 'nom' : 'nom num'}>{tec.m!.larga ? `String ${q.n}` : q.n}</b>{q.u ? <Valor c={q} /> : null}</Eti>{nivel > 1 && q.todo && c.w > 330 * zm && <Eti x={x + c.w} y={y} ancla="ii" clase="tenue"><span className="dg-tres">{q.todo.map((k) => <Valor key={k.u} c={k} />)}</span></Eti>}</span> })}
+    {tec?.m!.cuerdas!.map((c) => { const q = filas.find((f) => f.id === c.id)!, x = tec.x + c.x, sola = calla(q) && sel !== c.id; if (!rotulada(q)) return null; const y = tec.y + c.y - 4; return <span key={c.id}><Eti id={c.id} x={x} y={y} ancla="ia" clase={q.mal ? 'mal' : q.u && !sola ? '' : 'solo'}><b className={tec.m!.larga ? 'nom' : 'nom num'}>{tec.m!.larga ? `String ${q.n}` : q.n}</b>{q.u && !sola ? <Valor c={q} /> : null}</Eti>{nivel > 1 && q.todo && c.w > 330 * zm && <Eti x={x + c.w} y={y} ancla="ii" clase="tenue"><span className="dg-tres">{q.todo.map((k) => <Valor key={k.u} c={k} />)}</span></Eti>}</span> })}
     {dentro.map((d) => <Eti key={d.id} id={d.id} x={d.x} y={d.y} clase={`dato ${d.mal ? 'mal' : ''}`}>{d.ve}</Eti>)}
-    {o.trazos.map((t) => { const v = pintura.h[t.h.id]!, s = v.abierto ? t.simbolo ?? enPts(t.pts, 0.5).q : llevaSimbolo(t.h) ? t.simbolo : null; if (!s) return null; const on = sel === t.h.id, ancho = t.h.de === 'panel' && o.mazo.length > 1 ? Math.max(26, o.mazo.length * separa(o.mazo.length) + 12) : 26; return <button type="button" key={t.h.id} data-id={t.h.id} className={`dj-s dm-s ${on ? 'on' : ''} ${v.abierto ? 'abre' : v.mal ? 'mal' : (v.uso ?? 0) > 0.8 ? 'aviso' : ''} ${falta && v.falta ? 'falta' : ''}`} style={{ left: s[0], top: s[1], width: ancho, marginLeft: -ancho / 2, scale: String(s0) }} aria-label={`${v.abierto ? 'Suelto, con luz y sin corriente' : v.cuantas > 1 ? `${v.cuantas} protecciones` : 'Protección'}${v.uso !== null ? `, ${num(v.uso * 100, 0)} %` : ''}${v.falta ? ', falta anotar' : ''}`} aria-pressed={on} onClick={() => elegir(t.h.id)}>{v.abierto ? <Icono n="suelto" t={20} /> : <Simbolo clase={v.clase!} t={18} />}</button> })}
+    {o.trazos.map((t) => { const v = pintura.h[t.h.id]!, s = v.abierto ? t.simbolo ?? enPts(t.pts, 0.5).q : llevaSimbolo(t.h) ? t.simbolo : null; if (!s) return null; const on = sel === t.h.id, ancho = t.h.de === 'panel' && o.mazo.length > 1 ? Math.max(26, o.mazo.length * separa(o.mazo.length) + 12) : 26; return <button type="button" key={t.h.id} data-id={t.h.id} className={`dj-s dm-s ${on ? 'on' : ''} ${v.abierto ? 'abre' : v.mal ? 'mal' : (v.uso ?? 0) > 0.8 ? 'aviso' : ''} ${falta && v.falta ? 'falta' : v.duda ? 'duda' : ''}`} style={{ left: s[0], top: s[1], width: ancho, marginLeft: -ancho / 2, scale: String(s0) }} aria-label={`${v.abierto ? 'Suelto, con luz y sin corriente' : v.cuantas > 1 ? `${v.cuantas} protecciones` : 'Protección'}${v.uso !== null ? `, ${num(v.uso * 100, 0)} %` : ''}${falta && v.falta ? ', falta anotar' : ''}`} aria-pressed={on} onClick={() => elegir(t.h.id)}>{v.abierto ? <Icono n="suelto" t={20} /> : <Simbolo clase={v.clase!} t={18} />}</button> })}
     {!quietos && cifras.map((q) => { const p = R.puesto[q.id]; return p && <Eti key={q.id} id={q.id} x={p[0]} y={p[1]} clase={`val ${q.c.mal ? 'mal' : ''}`}><i style={{ background: q.c.mal ? 'var(--fallaViva)' : q.color }} />{nivel > 0 && <span>{q.nombre}</span>}<Valor c={q.c} /></Eti> })}
     {T.map((t) => { const l = lados(t, pintura, lente), a = R.puesto[`l-${t.g.id}`], b = R.puesto[`n-${t.g.id}`]; return <span key={t.g.id}>{l && a && <Eti id={`l-${t.g.id}`} x={a[0]} y={a[1]} clase={l.mal ? 'mal' : ''}>{l.ve}</Eti>}{b && <Eti id={`n-${t.g.id}`} x={b[0]} y={b[1]} clase="tenue">{rotuloDe(t, pintura)}</Eti>}</span> })}
     {nivel > 1 && o.trazos.map((t) => { const p = R.puesto[`k-${t.h.id}`]; return p && <Eti key={t.h.id} id={`k-${t.h.id}`} x={p[0]} y={p[1]} clase="tenue">{pintura.h[t.h.id]!.conductor}</Eti> })}

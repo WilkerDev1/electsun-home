@@ -56,9 +56,9 @@ const Herramienta = ({ n, t, ...r }: { n: NombreIcono; t: string } & React.Butto
  * `sale`: lo que hace Atrás cuando no se edita nada.
  */
 export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El plano se ordena aparte: ahí todo son tarjetas. */ plano: Forma = real) {
-  const { papel, avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null)
+  const { papel, avisar } = usar(), [lente, mirarCon] = useState<Lente>('kw'), [modo, ponerModo] = useState<'real' | 'plano'>('real'), [edita, ponEdita] = useState(nace), [anade, anadir] = useState(false), [pone, poner] = useState<Clase | null>(null), [ve, verFaltas] = useState(false)
   const forma = modo === 'plano' ? plano : real, [D, H] = useInstalacion(x, lente, forma), { sel, elegir } = f, puede = EDITA && papel !== 'cliente', id = useMemo(() => (sel ? (D.inst.piezas.some((p) => p.id === sel) || D.e.hilos.some((h) => h.id === sel) || D.e.grupos.some((g) => g.id === sel) ? sel : enDibujo(D.inst, D.e, sel)) : null), [sel, D.inst, D.e]), vieja = sel && !sel.includes('>') ? enFicha(id ?? sel, D.inst) ?? (/^(s\d+|inversor|link|poste|casa)$/.test(sel) ? sel : null) : null
-  useEffect(() => { ponEdita(nace); poner(null); anadir(false) }, [x.id]) // eslint-disable-line
+  useEffect(() => { ponEdita(nace); poner(null); anadir(false); verFaltas(false) }, [x.id]) // eslint-disable-line
   const termina = () => { ponEdita(false); poner(null); H.cerrar(); elegir(null) }, edita_ = () => { elegir(null); ponEdita(true) }, /** Editando, el propio dibujo lo enseña y Deshacer está a la vista: un aviso encima solo taparía. */ guardar = (p: Perfil, dice: string) => { H.guardar(p); if (!edita) avisar(dice, H.deshacer) }
   const toca = (q: Id | null) => {
     if (q && pone) { const h = D.e.hilos.find((z) => z.id === q), c = h?.cables.filter((z) => z.puerto !== 'datos' && z.de !== 'calle').at(-1); if (!c) return; guardar(mete(D.p, c.id, { clase: pone, nombre: NOMBRE_CLASE[pone], anotado: null })[0], `${NOMBRE_CLASE[pone]} puesto`); poner(null); return elegir(h!.id) }
@@ -68,11 +68,14 @@ export function useMesa(x: Item, f: Ficha, real: Forma, nace = false, /** El pla
     elegir(edita ? q : enFicha(q, D.inst) ?? q)
   }
   const A: Acciones = { quien: papel === 'admin' ? 'Oficina' : cuentaDe(papel).nombre, puede, editando: edita, abrir: (q) => elegir(q), guardar }
-  return { forma, D, H, A, id, vieja, toca, lente, mirarCon, modo, ponerModo, edita, editar: edita_, termina, pone, poner, puede,
+  const cuantas = papel === 'cliente' ? 0 : Object.values(D.pintura.t).filter((q) => q.falta).length + Object.values(D.pintura.h).filter((q) => q.falta).length
+  return { forma, D, H, A, id, /** En cuántos sitios falta algo por anotar. */ faltan: cuantas, /** Se marcan al pedirlo, y siempre al anotar. */ marca: cuantas > 0 && (ve || edita), verFaltas: () => verFaltas(!ve), vieja, toca, lente, mirarCon, modo, ponerModo, edita, editar: edita_, termina, pone, poner, puede,
     dice: pone ? `Toca el cable donde va: ${NOMBRE_CLASE[pone].toLowerCase()}` : 'Arrastra para mover', pide: !!pone, mano: edita && !pone ? { mover: H.mover, deshacer: H.deshacer, rehacer: H.rehacer } : undefined, mira: pasoDe(f, D),
     herramientas: <div className="dj-herr" role="toolbar" aria-label="Editar el dibujo"><Herramienta n="deshacer" t="Deshacer" disabled={!D.h.atras.length} onClick={H.deshacer} /><Herramienta n="rehacer" t="Rehacer" disabled={!D.h.delante.length} onClick={H.rehacer} /><Herramienta n="ordenar" t="Ordenar solo" disabled={!Object.keys(D.disp).length} onClick={H.ordenar} /><Herramienta n="mas" t="Añadir" onClick={() => anadir(true)} /></div>,
     /** Con la hoja de añadir abierta, Escape es suyo. */ anade, anadir: (lado: 'abajo' | 'der') => createPortal(<Capa abierta={anade} cerrar={() => anadir(false)} lado={lado} nombre="Añadir"><Anadir D={D} cambiar={guardar} poner={(c) => { anadir(false); poner(c) }} /></Capa>, document.body) }
 }
+/** Cuánto queda por anotar. Al tocarla se ve dónde. */
+export const Faltan = ({ Q }: { Q: ReturnType<typeof useMesa> }) => <button type="button" className="dj-faltan" aria-pressed={Q.marca} onClick={Q.verFaltas}>{Q.faltan === 1 ? 'Falta' : 'Faltan'} {Q.faltan}<span> por anotar</span></button>
 /** El dibujo a pantalla completa: se mira, se toca cada pieza y, en modo edición, se mueve y se completa. */
 export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha; cerrar: () => void; forma: Forma }) {
   const { papel } = usar(), Q = useMesa(x, f, forma, new URLSearchParams(location.search).get('editar') === '1', forma === 'montaje' ? 'ancha' : forma), { D, id, vieja, edita, pone, poner, termina, modo } = Q, [tapa, medirTapa] = useState(0), mando = useRef<Mando | null>(null), { sel, elegir } = f, alta = forma === 'alta', marcas = useMemo(() => marcasDe(f, D), [f.caso, f.paso, D.inst, D.e]) // eslint-disable-line
@@ -82,9 +85,10 @@ export function PantallaInstalacion({ x, f, cerrar, forma }: { x: Item; f: Ficha
   useEffect(() => { if (!id) return; const t = setTimeout(() => (alta ? mando.current?.centra(id.startsWith('string:') ? 'panel' : id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [id, tapa]) // eslint-disable-line
   useEffect(() => { if (!id) mando.current?.encaja() }, [!id]) // eslint-disable-line
   return <div className="dg-todo dj-todo" data-edita={edita} role="dialog" aria-modal="true" aria-label={`Diagrama de ${x.nombre}`}>
-    <Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: 78, r: 8, b: (sel && tapa) || (edita ? 92 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={papel !== 'cliente'} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
+    <Dibujo key={Q.forma} inst={D.inst} forma={Q.forma} geos={D.geos} lente={Q.lente} marcas={marcas} disp={D.disp} pintura={D.pintura} foto={D.foto} modo={modo} nombre={x.nombre} sel={id} elegir={Q.toca} margen={{ t: !edita && Q.faltan > 0 ? 126 : 78, r: 8, b: (sel && tapa) || (edita ? 92 : 100), l: 8 }} mando={(m) => { mando.current = m }} falta={Q.marca} mira={Q.mira} editar={Q.mano} pide={Q.pide} />
     <div className="dg-arriba">{edita ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => (pone ? poner(null) : termina())}>{pone ? 'Cancelar' : 'Listo'}</button></>
       : <><BotonIcono n="cerrar" nombre="Cerrar el diagrama" onClick={cerrar} /><Grupo nombre="Qué leer" v={Q.lente} poner={Q.mirarCon} de={LENTES} /><BotonIcono n={modo === 'real' ? 'plano' : 'equipos'} nombre={modo === 'real' ? 'Ver el plano' : 'Ver los equipos'} onClick={() => Q.ponerModo(modo === 'real' ? 'plano' : 'real')} />{Q.puede && <BotonIcono n="mover" nombre="Mover y añadir piezas" onClick={Q.editar} />}</>}</div>
+    {!edita && !sel && Q.faltan > 0 && <div className="dj-faltan-p"><Faltan Q={Q} /></div>}
     {edita && !sel && Q.herramientas}
     {(!edita || sel) && <Hoja abierta={!!sel} cerrar={() => elegir(null)} nombre="Ficha de la pieza" fija={{ cabeza: edita ? <span /> : <Tiempo compacto />, asoma: edita ? 0 : 92, techo: 72 }} alMedir={(px) => medirTapa(px)}>{sel ? vieja && !edita ? <Inspector x={x} id={vieja} cerrar={() => elegir(null)} elegir={elegir} abrirAnalisis={(ids) => { f.elegirVe(ids); cerrar(); requestAnimationFrame(() => document.getElementById('sec-analisis')?.scrollIntoView({ block: 'start' })) }} /> : id ? <FichaPieza key={id} id={id} D={D} A={Q.A} cerrar={() => elegir(null)} /> : null : null}</Hoja>}
     {Q.anadir('abajo')}

@@ -10,7 +10,8 @@ import { alPublicar, falloDe, hora, leer, oir } from '../fuentes/real/tienda.ts'
 import type { Circuito } from '../diagrama/circuito.ts'
 import type { Disposicion, Forma } from '../instalacion/orden.ts'
 import type { Item } from './flota.ts'
-import { entradasDeSistema, fichaDe, ultimaDe, type Estado, type Momento, type Sistema } from './sistemas.ts'
+import type { Dia } from './modelo.ts'
+import { entradasDeSistema, fichaDe, lineasDe, ultimaDe, type Estado, type Momento, type Sistema } from './sistemas.ts'
 
 export type { Lectura } from '../fuentes/real/adaptar/instalacion.ts'
 export type Nota = Partial<Omit<Pieza, 'id' | 'clase'>> & Partial<Omit<Cable, 'id' | 'de' | 'a'>>
@@ -46,11 +47,11 @@ export const instalacionLista = (x: Item): boolean => !!x.id && !historiaDeItem(
 // ── Lo que pasa ──
 const numeros = (v: Api.Lectura['valores']) => v as Record<string, number | string | null>
 /** Lo leído a esa hora, puesto en el inversor que lee el Link. Vacío: no hay lectura, y cada cifra saldrá ausente con su porqué. */
-export function leidoDe(s: Sistema, inst: Instalacion, C: Circuito, m: Momento, h: number): Lecturas {
+export function leidoDe(s: Sistema, inst: Instalacion, C: Circuito, m: Momento, h: number, d: Dia): Lecturas {
   if (Math.abs(h - hora.h) < 0.02) { const u = ultimaDe(s.id); return u?.vale ? lecturasDe(inst, numeros(u.l.valores)) : {} }
   if (m.estimado || (m.pv === null && m.casa === null && m.calle === null)) return {}
   const E = entradasDeSistema(s)
-  return lecturasDe(inst, valoresDe(m, { strings: C.L.strings.map((q, i) => ({ mppt: E[i]?.mppt ?? null, kw: q.kw, v: q.v, a: q.a })), bateriaV: C.L.bateriaV, bateriaA: C.L.bateriaA, calleV: C.L.calleV ?? null }))
+  return lecturasDe(inst, valoresDe(m, { strings: C.L.strings.map((q, i) => ({ mppt: E[i]?.mppt ?? null, kw: q.kw, v: q.v, a: q.a })), bateriaV: C.L.bateriaV, bateriaA: C.L.bateriaA, calleV: C.L.calleV ?? null }, lineasDe(d, h)))
 }
 /** Lo que debería marcar el medidor ahora. Lo saca el servidor, que tiene la historia entera. */
 export const marcaDe = (_s: Sistema, p: Perfil): Valor | null => p.marca

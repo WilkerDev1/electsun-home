@@ -9,6 +9,7 @@ import { casoDeFicha, PASOS_REVISADOS } from '../src/fuentes/real/adaptar/caso.t
 import { deLaFicha, leidaDe, valoresDe } from '../src/fuentes/real/adaptar/instalacion.ts'
 import { esquema } from '../src/instalacion/grupos.ts'
 import { monta, type Geos } from '../src/instalacion/montaje.ts'
+import { juntaStrings, pinta, type Aparte, type Fila } from '../src/instalacion/pintura.ts'
 import { ordena } from '../src/instalacion/orden.ts'
 import { sinRedSupuesta } from '../src/instalacion/red.ts'
 import { marcasDe } from '../src/instalacion/Pantalla.tsx'
@@ -41,6 +42,31 @@ describe('lo que nadie anotó', () => {
     const v = valoresDe({ pv: 3, casa: null, bateria: null, calle: -1, sinLuz: false }, { strings: [{ mppt: 2, kw: 3, v: null, a: null }, { mppt: null, kw: 1, v: 1, a: 1 }], bateriaV: null, bateriaA: null, calleV: null })
     expect(v).toEqual({ 'pv.2.potencia': 3000, 'pv.potencia': 3000, 'red.potencia': -1000 }); expect(valoresDe({ pv: null, casa: 1, bateria: 1, calle: null, sinLuz: true }, { strings: [], bateriaV: 53, bateriaA: null, calleV: 240 })).toMatchObject({ 'red.potencia': 0, 'red.tension': 0 })
     expect(Object.keys(lecturasDe(leidaDe(guardada('naco'), 400, ZONA).inst, v))).toHaveLength(1)
+  })
+})
+describe('lo que pasa por cada línea', () => {
+  const m = { pv: 3, casa: 1, bateria: null, calle: -1, sinLuz: false }, nada = { strings: [], bateriaV: null, bateriaA: null, calleV: 240 }, L = { 'red.1.tension': 121, 'crudo.red.1.corriente': 5, 'crudo.red.1.potencia': -600, 'crudo.respaldo.1.corriente': 3 }
+  it('a una hora pasada va lo que quedó guardado, y si no quedó, nada', () => { expect(valoresDe(m, nada, L)).toMatchObject(L); expect(Object.keys(valoresDe(m, nada)).filter((k) => /\d/.test(k))).toEqual([]) })
+  it('sin luz, de la calle no va ninguna línea; del respaldo, sí', () => { const v = valoresDe({ ...m, sinLuz: true }, nada, L); expect(Object.keys(v).filter((k) => /red\.\d/.test(k))).toEqual([]); expect(v['crudo.respaldo.1.corriente']).toBe(3); expect(v['red.potencia']).toBe(0) })
+})
+describe('lo que es igual en todos los strings se dice una vez', () => {
+  const de = (V: (number | null)[], mal: number[] = []): Fila[] => V.map((v, i) => ({ id: `${i}`, n: i + 1, paneles: 12, v, dec: 1, u: 'kW', mal: mal.includes(i) })), junta = (V: (number | null)[], mal?: number[]) => { const F = de(V, mal), q = juntaStrings(F, 'kw'); return [q.dice.map((c) => c.texto ?? c.v), F.filter(q.calla).map((f) => f.n)] }
+  it('de noche, el cero de todos', () => expect(junta([0, 0.02, 0])).toEqual([[0], [1, 2, 3]]))
+  it('de día, un string en cero entre otros que dan se ve', () => expect(junta([3, 0, 2])).toEqual([[], []]))
+  it('a cuántos les falta la lectura; a uno solo se le ve su «—»', () => { expect(junta([3, null, null])).toEqual([['2 sin lectura'], [2, 3]]); expect(junta([null, null])).toEqual([['Sin lectura'], [1, 2]]); expect(junta([3, null])).toEqual([[], []]) })
+  it('el que no da no se calla', () => expect(junta([0, 0, 0], [1])).toEqual([[0], [1, 3]]))
+  it('con muchos va la suma, y solo si se han leído todos', () => { expect(junta(Array(20).fill(2))[0]).toEqual([40]); expect(junta([...Array<number>(19).fill(2), null])[0]).toEqual([]) })
+})
+describe('un sistema grande cabe en el mismo sitio', () => {
+  const crece = (n: number) => { const p = leidaDe(guardada('haina'), 400, ZONA).inst, s0 = p.strings[0]!, cad = p.cables.find((c) => c.de === `string:${s0.id}`)!, strings = Array.from({ length: n }, (_, i) => ({ ...s0, id: `x${i}` })); return { ...p, strings, piezas: [...p.piezas.filter((q) => q.clase !== 'panel' && q.clase !== 'fusible'), ...strings.map((s) => ({ id: `string:${s.id}`, clase: 'panel' as const, nombre: s.id, string: s.id, anotado: null }))], cables: [...p.cables.filter((c) => !/^(string|fusible)/.test(c.de)), ...strings.map((s) => ({ ...cad, id: `string:${s.id}>`, de: `string:${s.id}`, a: p.piezas.find((q) => q.clase === 'seccionador')!.id }))] } }
+  it('35 y 60 strings no lo hacen crecer en proporción', () => { const h = (n: number) => monta(crece(n), {}, geos).h; expect(h(35) / h(6)).toBeLessThan(1.5); expect(h(60) / h(6)).toBeLessThan(1.7) })
+})
+describe('los trazos', () => {
+  const sinLink: Aparte = { soc: null, tempInversor: null, tempBateria: null, sinLuz: false, parado: false, caidos: [], link: null, marca: null, dan: null }
+  it('solo la protección que nadie ha dicho que esté queda en duda, y el monitoreo sin Link no está', () => {
+    const { inst } = deLaFicha(ficha('naco')), e = esquema(inst), P = pinta(inst, e, ahora(inst, {}), sinLink, 'kw', faltas(inst)), H = Object.values(P.h); expect(H.filter((h) => h.duda).length).toBeGreaterThan(0); expect(H.filter((h) => h.duda && !h.clase)).toEqual([])
+    expect(Object.entries(P.t).filter(([, t]) => t.noEsta).map(([k]) => k)).toEqual(['monitoreo'])
+    const con = { ...inst, piezas: inst.piezas.map((p) => ({ ...p, ...(['breaker', 'fusible', 'seccionador'].includes(p.clase) && { amperios: 40 }) })) }, Q = pinta(con, esquema(con), ahora(con, {}), sinLink, 'kw', []); expect(Object.values(Q.h).filter((h) => h.duda && ['breaker', 'fusible', 'seccionador'].includes(h.clase!))).toEqual([])
   })
 })
 describe('la corriente que se deduce', () => {

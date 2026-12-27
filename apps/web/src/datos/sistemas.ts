@@ -115,7 +115,8 @@ const casoString = (id: string) => fichaDe(id)?.casos.find((c) => c.clave === 's
 export function caidoDe(s: Sistema) { const c = casoString(s.id); return c ? entradasDeSistema(s).findIndex((e) => e.mppt === c.string!.mppt) : -1 }
 /** Desde qué hora de ese día está caída. */
 const caidaDe = (id: string, dia: number) => { const c = casoString(id); if (!c?.desde) return c ? 0 : Infinity; const t = deTs(c.desde, hora.zona); return t.dia < dia ? 0 : t.dia > dia ? Infinity : t.h }
-let curvas = new WeakMap<Dia, L[]>()
+/** De cada día, una por cómo se conocían sus entradas: antes de llegar la ficha solo está el techo entero, y no es el primer string. */
+const curvas = new WeakMap<Dia, Map<string, L[]>>()
 const VACIAS = new Map<string, Curva>()
 /** Las curvas de todo lo que lee el inversor ese día, en tramos de 10 minutos. */
 export function curvasDe(id: string, dia: number, E: Entrada[]): ReadonlyMap<string, Curva> {
@@ -127,11 +128,21 @@ export function curvasDe(id: string, dia: number, E: Entrada[]): ReadonlyMap<str
   }
   return r
 }
+const LINEAS = [1, 2, 3].flatMap((n) => [`red.${n}.tension`, ...['red', 'respaldo'].flatMap((q) => [`crudo.${q}.${n}.corriente`, `crudo.${q}.${n}.potencia`])])
+/** Lo que se guardó de cada línea de la calle y del respaldo a una hora que ya pasó. Lo que no se guardó no sale. Solo lo pide el diagrama. */
+export function lineasDe(d: Dia, h: number): Record<string, number> {
+  const o = ORIGEN.get(d), u = o?.id ? ultimaDe(o.id) : null, K = u ? LINEAS.filter((k) => k in u.l.valores) : [], r: Record<string, number> = {}; if (!o?.id || !K.length) return r
+  const ini = medianoche(o.dia, hora.zona), desde = new Date(ini).toISOString(), hasta = new Date(msDe(o.dia + 1, 0, hora.zona)).toISOString()
+  for (let i = 0; i < K.length; i += 8) {
+    const q = leer('series', { id: o.id, consulta: { claves: K.slice(i, i + 8).join(','), desde, hasta } }, o.dia === hora.dia ? 5 * 60_000 : 3_600_000)
+    for (const s of q?.series ?? []) { const v = en(aTramos(q!.ts.map((ts, j) => ({ ts, v: s.valores[j] ?? null })), ini, (p) => p.v), h); if (v !== null) r[s.clave] = v }
+  }
+  return r
+}
 const NADA = (E: Entrada[]): L => lecturasDeAhora(E, null, -1)
 /** Las lecturas de un día entero. De ahí sale cualquier parámetro. */
 export function lecturasDe(s: Sistema, d: Dia): L[] {
-  let r = curvas.get(d); if (r) return r
-  const o = ORIGEN.get(d), E = entradasDeSistema(s)
+  const o = ORIGEN.get(d), E = entradasDeSistema(s), M = curvas.get(d) ?? new Map<string, L[]>(), k = E.map((e) => e.mppt).join(); let r = M.get(k); if (r) return r
   if (!o?.id) r = Array.from({ length: N }, () => NADA(E))
   else {
     const C = curvasDe(o.id, o.dia, E), c = caidoDe(s), desde = caidaDe(o.id, o.dia), u = o.dia === hora.dia ? ultimaDe(o.id) : null, j = u?.vale ? Math.ceil(hora.h * 6) : N
@@ -139,7 +150,7 @@ export function lecturasDe(s: Sistema, d: Dia): L[] {
     // El tramo que acaba de cerrarse aún no está en las series.
     if (j < N && j > 1 && r[j - 1]!.strings.every((q) => q.v === null) && r[j - 1]!.inversorTemp === null) r[j - 1] = r[j]!
   }
-  curvas.set(d, r); return r
+  curvas.set(d, M.set(k, r)); return r
 }
 export function lecturas(s: Sistema, d: Dia, h: number, estado: Estado): L {
   const o = ORIGEN.get(d), E = entradasDeSistema(s), u = o?.id && o.dia === hora.dia ? ultimaDe(o.id) : null
