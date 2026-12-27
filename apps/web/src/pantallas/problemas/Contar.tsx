@@ -22,7 +22,7 @@ export function Contar({ papel }: { papel: Papel }) {
 function Formulario({ como }: { como: Como }) {
   const [antes] = useState(() => (borrador.de === quienCuenta() ? borrador : { de: quienCuenta(), texto: '', foto: null }))
   const [texto, escribir] = useState(antes.texto || (como === 'roto' ? 'Se rompió esta pantalla.' : '')), [foto, ponFoto] = useState<Blob | null>(antes.foto), [url, ponUrl] = useState<string | null>(null)
-  const [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [hecho, acabar] = useState<'enviado' | 'guardado' | null>(null)
+  const [va, ir] = useState(false), [mal, fallar] = useState<string | null>(null), [hecho, acabar] = useState<'enviado' | 'guardado' | 'memoria' | null>(null)
   const campo = useRef<HTMLTextAreaElement>(null), elige = useRef<HTMLInputElement>(null), enviado = useRef(false)
   const [n, rechazado] = useSyncExternalStore(oyeContados, porContar).split('|') as [string, string]
   const errores = ultimosErrores()
@@ -30,7 +30,7 @@ function Formulario({ como }: { como: Como }) {
   useEffect(() => { if (!foto) return ponUrl(null); const u = URL.createObjectURL(foto); ponUrl(u); return () => URL.revokeObjectURL(u) }, [foto])
   // La hoja se queda con el foco al abrir: se le quita un momento después, para escribir sin tocar nada.
   useEffect(() => { const t = setTimeout(() => campo.current?.focus({ preventScroll: true }), 80); return () => clearTimeout(t) }, [])
-  useEffect(() => { if (!hecho) return; const t = setTimeout(cierraProblema, hecho === 'enviado' ? 1200 : 2600); return () => clearTimeout(t) }, [hecho])
+  useEffect(() => { if (!hecho || hecho === 'memoria') return; const t = setTimeout(cierraProblema, hecho === 'enviado' ? 1200 : 2600); return () => clearTimeout(t) }, [hecho])
   const pon = async (a: Blob | null | undefined) => { if (!a) return; fallar(null); const f = await encoge(a); if (f) ponFoto(f); else fallar('No se pudo leer esa imagen.') }
   const manda = async (e: FormEvent) => {
     e.preventDefault(); if (va || !texto.trim()) return; ir(true); fallar(null)
@@ -38,7 +38,9 @@ function Formulario({ como }: { como: Como }) {
     if (typeof r !== 'string') return fallar(r.mal)
     enviado.current = true; borrador = { de: antes.de, texto: '', foto: null }; acabar(r)
   }
-  if (hecho) return <div className="cl-h vi-hoja pb-hecho" role="status"><Icono n={hecho === 'enviado' ? 'hecho' : 'reloj'} t={40} /><b className="titular">{hecho === 'enviado' ? 'Enviado' : 'Guardado'}</b>{hecho === 'guardado' && <p className="tinta2">Se envía solo. No hace falta repetirlo.</p>}</div>
+  // Con el aparato lleno no se cierra sola: hay que leerlo. Si sale mientras tanto, se dice.
+  if (hecho === 'memoria' && +n > 0) return <div className="cl-h vi-hoja pb-hecho" role="alert"><Icono n="alerta" t={40} /><b className="titular">Sin guardar</b><p className="tinta2">El aparato no tiene espacio. No cierres la app hasta que salga: se envía al volver la señal.</p><button type="button" className="bt tono" onClick={cierraProblema}>Entendido</button></div>
+  if (hecho) return <div className="cl-h vi-hoja pb-hecho" role="status"><Icono n={hecho === 'guardado' ? 'reloj' : 'hecho'} t={40} /><b className="titular">{hecho === 'guardado' ? 'Guardado' : 'Enviado'}</b>{hecho === 'guardado' && <p className="tinta2">Se envía solo. No hace falta repetirlo.</p>}</div>
   return <form className="cl-h vi-hoja" onSubmit={(e) => void manda(e)} onPaste={(e) => { const a = [...e.clipboardData.files].find((f) => f.type.startsWith('image/')); if (a) { e.preventDefault(); void pon(a) } }}>
     <h2 className="titular">Algo va mal</h2>
     <label className="cl-c"><span className="oculto">¿Qué pasó?</span><textarea ref={campo} className="vi-in" rows={4} maxLength={2000} placeholder="¿Qué pasó?" value={texto} onChange={(e) => escribir(e.target.value)} /></label>

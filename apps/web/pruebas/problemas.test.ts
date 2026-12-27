@@ -124,6 +124,14 @@ describe('sin señal', () => {
     expect(avisos.cola.estado().pendientes).toHaveLength(1)
   })
 
+  it('con el aparato lleno no dice que quedó guardado', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('sin red') }))
+    avisos.cola.sesion(YO); const pon = localStorage.setItem
+    localStorage.setItem = () => { throw new DOMException('Lleno', 'QuotaExceededError') }
+    try { expect(await contar('Sin sitio en el teléfono', null)).toBe('memoria') } finally { localStorage.setItem = pon }
+    expect(avisos.cola.estado().pendientes).toHaveLength(1)
+  })
+
   it('lo que el servidor no quiere vuelve a la hoja con su motivo, y no se queda esperando', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ codigo: 'datos_invalidos', mensaje: 'No vale.' }, { status: 400 })))
     avisos.cola.sesion(YO)

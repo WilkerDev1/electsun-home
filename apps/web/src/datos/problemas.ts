@@ -23,8 +23,8 @@ function loQueVaSolo() {
     errores: ultimosErrores(),
   }
 }
-/** `enviado`: ya está en el servidor. `guardado`: queda en el aparato y sale solo. */
-export type Contado = 'enviado' | 'guardado' | { mal: string }
+/** `enviado`: ya está en el servidor. `guardado`: queda en el aparato y sale solo. `memoria`: el aparato está lleno; sale solo mientras no se cierre la app. */
+export type Contado = 'enviado' | 'guardado' | 'memoria' | { mal: string }
 /** Cuánto se espera a que salga antes de dejarlo para después. */
 const ESPERA = 4000
 export async function contar(texto: string, foto: Blob | null): Promise<Contado> {
@@ -44,7 +44,7 @@ export async function contar(texto: string, foto: Blob | null): Promise<Contado>
   const mal = cola.estado().rechazos.find((r) => r.que.visitaId === id)
   // Aún está en la hoja, con su texto: no se guarda dos veces.
   if (mal) { await cola.olvidarRechazo(mal); if (f) await almacen.borrar(f.clienteId); return { mal: mal.motivo } }
-  return falta() ? 'guardado' : 'enviado'
+  return !falta() ? 'enviado' : cola.estado().sinDisco ? 'memoria' : 'guardado'
 }
 export const oyeContados = (f: () => void) => avisos.cola.escuchar(f)
 /** Lo de quien está dentro que aún no salió, y lo que el servidor no quiso. */
