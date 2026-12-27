@@ -29,3 +29,6 @@
   .adm-m .li .ad-tabla .t-herr:has(.cl-bus) { flex-wrap: nowrap; } .adm-m .li .ad-tabla .t-herr:has(.cl-bus) .cl-bus { flex: 1 1 0; order: 0; } .li .cl-nuevo { flex: none; min-height: 44px; }
 }
 .sc.ca-pag { height: auto; min-height: 0; grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content; } .ca-dos { display: grid; justify-items: end; line-height: 1.3; }
+
+/* «Ver más» al pie de una tabla: centrado, como en el teléfono. */
+.t-rollo > .ver-mas { display: flex; }
