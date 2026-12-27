@@ -90,6 +90,13 @@ systemctl --user restart electsun-api
 
 Solo la ven los equipos de vuestra red de Tailscale. Sin https no se puede copiar el enlace con un botón, ni usar la cámara, ni abrir la app sin señal.
 
+### En la pantalla de inicio del teléfono
+
+- **iPhone:** ábrela en Safari, Compartir, «Añadir a pantalla de inicio».
+- **Android:** ábrela en Chrome, menú de los tres puntos, «Añadir a pantalla de inicio» o «Instalar aplicación».
+
+Queda con el icono de Electsun y abre a pantalla completa. En Android, sin https queda como acceso directo y puede abrirse con la barra de Chrome. La primera vez hay que entrar de nuevo.
+
 ## 6. Copias de cada noche
 
 ```sh
