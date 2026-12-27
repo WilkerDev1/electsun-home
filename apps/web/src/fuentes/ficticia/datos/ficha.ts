@@ -234,3 +234,6 @@ export function sucesosDe(x: Item, ahora: number): Suceso[] {
 export const REGISTROS = 254
 export const cambiadosDe = (x: Item, ahora: number) => { const L = lecturas(sistemaDe(x), diaFlota(x, ahora), corteDe(x, ahora), estadoDe(x)); return [{ r: 0, t: 'Estado', a: '4', b: x.estado === 'sinluz' ? '64' : '12' }, { r: 60, t: 'Código de falla', a: '0', b: x.estado === 'falla' ? '18' : '0' }, { r: 64, t: 'Temperatura interna', a: '41', b: num(L.inversorTemp, 0) }, { r: 147, t: 'Versión', a: '2.8', b: '2.8' }].filter((q) => q.a !== q.b) }
 export type { Sistema }
+
+/** Aquí cada sistema tiene un inversor y un Link. */
+export const linksDe = (_x: Item): never[] => []

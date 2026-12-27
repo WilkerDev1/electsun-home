@@ -2,7 +2,7 @@ import { usar, useResumen } from '../contexto'
 import { puestoDe, rangoRed, topesDe } from '../datos/hogar.ts'
 import { bateriaDe } from '../datos/bateria.ts'
 import { DibujoEquipo } from '../dibujos/equipos'
-import { fraccionDia, num } from '../datos/modelo.ts'
+import { fraccionDia, num, type Van } from '../datos/modelo.ts'
 import { calleDe, lecturas, limitesDe, linkDe, type Equipo } from '../datos/sistemas.ts'
 import { Luces, usePaquete } from '../escena/Escena'
 import { Onda, Rango } from '../graficas/comunRe'
@@ -41,9 +41,9 @@ export function lecturasDe(id: Equipo['id'], c: ReturnType<typeof usar>): Lectur
   }
 }
 /** La lectura que resume cada equipo en su tarjeta. */
-export function resumenEquipo(e: Equipo, c: ReturnType<typeof usar>, b: ReturnType<typeof useResumen>['b']): { v: number | null; dec: number; u: string } {
+export function resumenEquipo(e: Equipo, c: ReturnType<typeof usar>, b: ReturnType<typeof useResumen>['b']): { v: number | null; dec: number; u: string; van?: Van | null } {
   const { m, sistema: s, dia, h, estado } = c, L = lecturas(s, dia, h, estado)
-  return e.id === 'paneles' ? { v: m.pv, dec: 1, u: 'kW' } : e.id === 'inversor' ? { v: m.pv === null ? null : L.inversorTemp, dec: 0, u: '°C' } : e.id === 'bateria' ? { v: m.soc, dec: 0, u: '%' } : e.id === 'medidor' ? { v: b.solCalle, dec: 1, u: 'kWh' } : { v: linkDe(s, estado).dbm, dec: 0, u: 'dBm' }
+  return e.id === 'paneles' ? { v: m.pv, dec: 1, u: 'kW', van: m.van?.pv } : e.id === 'inversor' ? { v: m.pv === null ? null : L.inversorTemp, dec: 0, u: '°C' } : e.id === 'bateria' ? { v: m.soc, dec: 0, u: '%' } : e.id === 'medidor' ? { v: b.solCalle, dec: 1, u: 'kWh' } : { v: linkDe(s, estado).dbm, dec: 0, u: 'dBm' }
 }
 /** Ficha de un equipo: hoja en el móvil, panel lateral en el escritorio. */
 export function FichaEquipo({ id }: { id: Equipo['id'] }) {

@@ -15,6 +15,7 @@ import './bateria.css'
 import './camara.css'
 import './casos.css'
 import './cliente.css'
+import './secciones.css'
 import './instalacion/instalacion.css'
 
 /** tokens.ts manda: de aquí salen las variables CSS de los dos temas, las curvas y los estilos de texto. */

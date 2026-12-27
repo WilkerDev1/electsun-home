@@ -85,12 +85,12 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
 /** Lo que varias piezas necesitan del día, calculado una vez. */
 export function useResumen() {
   const { sistema: s, dia, ahora, h, m, estado, fin: corte } = usar()
-  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? dia.esperado.slice(a, z).reduce<number>((q, x) => q + (x ?? 0), 0) / 6 : null), resta = de(i); return { b, previsto: b.sol === null || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
+  return useMemo(() => { const i = Math.round(corte * 6), b = balance(dia, i), hay = dia.esperado.some((x) => x !== null), de = (a: number, z?: number) => (hay ? dia.esperado.slice(a, z).reduce<number>((q, x) => q + (x ?? 0), 0) / 6 : null), resta = de(i); return { b, previsto: b.sol === null || b.van || resta === null ? null : b.sol + resta, esperado: de(0, i), esperadoDia: de(0), /* Con el inversor parado nadie saca la energía de la batería: no hay respaldo que prometer. */ autonomia: m.soc === null || (s.averia === 'inversor' && estado === 'falla') ? null : autonomia(s, dia, h), llena: (m.bateria ?? 0) < -0.05 ? llena(dia, ahora) : null, clima: climaDe(s, h), corte } }, [s, dia, ahora, h, m.bateria, estado, corte]) // eslint-disable-line
 }
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */
-export function ConSistema({ sistema, dia, estado, foco: conFoco, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; children: ReactNode }) {
-  const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, c.h, c.ahora, estado), dia, fino, c.h, c.mirada !== null), [dia, c.h, c.ahora, estado, fino, c.mirada === null])
+export function ConSistema({ sistema, dia, estado, foco: conFoco, ahora: suya, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; /** Un día que ya pasó acaba a medianoche, no a la hora que es. */ ahora?: number; children: ReactNode }) {
+  const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), ahora = suya ?? c.ahora, h = c.mirada ?? ahora, m = useMemo(() => afina(momentoDe(dia, h, ahora, estado), dia, fino, h, c.mirada !== null), [dia, h, ahora, estado, fino, c.mirada === null])
   useEffect(() => enfocar(null), [sistema.id])
-  return <C value={{ ...c, sistema, dia, estado, m, fin: finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
+  return <C value={{ ...c, sistema, dia, estado, m, ahora, h, fin: suya ?? finDeSistema(sistema, estado, c.ahora), ...(conFoco ? { foco, enfocar } : {}) }}>{children}</C>
 }

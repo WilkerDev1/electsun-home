@@ -6,8 +6,8 @@ import { conHora, deTs, diaDe, partes, cuandoFue } from '../fuentes/real/adaptar
 import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { DATOS, estadoDe, itemPor } from './flota.ts'
 import { bandaCalle, fechaHace } from './ficha.ts'
-import { duracion, N, num, reloj, sol, type Apagon, type Dia } from './modelo.ts'
-import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, limiteDe, mesesDe, panelDe, stringsDe, ultimaDe, type Equipo, type Estado, type Sistema } from './sistemas.ts'
+import { duracion, N, num, reloj, sol, type Apagon, type Dia, type Van } from './modelo.ts'
+import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, limiteDe, mesesDe, panelDe, stringsDe, ultimaDe, variosInversores, type Equipo, type Estado, type Sistema } from './sistemas.ts'
 
 const SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], RATO = 30 * 60_000
 const vale = (d: Api.Dato | undefined) => d?.valor ?? null
@@ -34,7 +34,7 @@ export interface AvisoCasa {
   consejos: boolean
 }
 const cuando = (ts: string | null | undefined) => { if (!ts) return null; const t = deTs(ts, hora.zona); return { hace: duracion(Math.max(1 / 60, (hora.ms - Date.parse(ts)) / 36e5)), a: t.dia === hora.dia ? `a las ${reloj(t.h)}` : cuandoFue(t, hora.dia) } }
-const abiertas = (id: string): Api.Alerta[] => (DATOS?.alertas ?? []).filter((a) => a.sistemaId === id && !a.alerta.hasta).map((a) => a.alerta)
+export const abiertas = (id: string): Api.Alerta[] => (DATOS?.alertas ?? []).filter((a) => a.sistemaId === id && !a.alerta.hasta).map((a) => a.alerta)
 /** La que manda en el titular. */
 const principal = (id: string) => { const L = abiertas(id), q = fichaDe(id)?.sistema.situacion.alertaId; return L.find((a) => a.id === q) ?? L.find((a) => a.gravedad === 'critica') ?? null }
 const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
@@ -94,17 +94,19 @@ export const co2De = (s: Sistema): number | null => vale(ahorroDe(s)?.actual.co2
 
 // ── Producción ──
 /** `e`: lo esperado de ese día o mes entero. `rinde`: qué parte se cumplió, según el servidor; nulo si ese día va por la mitad, le faltan lecturas o no se puede juzgar. */
-export interface Barra { t: string; largo: string; v: number | null; e: number | null; rinde: number | null }
+export interface Barra { t: string; largo: string; v: number | null; e: number | null; rinde: number | null; /** Faltó algún inversor: `v` es lo que sumaron los demás. */ van?: Van | null }
 /** Las barras de un periodo y qué parte de lo esperado suman. La parte la dice el servidor, que sabe qué días están enteros; si no la dice, no hay. */
-export function produccionDe(s: Sistema, p: 'sem' | 'mes' | 'anio', hoy: { v: number | null; e: number | null }): { d: Barra[]; total: number | null; parte: number | null } {
+export function produccionDe(s: Sistema, p: 'sem' | 'mes' | 'anio', hoy: { v: number | null; e: number | null; van?: Van | null }): { d: Barra[]; total: number | null; parte: number | null; /** En cuántos días faltó algún inversor: el total lleva lo que se supo. */ faltan: number } {
   const F = s.id && p !== 'anio' ? leer('rendimientoFlota', { consulta: { dias: 30 } }, RATO) : undefined, mio = F?.sistemas.find((q) => q.sistemaId === s.id), R = new Map((F?.dias ?? []).map((f, i) => [diaDe(f), mio?.rinde[i] ?? null]))
   const d: Barra[] = p === 'anio' ? mesesDe(s).map((x) => ({ t: x.mes[0]!, largo: x.mes, v: x.kwh, e: x.esperado, rinde: null }))
-    : [...diasDeEnergia(s.id).slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv, e: x.esperado, rinde: R.get(hora.dia - x.k) ?? null } }), { t: p === 'sem' ? 'hoy' : String(partes(hora.dia).n), largo: 'Hoy', ...hoy, rinde: null }]
+    : [...diasDeEnergia(s.id).slice(p === 'sem' ? -6 : -29).map((x) => { const f = diaAtras(x.k); return { t: p === 'sem' ? f.sem : String(f.n), largo: f.corta, v: x.pv ?? x.van?.v ?? null, e: x.esperado, rinde: R.get(hora.dia - x.k) ?? null, van: x.van } }), { t: p === 'sem' ? 'hoy' : String(partes(hora.dia).n), largo: 'Hoy', ...hoy, rinde: null }]
   // Antes de la primera lectura no se esperaba nada: no había quien lo contara.
   const primera = d.findIndex((x) => x.v !== null); d.forEach((x, i) => { if (primera < 0 || i < primera) x.e = null })
   const V = d.filter((x) => x.v !== null), r = s.id ? leer('rendimiento', { id: s.id, consulta: { periodo: ({ sem: 'semana', mes: 'mes', anio: 'anio' } as const)[p], corridos: 'true' } }, RATO) : undefined
-  return { d, total: V.length ? V.reduce((a, x) => a + x.v!, 0) : null, parte: V.length ? vale(r?.frenteALoEsperado) : null }
+  return { d, total: V.length ? V.reduce((a, x) => a + x.v!, 0) : null, parte: V.length ? vale(r?.frenteALoEsperado) : null, faltan: p === 'anio' ? incompletosDelAnio(s) : d.filter((x) => x.van).length }
 }
+/** Con un solo inversor no hay días a medias, y no se pregunta. */
+const incompletosDelAnio = (s: Sistema) => (s.id && variosInversores(s.id) ? leer('historia', { id: s.id, consulta: { periodo: 'anio', corridos: 'true' } }, RATO)?.totales.diasIncompletos ?? 0 : 0)
 /** Energía de cada hora en los últimos `dias`. Una fila nula: ese día aún no se leía. */
 export function calorDe(s: Sistema, dias: number): { t: string; horas: (number | null)[] }[] {
   const q = s.id ? leer('calor', { id: s.id, consulta: { dato: 'pv' } }, RATO) : undefined, M = new Map((q?.dias ?? []).map((x) => [diaDe(x.fecha), x.horas]))
@@ -121,7 +123,7 @@ function tramosDeHoy(s: Sistema, ahora: number): [number, number][] {
   return T
 }
 /** Los ratos leídos de un día que dice el servidor, en horas. Un hueco de menos de media hora no es un hueco. */
-function tramosDe(L: readonly { desde: string; hasta: string }[], dia: number, noche: boolean): [number, number][] {
+export function tramosDe(L: readonly { desde: string; hasta: string }[], dia: number, noche: boolean): [number, number][] {
   const h = (ts: string) => { const t = deTs(ts, hora.zona); return (t.dia - dia) * 24 + t.h }, T: [number, number][] = L.map((q) => [Math.max(0, h(q.desde)), Math.min(24, h(q.hasta))])
   // El inversor de solo inyección duerme de noche: su silencio no dice nada de la luz, y no se juzga. Tarda en arrancar y se duerme antes de que el sol se ponga.
   if (noche) { const H = Array.from({ length: 145 }, (_, i) => i / 6).filter((q) => sol(q, dia).altura > 10); T.push([0, H[0] ?? 24], [H.at(-1) ?? 0, 24]) }

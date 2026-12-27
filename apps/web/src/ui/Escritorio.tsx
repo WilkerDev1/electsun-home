@@ -11,7 +11,7 @@ import { BotonIcono, Insignia } from './base'
 import { BarraPanel } from '../panel/Panel'
 import type { PanelVivo } from '../panel/usePanel'
 import { Emblema, Logo } from './Marca'
-import { irA, navega, OTROS, useMenu, type Destino } from './Navegacion'
+import { cabeEnMenu, irA, navega, OTROS, useMenu, type Destino } from './Navegacion'
 
 /** Armazón del escritorio: barra que se recoge a iconos, buscador, y el tablero a todo el ancho. */
 export function Escritorio({ titulo, barra, centro, recogida, panel, children }: { titulo: ReactNode; barra?: ReactNode; centro?: ReactNode; recogida?: boolean; panel?: PanelVivo; children: ReactNode }) {
@@ -26,7 +26,7 @@ export function Escritorio({ titulo, barra, centro, recogida, panel, children }:
       <aside className="lateral"><div className="l-marca">{abierta ? <Logo alto={36} /> : <Emblema alto={38} />}<BotonIcono n="recoger" chico claro nombre={abierta ? 'Recoger la barra ([)' : 'Abrir la barra ([)'} aria-expanded={abierta} onClick={() => abrir(!abierta)} /></div>
         {papel === 'cliente' && <div className="l-sis"><button type="button" className="l-sis-b" aria-expanded={elige} aria-label={`Sistema: ${sistema.nombre}. Cambiar`} onClick={() => elegir(!elige)}><Vista escena={sistema.escena} tipo={sistema.tipo} hora={ahora} ancho={360} zoom={1.45} /><span className="crece corta"><b className="corta">{sistema.nombre}</b><small className="tinta2">{sistema.planta.kwp} kWp</small></span><Icono n="abajo" t={18} style={{ rotate: elige ? '180deg' : undefined }} /></button>
           {elige && <div className="l-sis-m">{SISTEMAS.map((s) => <button type="button" key={s.id} aria-pressed={s.id === sistema.id} onClick={() => { ponerSistema(s.id); elegir(false) }}><Vista escena={s.escena} tipo={s.tipo} hora={ahora} ancho={360} zoom={1.35} /><span><b>{s.nombre}</b><small className="tinta2">{s.sector}</small></span>{s.id === sistema.id && <Icono n="hecho" t={20} />}</button>)}</div>}</div>}
-        {menu.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g"><span>{g.grupo}</span></p>{g.de.filter((d) => d.id !== 'calle' || sistema.tipo !== 'aislado').map(fila)}</nav>)}
+        {menu.map((g) => <nav key={g.grupo} aria-label={g.grupo}><p className="etiqueta tinta2 menu-g"><span>{g.grupo}</span></p>{g.de.filter((d) => papel !== 'cliente' || cabeEnMenu(d.id, sistema)).map(fila)}</nav>)}
         <nav aria-label="Más" className="menu-fin">{OTROS.map(fila)}</nav>
         <button type="button" className="menu-c" onClick={() => irA(avisar, 'cuenta', 'Tu cuenta')} aria-label={`Cuenta de ${u.nombre}`}><Insignia de="galleta9" a="flor" t={44} fondo="var(--sol)" /><span className="ini">{u.ini}</span><span className="crece"><span className="subtitulo corta" style={{ display: 'block' }}>{u.nombre}</span><span className="etiqueta tinta2">{u.de}</span></span></button>
       </aside>

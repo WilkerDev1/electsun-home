@@ -1,12 +1,12 @@
 import type { Api } from '@electsun/contratos'
-import { ahoraDe } from '../fuentes/real/adaptar/dia.ts'
+import { ahoraDe, vanDato } from '../fuentes/real/adaptar/dia.ts'
 import { asuntoDe, bateriaDe, citasDe, cuandoEs, deMedias, estadoFlota, fuenteFlota, jornadaDe, normalDe, semillaDe, serieHoy, TIPO, vence, VIA, viva, type Cita, type EstadoFlota, type Fuente } from '../fuentes/real/adaptar/flota.ts'
 import { estadoConCaso, parado } from '../fuentes/real/adaptar/caso.ts'
 import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { sistemaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, cambiar, deCampo, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
-import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van } from './modelo.ts'
 import type { Tramo } from './dicho.ts'
 import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, sueltoDesde, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
@@ -64,7 +64,7 @@ export const SIN_ITEM: Item = { id: '', nombre: '—', sector: '', provincia: ''
 export const itemPor = (id: string | null | undefined) => FLOTA.find((x) => x.id === id)
 export function diaFlota(x: Item, _ahora: number): Dia { if (x.id) conFicha(x.id); return diaDeSistema(x.id) }
 
-export interface Vivo { pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null }
+export interface Vivo { /** Falta algún inversor: `pv` es lo que suman los demás. */ van?: Van | null; vanHoy?: Van | null; pv: number | null; soc: number | null; casa: number | null; hoy: number | null; /** Los últimos siete días contra lo normal de la época. */ rinde: number | null; serie: Curva; esperado: Curva; kwhKwp: number | null }
 const NADA: Curva = Array<number | null>(N).fill(null)
 let vivos = new Map<string, Vivo>(), cuando = -1
 /** Lo que dijo la lista de «ahora» deja de serlo al rato, si no vuelve a llegar (sin señal, por ejemplo). */
@@ -77,8 +77,9 @@ export function vivoDe(x: Item, _ahora: number): Vivo {
   else {
     // Si se está mirando ese sistema, manda su última lectura: la misma cifra en la lista y en su ficha.
     const L = viva(q), v = x.estado === 'sindatos' || !reciente(f) ? { ...L, pv: null, casa: null, soc: null } : L, u = fichaDada(x.id) ? ultimaDe(x.id) : null, a = u?.vale ? ahoraDe(u.l, hora.h) : null, d = a ? diaDeSistema(x.id) : null, entera = d && d.pv.some((p) => p !== null) ? d : null
-    r = { pv: a ? a.pv : v.pv, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : q.dia ? normalDe(q.dia.esperadoKw) : NADA, kwhKwp: null }
-    r.kwhKwp = r.hoy === null || !x.kwp ? null : r.hoy / x.kwp
+    const van: Van | null = a ? (a.pv === null ? a.van?.pv ?? null : null) : v.pv === null && x.estado !== 'sindatos' && reciente(f) ? vanDato(q.produccionW, 1e-3) : null, vanHoy = (entera?.contador ? entera.contador.sol : v.hoy) === null ? entera?.contador?.vanSol ?? vanDato(q.hoyKwh) : null
+    r = { van, vanHoy, pv: (a ? a.pv : v.pv) ?? van?.v ?? null, soc: a ? a.soc : v.soc, casa: a ? a.casa : v.casa, hoy: entera?.contador?.sol ?? v.hoy ?? vanHoy?.v ?? null, rinde: v.rinde, serie: entera ? entera.pv : serieHoy(q, f.ts, hora.zona, hora.h), esperado: entera ? entera.esperado : q.dia ? normalDe(q.dia.esperadoKw) : NADA, kwhKwp: null }
+    r.kwhKwp = r.hoy === null || r.vanHoy || !x.kwp ? null : r.hoy / x.kwp
   }
   vivos.set(x.id, r); return r
 }
@@ -90,11 +91,11 @@ export function rindeHasta(x: Item, d: Dia, i = N) { let a = 0, b = 0; for (let 
  */
 export function totalFlota(ahora: number) {
   const f = DATOS, r = f?.resumen, D = f?.dia, viene = !!f && reciente(f), kw = (d: Api.Dato | undefined) => (d?.valor == null || !viene ? null : d.valor / 1000), ya = kw(r?.produccionW), gasta = kw(r?.consumoW)
-  if (!f || !r || !D) return { pv: [...NADA], esperado: NADA, casa: NADA, ahora: ya, hoy: r?.hoyKwh.valor ?? null, gasta, kwp: r?.potenciaKwp.valor ?? NaN, almacen: NaN, capacidad: NaN }
+  if (!f || !r || !D) return { pv: [...NADA], esperado: NADA, casa: NADA, ahora: ya, incompletos: ya === null ? 0 : r?.incompletos ?? 0, hoy: r?.hoyKwh.valor ?? null, gasta, kwp: r?.potenciaKwp.valor ?? NaN, almacen: NaN, capacidad: NaN }
   const pv = deMedias(D.pvKw, hora.h, ya), casa = deMedias(D.consumoKw, hora.h, gasta), k = D.esperadoConDatosKw.findLastIndex((v) => v !== null && v > 0), parte = k >= 0 && D.esperadoKw[k] ? D.esperadoConDatosKw[k]! / D.esperadoKw[k]! : 1
   const esperado = normalDe(D.esperadoKw.map((v, i) => (v === null ? null : i <= k ? D.esperadoConDatosKw[i] ?? (v > 0 ? null : 0) : v * parte)))
   ponerViva(pv, ahora, ya); ponerViva(casa, ahora, gasta)
-  return { pv, esperado, casa, ahora: ya, hoy: r.hoyKwh.valor, gasta, kwp: r.potenciaKwp.valor ?? NaN, almacen: viene ? r.almacenadoKwh?.valor ?? NaN : NaN, capacidad: r.capacidadLeidaKwh ?? NaN }
+  return { pv, esperado, casa, ahora: ya, /** De cuántos sistemas falta algún inversor: la suma lleva lo que se sabe de ellos. */ incompletos: ya === null ? 0 : r.incompletos ?? 0, hoy: r.hoyKwh.valor, gasta, kwp: r.potenciaKwp.valor ?? NaN, almacen: viene ? r.almacenadoKwh?.valor ?? NaN : NaN, capacidad: r.capacidadLeidaKwh ?? NaN }
 }
 export const NOMBRE_ESTADO: Record<EstadoFlota, string> = { bien: 'Bien', aviso: 'Aviso', falla: 'Falla', sinluz: 'Sin luz', sindatos: 'Sin datos' }
 /** Como se dice en una etiqueta corta: quien no tiene Link no está callado, está sin monitoreo. */

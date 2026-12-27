@@ -11,6 +11,7 @@ import { Avatar, Dinero, enMoneda, monedaDe, Total, useNegocio, verVisita } from
 import { CeldaCobros, CeldaContratos, CeldaCotizado, CeldaSolicitudes, MatrizRinde, MesesDinero } from './admin/piezas'
 import { BarraAdmin } from './admin/Barra'
 import { CeldaActividad, CeldaVence, Sistemas, TeNecesitan } from './tecnico'
+import { sinEnteros } from '../ui/van.ts'
 
 /** El equipo hoy, en vertical: una línea por técnico con su día en miniatura. */
 function EquipoMovil() {
@@ -27,7 +28,7 @@ export function AdminMovil() {
             { id: 'equipo', nombre: 'El equipo', n: 'personas', ve: <EquipoMovil /> },
             { id: 'solicitudes', nombre: 'Solicitudes', n: 'ayuda', ve: <section className="bloque"><CeldaSolicitudes abrir={va('solicitudes')} /></section> },
             { id: 'avisos', nombre: 'Te necesitan', n: 'alerta', ve: <section aria-label="Avisos"><TeNecesitan /></section> },
-            { id: 'flota', nombre: 'La flota', n: 'grafica', ve: <section className="bloque" aria-label="La flota"><div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={T.ahora} dec={0} u="kW" /></span><span className="etiqueta tinta2">ahora</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={T.hoy} dec={0} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={FLOTA.length} dec={0} /></span><span className="etiqueta tinta2">{num(T.kwp, 0)} kWp</span></div></div><div className="celda ad-rin"><div className="cabeza"><h2>Rendimiento</h2><button type="button" className="bt chico tono" onClick={() => ir({ id: 'rendimiento' })}>Ver todo</button></div><MatrizRinde alto={252} solo={9} sel={sel} elegir={(id) => (id === sel ? tocarSistema(id) : marcar(id))} /></div></section> },
+            { id: 'flota', nombre: 'La flota', n: 'grafica', ve: <section className="bloque" aria-label="La flota"><div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={T.ahora} dec={0} u="kW" /></span><span className="etiqueta tinta2">{T.incompletos ? `ahora, ${sinEnteros(T.incompletos)}` : 'ahora'}</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={T.hoy} dec={0} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={FLOTA.length} dec={0} /></span><span className="etiqueta tinta2">{num(T.kwp, 0)} kWp</span></div></div><div className="celda ad-rin"><div className="cabeza"><h2>Rendimiento</h2><button type="button" className="bt chico tono" onClick={() => ir({ id: 'rendimiento' })}>Ver todo</button></div><MatrizRinde alto={252} solo={9} sel={sel} elegir={(id) => (id === sel ? tocarSistema(id) : marcar(id))} /></div></section> },
             { id: 'cotizaciones', nombre: 'Cotizaciones', n: 'factura', ve: <section className="bloque ad-m-alto"><CeldaCotizado abrir={va('cotizaciones')} /></section> },
             { id: 'cobros', nombre: 'Por cobrar', n: 'billete', ve: <section className="bloque"><CeldaCobros abrir={va('cobros')} /></section> },
             { id: 'contratos', nombre: 'Contratos', n: 'documento', ve: <section className="bloque ad-m-con"><CeldaContratos abrir={va('contratos')} /></section> },

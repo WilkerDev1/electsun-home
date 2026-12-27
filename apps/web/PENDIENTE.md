@@ -95,8 +95,14 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 **Falta dibujar**
 
-- **Del cliente**, además del inicio: Energía, La calle, Clima, Ahorro, y los papeles por dentro (visita, cotización, factura). Mientras, el menú baja
+- **Del cliente**, además del inicio, Energía, La calle y Clima: Ahorro y los papeles por dentro (visita, cotización, factura). Mientras, el menú baja
   hasta la tarjeta del inicio que habla de eso. «Pedir servicio», «Garantías» y «Documentos» sueltos, tampoco.
+- **Energía, La calle y Clima con poco leído:** con un solo día, «Hora a hora» es una fila en una caja alta y «A qué hora gastas» solo dice «Sale con un día
+  entero». Sin lecturas, o en una casa sin calle, la caja del aviso ocupa la columna izquierda y deja vacía la derecha.
+- **«De dónde y adónde»**: una cifra de cinco dígitos (el año) se salía de su caja en el prototipo. Aquí baja a 15 px y la caja gana 8. Lo que no se sabe
+  de dónde salió solo sale si pasa del 0.5 %.
+- **Clima sin margen de error todavía** (casa recién conectada): la curva del techo se salía de la gráfica en el prototipo, porque la escala solo miraba el margen.
+- **Los avisos de hoy en Análisis** que se pisan bajan un renglón, y dicen su hora y lo que duraron. Hecho aquí.
 - **Avisos** del cliente y **anotar la tarifa o el costo** (`pantallas/cliente/Capas.tsx`, `cliente.css`): hechos aquí con piezas del sistema.
 - «Ver consejos» en un apagón: el prototipo solo enseña un aviso. En la app el botón no sale.
 - **La reserva de la batería** (`Bateria.tsx`): fila en su ficha, con «Anotar» o «Cambiar», y una hoja con las más comunes y otra cifra. Hecha aquí
@@ -176,3 +182,6 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - **En el teléfono, el cobro a media altura** deja el comprobante detrás de «Marcar cobrada» y «Anular»: hay que subir la hoja para verlo.
 - **El número de factura largo** se parte en tres líneas en la tabla de Cobros.
 - **Una hoja que se cierra mientras aún sube** se quedaba puesta y sin poder cerrarse: el muelle de subir ganaba a la despedida. Corregido aquí en `src/ui/Hoja.tsx`; falta en el prototipo.
+- **«4 de 5»** (varios inversores y alguno callado) va en letra de 13 junto a la unidad, y en la tabla de sistemas, debajo. El sitio lo elegí yo: falta dibujarlo.
+- **Los Links de una planta**, uno por inversor, en una fila debajo de la cadena de «Monitoreo»; el elegido es el que se escanea. Falta dibujarlo.
+- **«Vatios por panel» con más de 14 strings** va en filas en vez de una sola. Falta dibujarlo.

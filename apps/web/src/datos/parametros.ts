@@ -7,7 +7,8 @@ import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, lecturasDe, limiteDe
 export interface Param { id: string; nombre: string; grupo: 'Paneles' | 'Batería' | 'Casa y calle' | 'Inversor'; pista: string; u: string; dec: number; color: string; f: (l: L, d: Dia, h: number, i: number) => number | null; energia?: boolean; punteada?: boolean; fina?: boolean }
 export interface Pista { u: string; dec: number; nombre: string; desde?: number; hasta?: number; banda?: [number, number]; limite?: { v: number; t: string }[] }
 export function parametrosDe(s: Sistema, estado: Estado): Param[] {
-  const S = nombresDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado'
+  // Con varios inversores se sabe lo de cada string ahora, pero no se guarda hora a hora: ofrecerlo sería una gráfica vacía.
+  const S = s.entradas?.some((e) => e.inversorId) ? [] : nombresDe(s), malo = estado === 'falla' ? caidoDe(s) : -1, hay = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado'
   const cs = (i: number) => (i === malo ? 'var(--fallaViva)' : 'var(--calle)')
   return [
     { id: 'pv', nombre: 'Paneles', grupo: 'Paneles', pista: 'kW', u: 'kW', dec: 1, color: 'var(--solTrazo)', f: (_, d, _h, i) => d.pv[i] ?? null, energia: true },

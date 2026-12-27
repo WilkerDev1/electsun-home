@@ -14,6 +14,7 @@
     "recorrido:oficina": "node herramientas/recorrido-oficina.mjs",
     "recorrido:visita": "node herramientas/recorrido-visita.mjs",
     "recorrido:instalacion": "node herramientas/recorrido-instalacion.mjs",
+    "recorrido:secciones": "node herramientas/recorrido-secciones.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },

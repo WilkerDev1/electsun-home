@@ -97,3 +97,6 @@ export function balance(d: Dia, hasta = N) {
 export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || Number.isNaN(x) ? '—' : (Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }).replace('-', '−'))
 export const reloj = (h: number, min = true) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
 export const duracion = (h: number) => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }
+
+/** Aquí no hay sistemas con varios inversores. */
+export const vanEn = (_d: unknown, _h: number): null => null

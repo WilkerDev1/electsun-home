@@ -1,11 +1,11 @@
 import type { Api } from '@electsun/contratos'
-import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos } from '../fuentes/real/adaptar/dia.ts'
+import { diaDeHistoria, diaVacio, esperadoDe, valor, ahoraDe, aTramos, vanDe } from '../fuentes/real/adaptar/dia.ts'
 import { serieHoy, viva as deLista } from '../fuentes/real/adaptar/flota.ts'
 import { clavesDe, entradasDe, lecturasDeAhora, lecturasDeCurvas, limiteDeFicha, limitesDeFicha, nominalDe, panelDeEntrada, textoPanelesDe, VIA, type Entrada } from '../fuentes/real/adaptar/sistema.ts'
 import { deTs, diaDe, fechaDe, medianoche, msDe, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, deCampo, hora, leer, vivas } from '../fuentes/real/tienda.ts'
 import type { Tramo } from './dicho.ts'
-import { duracion, en, ETA, horaDe, N, num, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo } from './modelo.ts'
+import { duracion, en, ETA, horaDe, N, num, ponerViva, sol, type Apagon, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van, type VanAhora, vanEn } from './modelo.ts'
 
 export type Estado = 'normal' | 'sinluz' | 'falla' | 'sindatos'
 /** `cat`: su ficha del catálogo; de ahí sale la foto. */
@@ -81,7 +81,7 @@ export function diaDeSistema(id: string, dia = hora.dia): Dia {
 export const hoyDe = (s: Sistema, _estado: Estado, _ahora: number): Dia => diaDeSistema(s.id)
 export const ayerDe = (s: Sistema): Dia => diaDeSistema(s.id, hora.dia - 1)
 
-export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean }
+export interface Momento { hora: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; estimado: boolean; sinLuz: boolean; /** Hay luz y el inversor está suelto de ella. */ suelto?: boolean; /** Lo que no es el total porque falta algún inversor: `pv` y `bateria` llevan entonces lo que suman los demás. */ van?: VanAhora | null }
 /** Desde cuándo va el inversor por su cuenta habiendo luz, en ms. Lo dice el servidor con su aviso; nulo si no es así. */
 export function sueltoDesde(id: string): number | null {
   const c = UUID.test(id) ? leer('flota', {}, 60_000)?.alertas.find((q) => q.sistemaId === id && !q.alerta.hasta && q.alerta.asunto === 'suelto_de_calle')?.alerta.desde : null
@@ -94,7 +94,8 @@ export function momentoDe(d: Dia, h: number, ahora: number, estado: Estado): Mom
   // Lo de ahora solo lo dice una lectura de ahora: la de hace un rato está en la curva, no en la cifra grande.
   if (h > fin + 0.09 || (o?.id && o.dia === hora.dia && Math.abs(h - ahora) < 0.02 && !ultimaDe(o.id)?.vale && !SEMBRADO.has(d))) return { hora: h, pv: null, casa: null, bateria: null, calle: null, soc: null, estimado: false, sinLuz: h === ahora && estado === 'sinluz' }
   // La calle cortada ahora la dice la situación, antes de que el tramo se cierre.
-  return { hora: h, pv: en(d.pv, h), casa: en(d.casa, h), bateria: en(d.bateria, h), calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))], suelto: sueltoA(o, h, estado) }
+  const pv = en(d.pv, h), bat = en(d.bateria, h), V = vanEn(d, h), van = V && (pv === null || bat === null) ? { pv: pv === null ? V.pv : undefined, bateria: bat === null ? V.bateria : undefined, casa: en(d.casa, h) === null ? V.casa : undefined } : null
+  return { hora: h, van, pv: pv ?? van?.pv?.v ?? null, casa: en(d.casa, h), bateria: bat ?? van?.bateria?.v ?? null, calle: en(d.calle, h), soc: en(d.soc, h), estimado: false, sinLuz: h === ahora ? estado === 'sinluz' : !!d.sinLuz[Math.min(N - 1, Math.round(h * 6))], suelto: sueltoA(o, h, estado) }
 }
 function sueltoA(o: De | undefined, h: number, estado: Estado) { if (!o?.id || o.dia !== hora.dia || estado === 'sinluz') return false; const t = sueltoDesde(o.id); return t !== null && msDe(o.dia, h, hora.zona) >= t - 60_000 }
 /** Cuánto dura la batería, según el servidor. Solo vale para ahora: no se calcula para otra hora. */
@@ -112,7 +113,7 @@ export const stringsDe = (s: Sistema) => entradasDeSistema(s).map((e) => e.n)
 export const nombresDe = (s: Sistema) => entradasDeSistema(s).map((e) => e.nombre)
 const casoString = (id: string) => fichaDe(id)?.casos.find((c) => c.clave === 'string_sin_corriente' && c.string)
 /** La entrada que no da corriente, según el servidor; −1 si la falla no es de un string. */
-export function caidoDe(s: Sistema) { const c = casoString(s.id); return c ? entradasDeSistema(s).findIndex((e) => e.mppt === c.string!.mppt) : -1 }
+export function caidoDe(s: Sistema) { const c = casoString(s.id); return c ? entradasDeSistema(s).findIndex((e) => e.ids.some((q) => c.string!.ids.includes(q)) || (e.mppt === c.string!.mppt && !e.inversorId)) : -1 }
 /** Desde qué hora de ese día está caída. */
 const caidaDe = (id: string, dia: number) => { const c = casoString(id); if (!c?.desde) return c ? 0 : Infinity; const t = deTs(c.desde, hora.zona); return t.dia < dia ? 0 : t.dia > dia ? Infinity : t.h }
 /** De cada día, una por cómo se conocían sus entradas: antes de llegar la ficha solo está el techo entero, y no es el primer string. */
@@ -142,7 +143,7 @@ export function lineasDe(d: Dia, h: number): Record<string, number> {
 const NADA = (E: Entrada[]): L => lecturasDeAhora(E, null, -1)
 /** Las lecturas de un día entero. De ahí sale cualquier parámetro. */
 export function lecturasDe(s: Sistema, d: Dia): L[] {
-  const o = ORIGEN.get(d), E = entradasDeSistema(s), M = curvas.get(d) ?? new Map<string, L[]>(), k = E.map((e) => e.mppt).join(); let r = M.get(k); if (r) return r
+  const o = ORIGEN.get(d), E = entradasDeSistema(s), M = curvas.get(d) ?? new Map<string, L[]>(), k = E.map((e) => `${e.inversorId ?? ''}${e.mppt}`).join(); let r = M.get(k); if (r) return r
   if (!o?.id) r = Array.from({ length: N }, () => NADA(E))
   else {
     const C = curvasDe(o.id, o.dia, E), c = caidoDe(s), desde = caidaDe(o.id, o.dia), u = o.dia === hora.dia ? ultimaDe(o.id) : null, j = u?.vale ? Math.ceil(hora.h * 6) : N
@@ -183,7 +184,7 @@ export type HoraSol = { h: number; altura: number }
 export const deNoche = (h: number) => sol(h).altura < -0.6
 export const historiaDe = (s: Sistema): { dias: DiaEnergia[] } => ({ dias: diasDeEnergia(s.id) })
 /** `k`: hace cuántos días. `perdida`, ausente: la API aún no dice, día por día, si la casa la contó el equipo o es una cuenta (`balance`). */
-export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null }
+export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null; /** Faltó algún inversor: `pv` va nulo y aquí lo que sumaron los demás. */ van?: Van | null }
 const DIARIAS = ['energia.hoy.pv', 'energia.hoy.carga', 'energia.hoy.importada', 'energia.hoy.exportada', 'energia.hoy.cargaBateria', 'energia.hoy.descargaBateria']
 /** La energía de los últimos 30 días, del contador del equipo; hoy no va. */
 export function diasDeEnergia(id: string): DiaEnergia[] {
@@ -194,7 +195,7 @@ export function diasDeEnergia(id: string): DiaEnergia[] {
   const C = Object.fromEntries(DIARIAS.map((k) => [k, de(k)])) as Record<string, Map<number, number | null>>
   return Array.from({ length: 30 }, (_, i) => {
     const k = 30 - i, d = hora.dia - k, v = (n: string) => C[n]!.get(d) ?? null, pv = v('energia.hoy.pv') ?? R.get(d)?.kwh ?? null, casa = v('energia.hoy.carga'), comprada = v('energia.hoy.importada'), entregada = v('energia.hoy.exportada'), cargada = v('energia.hoy.cargaBateria'), sacada = v('energia.hoy.descargaBateria')
-    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, comprada, cargada, sacada, entregada, perdida: null }
+    return { k, pv, esperado: R.get(d)?.esperadoKwh ?? null, casa, comprada, cargada, sacada, entregada, perdida: null, ...(pv === null && R.get(d)?.van && { van: vanDe(R.get(d)!.van) }) }
   })
 }
 export interface Mes { mes: string; kwh: number | null; esperado: number | null; ahorro: number | null }
@@ -209,11 +210,13 @@ export function mesesDe(s: Sistema): Mes[] {
 // ── Clima ── del sector, y todo es pronóstico: aquí nadie lo mide
 export type Cielo = 'despejado' | 'parcial' | 'nublado' | 'lluvia' | 'tormenta' | 'noche'
 export interface Hora { h: number; temp: number | null; /** Lo que va a llover, ya escrito. */ lluvia: string; cielo: Cielo }
+/** El sistema tiene más de un inversor: lo de cada uno se lee aparte, y puede faltar alguno. */
+export const variosInversores = (id: string): boolean => (fichaDe(id)?.sistema.equipos.filter((e) => e.tipo === 'inversor').length ?? 0) > 1
 /** `mas` y `menos`: hasta dónde puede irse lo previsto. */
 export interface DiaClima { nombre: string; min: number | null; max: number | null; /** Probabilidad: la fuente no la da. */ lluvia?: number; cielo: Cielo; kwh: number | null; mas: number; menos: number }
 export interface Clima { temp: number | null; sensacion: number | null; humedad: number | null; viento: number | null; rumbo: number | null; nubes: number | null; uv: number | null; irradiancia: number | null; cielo: Cielo; horas: Hora[]; dias: DiaClima[] }
 const CIELO: Record<Api.Condicion, Cielo> = { despejado: 'despejado', poco_nublado: 'parcial', parcialmente_nublado: 'parcial', nublado: 'nublado', niebla: 'nublado', llovizna: 'lluvia', lluvia: 'lluvia', aguaceros: 'lluvia', tormenta: 'tormenta' }
-const cieloDe = (c: Api.Condicion | null, h: number | null): Cielo => { const q = c ? CIELO[c] : 'parcial'; return h !== null && deNoche(h) && (q === 'despejado' || q === 'parcial') ? 'noche' : q }
+export const cieloDe = (c: Api.Condicion | null, h: number | null): Cielo => { const q = c ? CIELO[c] : 'parcial'; return h !== null && deNoche(h) && (q === 'despejado' || q === 'parcial') ? 'noche' : q }
 const SEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 /** El clima a una hora: ahora o más tarde. De lo que ya pasó no hay registro, así que sigue lo de ahora. */
 export function climaDe(s: Sistema, h: number): Clima {

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { nombresDe, numeroDe, sinLecturas } from '../../datos/app.ts'
-import { energiaDe, extremosDe, otroDia, stringsPorDia, sucesosDe } from '../../datos/ficha.ts'
+import { energiaDe, extremosDe, otroDia, stringsPorDia, sucesosDe, type Suceso } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
 import { en, horaDe, num, PONE, reloj, SALE, type Dia } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie, type Param } from '../../datos/parametros.ts'
@@ -14,14 +14,15 @@ import { cadaHora, corre, DIA, esDia, type Ventana } from '../../graficas/ventan
 import { BotonGrande } from '../../graficas/Zoom'
 import { Icono } from '../../iconos'
 import { useAncho } from '../../movimiento'
-import { BotonIcono, Grupo, Llena } from '../../ui/base'
+import { BotonIcono, Grupo, Llena, Faltan } from '../../ui/base'
 import { bajarFilas } from '../../ui/csv'
+import type { Van } from '../../datos/modelo.ts'
 
 export type Periodo = 'dia' | 'semana' | 'mes'
 type Contra = 'nada' | 'esperado' | 'ayer' | 'mejor'
 const VISTAS = (s: { tipo: string; planta: { bateriaKwh: number } }, n: number): [string, string, string[]][] => [
   ['energia', 'Energía', ['pv', 'casa', ...(s.planta.bateriaKwh ? ['bat'] : []), ...(s.tipo === 'aislado' ? [] : ['calle'])]],
-  ['strings', 'Strings', [...Array(n).keys()].flatMap((i) => [`a${i}`, `v${i}`])],
+  ...(n ? [['strings', 'Strings', [...Array(n).keys()].flatMap((i) => [`a${i}`, `v${i}`])] as [string, string, string[]]] : []),
   ...(s.planta.bateriaKwh ? [['bateria', 'Batería', ['soc', 'vbat', 'dif']] as [string, string, string[]]] : []),
   ['calor', 'Calor', ['tinv', 'tdis', ...(s.planta.bateriaKwh ? ['tbat'] : [])]],
   ...(s.tipo === 'aislado' ? [] : [['calle', 'La calle', ['vca', 'hz', 'calle']] as [string, string, string[]]]),
@@ -30,10 +31,10 @@ export const INICIAL = ['pv', 'casa', 'bat', 'calle']
 
 const medio = (Q: Param[], v: Map<string, number | null>) => { const L = Q.map((p) => v.get(p.id) ?? null).filter((x): x is number => x !== null).sort((a, b) => a - b); return L[Math.floor(L.length / 2)] ?? null }
 /** Lista de parámetros con lo que marcan ahora. Se eligen los que haga falta; cada unidad abre su propia gráfica. */
-export function Parametros({ P, ve, alternar, valores }: { P: Param[]; ve: string[]; alternar: (ids: string[]) => void; valores: Map<string, number | null> }) {
+export function Parametros({ P, ve, alternar, valores, van }: { van: Record<string, Van | null | undefined>; P: Param[]; ve: string[]; alternar: (ids: string[]) => void; valores: Map<string, number | null> }) {
   const G = ['Paneles', 'Batería', 'Casa y calle', 'Inversor'] as const, [abre, abrir] = useState<string | null>(null)
   return <div className="params">{G.map((g) => { const L = P.filter((p) => p.grupo === g); if (!L.length) return null; const A = L.filter((p) => /^a\d/.test(p.id)), V = L.filter((p) => /^v\d/.test(p.id)), resto = L.filter((p) => !/^[av]\d/.test(p.id))
-    const fila = (p: Param) => <button type="button" key={p.id} role="checkbox" aria-checked={ve.includes(p.id)} className="param" onClick={() => alternar([p.id])}><i style={{ ['--c' as string]: p.fina ? 'var(--solTrazo)' : p.color }}>{ve.includes(p.id) && <Icono n="hecho" t={13} />}</i><span className="crece corta">{p.nombre}</span><b>{num(valores.get(p.id) ?? null, p.dec)}<span className="u">{p.u}</span></b></button>
+    const fila = (p: Param) => <button type="button" key={p.id} role="checkbox" aria-checked={ve.includes(p.id)} className="param" onClick={() => alternar([p.id])}><i style={{ ['--c' as string]: p.fina ? 'var(--solTrazo)' : p.color }}>{ve.includes(p.id) && <Icono n="hecho" t={13} />}</i><span className="crece corta">{p.nombre}</span><b>{num(valores.get(p.id) ?? van[p.id]?.v ?? null, p.dec)}<span className="u">{p.u}</span><Faltan van={van[p.id]} /></b></button>
     const juntos = (Q: Param[], t: string, u: string) => { const n = Q.filter((p) => ve.includes(p.id)).length, on = n === Q.length; return <div key={t}><div className="param-g"><button type="button" role="checkbox" aria-checked={on ? true : n ? 'mixed' : false} className="param" onClick={() => alternar(on || !n ? Q.map((p) => p.id) : Q.filter((p) => !ve.includes(p.id)).map((p) => p.id))}><i style={{ ['--c' as string]: 'var(--solTrazo)' }}>{on ? <Icono n="hecho" t={13} /> : n ? <s /> : null}</i><span className="crece corta">{t}</span><b>{num(medio(Q, valores), u === 'V' ? 0 : 1)}<span className="u">{u}</span></b></button><BotonIcono n="abajo" nombre={abre === t ? 'Cerrar' : `Uno a uno: ${t}`} chico claro aria-expanded={abre === t} onClick={() => abrir(abre === t ? null : t)} /></div>{abre === t && <div className="param-h">{Q.map((p) => fila({ ...p, nombre: p.nombre.split(',')[0]! }))}</div>}</div> }
     return <div key={g} role="group" aria-label={g}><h4>{g}</h4>{resto.map(fila)}{A.length > 0 && juntos(A, 'Corriente por string', 'A')}{V.length > 0 && juntos(V, 'Tensión por string', 'V')}</div> })}</div>
 }
@@ -61,7 +62,9 @@ function StringsDias({ x, n, D, cual, elegir }: { x: Item; n: number; D: ReturnT
 /** Qué pasó y cuándo, en el día entero. Al acercar las gráficas, el marco dice qué trozo se ve y se puede correr. */
 function Sucesos({ x, tramo }: { x: Item; tramo: Tramo }) {
   const [vista, pon] = useTramo(tramo), { ahora, sistema: s, mirar } = usar(), S = sucesosDe(x, ahora), [ref, { w }] = useAncho<HTMLDivElement>(600), W = w - 46, X = (h: number) => 38 + (h / 24) * W, mano = useRef<{ x: number; v: Ventana } | null>(null), cerca = !esDia(vista), nada = s.tipo === 'aislado' ? 'Sin avisos hoy' : 'Sin avisos ni apagones hoy', suelta = () => { mano.current = null }
-  return <div ref={ref} className="carril-s" data-cerca={cerca}><span className="carril-l" style={{ left: X(SALE), width: X(PONE) - X(SALE) }} />{S.map((q) => { const a = X(q.h), largo = 62 + (q.t.length + reloj(q.h).length) * 7.3, izq = a + largo > w && a >= largo; return <button type="button" key={q.t} className={`suc ${q.mal ? 'mal' : ''} ${izq ? 'izq' : ''}`} style={{ left: izq ? a : Math.min(a, Math.max(0, w - largo)) }} onPointerEnter={() => mirar(q.h)} onPointerLeave={() => mirar(null)} onClick={() => { mirar(q.h); if (cerca && (q.h < vista[0] || q.h > vista[1])) pon(corre(vista, q.h - (vista[0] + vista[1]) / 2)) }}><Icono n={q.n} t={15} />{q.t}<small>{reloj(q.h)}</small></button> })}{!S.length && <span className="suc-0">{sinLecturas(x) ? 'Sin lecturas hoy' : nada}</span>}
+  // Dos seguidos no se tapan: el segundo baja un renglón.
+  const dice = (q: Suceso) => [q.cuando ?? reloj(q.h), q.dura].filter(Boolean).join(', '), hasta: number[] = [], F = S.map((q) => { const a = X(q.h), largo = 62 + (q.t.length + dice(q).length) * 7.3, izq = a + largo > w && a >= largo, x0 = izq ? a - largo : Math.min(a, Math.max(0, w - largo)); let fila = hasta.findIndex((z) => z < x0); if (fila < 0) fila = Math.min(3, hasta.length); hasta[fila] = x0 + largo; return { q, a, izq, x0, fila } })
+  return <div ref={ref} className="carril-s" data-cerca={cerca} style={{ height: 34 + 31 * Math.max(0, hasta.length - 1) }}><span className="carril-l" style={{ left: X(SALE), width: X(PONE) - X(SALE) }} />{F.map(({ q, a, izq, x0, fila }) => <button type="button" key={`${q.t}${q.h}`} className={`suc ${q.mal ? 'mal' : ''} ${izq ? 'izq' : ''}`} style={{ left: izq ? a : x0, top: 2 + fila * 31 }} onPointerEnter={() => mirar(q.h)} onPointerLeave={() => mirar(null)} onClick={() => { mirar(q.h); if (cerca && (q.h < vista[0] || q.h > vista[1])) pon(corre(vista, q.h - (vista[0] + vista[1]) / 2)) }}><Icono n={q.n} t={15} />{q.t}<small>{dice(q)}</small></button>)}{!S.length && <span className="suc-0">{sinLecturas(x) ? 'Sin lecturas hoy' : nada}</span>}
     {cerca && <span className="carril-v" style={{ left: X(vista[0]), width: Math.max(14, X(vista[1]) - X(vista[0])) }} onPointerDown={(e: PointerEvent) => { mano.current = { x: e.clientX, v: vista }; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={(e: PointerEvent) => { const m = mano.current; if (m) pon(corre(m.v, ((e.clientX - m.x) / W) * 24)) }} onPointerUp={suelta} onPointerCancel={suelta} />}</div>
 }
 /** Cada string, hora a hora, contra lo que dan los demás. Lleno: parejo. Vacío y en rojo: no da nada con sol. */
@@ -87,8 +90,9 @@ function Pista({ k, x, t, L: L0, muchos, tramo, res, resaltar, imagen, fijo, min
 }
 export function Analisis({ x, ve, poner, movil, abrirLista, tramo }: { /** El tramo del día que se ve, compartido con el resto de la ficha. */ tramo: Tramo; x: Item; ve: string[]; poner: (ids: string[]) => void; movil?: boolean; abrirLista?: () => void }) {
   const c = usar(), { sistema: s, dia, ahora, estado, h, fin: corte } = c, [per, periodo] = useState<Periodo>('dia'), [contra, comparar] = useState<Contra>('nada'), [cual, elegir] = useState<number | null>(null), [res, resaltar] = useState<string | null>(null), caja = useRef<HTMLDivElement>(null)
-  const P = useMemo(() => parametrosDe(s, estado), [s, estado]), Lh = lecturasDia(s, dia, estado, `hoy${ahora}`), S = stringsDe(s).length, V = VISTAS(s, S), pick = P.filter((p) => ve.includes(p.id)), O = contra === 'ayer' || contra === 'mejor' ? otroDia(x, contra) : null, Lo = O ? lecturasDia(s, O, 'normal', contra) : null
+  const P = useMemo(() => parametrosDe(s, estado), [s, estado]), Lh = lecturasDia(s, dia, estado, `hoy${ahora}`), S = P.filter((p) => /^a\d/.test(p.id)).length, V = VISTAS(s, S), pick = P.filter((p) => ve.includes(p.id)), O = contra === 'ayer' || contra === 'mejor' ? otroDia(x, contra) : null, Lo = O ? lecturasDia(s, O, 'normal', contra) : null
   const D = useMemo(() => new Map(P.map((p) => [p.id, serie(p, Lh, dia)])), [P, Lh, dia]), pistas = [...new Set(pick.map((p) => p.pista))], valores = new Map(P.map((p) => [p.id, h > corte + 0.1 ? null : en(D.get(p.id)!, h)]))
+  const van = { pv: c.m.van?.pv, bat: c.m.van?.bateria, casa: c.m.van?.casa }
   const alternar = (ids: string[]) => poner(ids.every((i) => ve.includes(i)) ? ve.filter((i) => !ids.includes(i)) : [...ve, ...ids.filter((i) => !ve.includes(i))]), hay = ve.filter((i) => P.some((p) => p.id === i)), puesta = V.find(([, , ids]) => ids.length === hay.length && ids.every((i) => hay.includes(i)))?.[0] ?? '', n = per === 'semana' ? 7 : 30
   /** Lo de cada día: la energía en barras; lo demás, de su mínimo a su máximo. Hoy cierra la fila. */
   const T = useMemo<Tira[]>(() => { if (per === 'dia') return []
@@ -104,12 +108,12 @@ export function Analisis({ x, ve, poner, movil, abrirLista, tramo }: { /** El tr
   return <div className="anal" ref={caja}>
     <div className="bloque"><div className="celda anal-h"><div className="desliza"><Grupo bajo nombre="Qué mirar" v={puesta} poner={(v) => poner(V.find((q) => q[0] === v)![2])} de={V.map(([a, b]) => [a, b] as const)} /></div>{abrirLista && <button type="button" className="bt chico tono" onClick={abrirLista}><Icono n="ajustes" t={18} />Elegir</button>}<span className="crece" />{!corto && <Grupo bajo nombre="Periodo" v={per} poner={periodo} de={[['dia', 'Hoy'], ['semana', '7 días'], ['mes', '30 días']]} />}{!movil && <BotonIcono n="descargar" nombre="Descargar CSV" chico claro onClick={csv} />}</div></div>
     <div className="anal-c">
-      {!movil && <aside className="bloque"><div className="celda anal-p"><Parametros P={P} ve={ve} alternar={alternar} valores={valores} /></div></aside>}
+      {!movil && <aside className="bloque"><div className="celda anal-p"><Parametros P={P} ve={ve} alternar={alternar} valores={valores} van={van} /></div></aside>}
       <div className="bloque anal-g">
         {per === 'dia' && <div className="celda anal-s"><div className="fila apila-m"><span className="etiqueta tinta2">Contra</span><Grupo bajo nombre="Comparar" v={contra} poner={comparar} de={corto ? [['nada', 'Nada'], ['esperado', 'Lo esperado']] : [['nada', 'Nada'], ['esperado', 'Lo esperado'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} /><span className="crece" /></div><Sucesos x={x} tramo={tramo} /></div>}
         {per !== 'dia' && T.map((q) => q.strings?.every((d) => d.v.every((v) => v === null)) ? <div className="celda pru" key={q.id}><h3 className="subtitulo">Strings, contra los demás</h3><p className="vacia"><Icono n="panel" t={22} />No hay strings iguales que comparar</p></div> : q.strings ? <StringsDias key={q.id} x={x} n={n} D={q.strings} cual={cual} elegir={elegir} /> : <div className="celda pru" data-pista={q.id} key={q.id}><div className="fila entre"><h3 className="subtitulo">{q.nombre}</h3><span className="etiqueta"><span className="tinta2">{q.d[cual ?? q.d.length - 1]?.t} </span><b>{q.lee(cual ?? q.d.length - 1)}</b></span></div>{!q.d.length ? <p className="vacia"><Icono n="reloj" t={22} />Sin lecturas</p> : <Alto fijo={movil} min={altoT}>{(h) => <Extremos d={q.d} t={q.t} barras={q.barras} color={q.color} cual={cual} elegir={elegir} alto={h} />}</Alto>}</div>)}
         {per === 'dia' && pistas.map((k) => { const Q = pick.filter((p) => p.pista === k), t = pistaDe(s, k), muchos = Q.length > 5
-          const L: Linea[] = [...(Lo && O ? Q.filter((p) => !p.fina).map((p) => ({ id: p.id + 'o', nombre: contra === 'ayer' ? 'Ayer' : 'Mejor día', v: serie(p, Lo, O), color: p.color, punteada: true, prevista: true })) : []), ...(contra === 'esperado' && k === 'kW' && Q.some((p) => p.id === 'pv') ? [{ id: 'esp', nombre: '≈ Esperado', v: dia.esperado, color: 'var(--solTrazo)', prevista: true }] : []), ...Q.map((p) => ({ id: p.id, nombre: p.nombre.replace(/, (corriente|tensión|potencia)$/, ''), v: D.get(p.id)!, color: p.color, punteada: p.punteada, fina: p.fina, relleno: p.id === 'pv' || p.id === 'soc' }))]
+          const L: Linea[] = [...(Lo && O ? Q.filter((p) => !p.fina).map((p) => ({ id: p.id + 'o', nombre: contra === 'ayer' ? 'Ayer' : 'Mejor día', v: serie(p, Lo, O), color: p.color, punteada: true, prevista: true })) : []), ...(contra === 'esperado' && k === 'kW' && Q.some((p) => p.id === 'pv') ? [{ id: 'esp', nombre: '≈ Esperado', v: dia.esperado, color: 'var(--solTrazo)', prevista: true }] : []), ...Q.map((p) => ({ id: p.id, nombre: p.nombre.replace(/, (corriente|tensión|potencia)$/, ''), v: D.get(p.id)!, color: p.color, punteada: p.punteada, fina: p.fina, relleno: p.id === 'pv' || p.id === 'soc', van: van[p.id as 'pv'] })), ...(dia.van && Q.some((p) => p.id === 'pv') ? [{ id: 'vano', nombre: '', v: dia.van.pv.map((q) => q?.v ?? null), color: 'var(--solTrazo)', prevista: true }] : [])]
           return <Pista key={k} k={k} x={x} t={t} L={L} muchos={muchos} tramo={tramo} res={Q.some((p) => p.id === res) ? res : null} resaltar={resaltar} imagen={() => imagen(k, t.nombre)} fijo={movil} min={movil ? (pistas.length > 1 ? 160 : 200) : pistas.length > 2 ? 156 : pistas.length > 1 ? 196 : 390} /> })}
         {!pick.length && <div className="celda b-nada"><Icono n="grafica" t={30} />Elige qué ver</div>}
       </div></div></div>

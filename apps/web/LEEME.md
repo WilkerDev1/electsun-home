@@ -24,13 +24,15 @@ saben de dónde vienen. Hay dos carpetas con los mismos nombres de archivo y las
 | Fuente real | `src/fuentes/real/` | Pide, escucha el vivo, guarda copia y convierte. `adaptar/` son funciones puras: respuesta de la API → modelo. |
 | Fuente ficticia | `src/fuentes/ficticia/datos/` | Los `datos/` del prototipo, tal cual. |
 
-Cuatro archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
+Cinco archivos son nuestros y tienen un gemelo ficticio, así que lo que se añada a uno va también en el otro:
 
 - `src/fuentes/motor.ts`: la hora, quién está dentro, la red y cuándo hay algo nuevo que pintar.
 - `src/datos/camara.ts`: la cámara y el lector de series; el ficticio dibuja una foto de ejemplo.
 - `src/datos/instalacion.ts`: las piezas y los cables de cada sistema, lo anotado, el medidor y el dibujo (`GET /sistemas/:id/instalacion`); el ficticio
   es el `instalacion/perfil.ts` del prototipo. Lo que nadie anotó llega ausente: aquí no se pone ningún calibre ni breaker de tabla. Con `EDITA` en falso
   se mira y no se cambia.
+- `src/datos/secciones.ts`: Energía, La calle y Clima del cliente, cada una en un solo objeto; junto a cada campo va la ruta de la que sale. Las vistas de
+  `pantallas/cliente/` no calculan nada. `faltaEnergia`, `faltaCalle` y `faltaClima` dicen por qué no hay nada: aún llega, sin red, falló o no lo tiene.
 - `src/datos/app.ts`: lo que las vistas necesitan y los datos del prototipo no tienen (a quién llamar, cómo va un escaneo, si ya llegó la
   ficha). Así el resto de `src/datos/` conserva los nombres del prototipo y sus parches entran sin mirar los nuestros.
 
@@ -102,6 +104,19 @@ Los pasos del corte no salen, ni en «Qué revisar» ni en el dibujo, mientras `
 
 ```sh
 CLAVE=… pnpm --filter @electsun/web recorrido:instalacion http://127.0.0.1:8150   # solo mira; teléfono y escritorio, tres casas
+```
+
+Con varios inversores y uno callado, la cifra es lo que suman los demás y lleva siempre su «4 de 5» (`Van` en `modelo.ts`, `Faltan` y `Cifra van` en `ui/base.tsx`, las frases en `ui/van.ts`). Quien pinte `m.pv` o `b.sol` pinta también `m.van?.pv` o `b.van`.
+La curva deja el hueco y lo parcial va a trazos (`dia.van`). Con algo parcial no hay comparación con ayer ni previsión. En varios días juntos se suma lo que se supo y se dice «2 días incompletos».
+`porInversor` solo trae lo de ahora: a una hora pasada el diagrama usa lo de la planta (`Aparte.planta`), y los strings hora a hora no se ofrecen hasta que el servidor los dé.
+
+## Energía, La calle y Clima
+
+Hasta qué día se puede ir atrás lo dice la primera lectura si el servidor la da (solo en los recién puestos en marcha); si no, los días y meses con algo
+leído. Un rato sin lecturas va vacío: no cuenta como con luz. Un aviso, un corte o un suceso lleva siempre su hora y lo que duró o lo que lleva.
+
+```sh
+pnpm --filter @electsun/web recorrido:secciones http://127.0.0.1:8150   # solo mira; teléfono y escritorio, con la cuenta «Cliente»
 ```
 
 ## Reglas del modelo

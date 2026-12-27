@@ -6,6 +6,9 @@ import { Demo } from './Demo'
 import { ponerQuieto, useMedia } from './movimiento'
 import { ClienteMovil } from './pantallas/ClienteMovil'
 import { ClienteEscritorio } from './pantallas/ClienteEscritorio'
+import { Calle } from './pantallas/cliente/Calle'
+import { Clima } from './pantallas/cliente/Clima'
+import { Energia } from './pantallas/cliente/Energia'
 import { TecnicoMovil } from './pantallas/TecnicoMovil'
 import { TecnicoEscritorio } from './pantallas/TecnicoEscritorio'
 import { AdminEscritorio } from './pantallas/AdminEscritorio'
@@ -23,6 +26,8 @@ import { MenuMovil, RUTAS } from './ui/Navegacion'
 
 const OFICINA: Record<string, () => React.ReactNode> = { agenda: Agenda, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento }
 
+const CASA: Record<string, () => React.ReactNode> = { energia: Energia, calle: Calle, clima: Clima }
+
 /** Con una hoja o un lateral abiertos, el aviso va encima de su fila de acción: nunca la tapa. */
 function useSobreElPie(hay: boolean) {
   const ref = useRef<HTMLDivElement>(null)
@@ -35,7 +40,7 @@ function useSobreElPie(hay: boolean) {
 }
 function Pantalla() {
   const { papel, ancha, aviso, avisar, ver } = usar(), encima = useSobreElPie(!!aviso)
-  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel !== 'cliente' && RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
+  const ficha = ver.id === 'sistema' && papel !== 'cliente', X = papel === 'cliente' ? CASA[ver.id] : RUTAS[papel].includes(ver.id) ? (ver.id === 'sistemas' ? (ancha ? SistemasEscritorio : SistemasMovil) : papel === 'tecnico' ? (ver.id === 'agenda' ? Dias : undefined) : OFICINA[ver.id]) : undefined
   const visita = ver.id === 'visita' && papel === 'tecnico'
   return <>
     {visita ? <Visita key={ver.de} /> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}

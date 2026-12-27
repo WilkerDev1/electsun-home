@@ -69,7 +69,7 @@ const Eti = ({ x, y, clase = '', ancla = 'c', id, children }: { x: number; y: nu
 const dosLineas = (t: string) => { if (t.length < 15) return t; const E = [...t.matchAll(/ /g)].map((q) => q.index); if (!E.length) return t; const k = E.reduce((a, q) => (Math.abs(q - t.length / 2) < Math.abs(a - t.length / 2) ? q : a)); return `${t.slice(0, k)}\n${t.slice(k + 1)}` }
 const anchoT = (t: string) => t.length * 7.6 + 20
 const anchoN = (t: string) => [...t].reduce((s, q) => s + (q === ',' || q === '.' ? 4.4 : 8.9), 0)
-const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(num(c.v, c.dec))) + (c.aprox ? 13 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + 30 + icono)
+const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(num(c.v, c.dec))) + (c.aprox ? 13 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + (c.van ? c.van.length * 7 + 6 : 0) + 30 + icono)
 const TERMO: NombreIcono = 'termometro'
 /** Se dibujan tres como mucho: si hay más, se dice cuántos. */
 const cuantos = (t: Tarjeta): ReturnType<typeof lee> => { const U = t.m!.unidades, n = t.g.piezas.length; return U.length && n > U.length ? [{ x: t.x + U[0]!.x + U[0]!.w / 2, y: t.y + U[0]!.y + U[0]!.h * 0.2, w: 52, h: 26, ve: <b className="dm-modo">× {n}</b> }] : [] }
@@ -80,7 +80,7 @@ function lee(t: Tarjeta, p: Pintura['t'][string], l: Lente, z: number): { x: num
   // Varias pegadas y con cifra ancha: una sola, en la del medio.
   const una = (L: ReturnType<typeof C>) => (L.length > 1 && Math.abs(L[1]!.x - L[0]!.x) < (L[0]!.w + 4) * z ? [L[Math.floor(L.length / 2)]!] : L)
   if (t.g.clase === 'bateria') return l === 'c' && p.cifra ? una(C(p.cifra, 0.5, TERMO)) : p.junto ? C({ v: +p.junto.replace(/\D/g, ''), dec: 0, u: '%' }, 0.5) : p.cifra?.tope ? C(p.cifra, 0.5) : []
-  if (t.g.clase === 'inversor') { if (l === 'c' && p.cifra) return C(p.cifra, 0.72, TERMO); if (p.cifra?.texto || p.cifra?.tope) return C(p.cifra, 0.72); if (!p.modo) return []; const L = dosLineas(p.modo).split('\n'); return C({ v: null, dec: 0, u: '' }, 0.72).map((q) => ({ ...q, w: Math.max(...L.map(anchoT)), h: L.length > 1 ? 44 : 26, ve: <b className="dm-modo">{L.join('\n')}</b> })) }
+  if (t.g.clase === 'inversor') { if (l === 'c' && p.cifra) return C(p.cifra, 0.72, TERMO); if (p.cifra?.texto || p.cifra?.tope || p.cifra?.van) return C(p.cifra, 0.72); if (!p.modo) return []; const L = dosLineas(p.modo).split('\n'); return C({ v: null, dec: 0, u: '' }, 0.72).map((q) => ({ ...q, w: Math.max(...L.map(anchoT)), h: L.length > 1 ? 44 : 26, ve: <b className="dm-modo">{L.join('\n')}</b> })) }
   if (t.g.clase === 'monitoreo' && p.cifra && (p.cifra.mal || p.noEsta)) return [{ x: t.x + t.w / 2, y: t.y + t.h * 0.66, w: anchoT(p.cifra.texto!), h: 26, mal: p.cifra.mal, ve: <b className="dm-modo">{p.cifra.texto}</b> }]
   return []
 }
@@ -94,7 +94,7 @@ export interface RotulosP { o: Tendido; pintura: Pintura; lente: Lente; z: numbe
 export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas, sel, elegir, falta, quietos, holgura = 0 }: RotulosP) {
   const zm = useDeferredValue(z), T = o.tarjetas.filter((t) => !t.g.union), dos = T.filter((t) => t.g.clase === 'tablero').length > 1, tec = T.find((t) => t.m!.que === 'strings'), filas = tec ? pintura.t['panel']!.filas! : []
   /** Lo que sería igual en todos los strings se dice una vez, en su cable. Con muchos, cada cifra sale al acercarse; el que no da, siempre. */
-  const junto = useMemo(() => juntaStrings(filas, lente), [pintura, lente]), calla = (q: Fila) => junto.calla(q) || (!q.mal && filas.length > MUCHOS && nivel < 2), rotulada = (q: Fila) => q.mal || filas.length <= MUCHOS || nivel > 1 || sel === q.id
+  const junto = useMemo(() => juntaStrings(filas, lente, pintura.t['panel']?.cifra), [pintura, lente]), calla = (q: Fila) => junto.calla(q) || (!q.mal && filas.length > MUCHOS && nivel < 2), rotulada = (q: Fila) => q.mal || filas.length <= MUCHOS || nivel > 1 || sel === q.id
   const dentro = useMemo(() => T.flatMap((t) => encima(t, pintura.t[t.g.id]!, lente, zm).map((q, i) => ({ ...q, id: `${t.g.id}${i}` }))), [o, pintura, lente, zm])
   /** Los tramos con lo que pasa por ellos y por dónde se puede poner. */
   const cifras = useMemo(() => { const X = tramos(o.e).flatMap((L) => {

@@ -4,8 +4,9 @@
  * `noentro`: el servidor rechazó dos cosas. `sinespacio`: el aparato está lleno. `sinabrir`: la visita nunca se bajó con señal. `sinlector`: la cámara no lee códigos. `sinrevisar`: nadie ha aprobado el orden del corte.
  * `suelto`: hay luz en la calle, pero el inversor de Villa Naco se soltó de ella hace 11 minutos y la casa va con el sol y la batería. No es un corte ni una falla.
  * `sinvisitas`: el técnico no tiene nada puesto. `lejos`: lo próximo es dentro de varios días. `corta`: dos visitas de diez minutos seguidas. `poco`: dos técnicos y dos problemas.
+ * Las casas del cliente: `nuevo`, encendida ayer; `huecos`, con días a medio leer; `sinbateria`, Villa Naco sin batería; `sintarifa`, nadie ha dicho a cuánto está el kWh; `sinpapeles`, sin visitas, cotizaciones, facturas ni documentos. Sin calle es Finca Jamao, y sin conexión, `?senal=no`.
  */
-export const CASOS = [['', 'Ninguno'], ['inversor', 'Inversor parado'], ['sinlink', 'Sin Link'], ['suelto', 'Suelto de la calle'], ['sinvisitas', 'Sin visitas'], ['lejos', 'Visita lejos'], ['corta', 'Visitas cortas'], ['poco', 'Oficina pequeña'], ['noentro', 'Algo no entró'], ['sinespacio', 'Sin espacio'], ['sinabrir', 'Visita sin bajar'], ['sinlector', 'No lee códigos'], ['sinrevisar', 'Corte sin revisar']] as const
+export const CASOS = [['', 'Ninguno'], ['inversor', 'Inversor parado'], ['sinlink', 'Sin Link'], ['suelto', 'Suelto de la calle'], ['nuevo', 'Un día de datos'], ['huecos', 'Ratos sin leer'], ['sinbateria', 'Sin batería'], ['sintarifa', 'Sin tarifa'], ['sinpapeles', 'Sin papeles'], ['sinvisitas', 'Sin visitas'], ['lejos', 'Visita lejos'], ['corta', 'Visitas cortas'], ['poco', 'Oficina pequeña'], ['noentro', 'Algo no entró'], ['sinespacio', 'Sin espacio'], ['sinabrir', 'Visita sin bajar'], ['sinlector', 'No lee códigos'], ['sinrevisar', 'Corte sin revisar']] as const
 export type CasoDemo = Exclude<(typeof CASOS)[number][0], ''>
 const pide = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('caso')
 export const CASO: CasoDemo | null = CASOS.some(([id]) => id && id === pide) ? (pide as CasoDemo) : null

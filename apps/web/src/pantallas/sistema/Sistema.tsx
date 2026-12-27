@@ -102,8 +102,8 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
     <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n">{x.nombre}</h1><p>{x.cliente}, {x.sector}</p>
       <div className="s-acc"><Visitar x={x} /><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
     <div className="bloque s-c"><div className="celda s-sal"><AroSalud v={x.salud} />{P.length ? <ul>{P.map((q) => <li key={q.t} title={`${q.t}: ${q.v}`}><span>{q.t}</span><i><em style={{ width: `${q.v}%`, background: tonoSalud(q.v) }} /></i></li>)}</ul> : <span className="etiqueta tinta2">{x.sinLink ? 'Salud, sin lecturas' : saludDesde(x) ? `Salud, el ${saludDesde(x)}` : 'Salud sin calcular'}</span>}</div>
-      <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" /></span><small className="tinta2">{m.pv === null ? (fichaLista(x) === true ? `sin lectura, ${num(x.kwp)} kWp` : 'cargando') : `de ${num(x.kwp)} kWp`}</small></div>
-      <div className="celda s-k"><span className="cifra-m"><Cifra v={x.sinLink ? null : b.sol} dec={(b.sol ?? 0) > 99 ? 0 : 1} u="kWh" /></span><small className="tinta2">hoy</small></div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={m.pv} u="kW" van={m.van?.pv} /></span><small className="tinta2">{m.pv === null ? (fichaLista(x) === true ? `sin lectura, ${num(x.kwp)} kWp` : 'cargando') : `de ${num(x.kwp)} kWp`}</small></div>
+      <div className="celda s-k"><span className="cifra-m"><Cifra v={x.sinLink ? null : b.sol} dec={(b.sol ?? 0) > 99 ? 0 : 1} u="kWh" van={b.van} /></span><small className="tinta2">hoy</small></div>
       <div className={`celda s-k s-v ${v.nueva ? 'sol' : ''}`}><span className="s-f">{v.cuando.replace(/, .*/, '')}{v.cuando.includes(',') && <small>{v.cuando.replace(/^[^,]*, /, '')}</small>}</span><small className="tinta2 corta">{v.tipo}, {v.quien}</small></div></div></header>
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
@@ -143,10 +143,12 @@ import { Parejos } from './Inspector'
 import { circuito } from '../../diagrama/circuito'
 import { enDibujo } from '../../instalacion/useInstalacion'
 import { otroDia } from '../../datos/ficha.ts'
+import { parametrosDe } from '../../datos/parametros.ts'
 /** Los strings entre sí: cada hora del día y lo que da cada panel ahora. */
 export function Strings({ x, f, tocar }: { x: Item; f: ReturnType<typeof useFicha>; tocar: (id: string) => void }) {
-  const { sistema: s, dia, h, estado, m, ahora } = usar(), [cual, ver] = useState<'hoy' | 'ayer' | 'mejor'>('hoy'), d = cual === 'hoy' ? dia : otroDia(x, cual), sinSol = sol(h).altura < 8, C = useMemo(() => circuito(s, dia, sinSol ? 12 : h, estado, sinSol && m.pv !== null ? { ...m, pv: 1 } : m), [s, dia, h, estado, m, sinSol])
-  return <div className="strs"><div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={d} clave={cual} tramo={f.tramo} /></div></div>
+  const { sistema: s, dia, h, estado, m, ahora } = usar(), [cual, ver] = useState<'hoy' | 'ayer' | 'mejor'>('hoy'), d = cual === 'hoy' ? dia : otroDia(x, cual), sinSol = sol(h).altura < 8, C = useMemo(() => circuito(s, dia, sinSol ? 12 : h, estado, sinSol && m.pv !== null ? { ...m, pv: 1 } : m), [s, dia, h, estado, m, sinSol]), porHora = useMemo(() => parametrosDe(s, estado).some((p) => p.id === 'a0'), [s, estado])
+  if (!porHora && C.strings.every((q) => q.kw === null)) return null
+  return <div className={`strs ${porHora ? '' : 'solo'}`}>{porHora && <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={d} clave={cual} tramo={f.tramo} /></div></div>}
     <div className="bloque"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Vatios por panel</h3><span className="etiqueta tinta2">{sinSol ? '12 pm' : h === ahora ? 'ahora' : reloj(h)}</span></div><Parejos S={C.strings} sel={f.sel} elegir={tocar} /></div></div></div>
 }
 export function SistemaEscritorio() {

@@ -3,7 +3,7 @@ import { muelles } from '../../tokens'
 import { usar, useResumen } from '../contexto'
 import { respaldoSupuesto } from '../datos/bateria.ts'
 import { casaDeducida, loDice, propiaDe } from '../datos/equipo.ts'
-import { duracion, en, num, PONE, reloj, SALE, suma } from '../datos/modelo.ts'
+import { duracion, en, num, PONE, reloj, SALE, suma, type Van } from '../datos/modelo.ts'
 import { ayerDe, calleDe, linkDe, mesesDe } from '../datos/sistemas.ts'
 import { avisoDe, calleSemana, calorDe, citaDe, co2De, faltaTarifa, firmaClima, inversionDe, malo, mirarLink, pedirRevision, produccionDe, rangoRed, saludDe } from '../datos/hogar.ts'
 import { Clima } from '../dibujos/clima'
@@ -17,10 +17,11 @@ import { useAncho, useMuelle, useVisto } from '../movimiento'
 import { BotonIcono, Cambio, Cifra, Grupo, Insignia, Llena } from '../ui/base'
 import { garantia, ImagenEquipo, resumenEquipo, Senal } from './equipos'
 import { FotoEstudio, usePieza } from './estudio'
+import { diasFaltan } from '../ui/van.ts'
 
 /** Celda pequeña: icono, cifra y nombre. Es la pieza más repetida; el nombre siempre va debajo de la cifra. */
-export const Dato = ({ n, nombre, v, dec = 1, u, tono = '', children, texto, signo, aprox }: { n?: NombreIcono; nombre: string; v?: number | null; dec?: number; u?: string; tono?: string; children?: React.ReactNode; texto?: string; signo?: boolean; aprox?: boolean }) => (
-  <div className={`celda dato ${tono}`}>{n && <Icono n={n} t={20} style={{ opacity: 0.85 }} />}<span className={`cifra-s ${aprox ? 'junto' : ''}`}>{aprox && v != null && '≈'}{texto ?? <Cifra v={v} dec={dec} u={u} signo={signo} />}</span><span className="etiqueta tinta2">{nombre}</span>{children}</div>
+export const Dato = ({ n, nombre, v, dec = 1, u, tono = '', children, texto, signo, aprox, van }: { n?: NombreIcono; nombre: string; v?: number | null; dec?: number; u?: string; tono?: string; children?: React.ReactNode; texto?: string; signo?: boolean; aprox?: boolean; van?: Van | null }) => (
+  <div className={`celda dato ${tono}`}>{n && <Icono n={n} t={20} style={{ opacity: 0.85 }} />}<span className={`cifra-s ${aprox ? 'junto' : ''}`}>{aprox && v != null && '≈'}{texto ?? <Cifra v={v} dec={dec} u={u} signo={signo} van={van} />}</span><span className="etiqueta tinta2">{nombre}</span>{children}</div>
 )
 const FORMA = { sinluz: ['estallido', 'galleta9'], sindatos: ['gema', 'galleta6'] } as const
 export function AvisoEstado() {
@@ -34,13 +35,13 @@ export function AvisoEstado() {
 export function CeldaDia({ alto = 200 }: { alto?: number }) {
   const { b, previsto, corte } = useResumen(), { sistema: s } = usar(), [v, poner] = useState<Serie[]>(['pv', 'casa'])
   const ayer = suma(ayerDe(s).pv.slice(0, Math.round(corte * 6)))
-  return <div className="celda dia"><div className="fila entre" style={{ alignItems: 'flex-start' }}><div><span className="cifra-l"><Cifra v={b.sol} dec={1} u="kWh" /></span></div>{ayer > 2 && b.sol !== null && <Cambio v={(b.sol / ayer - 1) * 100} con="ayer" />}</div>
-    <div className="fila" style={{ gap: 12 }}><div className="crece"><Onda v={b.sol === null || !previsto ? null : b.sol / previsto} /></div>{previsto !== null && <span className="etiqueta tinta2">≈ {num(previsto, 0)} hoy</span>}</div>
+  return <div className="celda dia"><div className="fila entre" style={{ alignItems: 'flex-start' }}><div><span className="cifra-l"><Cifra v={b.sol} dec={1} u="kWh" van={b.van} /></span></div>{ayer > 2 && b.sol !== null && !b.van && <Cambio v={(b.sol / ayer - 1) * 100} con="ayer" />}</div>
+    <div className="fila" style={{ gap: 12 }}><div className="crece"><Onda v={b.sol === null || b.van || !previsto ? null : b.sol / previsto} /></div>{previsto !== null && <span className="etiqueta tinta2">≈ {num(previsto, 0)} hoy</span>}</div>
     <FichasDia vistas={v} poner={poner} /><GraficaDia alto={alto} vistas={v} /></div>
 }
 export function CeldasHoy() {
   const { dia, sistema: s, ahora } = usar(), { b } = useResumen(), i = Math.round(ahora * 6), p = dia.pv.slice(0, i).reduce<{ v: number; i: number }>((a, v, k) => ((v ?? 0) > a.v ? { v: v ?? 0, i: k } : a), { v: 0, i: 0 })
-  return <><Dato n="casa" nombre="Gastado" v={b.casa} u="kWh" aprox={casaDeducida(s)} /><Dato n="rayo" nombre={p.v > 0.2 ? `Pico, ${reloj(p.i / 6)}` : 'Pico'} v={p.v > 0.2 ? p.v : null} u="kW" /><Dato n="sol" nombre="Sol pleno" v={b.sol === null ? null : b.sol / s.planta.kwp} u="h" /></>
+  return <><Dato n="casa" nombre="Gastado" v={b.casa} u="kWh" aprox={casaDeducida(s)} /><Dato n="rayo" nombre={p.v > 0.2 ? `Pico, ${reloj(p.i / 6)}` : 'Pico'} v={p.v > 0.2 ? p.v : null} u="kW" /><Dato n="sol" nombre="Sol pleno" v={b.sol === null ? null : b.sol / s.planta.kwp} u="h" van={b.van} /></>
 }
 /** `libre`: en un panel, la gráfica toma el alto que le deje su tarjeta en vez de `alto`. */
 interface Alto { alto?: number; libre?: boolean }
@@ -82,7 +83,7 @@ export function CarruselEquipos() {
   return <div className="carrusel" role="list" aria-label="Tus equipos">{s.equipos.map((e) => { const r = resumenEquipo(e, c, b), falla = e.id === malo(s, estado), muda = e.id === 'link' && !k.enLinea; return (
     <button type="button" role="listitem" key={e.id} className={`celda eq ${e.id === 'bateria' ? 'bat' : e.id === 'paneles' ? 'sol' : e.id === 'link' ? 'mar' : ''}`} onClick={() => abrir({ tipo: 'equipo', id: e.id })} aria-label={`${e.nombre}, ${e.modelo}`}>
       <ImagenEquipo id={e.id} alto={164} /><span className="ic chico claro abre"><Icono n="diagonal" t={20} /></span>{e.id === 'link' && <i className={`luz-link ${muda ? '' : 'on'}`} />}
-      <span className="eq-pie"><span className="subtitulo">{e.cantidad > 1 ? `${e.cantidad} ${e.id === 'paneles' ? 'paneles' : 'baterías'}` : e.nombre}</span>{e.modelos ? e.modelos.map((q, i) => <span key={i} className="etiqueta tinta2 corta">{q.n} × {q.modelo}</span>) : <span className="etiqueta tinta2 corta">{e.modelo === e.nombre ? e.marca : e.modelo}</span>}<span className="fila entre" style={{ marginTop: 8 }}>{e.id === 'link' ? <span className="fila cifra-s">{muda ? 'Sin conexión' : <>{k.via ?? 'En línea'}<Senal n={k.barras} t={20} /></>}</span> : <span className="cifra-s">{falla ? <span className="fila"><Icono n="alerta" t={20} /><Cifra v={r.v} dec={r.dec} u={r.u} /></span> : <Cifra v={r.v} dec={r.dec} u={r.u} />}</span>}<span className="etiqueta tinta2 fila" style={{ gap: 4 }}>{e.id === 'link' ? <><Icono n="reloj" t={16} />{k.hace}</> : <><Icono n="escudo" t={16} />{garantia(e)}</>}</span></span></span>
+      <span className="eq-pie"><span className="subtitulo">{e.cantidad > 1 ? `${e.cantidad} ${e.id === 'paneles' ? 'paneles' : e.id === 'inversor' ? 'inversores' : 'baterías'}` : e.nombre}</span>{e.modelos ? e.modelos.map((q, i) => <span key={i} className="etiqueta tinta2 corta">{q.n} × {q.modelo}</span>) : <span className="etiqueta tinta2 corta">{e.modelo === e.nombre ? e.marca : e.modelo}</span>}<span className="fila entre" style={{ marginTop: 8 }}>{e.id === 'link' ? <span className="fila cifra-s">{muda ? 'Sin conexión' : <>{k.via ?? 'En línea'}<Senal n={k.barras} t={20} /></>}</span> : <span className="cifra-s">{falla ? <span className="fila"><Icono n="alerta" t={20} /><Cifra v={r.v} dec={r.dec} u={r.u} van={r.van} /></span> : <Cifra v={r.v} dec={r.dec} u={r.u} van={r.van} />}</span>}<span className="etiqueta tinta2 fila" style={{ gap: 4 }}>{e.id === 'link' ? <><Icono n="reloj" t={16} />{k.hace}</> : <><Icono n="escudo" t={16} />{garantia(e)}</>}</span></span></span>
     </button>) })}</div>
 }
 export function CeldaClima() {
@@ -112,8 +113,8 @@ export function CeldaSemana() {
 }
 export function CeldaGeneracion({ alto = 158, libre }: Alto) {
   const { sistema: s } = usar(), { b, esperado } = useResumen(), [p, poner] = useState<'sem' | 'mes' | 'anio'>('mes'), [i, elegir] = useState<number | null>(null)
-  const { d, total, parte } = useMemo(() => produccionDe(s, p, { v: b.sol, e: esperado }), [p, s, b.sol, esperado]), q = i === null ? null : d[i]
-  return <div className="celda"><div className="fila entre" style={{ flexWrap: 'wrap', rowGap: 12 }}><div><span className="cifra-l"><Cifra v={q ? q.v : total} dec={0} u="kWh" /></span><p className="etiqueta tinta2">{q ? `${q.largo}${q.rinde === null ? '' : `, ${num(q.rinde * 100, 0)} % de lo esperado`}` : parte === null ? 'producidos' : `${num(parte * 100, 0)} % de lo esperado`}</p></div><Grupo bajo nombre="Periodo" v={p} poner={(v) => { poner(v); elegir(null) }} de={[['sem', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]} /></div><div className="hueco" style={{ marginTop: 16 }}><Hueco libre={libre} alto={alto} min={90}>{(H) => <Barras key={p} d={d} alto={H} elegida={i} elegir={elegir} cada={p === 'mes' ? 5 : 1} />}</Hueco></div></div>
+  const { d, total, parte, faltan } = useMemo(() => produccionDe(s, p, { v: b.sol, e: esperado, van: b.van }), [p, s, b, esperado]), q = i === null ? null : d[i]
+  return <div className="celda"><div className="fila entre" style={{ flexWrap: 'wrap', rowGap: 12 }}><div><span className="cifra-l"><Cifra v={q ? q.v : total} dec={0} u="kWh" van={q?.van} /></span><p className="etiqueta tinta2">{q ? `${q.largo}${q.rinde === null ? '' : `, ${num(q.rinde * 100, 0)} % de lo esperado`}` : parte === null ? 'producidos' : `${num(parte * 100, 0)} % de lo esperado`}{!q && faltan > 0 && `, ${diasFaltan(faltan)}`}</p></div><Grupo bajo nombre="Periodo" v={p} poner={(v) => { poner(v); elegir(null) }} de={[['sem', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']]} /></div><div className="hueco" style={{ marginTop: 16 }}><Hueco libre={libre} alto={alto} min={90}>{(H) => <Barras key={p} d={d} alto={H} elegida={i} elegir={elegir} cada={p === 'mes' ? 5 : 1} />}</Hueco></div></div>
 }
 export function CeldaCalor({ alto = 196, dias = 14, libre }: Alto & { dias?: number }) { const { sistema: s } = usar(), F = calorDe(s, dias); return <div className="celda sol"><div className="cabeza"><Insignia n="reloj" de="galleta6" a="galleta9" t={36} /><h2>A qué hora produces más</h2></div><div className="hueco" style={{ marginTop: 12 }}><Hueco libre={libre} alto={alto} min={120}>{(A) => <Calor d={F.map((f) => f.horas)} dias={F.map((f) => f.t)} alto={A} />}</Hueco></div></div> }
 export function CeldaCalle({ alto = 176, libre }: Alto) {

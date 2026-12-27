@@ -15,8 +15,8 @@ export interface Acciones { guardar: (p: Perfil, dice: string) => void; quien: s
 // ── Una cifra con su porqué ──
 /** «≈» se toca y dice qué se supuso; «—» dice por qué falta. */
 function Dato({ n, v, u, k = 1, dec = 1 }: { n: string; v: Valor | undefined; u: string; k?: number; dec?: number }) {
-  const [ve, ver] = useState(false), S = v && v.valor !== null ? v.supone ?? [] : [], por = v && v.valor === null ? PORQUES[v.porque].texto : null, abre = S.length > 0 || !!por, x = v && v.valor !== null ? Math.abs(v.valor * k) : null
-  return <button type="button" className="celda fp-d" disabled={!abre} aria-expanded={abre ? ve : undefined} onClick={() => ver(!ve)}><span className="cifra-s">{x === null ? <span className="tinta2">—</span> : <>{S.length > 0 && <i>≈</i>}{num(x, x >= 100 ? 0 : dec)}<small>{u}</small></>}</span><span className="etiqueta tinta2">{n}</span>{ve && <span className="fp-por">{por ?? S.map((q) => <span key={q}>{SUPUESTOS[q]}</span>)}</span>}</button>
+  const [ve, ver] = useState(false), S = v && v.valor !== null ? v.supone ?? [] : [], por = v && v.valor === null ? [v.van && `Los ${v.van.leidos} de ${v.van.de} que se leen suman ${num(v.van.valor * k, dec)} ${u}`, PORQUES[v.porque].texto].filter(Boolean).join('. ') : null, abre = S.length > 0 || !!por, x = v && v.valor !== null ? Math.abs(v.valor * k) : null
+  return <button type="button" className="celda fp-d" disabled={!abre} aria-expanded={abre ? ve : undefined} onClick={() => ver(!ve)}><span className="cifra-s">{x === null ? <span className="tinta2">{v && v.valor === null && v.van ? <>{num(Math.abs(v.van.valor * k), dec)}<small>{u}</small> <small className="van">{v.van.leidos} de {v.van.de}</small></> : '—'}</span> : <>{S.length > 0 && <i>≈</i>}{num(x, x >= 100 ? 0 : dec)}<small>{u}</small></>}</span><span className="etiqueta tinta2">{n}</span>{ve && <span className="fp-por">{por ?? S.map((q) => <span key={q}>{SUPUESTOS[q]}</span>)}</span>}</button>
 }
 /** Cuánto lleva de lo que aguanta. Solo si alguien anotó de cuánto es. */
 function Uso({ v, a, t }: { v: Valor | undefined; a: number | null | undefined; t?: string }) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { muelles } from '../../tokens'
 import { usar } from '../contexto'
-import { horaDe, N, num, PONE, reloj, SALE } from '../datos/modelo.ts'
+import { horaDe, N, num, PONE, reloj, SALE, type Van } from '../datos/modelo.ts'
 import { trazo } from '../formas'
 import { useAncho, useMuelle } from '../movimiento'
 import { area, franja, horaEje, linea, redondo, Trama, useIds } from './comun'
@@ -9,20 +9,24 @@ import { ponDetalle } from './detalle.ts'
 import { useFinas, useZoom } from './useZoom'
 import { cadaHora, conPuntos, DIA, esDia, hastaFina, horaFina, minimoDe, type Ventana } from './ventana.ts'
 import { Ventanita } from './Zoom'
+import { deCuantos } from '../ui/van.ts'
+import { Faltan } from '../ui/base'
 
 export const SERIES = [
   { id: 'pv', nombre: 'Sol', color: 'var(--sol)', trazo: 'var(--solTrazo)' }, { id: 'casa', nombre: 'Casa', color: 'var(--casa)', trazo: 'var(--casa)' },
   { id: 'bateria', nombre: 'Batería', color: 'var(--bateria)', trazo: 'var(--bateriaTrazo)' }, { id: 'calle', nombre: 'La calle', color: 'var(--calle)', trazo: 'var(--calle)' },
 ] as const
 export type Serie = (typeof SERIES)[number]['id']
+/** Donde falta algún inversor, lo que suman los demás: a trazos, porque no es el total. */
+const parcial = (V: (Van | null)[], x: (i: number) => number, y: (v: number) => number, hasta: number) => V.map((q, i) => (!q || q.v === null || i > hasta ? '' : `${V[i - 1]?.v != null ? 'L' : 'M'}${x(i)} ${y(q.v)}${V[i - 1]?.v == null ? 'h.01' : ''}`)).join('')
 const GALLETA = trazo('galleta12', 'galleta12', 0, 10)
 
 /** Fichas que son leyenda, interruptor y lectura a la vez: al arrastrar cambian de número en vez de abrir un globo. */
 export function FichasDia({ vistas, poner }: { vistas: Serie[]; poner: (v: Serie[]) => void }) {
   const { m, sistema, dia } = usar()
-  return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && dia[s.id].some((x) => x !== null)).map((s) => { const on = vistas.includes(s.id), v = m[s.id]; return (
+  return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && (dia[s.id].some((x) => x !== null) || m.van?.[s.id as 'pv'])).map((s) => { const on = vistas.includes(s.id), v = m[s.id]; return (
     <button type="button" key={s.id} className="ficha-serie" aria-pressed={on} onClick={() => poner(on ? (vistas.length > 1 ? vistas.filter((x) => x !== s.id) : vistas) : [...vistas, s.id])}>
-      <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${num(v, 1)}`}</b>
+      <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${num(v, 1)}`}</b><Faltan van={m.van?.[s.id as 'pv']} />
     </button>) })}</div>
 }
 export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zonaDe, ponerZona: zonaA, ayer }: { alto?: number; vistas: Serie[]; acercar?: boolean; izq?: number; zona?: [number, number]; ponerZona?: (z: [number, number]) => void; ayer?: (number | null)[] | null }) {
@@ -31,7 +35,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
   useEffect(() => { ponDetalle(sistema.id, hay ? finas : null); return () => ponDetalle(sistema.id, null) }, [sistema.id, finas, hay])
   const izq = margen ?? (acercar ? 34 : 4), der = 6, arr = 30, aba = 24, W = w - izq - der, H = alto - arr - aba
   const ic = Math.round(corte * 6), neg = vistas.includes('bateria') || vistas.includes('calle')
-  const topeD = redondo(Math.max(...dia.esperado.map((v, i) => (v ?? 0) + (dia.margen[i] ?? 0)), ...dia.casa.map((v) => v ?? 0), ...dia.pv.map((v) => v ?? 0)) * 1.04), pisoD = neg ? -redondo(Math.max(1, ...dia.bateria.map((v) => -(v ?? 0)), ...(vistas.includes('calle') ? dia.calle.map((v) => -(v ?? 0)) : [0])) * 1.02) : 0
+  const topeD = redondo(Math.max(...dia.esperado.map((v, i) => (v ?? 0) + (dia.margen[i] ?? 0)), ...dia.casa.map((v) => v ?? 0), ...dia.pv.map((v) => v ?? 0), ...(dia.van?.pv.map((v) => v?.v ?? 0) ?? [])) * 1.04), pisoD = neg ? -redondo(Math.max(1, ...dia.bateria.map((v) => -(v ?? 0)), ...(vistas.includes('calle') ? dia.calle.map((v) => -(v ?? 0)) : [0])) * 1.02) : 0
   // Acercada, el alto es para lo que se ve; el cero se queda, porque aquí todo es energía que va o viene.
   const i0 = Math.max(0, Math.floor(A * 6)), i1 = Math.ceil(B * 6) + 1, V = cerca ? [...vistas.flatMap((k) => { const f = conPuntos(finas[k]); return f ? [f.v, f.min ?? [], f.max ?? []].flatMap((L) => L.filter((_, i) => { const q = horaFina(f, i); return q >= A && q <= B })) : dia[k].slice(i0, Math.min(i1, ic + 1)) }), ...(vistas.includes('pv') ? dia.esperado.map((v, i) => (i >= ic - 1 && v !== null ? v + (dia.margen[i] ?? 0) : null)).slice(i0, i1) : [])].filter((v): v is number => v !== null) : [], tope = V.length ? redondo(Math.max(0.2, ...V) * 1.05) : topeD, piso = V.length ? (Math.min(0, ...V) < -0.05 ? -redondo(-Math.min(...V) * 1.05) : 0) : pisoD
   const Y0 = useMuelle(piso, muelles.efecto.lento), Y1 = useMuelle(tope, muelles.efecto.lento), xh = (q: number) => izq + ((q - A) / (B - A)) * W, x = (i: number) => xh(horaDe(i)), y = (v: number) => arr + (1 - (v - Y0) / (Y1 - Y0 || 1)) * H, cero = y(0)
@@ -44,7 +48,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
   const apagones: [number, number][] = []; dia.sinLuz.forEach((s, i) => { if (s && i <= ic) { const u = apagones.at(-1); if (u && u[1] === i - 1) u[1] = i; else apagones.push([i, i]) } })
   return (
     <div ref={ref} className="gdia" style={{ height: alto }}>
-      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW, casa ${num(m.casa)} kW, batería ${num(m.bateria)} kW, la calle ${num(m.calle)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
+      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW${m.van?.pv ? `, ${deCuantos(m.van.pv)} inversores` : ''}, casa ${num(m.casa)} kW, batería ${num(m.bateria)} kW, la calle ${num(m.calle)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
         style={{ touchAction: 'pan-y', cursor: acercar ? 'crosshair' : 'ew-resize', display: 'block', overflow: 'visible', borderRadius: 12 }} {...Z.raton}>
         <defs>
           <linearGradient id={id('s')} x1="0" y1={arr} x2="0" y2={cero} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="var(--sol)" stopOpacity=".95" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".28" /></linearGradient>
@@ -60,6 +64,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
             {dia.esperado.some((v) => v !== null) && <path d={linea(dia.esperado.map((v, i) => (i >= ic - 1 && v !== null ? v + (dia.margen[i] ?? 0) : null)), x, y) + linea([...dia.esperado].map((v, i) => (i >= ic - 1 && v !== null ? Math.max(0, v - (dia.margen[i] ?? 0)) : null)).reverse(), (i) => x(N - 1 - i), y).replace('M', 'L') + 'Z'} fill={`url(#${id('m')})`} opacity=".6" />}
             <path d={linea(futuro, x, y)} fill="none" stroke="var(--solTrazo)" strokeWidth="2.500" strokeDasharray=".1 6.500" strokeLinecap="round" />
             <path d={tira('pv', area)} fill={`url(#${id('s')})`} />{mueve('pv', 'var(--solTrazo)')}<path d={tira('pv', linea)} fill="none" stroke="var(--solTrazo)" strokeWidth="2" strokeLinejoin="round" />
+            {dia.van && <path className="van-l" d={parcial(dia.van.pv, x, y, ic)} fill="none" stroke="var(--solTrazo)" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" />}
           </>}
           {ve('bateria') && <><path d={tira('bateria', area)} fill={`url(#${id('b')})`} />{mueve('bateria', 'var(--bateriaTrazo)')}<path d={tira('bateria', linea)} fill="none" stroke="var(--bateriaTrazo)" strokeWidth="2" strokeLinejoin="round" /></>}
           {ve('casa') && <>{mueve('casa', 'var(--casa)')}<path d={tira('casa', linea)} fill="none" stroke="var(--celda)" strokeWidth="5" strokeLinejoin="round" opacity=".6" /><path d={tira('casa', linea)} fill="none" stroke="var(--casa)" strokeWidth="2.400" strokeLinejoin="round" /></>}

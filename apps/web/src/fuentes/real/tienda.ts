@@ -27,7 +27,7 @@ const RELOJ = 'electsun.reloj', recordado = () => { try { return Number(localSto
 let fuente: Fuente | null = null, desvio = recordado(), contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
 const enFila: (() => void)[] = [], A_LA_VEZ = 4
 /** Lo que se guarda para verlo sin señal. Las curvas largas se vuelven a pedir. */
-const CON_COPIA = new Set<NombreRuta>(['flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo'])
+const CON_COPIA = new Set<NombreRuta>(['flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo', 'rendimiento', 'ahorro', 'calle', 'calor', 'relojCasa', 'clima'])
 
 export const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
 /** `f` corre en cada publicación, en el orden en que se apuntó, antes de que se repinte nada. */

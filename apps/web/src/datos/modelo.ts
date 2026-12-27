@@ -34,9 +34,18 @@ export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; t
 export const HAY = 1e-9
 /** La energía de cada origen a cada destino, en kWh. `resto`: entró y no aparece. `sinOrigen`: salió más de lo que entró, y no se sabe de dónde. */
 export interface Reparto { sol: { casa: number; bateria: number; calle: number; resto: number }; calle: { casa: number; bateria: number; resto: number }; bateria: { casa: number; calle: number; resto: number }; /** La planta eléctrica, si el equipo la mide. */ generador?: { casa: number; bateria: number; resto: number }; sinOrigen: { casa: number; bateria: number; calle: number } }
+/** Con varios inversores y alguno sin saberse: lo que suman los demás. No es el total: donde se enseñe va siempre con su «4 de 5». `v` nulo: ni eso se puede dar. */
+export interface Van { v: number | null; leidos: number; de: number }
 /** Lo que dicen los contadores del equipo, en kWh. */
-export interface Contador { sol: number | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** Lo que gastó la casa lo contó el equipo. Si no, sale de los demás totales, y restarla de ellos da cero pérdidas siempre. */ casaMedida?: boolean; /** Qué parte de lo que gastó la casa no se compró, según el servidor. */ independencia?: number | null; /** Lo que los paneles metieron en la batería, según el servidor. */ solABateria?: number | null; /** De dónde vino y adónde fue todo, según el servidor. */ reparto?: Reparto | null; /** De dónde salió lo que gastó la casa. `sinOrigen`: lo que nadie midió. */ origen: { solar: number; bateria: number; red: number; generador?: number; sinOrigen?: number } | null }
-export interface Dia { pv: Curva; casa: Curva; bateria: Curva; calle: Curva; soc: Curva; esperado: Curva; margen: Curva; sinLuz: boolean[]; /** Con luz en la calle y el inversor suelto de ella. Falta si no se sabe tramo a tramo. */ suelto?: boolean[]; /** Hasta el tramo `hasta`, los kWh son los del contador, no la suma de la curva. */ contador?: Contador; hasta?: number }
+export interface Contador { sol: number | null; /** Falta lo de algún inversor: `sol` va nulo. */ vanSol?: Van | null; casa: number | null; entregada: number | null; comprada: number | null; carga: number | null; descarga: number | null; /** Lo que gastó la casa lo contó el equipo. Si no, sale de los demás totales, y restarla de ellos da cero pérdidas siempre. */ casaMedida?: boolean; /** Qué parte de lo que gastó la casa no se compró, según el servidor. */ independencia?: number | null; /** Lo que los paneles metieron en la batería, según el servidor. */ solABateria?: number | null; /** De dónde vino y adónde fue todo, según el servidor. */ reparto?: Reparto | null; /** De dónde salió lo que gastó la casa. `sinOrigen`: lo que nadie midió. */ origen: { solar: number; bateria: number; red: number; generador?: number; sinOrigen?: number } | null }
+export interface Dia { pv: Curva; casa: Curva; bateria: Curva; calle: Curva; soc: Curva; esperado: Curva; margen: Curva; sinLuz: boolean[]; /** Con luz en la calle y el inversor suelto de ella. Falta si no se sabe tramo a tramo. */ suelto?: boolean[]; /** Hasta el tramo `hasta`, los kWh son los del contador, no la suma de la curva. */ contador?: Contador; hasta?: number; /** Los tramos a los que les falta algún inversor: ahí la curva va nula. `ahora`: la lectura que está llegando. */ van?: { pv: (Van | null)[]; bateria: (Van | null)[]; ahora: ({ h: number } & VanAhora) | null } }
+/** Lo que falta en una lectura, por lo que falte de algún inversor. */
+export interface VanAhora { pv?: Van; bateria?: Van; casa?: Van }
+/** Lo que falta a esa hora. Nulo: nada. */
+export function vanEn(d: Dia, h: number): VanAhora | null {
+  const V = d.van; if (!V) return null; if (V.ahora && Math.abs(V.ahora.h - h) < 0.02) return V.ahora
+  const x = Math.min(N - 1, Math.max(0, h * 6)), de = (L: (Van | null)[]) => L[Math.round(x)] ?? L[Math.floor(x)] ?? undefined, pv = de(V.pv), bateria = de(V.bateria); return pv || bateria ? { pv, bateria, casa: { ...(pv ?? bateria)!, v: null } } : null
+}
 export interface Apagon { dia: number; desde: number; hasta: number }
 /**
  * Rendimiento del inversor al pasar de continua a alterna. Aquí no se usa para inventar nada: lo que entra y lo que sale están medidos.
@@ -65,6 +74,10 @@ export const en = (v: Curva, h: number): number | null => {
  * Lo comprado puede haber ido también a la batería: si las dos cuentas del servidor no coinciden en cuánto, no se dice quién la cargó.
  */
 export function balance(d: Dia, hasta = N) {
+  const r = cuentaDe(d, hasta), q = d.contador?.vanSol
+  return q && hasta >= (d.hasta ?? N) - 1 ? { ...r, sol: q.v, van: q as Van | null } : { ...r, van: null as Van | null }
+}
+function cuentaDe(d: Dia, hasta: number) {
   const c = d.contador, i = Math.min(hasta, N)
   if (c && hasta >= (d.hasta ?? N) - 1) {
     const o = c.origen, casa = c.casa, sol = c.sol, entra = sol === null ? null : sol + (c.descarga ?? 0) + (c.comprada ?? 0), sale = casa === null ? null : casa + (c.carga ?? 0) + (c.entregada ?? 0), p = entra === null || sale === null ? null : entra - sale

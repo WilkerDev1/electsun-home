@@ -14,13 +14,14 @@ import { Enjambre, type Grano } from '../graficas/Enjambre'
 import { Panel } from '../panel/Panel'
 import type { Puesta } from '../panel/rejilla.ts'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
-import { BotonIcono, Cifra, Grupo, Insignia, Llena } from '../ui/base'
+import { BotonIcono, Cifra, Grupo, Insignia, Llena, Faltan } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
 import { enRegla, horaParada } from '../datos/jornada.ts'
 import { Escritorio } from '../ui/Escritorio'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
 import { Atajos, CeldaActividad, CeldaEnLinea, CeldasLinks, CeldaVence, Comparar, DiaFlota, Empezar, fechaA, FichaSistema, LeyendaFuentes, Lleva, Piezas, PildoraEstado, Ruta, TeNecesitan, tonoSalud, usePuntos, VistaItem } from './tecnico'
+import { sinEnteros } from '../ui/van.ts'
 
 /** El día en vertical: horas a la izquierda, visitas a su altura real y el sol bajando por la regla. Los nombres ocupan las líneas que pidan. */
 function Agenda() {
@@ -40,9 +41,9 @@ const GRAVE = { falla: 0, sinluz: 1, sindatos: 2, aviso: 3, bien: 4 }, VEN = [['
 /** `desde`: ancho de la tabla a partir del que sale sola. Las que no lo llevan salen siempre; con las demás se cuenta en el selector. */
 const COLS: Col[] = [
   { id: 'estado', t: '', largo: 'Estado', w: 32, wa: 106, al: 1, val: (f) => GRAVE[f.x.estado], pinta: ({ x, amplia }) => amplia ? <PildoraEstado x={x} corta /> : <span className={`t-est ${TONO_E[x.estado]}`} title={x.asunto ?? NOMBRE_ESTADO[x.estado]} role="img" aria-label={NOMBRE_ESTADO[x.estado]}><Icono n={x.estado === 'bien' ? 'hecho' : x.estado === 'sinluz' ? 'sinluz' : x.estado === 'sindatos' ? 'sindatos' : 'alerta'} t={16} /></span> },
-  { id: 'pv', t: 'Ahora', largo: 'Ahora, kW', w: 50, wa: 80, der: true, val: (f) => f.v.pv ?? -1, pinta: ({ v, amplia }) => <b className="n"><Cifra v={v.pv} u={amplia ? 'kW' : undefined} /></b> },
+  { id: 'pv', t: 'Ahora', largo: 'Ahora, kW', w: 50, wa: 80, der: true, val: (f) => f.v.pv ?? -1, pinta: ({ v, amplia }) => <b className="n"><Cifra v={v.pv} u={amplia ? 'kW' : undefined} /><Faltan van={v.van} /></b> },
   { id: 'dia', t: 'El día', largo: 'El día en gráfica', w: 96, desde: 760, val: (f) => f.v.hoy ?? -1, pinta: ({ v, ahora }) => <Chispa v={v.serie} esperado={v.esperado} color="var(--solTrazo)" relleno="var(--sol)" alto={30} hasta={Math.round(ahora * 6)} /> },
-  { id: 'hoy', t: 'Hoy', largo: 'Hoy, kWh', w: 42, wa: 76, der: true, val: (f) => f.v.hoy ?? -1, pinta: ({ v, amplia }) => <>{num(v.hoy, 0)}{amplia && <span className="u"> kWh</span>}</> },
+  { id: 'hoy', t: 'Hoy', largo: 'Hoy, kWh', w: 42, wa: 76, der: true, val: (f) => f.v.hoy ?? -1, pinta: ({ v, amplia }) => <>{num(v.hoy, 0)}{amplia && <span className="u"> kWh</span>}<Faltan van={v.vanHoy} /></> },
   { id: 'rinde', t: 'Rinde', largo: 'Rendimiento, %', w: 52, wa: 66, der: true, val: (f) => f.v.rinde ?? -1, pinta: ({ x, v }) => <span className={v.rinde !== null && v.rinde < 0.85 ? 'bajo' : ''} title={porQueNoRinde(x) ?? undefined}>{v.rinde === null ? '—' : `${num(v.rinde * 100, 0)} %`}</span> },
   { id: 'soc', t: 'Bat.', largo: 'Batería, %', w: 46, wa: 90, der: true, val: (f) => (f.x.planta.bateriaKwh ? f.v.soc ?? -1 : -1), pinta: ({ x, v, amplia }) => (!x.planta.bateriaKwh ? <span className="tinta2">—</span> : amplia ? <span className="t-bat"><i><em style={{ width: `${v.soc ?? 0}%` }} /></i>{num(v.soc, 0)}</span> : v.soc === null ? '—' : <span className="t-pila" style={{ ['--v' as string]: `${v.soc}%` }}>{num(v.soc, 0)}</span>) },
   { id: 'salud', t: 'Salud', largo: 'Salud', w: 48, wa: 64, der: true, val: (f) => f.x.salud ?? 101, pinta: ({ x }) => x.salud === null ? <span className="tinta2" title="Recién instalado">—</span> : <span className="t-sal"><i style={{ background: tonoSalud(x.salud) }} />{x.salud}</span> },
@@ -79,10 +80,10 @@ const Casilla = ({ on, medio, nombre, al }: { on: boolean; medio?: boolean; nomb
 
 /** El mapa con las cifras de la flota encima. */
 function MapaFlota({ sel, prov, provincia, alta }: { sel: string | null; prov: string | null; provincia: (p: string | null) => void; /** Tarjeta casi cuadrada: las cifras van arriba y la leyenda abajo, y el mapa se queda con todo el ancho. */ alta?: boolean }) {
-  const { ahora, tocarSistema, tema } = usar(), noche = tema === 'noche', T = useMemo(() => totalFlota(ahora), [ahora]), P = usePuntos(), Z = useMemo(() => FLOTA.filter((x) => x.provincia === prov).reduce((a, x) => { const v = vivoDe(x, ahora); return { kw: a.kw + (v.pv ?? 0), hoy: a.hoy + (v.hoy ?? 0), kwp: a.kwp + x.kwp, n: a.n + 1 } }, { kw: 0, hoy: 0, kwp: 0, n: 0 }), [prov, ahora])
+  const { ahora, tocarSistema, tema } = usar(), noche = tema === 'noche', T = useMemo(() => totalFlota(ahora), [ahora]), P = usePuntos(), Z = useMemo(() => FLOTA.filter((x) => x.provincia === prov).reduce((a, x) => { const v = vivoDe(x, ahora); return { kw: a.kw + (v.pv ?? 0), hoy: a.hoy + (v.hoy ?? 0), kwp: a.kwp + x.kwp, n: a.n + 1, sin: a.sin + (v.van ? 1 : 0) } }, { kw: 0, hoy: 0, kwp: 0, n: 0, sin: 0 }), [prov, ahora])
   return <section className={`bloque t-mapa llena ${alta ? 'alta' : ''}`} aria-label="Mapa de la flota"><div className="celda"><div className="mapa-ancho"><Mapa puntos={P} sel={sel} elegir={(id) => tocarSistema(id)} provincia={prov} ponerProvincia={provincia} ruta={agendaDe(ahora).lista} rotulos margen={alta ? [92, 16, 44, 12] : [12, 22, 12, 134]} /></div>
-    <div className="mapa-t">{prov ? <><span><b className="cifra-s nom">{prov}</b></span>{([[Z.kw, 'kW', `de ${num(Z.kwp, 0)} kWp`], [Z.hoy, 'kWh', 'hoy'], [Z.n, '', Z.n === 1 ? 'sistema' : 'sistemas']] as const).map(([v, u, n], i) => <span key={u}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</>
-      : (noche ? [[(T.almacen / T.capacidad) * 100, '%', `${num(T.almacen, 0)} kWh en baterías`], [T.gasta, 'kW', 'gastando ahora'], [T.hoy, 'kWh', 'de sol hoy']] as const : [[T.ahora, 'kW', `de ${num(T.kwp, 0)} kWp`], [T.hoy, 'kWh', 'hoy'], [(T.almacen / T.capacidad) * 100, '%', 'en baterías']] as const).map(([v, u, n], i) => <span key={n}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</div>
+    <div className="mapa-t">{prov ? <><span><b className="cifra-s nom">{prov}</b></span>{([[Z.kw, 'kW', `de ${num(Z.kwp, 0)} kWp${Z.sin ? `, ${sinEnteros(Z.sin)}` : ''}`], [Z.hoy, 'kWh', 'hoy'], [Z.n, '', Z.n === 1 ? 'sistema' : 'sistemas']] as const).map(([v, u, n], i) => <span key={u}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</>
+      : (noche ? [[(T.almacen / T.capacidad) * 100, '%', `${num(T.almacen, 0)} kWh en baterías`], [T.gasta, 'kW', 'gastando ahora'], [T.hoy, 'kWh', 'de sol hoy']] as const : [[T.ahora, 'kW', `de ${num(T.kwp, 0)} kWp${T.incompletos ? `, ${sinEnteros(T.incompletos)}` : ''}`], [T.hoy, 'kWh', 'hoy'], [(T.almacen / T.capacidad) * 100, '%', 'en baterías']] as const).map(([v, u, n], i) => <span key={n}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</div>
     {!prov && <div className="mapa-l"><LeyendaFuentes /></div>}{prov && <button type="button" className="bt chico mapa-z" onClick={() => provincia(null)}><Icono n="ampliar" t={18} />Todo el país</button>}</div></section>
 }
 /** Todo lo que hay que subir a la guagua hoy, sumado de todas las paradas. */

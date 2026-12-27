@@ -48,7 +48,7 @@ export const instalacionLista = (x: Item): boolean => !!x.id && !historiaDeItem(
 const numeros = (v: Api.Lectura['valores']) => v as Record<string, number | string | null>
 /** Lo leído a esa hora, puesto en el inversor que lee el Link. Vacío: no hay lectura, y cada cifra saldrá ausente con su porqué. */
 export function leidoDe(s: Sistema, inst: Instalacion, C: Circuito, m: Momento, h: number, d: Dia): Lecturas {
-  if (Math.abs(h - hora.h) < 0.02) { const u = ultimaDe(s.id); return u?.vale ? lecturasDe(inst, numeros(u.l.valores)) : {} }
+  if (Math.abs(h - hora.h) < 0.02) { const u = ultimaDe(s.id), P = u?.l.porInversor; return u?.vale ? lecturasDe(inst, numeros(u.l.valores), {}, P && Object.fromEntries(Object.entries(P).filter(([, q]) => !q.antigua).map(([k, q]) => [k, numeros(q.valores)]))) : {} }
   if (m.estimado || (m.pv === null && m.casa === null && m.calle === null)) return {}
   const E = entradasDeSistema(s)
   return lecturasDe(inst, valoresDe(m, { strings: C.L.strings.map((q, i) => ({ mppt: E[i]?.mppt ?? null, kw: q.kw, v: q.v, a: q.a })), bateriaV: C.L.bateriaV, bateriaA: C.L.bateriaA, calleV: C.L.calleV ?? null }, lineasDe(d, h)))

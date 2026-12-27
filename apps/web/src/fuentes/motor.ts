@@ -29,8 +29,8 @@ export { abrir, dejarEnlace, entrar, mirarDemo, otraCuenta, ponerClave, salir, s
 export const entrarComo = (p: Papel) => entrarDemo(p === 'admin' ? 'administrador' : p)
 export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */
-export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(decodeURIComponent); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de } }
-export const dirDe = (v: Ver) => '/' + (v.id === 'inicio' ? [] : v.id === 'sistema' ? ['sistemas', v.de, v.eq] : [v.id, v.de]).filter((q): q is string => !!q).map(encodeURIComponent).join('/')
+export const verDe = (d: { pathname: string }): Ver => { const [a, de, eq] = d.pathname.split('/').filter(Boolean).map(decodeURIComponent); return !a ? { id: 'inicio' } : a === 'sistemas' && de ? { id: 'sistema', de, eq } : { id: a, de, eq } }
+export const dirDe = (v: Ver) => '/' + (v.id === 'inicio' ? [] : v.id === 'sistema' ? ['sistemas', v.de, v.eq] : [v.id, v.de, v.eq]).filter((q): q is string => !!q).map(encodeURIComponent).join('/')
 export { alFallar, decir } from '../datos/negocio.ts'
 /** Hay barra de demostración con hora y estado a elegir. */
 export const demo = false

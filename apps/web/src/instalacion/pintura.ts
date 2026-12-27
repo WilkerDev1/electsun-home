@@ -5,24 +5,28 @@
 import type { Ahora, Clase, Id, Instalacion, Pieza, Porque, Supuesto, Valor } from './motor.ts'
 import { dondeEsta, type Esquema, type Grupo, type Hilo } from './grupos.ts'
 import { MUCHOS } from './orden.ts'
+import type { Van } from '../datos/modelo.ts'
+import { deCuantos } from '../ui/van.ts'
 import { limites } from './motor.ts'
 import type { Falta } from './motor.ts'
 
 export type Lente = 'kw' | 'v' | 'a' | 'c'
-export interface Cifra { v: number | null; dec: number; u: string; /** Hubo que suponer algo. */ aprox?: boolean; supone?: Supuesto[]; porque?: Porque; /** En vez de un número: «Sin luz», «En línea». */ texto?: string; /** Lo que aguanta, cuando no hay nada que lea. */ tope?: boolean; mal?: boolean }
+export interface Cifra { v: number | null; dec: number; u: string; /** Hubo que suponer algo. */ aprox?: boolean; supone?: Supuesto[]; porque?: Porque; /** En vez de un número: «Sin luz», «En línea». */ texto?: string; /** Lo que aguanta, cuando no hay nada que lea. */ tope?: boolean; mal?: boolean; /** Lo que suman los que se leen, cuando falta alguno: «4 de 5». */ van?: string }
 export interface Fila extends Cifra { id: Id; n: number; paneles: number; /** Voltios, amperios y vatios, para cuando se mira de cerca. */ todo?: Cifra[] }
 export interface PinturaT { nombre: string; cifra: Cifra | null; /** Lo que va junto al nombre: el 51 % de la batería. */ junto?: string; flecha?: 'sube' | 'baja'; filas?: Fila[]; mal?: boolean; falta?: boolean; /** No está puesto: se enseña dónde iría. */ noEsta?: boolean; /** Lo que el inversor dice que está haciendo. */ modo?: string }
 export interface PinturaH { kw: number | null; color: 'sol' | 'bateria' | 'calle' | 'nada'; alReves: boolean; cortado?: boolean; /** Con tensión y abierto en el inversor. */ abierto?: boolean; calla?: boolean; falta?: boolean; noEsta?: boolean; /** Nadie ha dicho que esa protección esté: la pone la plantilla. */ duda?: boolean; /** Parte de lo que aguanta la pieza más cargada. */ uso: number | null; mal?: boolean; clase: Clase | null; cuantas: number; /** Lo que pasa por él, en la lente elegida. */ cifra: Cifra | null; /** Con qué cable y qué breaker. */ conductor?: string }
 export interface Pintura { t: Record<Id, PinturaT>; h: Record<Id, PinturaH> }
 /** Lo que se sabe del sistema y no pasa por un cable. */
-export interface Aparte { soc: number | null; tempInversor: number | null; tempBateria: number | null; sinLuz: boolean; /** Hay luz en la calle y el inversor está suelto de ella: lo que marca. */ suelto?: { v: number | null; hz: number | null } | null; parado: boolean; /** Lo que el equipo dice de sí mismo. */ modo?: string | null; /** Nombres de los strings que no dan. */ caidos: Id[]; link: { enLinea: boolean; hace: string } | null; /** Lo que debería marcar el medidor. */ marca: Valor | null; /** kW que dicen dar los inversores, por si no se puede sacar de sus cables. */ dan: number | null }
+export interface Aparte { soc: number | null; tempInversor: number | null; tempBateria: number | null; sinLuz: boolean; /** Hay luz en la calle y el inversor está suelto de ella: lo que marca. */ suelto?: { v: number | null; hz: number | null } | null; parado: boolean; /** Lo que el equipo dice de sí mismo. */ modo?: string | null; /** Nombres de los strings que no dan. */ caidos: Id[]; link: { enLinea: boolean; hace: string } | null; /** Lo que debería marcar el medidor. */ marca: Valor | null; /** kW que dicen dar los inversores, por si no se puede sacar de sus cables. */ dan: number | null; /** Con varios inversores, lo de toda la planta: a una hora pasada no se guarda aquí lo de cada uno. En kW. */ planta?: Record<'panel' | 'inversor' | 'calle' | 'carga', { v: number | null; van?: Van | null }> | null }
 
 const CORTO: Record<string, string> = { 'Tablero de respaldo': 'Respaldo', 'Tablero principal': 'Principal', 'Lo demás de la casa': 'Lo demás', 'Lo de respaldo': 'La casa', Monitoreo: 'Link' }
 export const nombreDe = (g: Grupo) => { const n = g.piezas.length, p = g.piezas[0]!; return g.clase === 'panel' ? (n > 1 ? `${n} strings` : p.nombre) : g.clase === 'inversor' ? (n > 1 ? `${n} inversores` : 'Inversor') : g.clase === 'bateria' ? (n > 1 ? `${n} baterías` : 'Batería') : n > 1 ? `${n} ${p.nombre.toLowerCase()}` : CORTO[p.nombre] ?? p.nombre }
 /** Que el inversor y el medidor cuenten igual no hace dudosa la potencia que entra: solo la cifra del contador. */
 const dudas = (S?: Supuesto[]) => (S ?? []).filter((x) => x !== 'cuentan_igual')
-const de = (v: Valor | undefined, u: string, dec: number, k = 1): Cifra => (!v || v.valor === null ? { v: null, dec, u, porque: v?.porque } : { v: v.valor * k, dec, u, aprox: dudas(v.supone).length > 0, supone: dudas(v.supone) })
-const suma = (X: Cifra[]): Cifra => (X.length === 1 || !X.length ? X[0] ?? { v: null, dec: 1, u: '' } : X.some((x) => x.v === null) ? { ...X[0]!, v: null } : { ...X[0]!, v: X.reduce((a, x) => a + x.v!, 0), aprox: X.some((x) => x.aprox), supone: [...new Set(X.flatMap((x) => x.supone ?? []))] })
+/** Falta algún inversor: lo que suman los demás, siempre con cuántos son. */
+const faltaUno = (v: Valor | undefined, k = 1) => (v && v.valor === null && v.van ? { v: v.van.valor * k, van: deCuantos({ v: 0, ...v.van })!, porque: undefined } : {})
+const de = (v: Valor | undefined, u: string, dec: number, k = 1): Cifra => (!v || v.valor === null ? { v: null, dec, u, porque: v?.porque, ...(k !== 1 && faltaUno(v, k)) } : { v: v.valor * k, dec, u, aprox: dudas(v.supone).length > 0, supone: dudas(v.supone) })
+const suma = (X: Cifra[]): Cifra => (X.length === 1 || !X.length ? X[0] ?? { v: null, dec: 1, u: '' } : X.some((x) => x.v === null) ? { ...X[0]!, v: null, texto: X.every((x) => x.texto === X[0]!.texto) ? X[0]!.texto : undefined } : { ...X[0]!, v: X.reduce((a, x) => a + x.v!, 0), aprox: X.some((x) => x.aprox), supone: [...new Set(X.flatMap((x) => x.supone ?? []))], van: X.find((x) => x.van)?.van })
 /** Entre todas las baterías ya no se supone que se reparten igual. */
 const entera = (c: Cifra): Cifra => { const S = (c.supone ?? []).filter((x) => x !== 'baterias_iguales'); return { ...c, supone: S, aprox: S.length > 0 } }
 const LENTE = { kw: ['potencia', 'kW', 0.001], v: ['tension', 'V', 1], a: ['corriente', 'A', 1] } as const
@@ -39,12 +43,12 @@ export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Len
 
   for (const g of e.grupos) {
     if (g.union) continue
-    const p = g.piezas[0]!, t: PinturaT = { nombre: nombreDe(g), cifra: null, falta: faltan.has(g.id) }, bruto = a.piezas[p.id]?.potencia.valor ?? 0
+    const p = g.piezas[0]!, t: PinturaT = { nombre: nombreDe(g), cifra: null, falta: faltan.has(g.id) }, bruto = a.piezas[p.id]?.potencia.valor ?? (lee && g.clase === 'calle' && x.planta ? (x.planta.calle.v ?? 0) * 1000 : 0)
     if (l === 'c') { const v = !lee ? null : g.clase === 'inversor' ? x.tempInversor : g.clase === 'bateria' ? x.tempBateria : null; if (g.clase === 'inversor' || g.clase === 'bateria') t.cifra = { v, dec: 0, u: '°C' } }
     else if (g.clase === 'inversor') {
       // Lo que sale de él hacia la casa o hacia la calle: es su trabajo, lo mismo que dice su ficha.
       if (x.parado) t.cifra = { v: null, dec: 0, u: '', texto: 'Parado', mal: true }
-      else { const s = salida(inst, a, g, l); t.cifra = !lee ? deTope(g) : s.v === null && l === 'kw' && x.dan !== null ? { v: x.dan, dec: dec(x.dan, l), u: 'kW' } : s }
+      else { const s = salida(inst, a, g, l); t.cifra = !lee ? deTope(g) : s.v === null && g.piezas.length > 1 && l === 'kw' && g.piezas.some((q) => salida(inst, a, { ...g, piezas: [q] }, l).v !== null) ? losQueDan(g.piezas.map((q) => salida(inst, a, { ...g, piezas: [q] }, l))) : s.v === null && l === 'kw' && x.dan !== null ? { v: x.dan, dec: dec(x.dan, l), u: 'kW' } : s }
     }
     else if (!lee && g.clase !== 'monitoreo' && g.clase !== 'bypass') t.cifra = deTope(g)
     else if (g.clase === 'panel') t.cifra = l === 'v' ? { ...cifra(p), dec: 0 } : suma(g.piezas.map(cifra))
@@ -54,6 +58,17 @@ export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Len
     else if (g.clase === 'generador' && lee && bruto === 0) t.cifra = { v: null, dec: 0, u: '', texto: 'Parado' }
     else if (g.clase === 'carga') t.cifra = l === 'v' ? cifra(p) : suma(g.piezas.map(cifra))
     else if (g.clase !== 'bypass') t.cifra = cifra(p)
+
+    // Con un inversor callado no hay suma: se dice de cuántos se sabe.
+    const todos = l !== 'kw' || !lee || t.cifra?.v !== null || (g.clase !== 'panel' && g.clase !== 'bateria') || g.piezas.length < inst.piezas.filter((q) => q.clase === g.clase).length ? undefined : a.planta?.[g.clase === 'panel' ? 'paneles' : 'bateria']
+    if (todos) Object.assign(t.cifra!, faltaUno(todos, 0.001))
+    // Lo que no sale pieza por pieza, de la planta entera.
+    const de1 = lee && l === 'kw' && x.planta && t.cifra?.v === null && !t.cifra.texto && (g.clase === 'panel' || g.clase === 'inversor' || g.clase === 'calle' || (g.clase === 'carga' && inst.piezas.filter((q) => q.clase === 'carga').length === g.piezas.length)) ? x.planta[g.clase] : null
+    if (de1 && de1.v !== null) t.cifra = { v: Math.abs(de1.v), dec: 1, u: 'kW', ...(de1.van && { van: deCuantos(de1.van)! }) }
+    else if (de1?.van) t.cifra!.texto = deCuantos(de1.van)!
+    // Lo que pasa por un tablero no se sabe si no se sabe lo que gasta la casa.
+    if (g.clase === 'tablero' && lee && l === 'kw' && t.cifra?.v === null && !t.cifra.texto && x.planta?.carga.v === null && x.planta.carga.van) t.cifra.texto = deCuantos(x.planta.carga.van)!
+    if (t.cifra && l === 'kw' && t.cifra.u === 'kW' && t.cifra.v !== null) t.cifra.dec = dec(t.cifra.v, l)
 
     if (g.clase === 'panel') t.filas = g.piezas.map((q, i): Fila => { const mal = x.caidos.includes(q.string ?? ''); return { ...(l === 'c' ? { v: null, dec: 0, u: '' } : lee ? cifra(q) : deTope({ ...g, piezas: [q] }) ?? { v: null, dec: 1, u: '' }), id: q.id, n: i + 1, paneles: inst.strings.find((s) => s.id === q.string)?.enSerie ?? 0, mal, ...(lee && { todo: (['v', 'a', 'kw'] as const).map((k) => { const c = de(a.piezas[q.id]?.[LENTE[k][0]], LENTE[k][1], 1, LENTE[k][2]), v = c.v === null ? null : Math.abs(c.v); return { ...c, v, dec: dec(v, k) } }) }) } })
     if (g.clase === 'panel' && t.filas!.some((f) => f.mal)) { t.mal = true; if (g.piezas.length > 1) t.junto = t.filas!.filter((f) => f.mal).length > 1 ? `${t.filas!.filter((f) => f.mal).length} no dan` : '1 no da' }
@@ -80,6 +95,8 @@ export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Len
   }
   return { t: T, h: H }
 }
+/** Varios inversores con alguno callado: lo que sacan los demás. */
+const losQueDan = (X: Cifra[]): Cifra => { const S = X.filter((x) => x.v !== null); return { ...suma(S), porque: undefined, van: `${S.length} de ${X.length}` } }
 /** Lo que sale de los inversores en alterna. */
 function salida(inst: Instalacion, a: Ahora, g: Grupo, l: Lente): Cifra {
   const [k, u, f] = LENTE[l as 'kw'], C = inst.cables.filter((c) => g.piezas.some((p) => p.id === c.de || p.id === c.a) && (c.puerto === 'respaldo' || c.puerto === 'red'))
@@ -90,11 +107,13 @@ function salida(inst: Instalacion, a: Ahora, g: Grupo, l: Lente): Cifra {
 }
 
 /** Lo que los strings tienen en común y no hace falta repetir en cada uno: de noche, el cero de todos; y a cuántos les falta la lectura. */
-export function juntaStrings(filas: readonly Fila[], l: Lente): { dice: Cifra[]; calla: (q: Fila) => boolean } {
+export function juntaStrings(filas: readonly Fila[], l: Lente, todos?: Cifra | null): { dice: Cifra[]; calla: (q: Fila) => boolean } {
   const V = filas.filter((q) => !q.mal && q.u && !q.tope), con = V.filter((q) => q.v !== null), sin = V.filter((q) => q.v === null).length, cero = (q: Fila) => q.v !== null && +q.v.toFixed(q.dec) === 0, nada = con.length > 1 && con.every(cero), dice: Cifra[] = []
   if (nada) dice.push({ v: 0, dec: con[0]!.dec, u: con[0]!.u })
   // Con muchos, cada uno no lleva su cifra: va la de todos, si se han leído todos. Las tensiones no se suman.
   else if (filas.length > MUCHOS && l !== 'v' && l !== 'c' && con.length === filas.length) { const v = con.reduce((s, q) => s + q.v!, 0); dice.push({ v, dec: v >= 100 ? 0 : 1, u: con[0]!.u, aprox: con.some((q) => q.aprox) }) }
   if (sin > 1) dice.push({ v: null, dec: 0, u: '', texto: sin === filas.length ? 'Sin lectura' : `${sin} sin lectura` })
+  // Falta algún inversor, o de cada string no se guardó nada: vale lo de todos.
+  if (l === 'kw' && todos && todos.v !== null && (todos.van || (sin > 1 && !con.length))) dice.splice(0, 9, todos)
   return { dice, /** El que no da se ve siempre. */ calla: (q) => !q.mal && ((nada && cero(q)) || (sin > 1 && q.v === null)) }
 }
