@@ -15,6 +15,8 @@
     "electsun:allow-secreto-guarda",
     "electsun:allow-secreto-borra",
     "electsun:allow-actualiza-mira",
-    "electsun:allow-actualiza-instala"
+    "electsun:allow-actualiza-instala",
+    "electsun:allow-archivo-abre",
+    "electsun:allow-archivo-comparte"
   ]
 }

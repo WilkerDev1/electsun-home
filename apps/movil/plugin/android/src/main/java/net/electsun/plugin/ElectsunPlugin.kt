@@ -42,6 +42,7 @@ class Texto {
     var ruta: String = ""
     var clave: String = ""
     var valor: String = ""
+    var para: String = ""
     var atiende: Boolean = false
 }
 
@@ -245,6 +246,20 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val r = JSObject()
         r.put("versionCode", if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong())
         invoke.resolve(r)
+    }
+
+    /** No está en la lista de las pantallas: solo lo llama el binario, con un archivo que él dejó en su carpeta. */
+    @Command
+    fun entregaArchivo(invoke: Invoke) {
+        val a = datos(invoke)
+        activity.runOnUiThread {
+            try {
+                val fallo = Entrega(activity).entrega(a.ruta, a.tipo, a.para == "abrir")
+                invoke.resolve(JSObject().put("fallo", fallo ?: JSONObject.NULL) as JSObject)
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "no se pudo entregar")
+            }
+        }
     }
 
     /** No está en la lista de las pantallas: solo lo llama el binario, con un APK que él bajó y comprobó. */

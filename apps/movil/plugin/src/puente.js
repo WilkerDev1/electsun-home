@@ -22,6 +22,11 @@
         mira: function () { return pide('actualiza_mira') },
         instala: function () { return pide('actualiza_instala') },
       }),
+      /** `abre`: un documento del servidor, por su ruta. `comparte`: algo hecho en las pantallas, en base64. */
+      archivos: Object.freeze({
+        abre: function (o) { return pide('archivo_abre', { ruta: o.ruta, para: o.para }) },
+        comparte: function (o) { return pide('archivo_comparte', { nombre: o.nombre, tipo: o.tipo, datos: o.datos }) },
+      }),
       /** Avisos `atras`, `bordes` e `instala`. Devuelve cómo dejar de oír. */
       al: function (nombre, f) {
         (oyentes[nombre] = oyentes[nombre] || []).push(f)
