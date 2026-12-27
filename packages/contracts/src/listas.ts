@@ -37,9 +37,14 @@ export const ConsultaVisitas = z.strictObject({
 })
 export const ConsultaAlertas = z.strictObject({
   ...comun, gravedad: Gravedad.optional(), abierta: z.stringbool().optional(), asunto: Asunto.optional(), sistema: id.optional(), desde: dia.optional(), hasta: dia.optional(),
+  provincia: texto, tecnico: id.optional(),
+  /** `false`: sin las de garantías y contratos por vencer, que tienen su propia lista. */
+  vencimientos: z.stringbool().optional(),
 })
 export const ConsultaEquipos = z.strictObject({
   ...comun, tipo: EquipoInstalado.shape.tipo.optional(), marca: texto, sistema: id.optional(), garantia: z.enum(['vigente', 'por_vencer', 'vencida', 'sin_garantia']).optional(),
+  /** Los de un modelo del catálogo. */
+  catalogo: z.string().max(120).optional(),
 })
 export const ConsultaCotizaciones = z.strictObject({ ...comun, estado: Cotizacion.shape.estado.optional(), sistema: id.optional(), cliente: id.optional(), desde: dia.optional(), hasta: dia.optional() })
 export const ConsultaFacturas = z.strictObject({
@@ -147,7 +152,10 @@ export const PaginaSistemas = pagina(FilaSistema)
 export const PaginaClientes = pagina(FilaCliente)
 export const PaginaVisitas = pagina(FilaVisita)
 export const PaginaAlertas = pagina(FilaAlerta)
-export const PaginaEquipos = pagina(FilaEquipo)
+export const PaginaEquipos = pagina(FilaEquipo).extend({
+  /** De cada modelo del catálogo, en cuántos sistemas de los que ve esa cuenta está y cuántas unidades suman. No cambia con los filtros. */
+  modelos: z.array(z.strictObject({ catalogoId: z.string(), sistemas: z.int(), unidades: z.int() })),
+})
 export const PaginaCotizaciones = pagina(FilaCotizacion).extend({ sumas: Sumas })
 export const PaginaFacturas = pagina(FilaFactura).extend({ sumas: Sumas })
 export const PaginaSolicitudes = pagina(FilaSolicitud)

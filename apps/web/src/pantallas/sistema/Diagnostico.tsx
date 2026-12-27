@@ -25,7 +25,7 @@ const CARA: Record<Caso['prueba'], NombreIcono> = { inversor: 'inversor', sinlin
 /** Un diez por ciento arriba y abajo de lo que debe dar la calle en cada línea. */
 const ban = (r: Red | null): [number, number] => { const M = r ? enElBreaker(r) : [], m = M.find((q) => q.par === 'ln') ?? M[0]; return m ? [m.de, m.a] : [100, 280] }
 /** Lo que lo prueba, dibujado con las lecturas de hoy. */
-function Prueba({ x, c, alto = 148 }: { x: Item; c: Caso; alto?: number }) {
+export function Prueba({ x, c, alto = 148 }: { x: Item; c: Caso; alto?: number }) {
   const { sistema: s, dia, ahora, estado, fin } = usar(), red = useRed(x), [el, elegir] = useState<number | null>(null), suc = useMemo(() => sucesosDe(x, ahora), [x, ahora]), que = (c.prueba === 'apagon' && !s.planta.bateriaKwh) || (c.prueba === 'suelto' && c.linea) ? 'curva' : c.prueba, lim = limiteBateria(s), viejo = c.prueba === 'mudo' ? ultimoDia(x) : null, delDia = viejo?.d ?? dia, [v, acerca] = useState<Ventana>(DIA)
   const L0 = useMemo<Linea[]>(() => {
     const T = (f: (l: ReturnType<typeof lecturas>, h: number) => number | null) => Array.from({ length: N }, (_, i) => f(lecturas(s, dia, horaDe(i), estado), horaDe(i)))

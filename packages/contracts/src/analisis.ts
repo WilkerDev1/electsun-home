@@ -616,6 +616,8 @@ export const SistemaFlota = z.strictObject({
   hoyKwh: Dato,
   /** Con varios inversores, cuántos se leen ahora. */
   inversores: DeCuantos.optional(),
+  /** Marcado a mano como averiado, por qué y desde cuándo. Al cliente no le llega aquí. */
+  averiado: z.strictObject({ motivo: z.string(), desde: ts }).nullable().optional(),
   /** Últimos 7 días completos frente a lo normal de la época. */
   rendimiento: Dato,
   /** Lo supuesto en lo esperado de `rendimiento` y de `dia`. */

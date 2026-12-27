@@ -277,6 +277,9 @@ const PESO = { critica: 0, aviso: 1, info: 2 } as const
 export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): Promise<Api.PaginaAlertas> {
   const { porId, ids } = await alcance(ctx, u)
   const todas = (await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))).filter((a) => leToca(a, u.rol))
+  const asignados = c.tecnico && u.rol !== 'cliente'
+    ? new Set((await ctx.bd.select({ s: asignaciones.sistemaId }).from(asignaciones).where(and(eq(asignaciones.tecnicoId, c.tecnico), inArray(asignaciones.sistemaId, ids)))).map((x) => x.s))
+    : new Set<string>()
   const ahora = ctx.ahora()
   // La situación solo cambia el texto de las abiertas. Se calcula de una vez para todos, y solo si hay alguna.
   const situaciones = todas.some((a) => !a.hasta) ? new Map((await flota(ctx, u)).sistemas.map((s) => [s.id, s.situacion])) : new Map<string, Api.Situacion>()
@@ -301,11 +304,13 @@ export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): 
     texto: (a) => [de(a).nombre, de(a).provincia, texto(a).titulo, texto(a).detalle, texto(a).tecnico],
     filtros: [
       igual(c.gravedad, (a) => a.gravedad), igual(c.asunto, (a) => a.asunto), igual(c.sistema, (a) => a.sistemaId),
-      c.abierta !== undefined && ((a) => !a.hasta === c.abierta),
+      c.abierta !== undefined && ((a) => !a.hasta === c.abierta), igual(c.provincia, (a) => de(a).provincia),
+      c.tecnico !== undefined && ((a) => asignados.has(a.sistemaId)),
+      c.vencimientos !== undefined && ((a) => (a.asunto === 'garantia' || a.asunto === 'contrato') === c.vencimientos),
       entre<F>(c.desde, c.hasta, (a) => diaLocal(a.desde, de(a).zonaHoraria)),
     ],
     opciones: {
-      gravedad: (a) => [a.gravedad, GRAVEDAD[a.gravedad]], abierta: (a) => siNo(!a.hasta), asunto: (a) => opcion(a.asunto), sistema: (a) => [a.sistemaId, de(a).nombre],
+      gravedad: (a) => [a.gravedad, GRAVEDAD[a.gravedad]], abierta: (a) => siNo(!a.hasta), asunto: (a) => opcion(a.asunto), sistema: (a) => [a.sistemaId, de(a).nombre], provincia: (a) => propia(de(a).provincia),
     },
   })
   const { filtradas: _, filas, ...resto } = p
@@ -334,7 +339,13 @@ async function equiposDe(ctx: Ctx, u: Quien) {
 }
 
 export async function listaEquipos(ctx: Ctx, u: Quien, c: Api.ConsultaEquipos): Promise<Api.PaginaEquipos> {
-  const { filtradas: _, ...p } = paginar(await equiposDe(ctx, u), c, {
+  const todos = await equiposDe(ctx, u), modelos = new Map<string, { en: Set<string>; unidades: number }>()
+  for (const e of todos) {
+    if (!e.catalogoId) continue
+    const m = modelos.get(e.catalogoId) ?? { en: new Set<string>(), unidades: 0 }
+    m.en.add(e.sistemaId); m.unidades += e.cantidad; modelos.set(e.catalogoId, m)
+  }
+  const { filtradas: _, ...p } = paginar(todos, c, {
     clave: (e) => e.id,
     porDefecto: 'sistema',
     orden: {
@@ -344,14 +355,14 @@ export async function listaEquipos(ctx: Ctx, u: Quien, c: Api.ConsultaEquipos): 
     texto: (e) => [e.sistema, e.tipo, e.marca, e.modelo, e.serie],
     filtros: [
       igual(c.tipo, (e) => e.tipo), igual(c.marca, (e) => e.marca), igual(c.sistema, (e) => e.sistemaId),
-      igual(c.garantia, (e) => e.garantiaEstado ?? 'sin_garantia'),
+      igual(c.garantia, (e) => e.garantiaEstado ?? 'sin_garantia'), igual(c.catalogo, (e) => e.catalogoId),
     ],
     opciones: {
       tipo: (e) => opcion(e.tipo), marca: (e) => propia(e.marca || null), sistema: (e) => [e.sistemaId, e.sistema],
       garantia: (e) => opcion(e.garantiaEstado ?? 'sin_garantia'),
     },
   })
-  return p
+  return { ...p, modelos: [...modelos].map(([catalogoId, m]) => ({ catalogoId, sistemas: m.en.size, unidades: m.unidades })) }
 }
 
 // ── Cotizaciones y facturas ────────────────────────────────────────────────

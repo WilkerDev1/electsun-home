@@ -1,6 +1,6 @@
 # Estado
 
-27 de diciembre de 2026, 5:00 am.
+27 de diciembre de 2026, 5:50 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Correcciones de Link, perfiles, laboratorio y emulador | Hechas y con pruebas (commit c42c4de) |
 | API: situación única y correcciones de la auditoría interna 1 | Hechas (ab197b3, ya en GitHub). `pnpm demo --sin-web --comprobar` arranca las tres casas con PostgreSQL |
 | App vieja (`apps/app`, Expo) | Retirada el 27-dic. Estuvo entera por última vez en el commit `380b4e2` (`git show 380b4e2:apps/app/…`). La app nativa de más adelante no saldrá de ella |
-| Lo que solo tenía la app vieja | Pantalla «Ayuda» del cliente (sus solicitudes y escribir o llamar a Electsun en cualquier momento), cambiar el edificio de un sistema ya creado, mandos del emulador en la ficha del técnico, anotar garantías a mano, leer el QR del Link sin `BarcodeDetector` (iPhone, Firefox), cambiar con motivo la salud propuesta al validar y elegir día o noche (la nueva sigue la hora y tiene «Pleno sol») |
+| Lo que solo tenía la app vieja | Cambiar el edificio de un sistema ya creado, mandos del emulador en la ficha del técnico, anotar garantías a mano, leer el QR del Link sin `BarcodeDetector` (iPhone, Firefox), cambiar con motivo la salud propuesta al validar |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `apps/web/herramientas/recorrido*.mjs` recorren la app contra la demo; `recorrido.mjs` provoca en el emulador un apagón y una falla y espera a verlos en la app abierta |
 | La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Falta lo de `apps/web/PENDIENTE.md` |
@@ -24,9 +24,9 @@
 | Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor suma varios inversores y dice «4 de 5» si falta alguno; la app enseña la planta por bloques, con cada inversor y cada string, también a una hora pasada. Un solo Link lee varios inversores del mismo cable, sin probar con dos de verdad (`docs/api-cambios-19d.md`) |
 | Revisión a fondo (fase 3) | Funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`, corregidas. Los cabos que quedaban: el día de lo sumado a una visita, «¿Quedó hecho?» al cerrar, planes nuevos y elegir la visita al agendar (`docs/api-cambios-33.md`) |
 | Cuentas del equipo | La oficina da de alta técnicos y gente de oficina, les manda su enlace y les quita o devuelve el acceso (`docs/api-cambios-34.md`). La primera cuenta sale de `pnpm cuenta`. Cómo se pone en marcha con la base vacía: `docs/arranque.md` |
-| Menús sin pantalla | «Llega en la próxima entrega»: en la oficina, Alertas, Catálogo y Ayuda; en el técnico, Alertas, Diagnóstico, Electsun Link, Visitas, Por vencer, Catálogo, Ayuda y Ajustes. Es lo siguiente |
+| Menús | Cada entrada de los tres papeles tiene su pantalla: Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes (`docs/api-cambios-35.md`). `pruebas/menus.test.ts` impide que vuelva a haber una sin ella y `recorrido:menus` las abre todas. Diagnóstico se quitó: repetía Alertas y la ficha. Quedan sin hacer, en la ficha del sistema, subir documentos y el informe de lo que no fue visita |
 | En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 6 fusionados y publicados |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 7 fusionados y publicados |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha
@@ -34,7 +34,7 @@
 Corre en una copia aparte, `~/.t3/worktrees/electsun-home/demo`, con tres servicios de usuario que no sobreviven a un reinicio: `electsun-demo`, `electsun-demo-tailscale` y `electsun-consola-tailscale`. Enlaces, solo en Tailscale: la app en http://100.70.170.119:8090 y la consola del emulador en http://100.70.170.119:8091 (la abrió el dueño a sus aparatos el 26-dic; el emulador sigue escuchando solo en local y el paso comprueba quién llama).
 
 
-`pnpm demo` compila `apps/web` y la sirve con la API en un solo puerto, el 8090. La copia de la demo aún no tiene este cambio: hasta actualizarla, el 8090 sigue con la app vieja y la nueva está en http://100.70.170.119:8092 (servicio `electsun-app`, que actualiza `~/.cache/electsun-limpio/publica-app.sh <commit>`). Al actualizar la demo, el 8092 sobra. Las casas dadas de alta a mano se quedan con sus lecturas.
+`pnpm demo` compila `apps/web` y la sirve con la API en un solo puerto, el 8090. El 8092 lleva al mismo sitio (servicio `electsun-app`). Se actualiza con `~/.cache/electsun-limpio/publica-app.sh <commit>`; las casas dadas de alta a mano se quedan con sus lecturas.
 
 En esa base hay una casa real, «Mi casa», y sus datos solo están ahí. La lee el servicio `electsun-link-casa` (Bluetooth seguido). Si la API se para, guarda las lecturas y las manda al volver.
 

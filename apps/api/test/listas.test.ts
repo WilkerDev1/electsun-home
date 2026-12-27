@@ -139,6 +139,51 @@ describe('las tablas', () => {
     expect(cerradas.filas.map((f) => f.programada)).toEqual(cerradas.filas.map((f) => f.programada).sort())
   })
 
+  it('alertas: por provincia, por técnico y sin las de garantías y contratos', async () => {
+    const todas = await lista<Api.PaginaAlertas>('alertas', admin, '?porPagina=200'), uno = todas.filas.find((f) => f.provincia)!
+    const suyas = await lista<Api.PaginaAlertas>('alertas', admin, `?porPagina=200&provincia=${encodeURIComponent(uno.provincia!)}`)
+    expect(suyas.totalFilas).toBe(todas.opciones.provincia!.find((o) => o.valor === uno.provincia)!.n)
+    expect(new Set(suyas.filas.map((f) => f.provincia))).toEqual(new Set([uno.provincia]))
+    const f = await e.ok<Api.Flota>('GET', '/flota', { token: admin }), t1 = f.sistemas.find((s) => s.tecnico)!.tecnico!, deEl = new Set(f.sistemas.filter((s) => s.tecnico?.id === t1.id).map((s) => s.id))
+    const porTecnico = await lista<Api.PaginaAlertas>('alertas', admin, `?porPagina=200&tecnico=${t1.id}`)
+    expect(porTecnico.totalFilas).toBeGreaterThan(0)
+    expect(porTecnico.filas.every((x) => deEl.has(x.sistemaId))).toBe(true)
+    const vence = (x: Api.FilaAlerta) => x.alerta.asunto === 'garantia' || x.alerta.asunto === 'contrato'
+    const sin = await lista<Api.PaginaAlertas>('alertas', admin, '?porPagina=200&vencimientos=false'), solo = await lista<Api.PaginaAlertas>('alertas', admin, '?porPagina=200&vencimientos=true')
+    expect(sin.filas.some(vence)).toBe(false)
+    expect(solo.filas.every(vence)).toBe(true)
+    expect(sin.totalFilas + solo.totalFilas).toBe(todas.totalFilas)
+    // Preguntar por el técnico no le abre nada a un cliente.
+    expect((await lista<Api.PaginaAlertas>('alertas', cliente, `?tecnico=${t1.id}`)).totalFilas).toBe(0)
+  })
+
+  it('las abiertas de `flota` son las mismas que las de la lista: no se corta ninguna', async () => {
+    for (const token of [admin, tecnico]) {
+      const f = await e.ok<Api.Flota>('GET', '/flota', { token }), l = await lista<Api.PaginaAlertas>('alertas', token, '?abierta=true&porPagina=200')
+      expect(f.alertas.map((a) => a.alerta.id).sort()).toEqual(l.filas.map((a) => a.alerta.id).sort())
+    }
+  })
+  it('flota: con más de cincuenta avisos abiertos llegan todos', async () => {
+    const base = await e.ctx.bd.select().from(t.alertas).limit(1), nuevas = Array.from({ length: 60 }, (_, i) => ({ ...base[0]!, id: idDemo(`muchas:${i}`), sistemaId: casa, codigo: `prueba_${i}`, desde: new Date(e.ctx.ahora().getTime() - (i + 1) * 60_000), hasta: null }))
+    await e.ctx.bd.insert(t.alertas).values(nuevas)
+    try { expect((await e.ok<Api.Flota>('GET', '/flota', { token: admin })).alertas.length).toBeGreaterThanOrEqual(60) } finally { await e.ctx.bd.delete(t.alertas).where(inArray(t.alertas.id, nuevas.map((a) => a.id))) }
+  })
+
+  it('equipos: en cuántos sistemas está cada modelo, y solo los de quien pregunta', async () => {
+    for (const token of [admin, tecnico]) {
+      const p = await lista<Api.PaginaEquipos>('equipos', token, '?porPagina=200'), m = p.modelos[0]!
+      expect(p.totalFilas).toBeLessThanOrEqual(200)
+      for (const q of p.modelos) {
+        const suyos = p.filas.filter((f) => f.catalogoId === q.catalogoId)
+        expect(q).toEqual({ catalogoId: q.catalogoId, sistemas: new Set(suyos.map((f) => f.sistemaId)).size, unidades: suyos.reduce((a, f) => a + f.cantidad, 0) })
+      }
+      const solo = await lista<Api.PaginaEquipos>('equipos', token, `?porPagina=200&catalogo=${m.catalogoId}`)
+      expect(new Set(solo.filas.map((f) => f.catalogoId))).toEqual(new Set([m.catalogoId]))
+      expect(solo.modelos).toEqual(p.modelos)
+    }
+    expect((await lista<Api.PaginaEquipos>('equipos', sinNada)).modelos).toEqual([])
+  })
+
   it('alertas: con el mismo texto que la ruta de cada sistema', async () => {
     for (const [quien, token] of [['cliente', cliente], ['tecnico', tecnico]] as const) {
       const porRuta = await e.ok<Api.Alerta[]>('GET', `/sistemas/${casa}/alertas`, { token })

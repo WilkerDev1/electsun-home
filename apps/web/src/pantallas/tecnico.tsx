@@ -21,6 +21,7 @@ import { Rango } from '../graficas/Varias'
 import { Icono, type NombreIcono } from '../iconos'
 import { useMuelle } from '../movimiento'
 import { BotonIcono, Cifra, Grupo, Insignia, Llena, Faltan } from '../ui/base'
+import { navega } from '../ui/Navegacion'
 import { useNegocio, useOficina } from './admin/comun'
 import { FotoEstudio, piezaDe, usePieza } from './estudio'
 import { Burbuja } from './sistema/piezas'
@@ -42,7 +43,6 @@ export const tonoSalud = (v: number) => (v > 84 ? 'var(--bien)' : v > 70 ? 'var(
 export const AroSalud = ({ v }: { v: number | null }) => <span className="salud-s" style={{ ['--v' as string]: (v ?? 0) / 100, ['--c' as string]: tonoSalud(v ?? 100) }} title={v === null ? 'Salud: hacen falta 7 días de datos' : 'Salud'}><b>{v ?? '—'}</b></span>
 /** Abre el teléfono con el número del cliente. */
 export const llama = (x: Item, avisar: (t: string) => void) => { const t = telefonoDe(x); if (t) location.href = `tel:+${t}`; else avisar(sinTelefono(x)) }
-const nosVemos = (avisar: (t: string) => void, t: string) => avisar(`${t} llega en la próxima entrega`)
 
 // ── La visita que toca ──
 /** Qué llevar: se toca y queda en el carro. */
@@ -61,7 +61,7 @@ export function Empezar({ p, mapa }: { p: Parada; mapa?: boolean }) {
   return p.id ? <BotonVisita id={p.id} manana={manana} mapa={mapa} /> : null
 }
 export function CeldasVisita({ p, faltan, enCurso, manana, cuando, sola, boton }: { p: Parada; faltan: number; enCurso: boolean; manana: boolean; cuando?: string; sola?: boolean; boton?: ReactNode }) {
-  return <><div className="celda vis-c"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h2 className="titular" data-largo={p.item.nombre.length > 22 || undefined}>{p.item.nombre}</h2><p className="tinta2 etiqueta">{p.item.sector}, {p.item.cliente}</p></div><span className="vis-h"><b>{horaParada(p.hora, p.real)}</b><small className="tinta2">{enCurso ? 'llegaste' : p.estado === 'camino' ? 'llegas' : manana ? cuando ?? 'mañana' : sola && faltan > 0 ? `en ${duracion(Math.round(faltan * 12) / 12)}` : 'hoy'}</small></span></div>{(sola || !!p.tarde) && <div className="fila" style={{ marginTop: 10 }}>{sola && <PildoraEstado x={p.item} />}{!!p.tarde && <span className="pildora mal"><Icono n="reloj" t={14} />Se le dijo {enPalabras(p.dicho!)}</span>}</div>}</div>
+  return <><div className="celda vis-c"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h2 className="titular" data-largo={p.item.nombre.length > 22 || undefined}>{p.item.nombre}</h2><p className="tinta2 etiqueta">{[p.item.sector, p.item.cliente].filter(Boolean).join(', ')}</p></div><span className="vis-h"><b>{horaParada(p.hora, p.real)}</b><small className="tinta2">{enCurso ? 'llegaste' : p.estado === 'camino' ? 'llegas' : manana ? cuando ?? 'mañana' : sola && faltan > 0 ? `en ${duracion(Math.round(faltan * 12) / 12)}` : 'hoy'}</small></span></div>{(sola || !!p.tarde) && <div className="fila" style={{ marginTop: 10 }}>{sola && <PildoraEstado x={p.item} />}{!!p.tarde && <span className="pildora mal"><Icono n="reloj" t={14} />Se le dijo {enPalabras(p.dicho!)}</span>}</div>}</div>
     {boton}<div className="dos"><a className="celda dato toca" href={comoLlegar(p.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /><span className="cifra-s junto">{p.km === null ? '' : '≈'}<Cifra v={p.km} dec={0} u="km" /></span><span className="etiqueta tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={20} /><span className="cifra-s">{duracion(p.dura)}</span><span className="etiqueta tinta2">{p.tipo}</span></div></div></>
 }
 /** La ruta del día: carretera de puntos, con lo hecho, lo que toca y lo que falta. */
@@ -168,8 +168,8 @@ export function CeldaActividad() {
   return <div className="celda activ"><div className="cabeza"><h2>Actividad</h2></div><ul>{actividadDe(ahora).map((a) => { const [n, f, c] = QUE[a.que]!, x = FLOTA.find((q) => (a.id ? q.id === a.id : q.nombre === a.quien)); return <li key={a.quien + a.h + a.texto}><button type="button" onClick={(e) => x && tocarSistema(x.id, e.currentTarget)}><Insignia n={n} de={f} a="circulo" t={38} fondo={c} icono={19} /><span className="crece corta"><b>{a.quien}</b><small className="tinta2">{a.texto}</small></span><span className="etiqueta tinta2">{a.ayer ? a.dia ?? 'ayer' : reloj(a.h)}</span></button></li> })}</ul></div>
 }
 export function Atajos() {
-  const { avisar } = usar(), A: [string, NombreIcono, string, Forma][] = [['Vincular Link', 'link', 'var(--bateria)', 'galleta6'], ['Escanear', 'escanear', 'var(--celda4)', 'cuadrado'], ['Visita', 'visita', 'var(--bienCaja)', 'galleta4'], ['Diagnóstico', 'pulso', 'var(--celda4)', 'galleta9']]
-  return <div className="bloque atajos"><button type="button" className="celda sol at-g" onClick={() => nosVemos(avisar, 'Nuevo sistema')}><Insignia n="mas" de="soleada" a="galleta12" t={76} fondo="var(--sol)" tinta="#2B1700" icono={34} /><span className="titular">Nuevo sistema</span></button><div className="dos">{A.map(([t, n, c, f]) => <button type="button" key={t} className="celda at-c" onClick={() => (n === 'link' ? ponPedido({}) : nosVemos(avisar, t))}><Insignia n={n} de={f} a="soleada" t={46} fondo={c} tinta={c === 'var(--bateria)' ? '#04203B' : undefined} icono={24} /><span className="etiqueta">{t}</span></button>)}</div></div>
+  const c = usar(), A: [string, NombreIcono, string, Forma][] = [['alertas', 'alerta', 'var(--solCaja)', 'pentagono'], ['visitas', 'visita', 'var(--bienCaja)', 'galleta4'], ['garantias', 'escudo', 'var(--bateriaCaja)', 'galleta6'], ['equipos', 'equipos', 'var(--celda4)', 'galleta9']], nombre: Record<string, string> = { alertas: 'Alertas', visitas: 'Visitas', garantias: 'Por vencer', equipos: 'Catálogo' }
+  return <div className="bloque atajos"><button type="button" className="celda sol at-g" onClick={() => ponPedido({})}><Insignia n="link" de="soleada" a="galleta12" t={76} fondo="var(--sol)" tinta="#2B1700" icono={34} /><span className="titular">Vincular Link</span></button><div className="dos">{A.map(([id, n, f, de]) => <button type="button" key={id} className="celda at-c" onClick={() => navega(c, id)}><Insignia n={n} de={de} a="soleada" t={46} fondo={f} icono={24} /><span className="etiqueta">{nombre[id]}</span></button>)}</div></div>
 }
 
 // ── Ficha viva de un sistema ──

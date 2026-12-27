@@ -3,6 +3,8 @@ import type { NombreEquipo } from '../../../dibujos/equipos'
 import type { NombreIcono } from '../../../iconos'
 import type { Conductor, Escaneo, Necesidad } from '../../../datos/app.ts'
 import { cambiadosDe, cortesDe, fechaHace, REGISTROS, venceDe } from './ficha.ts'
+import { cuantasAlertas } from './alertas.ts'
+import { cuantoVence } from './vencer.ts'
 import { CASO } from './casos.ts'
 import { escaneoDe as seccionesDe } from './escaneo.ts'
 import { agendaDe, calladoHace, diaFlota, estadoDe, FLOTA, JORNADA, sistemaDe, type Item, type Parada } from './flota.ts'
@@ -21,7 +23,7 @@ export const finDeSistema = (_s: Sistema, estado: Estado, ahora: number) => (est
 type Papel = 'cliente' | 'tecnico' | 'admin'
 export const cuentaDe = (papel: Papel) => ({ cliente: { nombre: 'Laura Méndez', ini: 'LM', de: 'Cliente', correo: null }, tecnico: { nombre: 'Rafael Peña', ini: 'RP', de: 'Técnico', correo: null }, admin: { nombre: 'Marisol Then', ini: 'MT', de: 'Administradora', correo: null } })[papel]
 export const yoId = () => 't1'
-export const cuentasMenu = (papel: Papel, ahora: number): Record<string, number> => { if (papel === 'cliente') { const s = SISTEMAS[0]!; return { visitas: visitasDe(s, ahora).L!.proximas.filter((v) => v.estado === 'confirmar').length, cotizaciones: cotizacionesDe(s, ahora).L!.filter((q) => q.pide).length, facturas: facturasDe(s).L!.filter((f) => f.estado === 'pendiente').length } }; return { agenda: papel === 'tecnico' ? quedanHoy(ahora) : 0, alertas: FLOTA.filter((x) => x.estado !== 'bien').length, garantias: FLOTA.filter((x) => x.garantia <= 30).length } }
+export const cuentasMenu = (papel: Papel, ahora: number): Record<string, number> => { if (papel === 'cliente') { const s = SISTEMAS[0]!; return { visitas: visitasDe(s, ahora).L!.proximas.filter((v) => v.estado === 'confirmar').length, cotizaciones: cotizacionesDe(s, ahora).L!.filter((q) => q.pide).length, facturas: facturasDe(s).L!.filter((f) => f.estado === 'pendiente').length } }; return { agenda: papel === 'tecnico' ? quedanHoy(ahora) : 0, alertas: cuantasAlertas(), garantias: cuantoVence() } }
 export const avisosDe = (papel: Papel) => (papel === 'cliente' ? 2 : 5)
 export const SISTEMA_INICIAL = () => new URLSearchParams(location.search).get('sistema') ?? 'villa'
 export const nDe = (x: Item) => +x.id.slice(1)
