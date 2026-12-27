@@ -132,14 +132,14 @@ export function extremosDe(x: Item, id: string, n: number, _f?: (l: L, d: Dia, h
 }
 
 // ── Equipos ──
-export interface Puesto { id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; /** Nadie anotó cuánto dura: no es que haya vencido. */ sinGarantia?: boolean; /** Con más de un modelo de panel, los strings que llevan este. */ strings?: number[]; firmware?: string; nota?: string; nuevo?: boolean; /** Los strings del diagrama que llevan este panel. */ cuerdas?: string[] }
+export interface Puesto { /** Las filas de la ficha que junta, para anotar en todas. */ ids?: string[]; id: string; e: Equipo; serie: string; dias: number; quien: string; garantia: { dias: number; de: number }; /** Nadie anotó cuánto dura: no es que haya vencido. */ sinGarantia?: boolean; /** Con más de un modelo de panel, los strings que llevan este. */ strings?: number[]; firmware?: string; nota?: string; nuevo?: boolean; /** Los strings del diagrama que llevan este panel. */ cuerdas?: string[] }
 /** Cada equipo con su serie, quién lo puso y lo que le queda de garantía. Dos modelos distintos son dos equipos. */
 export function puestosDe(x: Item): Puesto[] {
   const f = fichaDe(x.id); if (!f) return []
   const s = sistemaDe(x), T = f.sistema.equipos, E = s.entradas ?? []
   return s.equipos.flatMap((junto) => { const M = new Map<string, typeof T>(); for (const q of T) if (idDe(q.tipo) === junto.id) { const k = `${q.marca}|${q.modelo}`; M.set(k, [...(M.get(k) ?? []), q]) } return [...M.values()].map((G) => ({ G, junto, e: M.size < 2 ? junto : { ...junto, marca: G[0]!.marca, modelo: G[0]!.modelo, cat: G[0]!.catalogoId ?? undefined, cantidad: G.reduce((a, q) => a + q.cantidad, 0), uuid: G[0]!.id } })) }).flatMap(({ G, e, junto }) => {
     const q = G[0]!, g = garantiaDe(q, hora.dia), m = f.equipos[T.indexOf(q)], cuerdas = e.id === 'paneles' ? E.flatMap((z, i) => (z.grupos.some((y) => G.some((p) => p.id === y.id)) ? [`s${i}`] : [])) : undefined
-    return [{ id: e.id, e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, sinGarantia: !Number.isFinite(g?.dias) || undefined, strings: junto.modelo !== e.modelo && cuerdas?.length ? cuerdas.map((c) => +c.slice(1)) : undefined, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
+    return [{ id: e.id, ids: G.map((z) => z.id), e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, sinGarantia: !Number.isFinite(g?.dias) || undefined, strings: junto.modelo !== e.modelo && cuerdas?.length ? cuerdas.map((c) => +c.slice(1)) : undefined, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
   })
 }
 export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filter((p) => Number.isFinite(p.garantia.dias)).sort((a, b) => a.garantia.dias - b.garantia.dias); return P[0]?.e.id ?? 'inversor' }

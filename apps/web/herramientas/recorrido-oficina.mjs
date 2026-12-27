@@ -3,8 +3,8 @@
  *
  *   node herramientas/recorrido-oficina.mjs http://127.0.0.1:8150
  *
- * Mueve, agenda y renueva, y lo deshace todo: la demostración queda como estaba. `COBRA=1` además marca una factura como cobrada, y eso no
- * se deshace. `ANCHO`: 390, 820, 1440… `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
+ * Mueve, agenda y renueva, y lo deshace todo: la demostración queda como estaba. `COBRA=1` además marca una factura como cobrada y deshace
+ * el cobro. `ANCHO`: 390, 820, 1440… `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`.
  */
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -25,7 +25,7 @@ try {
   await paso('mueve una visita y la devuelve a su sitio', async () => { await va(''); await p.locator(chico ? '.ad-eq-m' : '.ad-vis').last().click(); const h = p.locator('.ad-hoja'); await h.waitFor(); await boton('Mover', h).click(); await boton('Elegir día y técnico', h).click(); await h.locator('.as-d14 button:not(.no)').nth(5).click(); await boton('Mover aquí', h).click(); await aviso.waitFor(); await p.waitForTimeout(900); const t = await aviso.innerText(); await deshace(); const d = await api('/flota'), f = (q) => JSON.stringify(q.agenda.map((v) => [v.id, /* la de hoy sin empezar se corre con el reloj */ Date.parse(v.programada) < Date.parse(d.ts) + 36e5 ? 'hoy' : v.programada, v.tecnicoId]).sort()); return f(d) === f(antes) ? t.split('\n')[0] : false })
   await paso('agenda una solicitud y la deja otra vez esperando', async () => { await va('solicitudes'); const q = await api('/flota'); if (!q.solicitudes.length) return 'no hay ninguna'; if (chico) await p.locator('.ad-sol button').first().click(); await boton('Otra fecha').dispatchEvent('click'); /* a media altura queda debajo de la pantalla */ const h = p.locator('.ad-hoja'); await h.waitFor(); if (!(await h.locator('.as-ops, .as-cli').first().waitFor().then(() => h.locator('.as-ops').count()))) { return 'esa casa ya tiene visita, y sale la suya' } await h.locator('.as-ops button').first().click(); if (await h.locator('.as-con').count()) await boton('Aceptar', h).click(); await aviso.waitFor(); await p.waitForTimeout(900); const m = (await api('/flota')).solicitudes.length; await deshace(); return m === q.solicitudes.length - 1 && (await api('/flota')).solicitudes.length === q.solicitudes.length })
   await paso('renueva un contrato y lo deja como estaba', async () => { await va('contratos'); await primera(); await boton('Renovar un año').click(); await aviso.waitFor(); const t = await aviso.innerText(); await deshace(); return t.split('\n')[0] })
-  if (COBRA) await paso('marca una factura como cobrada', async () => { await va('cobros'); await primera(); await boton('Marcar cobrada').click(); await aviso.waitFor(); await p.waitForTimeout(900); return (await api('/flota')).facturas.length === antes.facturas.length - 1 })
+  if (COBRA) await paso('marca una factura como cobrada', async () => { await va('cobros'); await primera(); await boton('Marcar cobrada').click(); await aviso.waitFor(); await p.waitForTimeout(900); const cobrada = (await api('/flota')).facturas.length === antes.facturas.length - 1; await deshace(); return cobrada && (await api('/flota')).facturas.length === antes.facturas.length })
   await paso('un técnico no llega a nada de la oficina, ni por su dirección ni por la API', async () => {
     await p.evaluate(() => dispatchEvent(new Event('cuenta'))); await boton('Salir').click(); await p.locator('.pu-d').waitFor(); await entra('Técnico')
     for (const r of ['cobros', 'contratos', 'cotizaciones', 'solicitudes', 'tecnicos', 'rendimiento']) { await p.goto(`${APP}/${r}`); await dentro(); await p.waitForTimeout(300); if ((await p.locator('.adm').count()) || /RD\$|US\$/.test(await p.evaluate(() => document.body.innerText))) throw new Error(r) }

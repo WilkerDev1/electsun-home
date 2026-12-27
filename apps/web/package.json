@@ -26,6 +26,7 @@
     "@electsun/instalacion": "workspace:*",
     "@electsun/sol": "workspace:*",
     "motion": "^12.43.0",
+    "qr": "^0.7.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

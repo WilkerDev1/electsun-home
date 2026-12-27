@@ -10,6 +10,12 @@ Revisado el 26 de diciembre de 2026 sobre `pnpm-lock.yaml`. Se repite con `pnpm 
 
 No hay dependencias que sean solo GPL o AGPL.
 
+## Código QR del Link
+
+| Qué | Licencia | Dónde |
+| --- | --- | --- |
+| [qr](https://github.com/paulmillr/qr) 0.7.2, sin dependencias | MIT o Apache-2.0 | `apps/web/src/datos/camara.ts`: lee el QR del Link donde el navegador no trae `BarcodeDetector` (iPhone, Firefox) y de una foto. Se baja solo al usarlo. Se descartó `zxing-wasm`: pide relajar la política de contenido |
+
 ## Lectura de inversores
 
 | Qué | Licencia | Dónde |

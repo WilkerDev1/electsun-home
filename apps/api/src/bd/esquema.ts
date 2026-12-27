@@ -131,7 +131,7 @@ export const asignaciones = pgTable('asignaciones', {
   tecnicoId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
 }, (t) => [primaryKey({ columns: [t.sistemaId, t.tecnicoId] }), index().on(t.tecnicoId)])
 
-export interface GarantiaGuardada { concepto: string; vence: string; condiciones: string | null }
+export interface GarantiaGuardada { concepto: string; vence: string; condiciones: string | null; da?: string | null }
 
 export const equipos = pgTable('equipos', {
   id: id(),

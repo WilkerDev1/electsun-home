@@ -140,6 +140,7 @@ export const FilaFactura = z.strictObject({
   periodo: Factura.shape.periodo,
   comprobante: Factura.shape.comprobante,
   anulada: Factura.shape.anulada,
+  deshacerHasta: Factura.shape.deshacerHasta,
 })
 export const FilaSolicitud = z.strictObject({
   id, sistemaId: id, sistema: z.string(), sector: z.string(), cliente: z.string().nullable(), tipo: TipoSolicitud, detalle: z.string(), creada: ts,
@@ -148,6 +149,8 @@ export const FilaSolicitud = z.strictObject({
   visita: z.strictObject({ id, programada: ts, tecnico: z.string().nullable() }).nullable(),
   /** Cuándo se cerró y quién. Nula: sigue abierta, o se cerró antes de anotarlo. */
   cerrada: z.strictObject({ ts, por: z.string().nullable() }).nullable(),
+  /** De una recién atendida sin visita: hasta cuándo se puede volver a abrir. */
+  deshacerHasta: ts.optional(),
 })
 
 export const PaginaSistemas = pagina(FilaSistema)

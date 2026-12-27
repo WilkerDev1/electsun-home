@@ -253,6 +253,17 @@ describe('crear a medias', () => {
     expect(i.piezas.find((p) => p.clase === 'inversor')!.equipo).toBe(nuevo)
     expect(i.sueltos).toEqual([])
   })
+  it('quién da la garantía del catálogo no se pierde al corregir la serie ni la fecha', async () => {
+    const uno = (await e.ok<{ id: string; type: string; warrantyYears?: number }[]>('GET', '/catalogo', { token: tecnico })).find((c) => c.type === 'inverter' && typeof c.warrantyYears === 'number')!, equipo = randomUUID()
+    const s = await alta({ equipos: [{ id: equipo, catalogoId: uno.id, cantidad: 1, instalado: '2026-01-10' }] }), de = async () => (await e.ok<Api.Sistema>('GET', `/sistemas/${s.id}`, { token: admin })).equipos[0]!
+    const [g] = (await de()).garantias
+    await e.ok('PUT', `/equipos/${equipo}`, { token: admin, cuerpo: { garantias: [{ concepto: g!.concepto, vence: g!.vence, condiciones: null, da: 'El distribuidor' }] } })
+    await manda(s.id, con([{ que: 'equipo', equipo, datos: { serie: 'PRUEBA-4' } }]))
+    expect(await de()).toMatchObject({ serie: 'PRUEBA-4', garantias: [{ concepto: 'Garantía de producto', vence: g!.vence, da: 'El distribuidor' }] })
+    await manda(s.id, con([{ que: 'equipo', equipo, datos: { instalado: '2026-03-10' } }]))
+    const x = await de()
+    expect(x.garantias).toMatchObject([{ concepto: 'Garantía de producto', vence: `${2026 + uno.warrantyYears!}-03-10`, da: 'El distribuidor' }])
+  })
   it('corregir el modelo cambia la garantía que puso el catálogo y respeta la escrita; lo que estuvo en una visita no se borra', async () => {
     const catalogo = await e.ok<{ id: string; type: string; warrantyYears?: number }[]>('GET', '/catalogo', { token: tecnico }), I = catalogo.filter((c) => c.type === 'inverter')
     const uno = I.find((c) => typeof c.warrantyYears === 'number')!, otro = I.find((c) => c.warrantyYears === undefined)!, equipo = randomUUID()

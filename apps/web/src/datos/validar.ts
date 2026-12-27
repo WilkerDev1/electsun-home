@@ -39,8 +39,8 @@ export function validacionDe(id: string): Validacion | null {
     fotos: v.fotos.map((f) => ({ id: f.id, url: f.url, rotulo: f.rotulo })), resumen: v.propuesta?.resumen ?? v.resumen ?? '', salud: v.propuesta?.salud ?? v.salud,
   }
 }
-/** Le llega al cliente. `resueltos`: solo si la oficina cambió lo que dijo el técnico. Nulo: publicada; si no, por qué no se pudo. */
-export async function publicaVisita(id: string, o: { resumen: string; salud: number | null; resueltos?: string[] }): Promise<string | null> {
-  try { await mandar('cerrarVisita', { id, entrada: { resumen: o.resumen.trim(), salud: o.salud, motivo: null, ...(o.resueltos ? { resueltos: o.resueltos } : {}) } }) } catch (e) { return e instanceof Error ? e.message : 'No se pudo publicar.' }
+/** Le llega al cliente. `motivo`: por qué la salud no es la calculada, que el servidor exige. `resueltos`: solo si la oficina cambió lo que dijo el técnico. Nulo: publicada; si no, por qué no se pudo. */
+export async function publicaVisita(id: string, o: { resumen: string; salud: number | null; motivo?: string; resueltos?: string[] }): Promise<string | null> {
+  try { await mandar('cerrarVisita', { id, entrada: { resumen: o.resumen.trim(), salud: o.salud, motivo: o.motivo?.trim() || null, ...(o.resueltos ? { resueltos: o.resueltos } : {}) } }) } catch (e) { return e instanceof Error ? e.message : 'No se pudo publicar.' }
   for (const n of ['listaVisitas', 'flota', 'fichaSistema', 'historial', 'listaSolicitudes'] as const) caduca(n); caduca('visita', id); return null
 }

@@ -1,6 +1,6 @@
 # Estado
 
-27 de diciembre de 2026, 5:50 am.
+27 de diciembre de 2026, 6:15 am.
 
 | Pieza | Estado |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Correcciones de Link, perfiles, laboratorio y emulador | Hechas y con pruebas (commit c42c4de) |
 | API: situación única y correcciones de la auditoría interna 1 | Hechas (ab197b3, ya en GitHub). `pnpm demo --sin-web --comprobar` arranca las tres casas con PostgreSQL |
 | App vieja (`apps/app`, Expo) | Retirada el 27-dic. Estuvo entera por última vez en el commit `380b4e2` (`git show 380b4e2:apps/app/…`). La app nativa de más adelante no saldrá de ella |
-| Lo que solo tenía la app vieja | Cambiar el edificio de un sistema ya creado, mandos del emulador en la ficha del técnico, anotar garantías a mano, leer el QR del Link sin `BarcodeDetector` (iPhone, Firefox), cambiar con motivo la salud propuesta al validar |
+| Lo que solo tenía la app vieja | Queda un resto: los mandos del emulador en la ficha del técnico, que solo sirven para la demostración |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
 | Integración | `apps/web/herramientas/recorrido*.mjs` recorren la app contra la demo; `recorrido.mjs` provoca en el emulador un apagón y una falla y espera a verlos en la app abierta |
 | La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Falta lo de `apps/web/PENDIENTE.md` |
@@ -24,9 +24,10 @@
 | Sistemas grandes | Reglas en `docs/sistemas-grandes.md`. El servidor suma varios inversores y dice «4 de 5» si falta alguno; la app enseña la planta por bloques, con cada inversor y cada string, también a una hora pasada. Un solo Link lee varios inversores del mismo cable, sin probar con dos de verdad (`docs/api-cambios-19d.md`) |
 | Revisión a fondo (fase 3) | Funciones y pantallas, cada una con su informe en `docs/auditorias/05-*`, corregidas. Los cabos que quedaban: el día de lo sumado a una visita, «¿Quedó hecho?» al cerrar, planes nuevos y elegir la visita al agendar (`docs/api-cambios-33.md`) |
 | Cuentas del equipo | La oficina da de alta técnicos y gente de oficina, les manda su enlace y les quita o devuelve el acceso (`docs/api-cambios-34.md`). La primera cuenta sale de `pnpm cuenta`. Cómo se pone en marcha con la base vacía: `docs/arranque.md` |
-| Menús | Cada entrada de los tres papeles tiene su pantalla: Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes (`docs/api-cambios-35.md`). `pruebas/menus.test.ts` impide que vuelva a haber una sin ella y `recorrido:menus` las abre todas. Diagnóstico se quitó: repetía Alertas y la ficha. Quedan sin hacer, en la ficha del sistema, subir documentos y el informe de lo que no fue visita |
+| Menús | Cada entrada de los tres papeles tiene su pantalla: Alertas, Por vencer, Visitas, Electsun Link, Catálogo, Ayuda y Ajustes (`docs/api-cambios-35.md`). `pruebas/menus.test.ts` impide que vuelva a haber una sin ella y `recorrido:menus` las abre todas. Diagnóstico se quitó: repetía Alertas y la ficha. |
+| Ficha del sistema | Desde ella se suben y corrigen documentos, se cambia el técnico (y se ve qué visitas pasan con él), se anotan garantías a mano, se cambia el edificio, se vincula un Link y se ve quién cambió qué (`docs/api-cambios-36.md`). Un cobro o una solicitud atendida se deshacen durante 24 h. El QR del Link se lee también en iPhone y Firefox, sin probar aún en uno de verdad. Un documento elegido y sin subir se pierde si se recarga la página |
 | En curso | De noche, el Link de la casa sigue leyendo. Después: copias de seguridad y entrega |
-| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 7 fusionados y publicados |
+| Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 9 fusionados y publicados. Codex se quedó sin cupo el 27 de diciembre: el 9 lo revisó otro agente (seis fallos, corregidos) y falta pasárselo cuando vuelva |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. **Desde el 27-dic a la 1:44 am no arrancan** por un aviso de facturación de la cuenta; mientras, se corren en la Legion los grupos que toca cada cambio (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## La demo en marcha

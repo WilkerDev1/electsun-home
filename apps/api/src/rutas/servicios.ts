@@ -165,15 +165,15 @@ export const serviciosRutas: Manejadores<
       const [f] = await tx.update(facturas).set({ estado: 'pagada', pagada: entrada.fecha, formaPago: entrada.forma })
         .where(and(eq(facturas.id, id), eq(facturas.estado, 'pendiente'), isNull(facturas.anulada))).returning()
       if (!f) throw new ErrorHttp(409, 'no_pendiente', 'Esta factura no tiene nada que cobrar.')
-      await apuntar({ ...ctx, bd: tx }, u, 'cobro', id)
-      return unCobro({ ...ctx, bd: tx }, f)
+      const deshacerHasta = await apuntar({ ...ctx, bd: tx }, u, 'cobro', id)
+      return { ...(await unCobro({ ...ctx, bd: tx }, f)), deshacerHasta }
     })
   },
-  async deshacerPago({ ctx, u, id }) {
+  async deshacerPago({ ctx, u, id, consulta }) {
     return ctx.bd.transaction(async (tx) => {
       const [f] = await tx.select().from(facturas).where(eq(facturas.id, id)).for('update')
       if (f!.estado !== 'pagada') throw new ErrorHttp(409, 'sin_cobrar', 'Esta factura no está cobrada.')
-      await deshacer({ ...ctx, bd: tx }, u, 'cobro', id)
+      await deshacer({ ...ctx, bd: tx }, u, 'cobro', id, { hasta: consulta?.hasta })
       return unCobro({ ...ctx, bd: tx }, (await tx.update(facturas).set({ estado: 'pendiente', pagada: null, formaPago: null }).where(eq(facturas.id, id)).returning())[0]!)
     })
   },
@@ -333,15 +333,15 @@ export const serviciosRutas: Manejadores<
         .where(and(eq(solicitudes.id, id), ne(solicitudes.estado, 'cerrada'))).returning()
       // Otro la atendió a la vez: vale la suya.
       if (!nueva) return solicitudApi((await tx.select().from(solicitudes).where(eq(solicitudes.id, id)))[0]!, u.rol)
-      await apuntar({ ...ctx, bd: tx }, u, 'atendida', id, { estado: x!.estado, nota: x!.nota, visitaId: x!.visitaId })
-      return solicitudApi(nueva, u.rol)
+      const deshacerHasta = await apuntar({ ...ctx, bd: tx }, u, 'atendida', id, { estado: x!.estado, nota: x!.nota, visitaId: x!.visitaId })
+      return { ...solicitudApi(nueva, u.rol), deshacerHasta }
     })
   },
-  async deshacerAtender({ ctx, u, id }) {
+  async deshacerAtender({ ctx, u, id, consulta }) {
     return ctx.bd.transaction(async (tx) => {
       const [x] = await tx.select().from(solicitudes).where(eq(solicitudes.id, id)).for('update')
       if (x!.estado !== 'cerrada') throw new ErrorHttp(409, 'abierta', 'Esta solicitud sigue abierta.')
-      const antes = await deshacer({ ...ctx, bd: tx }, u, 'atendida', id) as Pick<typeof solicitudes.$inferSelect, 'estado' | 'nota' | 'visitaId'>
+      const antes = await deshacer({ ...ctx, bd: tx }, u, 'atendida', id, { hasta: consulta?.hasta }) as Pick<typeof solicitudes.$inferSelect, 'estado' | 'nota' | 'visitaId'>
       if (antes.visitaId !== x!.visitaId) throw new ErrorHttp(409, 'con_visita', 'Se resolvió con una visita.')
       return solicitudApi((await tx.update(solicitudes).set({ estado: antes.estado, nota: antes.nota, cerrada: null }).where(eq(solicitudes.id, id)).returning())[0]!, u.rol)
     })

@@ -87,7 +87,7 @@ export function huecosPara(L: Visita[], sistema: string, dura: number, _ahora: n
 
 // ── Solicitudes ──
 export type TipoSolicitud = 'problema' | 'revision' | 'mantenimiento' | 'expansion' | 'garantia' | 'otro'
-export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string }
+export interface Solicitud { id: string; sistema: string; tipo: TipoSolicitud; detalle: string; /** Horas que lleva esperando. */ espera: number; estado: 'enviada' | 'en_proceso' | 'cerrada'; visita?: string; nota?: string; /** Recién atendida: hasta cuándo se puede volver a abrir, en hora universal. */ deshacerHasta?: number }
 export const NOMBRE_SOLICITUD: Record<TipoSolicitud, string> = { problema: 'Problema', revision: 'Revisión', mantenimiento: 'Mantenimiento', expansion: 'Ampliación', garantia: 'Garantía', otro: 'Otro' }
 export const llevaEsperando = (q: Solicitud, _ahora: number) => Math.max(0.1, q.espera)
 export const duraDe: Record<TipoSolicitud, number> = { problema: 1.5, revision: 1, mantenimiento: 2, expansion: 1.5, garantia: 1, otro: 1 }
@@ -110,7 +110,7 @@ export interface Contrato { sistema: string; nombre: string; /** Días hasta que
 
 // ── Facturas ──
 export type Forma = 'transferencia' | 'efectivo' | 'tarjeta' | 'cheque' | 'otro'
-export interface Factura { id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda; /** Solo en los cobros del plan: el período que se cobra y el día en que se apuntó. */ periodo?: string; apuntada?: number; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
+export interface Factura { /** De un cobro reciente: hasta cuándo se puede deshacer, en hora universal. */ deshacerHasta?: number; id: string; numero: string; sistema: string; concepto: string; total: number; emitida: number; pagada: number | null; forma: Forma | null; moneda?: Moneda; /** Solo en los cobros del plan: el período que se cobra y el día en que se apuntó. */ periodo?: string; apuntada?: number; /** El comprobante fiscal que alguien anotó: la app no lo emite. */ comprobante?: string | null; /** No se cobra ni suma, y solo se ve pidiéndola. */ anulada?: { dia: number; motivo: string } }
 export const FORMAS: [Forma, string][] = [['transferencia', 'Transferencia'], ['efectivo', 'Efectivo'], ['tarjeta', 'Tarjeta'], ['cheque', 'Cheque'], ['otro', 'Otro']]
 export const TRAMOS = [{ id: 'nueva', nombre: '30 días o menos', hasta: 30 }, { id: 'mes', nombre: '31 a 60', hasta: 60 }, { id: 'dos', nombre: 'más de 60', hasta: 1e9 }] as const
 export const tramoDe = (f: Factura) => TRAMOS.findIndex((t) => -f.emitida <= t.hasta)
@@ -188,7 +188,7 @@ const cotizacionesDe = (): Cotizacion[] => (entera((n) => leer('listaCotizacione
 /** Las que cubre el contrato no se cobran: no son dinero. Las anuladas vienen en su propia lista. */
 const NULAS = (pagina: number) => ({ consulta: { pagina, porPagina: 200, anuladas: 'true' } })
 const facturasDe = (): Factura[] => [...(entera((n) => leer('listaFacturas', LISTA(n), CADA)) ?? []), ...(entera((n) => leer('listaFacturas', NULAS(n), CADA)) ?? [])].filter((f) => f.estado !== 'cubierta').map((f) => ({
-  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda, comprobante: f.comprobante, ...(f.periodo && { periodo: f.concepto?.split(', ').pop() ?? '' }), ...(f.apuntada && { apuntada: dias(f.apuntada, f.sistemaId) }), anulada: f.anulada ? { dia: dias(f.anulada.ts, f.sistemaId), motivo: f.anulada.motivo } : undefined,
+  id: f.id, numero: f.numero, sistema: f.sistemaId, concepto: f.concepto ?? '', total: f.total, emitida: enDia(f.emitida), pagada: f.pagada ? enDia(f.pagada) : null, forma: f.formaPago ?? null, moneda: f.moneda, comprobante: f.comprobante, ...(f.periodo && { periodo: f.concepto?.split(', ').pop() ?? '' }), ...(f.apuntada && { apuntada: dias(f.apuntada, f.sistemaId) }), ...(f.deshacerHasta && { deshacerHasta: Date.parse(f.deshacerHasta) }), anulada: f.anulada ? { dia: dias(f.anulada.ts, f.sistemaId), motivo: f.anulada.motivo } : undefined,
 })).sort((a, b) => a.emitida - b.emitida)
 const MESES = { mes: 1, trimestre: 3, semestre: 6, anio: 12 } as const
 /** Mientras la lista de la flota no los traiga, cada contrato sale de su sistema. La cuota se cobra cada período; aquí va lo que toca al mes. */
@@ -196,7 +196,7 @@ const contratoDe = (s: Api.SistemaFlota) => (s.contrato !== undefined ? s.contra
 const contratosDe = (f: Api.Flota): Contrato[] => f.sistemas.flatMap((s) => { const c = contratoDe(s), q = c?.cuota; return c ? [{ sistema: s.id, nombre: c.nombre, vence: enDia(c.vence), cuota: q ? Math.round((q.total / MESES[q.cada]) * 100) / 100 : NaN, moneda: q?.moneda }] : [] })
 /** Las que esperan las dice la flota, que llega al momento; las demás, la lista. */
 const solicitudesDe = (f: Api.Flota): Solicitud[] => {
-  const pide = (q: { id: string; tipo: TipoSolicitud; detalle: string; creada: string; estado: Solicitud['estado']; nota?: string | null }, sistema: string, visita?: string | null): Solicitud => ({ id: q.id, sistema, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: visita ?? undefined, nota: q.nota ?? undefined })
+  const pide = (q: { id: string; tipo: TipoSolicitud; detalle: string; creada: string; estado: Solicitud['estado']; nota?: string | null; deshacerHasta?: string }, sistema: string, visita?: string | null): Solicitud => ({ id: q.id, sistema, tipo: q.tipo, detalle: q.detalle || NOMBRE_SOLICITUD[q.tipo], espera: Math.floor((hora.ms - Date.parse(q.creada)) / 6e4) / 60, estado: q.estado, visita: visita ?? undefined, nota: q.nota ?? undefined, ...(q.deshacerHasta && { deshacerHasta: Date.parse(q.deshacerHasta) }) })
   const esperan = (f.solicitudes ?? []).map(({ sistemaId, solicitud: q }) => pide(q, sistemaId, q.visitaId)), ya = new Set(esperan.map((q) => q.id))
   return [...esperan, ...(entera((n) => leer('listaSolicitudes', LISTA(n), CADA)) ?? []).filter((q) => q.estado !== 'enviada' && !ya.has(q.id)).map((q) => pide(q, q.sistemaId, q.visita?.id))]
 }
@@ -256,9 +256,22 @@ export function confirmar(id: string): () => void {
   const pon = (confirmada: boolean) => manda(mandar('detallarVisita', { id, entrada: { confirmada } }), conVisita(id, (v) => ({ ...v, confirmada })), () => caduca('flota'))
   pon(true); return () => pon(false)
 }
+/** ¿Aún está a tiempo de deshacerse? Con la hora del servidor. */
+export const enPlazo = (hasta: number | undefined) => hasta !== undefined && hasta > hora.ms
+/** El plazo dice cuál se deshace: si después otro la reabrió y la cerró, el servidor no se lleva lo suyo. */
+const loVisto = (hasta: number) => ({ consulta: { hasta: new Date(hasta).toISOString() } })
+/** Lo atendido por error vuelve a esperar. El servidor lo deja durante un día. */
+export function deshacerAtender(id: string, hasta: number): Promise<boolean> {
+  const hecho = () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') }
+  return mandar('deshacerAtender', { id, ...loVisto(hasta) }).then(() => { hecho(); return true }, (e: unknown) => { falla(e); hecho(); return false })
+}
 export function atender(id: string, nota: string): () => void {
   const fuera = cambiar('flota', {}, (F) => ({ ...F, solicitudes: F.solicitudes?.filter((q) => q.solicitud.id !== id) ?? null })), cierra = enSolicitud(id, { estado: 'cerrada', nota: nota.trim() || null })
-  manda(mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} }), () => { cierra(); fuera() }, () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') }); return fijo
+  const va = mandar('atenderSolicitud', { id, entrada: nota.trim() ? { nota: nota.trim() } : {} })
+  manda(va, () => { cierra(); fuera() }, () => { caduca('flota'); caduca('solicitudes'); caduca('listaSolicitudes') })
+  void va.then((r) => { if (!r.deshacerHasta) queja(nota.trim() ? 'Ya estaba atendida: tu nota no se guardó.' : 'Ya estaba atendida.') }, () => {})
+  // Deshacer espera a que haya entrado: antes no hay nada que deshacer.
+  return () => void va.then((r) => { if (r.deshacerHasta) void deshacerAtender(id, Date.parse(r.deshacerHasta)) }, () => {})
 }
 /** Un año más desde que vence, o desde hoy si ya venció. */
 export function renovar(sistema: string): () => void {
@@ -271,7 +284,14 @@ export function renovar(sistema: string): () => void {
 export function pagar(id: string, dia: number, forma: Forma): (() => void) | null {
   const f = E.facturas.find((q) => q.id === id); if (!f || f.pagada !== null || f.anulada || dia > 0 || dia < f.emitida) return null
   const fecha = fechaDe(hora.dia + dia), marca = [...Array(20).keys()].map((n) => cambiar('listaFacturas', { consulta: { pagina: n + 1, porPagina: 200 } }, (L) => ({ ...L, filas: L.filas.map((q) => (q.id === id ? { ...q, estado: 'pagada' as const, pagada: fecha, formaPago: forma } : q)) })))
-  manda(mandar('pagarFactura', { id, entrada: { fecha, forma } }), () => marca.reverse().forEach((g) => g()), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }); return fijo
+  const va = mandar('pagarFactura', { id, entrada: { fecha, forma } })
+  manda(va, () => marca.reverse().forEach((g) => g()), () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') })
+  return () => void va.then((r) => { if (r.deshacerHasta) void deshacerPago(id, Date.parse(r.deshacerHasta)) }, () => {})
+}
+/** Un cobro apuntado por error vuelve a quedar pendiente. El servidor lo deja durante un día. */
+export function deshacerPago(id: string, hasta: number): Promise<boolean> {
+  const hecho = () => { caduca('listaFacturas'); caduca('facturas'); caduca('flota') }
+  return mandar('deshacerPago', { id, ...loVisto(hasta) }).then(() => { hecho(); return true }, (e: unknown) => { falla(e); hecho(); return false })
 }
 type FilaF = Api.PaginaFacturas['filas'][number]
 /** Cambia una factura en todas las listas que la tengan. Devuelve cómo dejarla igual que antes. */

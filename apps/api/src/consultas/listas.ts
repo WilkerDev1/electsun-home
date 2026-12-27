@@ -10,7 +10,7 @@ import { conHora, SIN_DESHACER } from './agenda.ts'
 import { paraOficina, visitasDeCotizaciones } from './cotizaciones.ts'
 import { apuntadasDe } from './cuotas.ts'
 import { visitaDeCotizacion } from './para-cliente.ts'
-import { anotarEntregas } from './deshacer.ts'
+import { anotarEntregas, plazosDe } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
@@ -445,6 +445,11 @@ export async function listaFacturas(ctx: Ctx, u: Quien, c: Api.ConsultaFacturas)
     filtros: [igual(c.estado, (x) => x.estado), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaFactura) => x.emitida)],
     opciones: { estado: (x) => opcion(x.estado), sistema: (x) => [x.sistemaId, x.sistema] },
   })
+  // Deshacer un cobro es de la oficina, y solo un rato: se dice hasta cuándo de los que se enseñan.
+  if (u.rol === 'administrador') {
+    const plazo = await plazosDe(ctx, 'cobro', p.filas.filter((f) => f.estado === 'pagada').map((f) => f.id))
+    p.filas = p.filas.map((f) => (plazo.has(f.id) ? { ...f, deshacerHasta: plazo.get(f.id)! } : f))
+  }
   return { ...p, sumas: sumas(filtradas) }
 }
 
@@ -478,6 +483,10 @@ export async function listaSolicitudes(ctx: Ctx, u: Quien, c: Api.ConsultaSolici
     filtros: [igual(c.estado, (x) => x.estado), igual(c.tipo, (x) => x.tipo), igual(c.sistema, (x) => x.sistemaId), entre(c.desde, c.hasta, (x: Api.FilaSolicitud) => diaDe.get(x.id)!)],
     opciones: { estado: (x) => opcion(x.estado), tipo: (x) => opcion(x.tipo), sistema: (x) => [x.sistemaId, x.sistema] },
   })
+  // La que se acaba de cerrar sin visita se puede volver a abrir un rato: se dice hasta cuándo.
+  const guardadas = new Map(todas.map((x) => [x.id, x]))
+  const plazo = await plazosDe(ctx, 'atendida', p.filas.filter((f) => f.estado === 'cerrada').map((f) => f.id), (id, antes) => antes.visitaId === guardadas.get(id)!.visitaId)
+  p.filas = p.filas.map((f) => (plazo.has(f.id) ? { ...f, deshacerHasta: plazo.get(f.id)! } : f))
   return p
 }
 

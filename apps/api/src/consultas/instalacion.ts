@@ -4,7 +4,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-o
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { comparar, conPinzaDe, debeMarcar, faltas, type Instalacion, type LecturaMedidor, type Tramo } from '@electsun/instalacion'
-import { cambiosInstalacion, campoVisita, dibujos, diarios, equipos, fotos, hechosVisita, lecturasMedidor, links, sistemas, strings, visitas, type CambioGuardado } from '../bd/esquema.ts'
+import { cambiosInstalacion, campoVisita, dibujos, diarios, equipos, fotos, hechosVisita, lecturasMedidor, links, sistemas, strings, visitas, type CambioGuardado, type GarantiaGuardada } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { acometidaDe, dePlantilla, enOrden, losDeshechos, raices, rehacer, servicioDe, sitioDe, type Hecho, type Partida, type Que, type Rehecha } from '../dominio/instalacion.ts'
@@ -270,12 +270,15 @@ async function ponerEquipo(tx: Ctx, s: Sistema, id: string, e: typeof equipos.$i
   // La garantía que puso el catálogo se va con el modelo o la fecha mal puestos; la que alguien escribió se queda.
   const { instalado: antes, catalogoId: era } = e ?? { instalado: null, catalogoId: null }, anios = era ? delCatalogo(era)?.warrantyYears : null
   const automatica = antes && typeof anios === 'number' ? sumarMeses(antes, anios * 12) : null
-  const escritas = (e?.garantias ?? []).filter((g) => !(g.concepto === 'Garantía de producto' && g.condiciones === null && g.vence === automatica))
+  const deFicha = (g: GarantiaGuardada) => g.concepto === 'Garantía de producto' && g.condiciones === null && g.vence === automatica
+  const escritas = (e?.garantias ?? []).filter((g) => !deFicha(g)), da = e?.garantias.find(deFicha)?.da
   const base = { serie: d.serie === undefined ? e?.serie ?? null : d.serie || null, instalado, instaladoPor: d.instaladoPor === undefined ? e?.instaladoPor ?? null : d.instaladoPor, cantidad: (es?.tipo ?? e!.tipo) === 'inversor' ? 1 : d.cantidad ?? e?.cantidad ?? 1 }
   const catalogoId = es ? es.catalogoId : era
   const orden = e && e.orden < DESDE_AQUI ? e.orden : ordenDe(suyos[0]!)
   const { id: _, ...fila } = catalogoId ? filaEquipo(s.id, { ...base, catalogoId, garantias: escritas }, orden)
     : { id: '', sistemaId: s.id, catalogoId: null, tipo: es?.tipo ?? e!.tipo, marca: es ? es.marca ?? '' : e!.marca, modelo: es ? es.modelo ?? '' : e!.modelo, ...base, orden, garantias: escritas }
+  // Quién la da lo escribió alguien: pasa a la que vuelve a salir del catálogo.
+  if (da) fila.garantias = fila.garantias.map((g) => (escritas.includes(g) ? g : { ...g, da }))
   if (e) await tx.bd.update(equipos).set(fila).where(eq(equipos.id, e.id))
   else await tx.bd.insert(equipos).values({ id, ...fila })
   return null

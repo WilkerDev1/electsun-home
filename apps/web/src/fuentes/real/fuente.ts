@@ -15,6 +15,9 @@ export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string
 /** La foto de una pieza o de una placa, sin visita. `lecturaId`: la lectura del medidor que enseña. */
 export interface FotoPiezaNueva { uri: string; pieza: string; que: Api.QueFoto; rotulo: string; clienteId: string; tomada: string; lecturaId?: string }
 
+/** Un papel del sistema: el archivo tal como se eligió. Repetir el mismo `clienteId` no lo sube dos veces. */
+export interface DocumentoNuevo { archivo: Blob; nombreArchivo: string; nombre: string; tipo: Api.Documento['tipo']; ve: Api.Documento['ve']; clienteId: string }
+
 /** De dónde salen los datos. Las pantallas solo conocen esto. */
 export interface Fuente {
   demo: boolean
@@ -22,6 +25,7 @@ export interface Fuente {
   /** Única ruta que no va en JSON. Repetir el mismo `clienteId` no duplica. */
   subirFoto(visitaId: string, f: FotoNueva, senal?: AbortSignal): Promise<Api.Foto>
   subirFotoPieza(sistemaId: string, f: FotoPiezaNueva, senal?: AbortSignal): Promise<Api.FotoPieza>
+  subirDocumento(sistemaId: string, f: DocumentoNuevo, senal?: AbortSignal): Promise<Api.Documento>
   /** Cómo pintar una foto de la API: en nativo hace falta la sesión en la cabecera. */
   foto(url: string): { uri: string; headers?: Record<string, string> }
   /** Vivo por SSE. Devuelve cómo dejar de escuchar. */

@@ -26,6 +26,8 @@ const precios = ['cliente', 'administrador'] as const
 const admin = ['administrador'] as const
 const nada = z.null()
 const ID = z.strictObject({ id: z.uuid() })
+/** El `deshacerHasta` que se tenía a la vista: 409 `ya_cambio` si lo último ya no es eso. Sin él, se deshace lo último que haya. */
+const loVisto = z.strictObject({ hasta: z.iso.datetime().optional() })
 /** `true`: los 7 días, los 30 días o los 12 meses que terminan en `fecha`, en vez de la semana, el mes o el año del calendario. */
 const corridos = z.stringbool().optional()
 /** El mismo par que la historia: un periodo y un día que caiga dentro. */
@@ -123,7 +125,7 @@ export const RUTAS = {
   apuntarCuota: { metodo: 'POST', ruta: '/sistemas/:id/cuotas', resumen: 'Apuntar a mano el cobro de un período del plan. Repetirlo devuelve el mismo', roles: admin, params: ID, entrada: a.ApuntarCuota, salida: a.Factura },
   pararCuota: { metodo: 'POST', ruta: '/sistemas/:id/cuota/parar', resumen: 'El cliente para los cobros automáticos de su plan, desde el período siguiente. Ni el contrato ni las visitas cambian', roles: ['cliente'], params: ID, salida: a.Sistema },
   facturas: { metodo: 'GET', ruta: '/sistemas/:id/facturas', resumen: 'Facturas de mantenimiento', roles: precios, params: ID, salida: z.array(a.Factura) },
-  deshacerPago: { metodo: 'DELETE', ruta: '/facturas/:id/pago', resumen: 'Deshacer un cobro marcado por error, hasta 24 h después', roles: admin, params: ID, salida: a.Factura },
+  deshacerPago: { metodo: 'DELETE', ruta: '/facturas/:id/pago', resumen: 'Deshacer un cobro marcado por error, hasta 24 h después', roles: admin, params: ID, consulta: loVisto, salida: a.Factura },
   anularFactura: { metodo: 'POST', ruta: '/facturas/:id/anular', resumen: 'Quitar un cobro pendiente, diciendo por qué', roles: admin, params: ID, entrada: a.EntradaCancelar, salida: a.Factura },
   anotarComprobante: { metodo: 'PUT', ruta: '/facturas/:id/comprobante', resumen: 'Anotar el número de comprobante fiscal. La app no lo emite', roles: admin, params: ID, entrada: a.EntradaComprobante, salida: a.Factura },
   pagarFactura: { metodo: 'POST', ruta: '/facturas/:id/pago', resumen: 'Marcar una factura como pagada', roles: admin, params: ID, entrada: a.EntradaPago, salida: a.Factura },
@@ -151,7 +153,7 @@ export const RUTAS = {
   solicitudes: { metodo: 'GET', ruta: '/sistemas/:id/solicitudes', resumen: 'Mis solicitudes', roles: todos, params: ID, salida: z.array(a.Solicitud) },
 
   atenderSolicitud: { metodo: 'POST', ruta: '/solicitudes/:id/atender', resumen: 'Darla por atendida sin visita', roles: campo, params: ID, entrada: a.EntradaAtender, salida: a.Solicitud },
-  deshacerAtender: { metodo: 'DELETE', ruta: '/solicitudes/:id/atender', resumen: 'Volver a abrir una solicitud atendida por error, hasta 24 h después', roles: campo, params: ID, salida: a.Solicitud },
+  deshacerAtender: { metodo: 'DELETE', ruta: '/solicitudes/:id/atender', resumen: 'Volver a abrir una solicitud atendida por error, hasta 24 h después', roles: campo, params: ID, consulta: loVisto, salida: a.Solicitud },
 
   catalogo: { metodo: 'GET', ruta: '/catalogo', resumen: 'Catálogo de equipos, sin precios', roles: campo, consulta: z.strictObject({ tipo: z.enum(['panel', 'inverter', 'battery']).optional(), q: z.string().optional() }), salida: z.array(z.looseObject({ id: z.string(), type: z.string(), brand: z.string(), displayName: z.string() })) },
 

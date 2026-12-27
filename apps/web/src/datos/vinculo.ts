@@ -18,7 +18,8 @@ const soyCliente = () => quien.yo?.rol === 'cliente'
 /** Quitar un Link es cosa de quien atiende; vincularlo, también del cliente con su sistema. */
 export const puedeQuitar = () => !!quien.yo && !soyCliente()
 /** Sin https o sin lector en el navegador no hay cámara dentro de la app: se escribe, o se abre el QR con la del teléfono. */
-export const puedeEscanear = () => 'BarcodeDetector' in globalThis && !!globalThis.navigator?.mediaDevices?.getUserMedia
+/** Hay cámara que abrir en vivo (pide https). Sin ella, el QR se lee de una foto. */
+export const puedeEscanear = () => !!globalThis.navigator?.mediaDevices?.getUserMedia
 
 export interface Candidato { id: string; nombre: string; detalle: string; conLink: boolean }
 const llano = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

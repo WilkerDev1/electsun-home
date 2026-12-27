@@ -1,8 +1,8 @@
 /** Vincular un Electsun Link: cuál es, a qué sistema (y a qué inversor) va, y ver llegar su primera lectura. */
 import { useEffect, useState, type FormEvent } from 'react'
 import { usar } from '../../contexto'
-import { useEscaner } from '../../datos/camara.ts'
 import { asignaDirecciones, buscaCercanos, candidatos, cercanos, desvincula, destinoDe, direccionesDe, escribirLink, leerEnlace, marchaDe, miraMarcha, ponPedido, puedeEscanear, puedeQuitar, usePedido, vincula, type Pedido } from '../../datos/vinculo.ts'
+import { qrDeFoto, useEscaner } from '../../datos/camara.ts'
 import type { Item } from '../../datos/flota.ts'
 import { Icono } from '../../iconos'
 import { Capa } from '../../ui/Navegacion'
@@ -19,7 +19,7 @@ export function Vinculo() {
 function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
   usar()
   const [link, ponLink] = useState(p.linkId ?? ''), [codigo, ponCodigo] = useState(p.codigo ?? ''), [por, ponPor] = useState<'qr' | 'wifi' | 'manual'>(p.por ?? 'manual'), [corrige, corregir] = useState(!(p.linkId && p.codigo))
-  const [sistema, ponSistema] = useState(() => { if (p.sistema) return p.sistema; const c = candidatos('', 1); return c.lista.length === 1 && !c.mas ? c.lista[0]!.id : null }), [q, buscar] = useState(''), [inversor, ponInversor] = useState(''), [escanea, escanear] = useState(false)
+  const [sistema, ponSistema] = useState(() => { if (p.sistema) return p.sistema; const c = candidatos('', 1); return c.lista.length === 1 && !c.mas ? c.lista[0]!.id : null }), [q, buscar] = useState(''), [inversor, ponInversor] = useState(''), [escanea, escanear] = useState(false), [leyendo, ponLeyendo] = useState(false)
   const [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [hecho, ponHecho] = useState<{ sistema: string; linkId: string } | null>(null)
   const A = cercanos()
   useEffect(() => { if (hecho) return; const t = setInterval(buscaCercanos, 5000); return () => clearInterval(t) }, [hecho])
@@ -34,6 +34,7 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
     if (!e) return fallar('Ese no es el código de un Electsun Link.')
     fallar(null); ponLink(e.linkId); ponPor('qr'); if (e.codigo) { ponCodigo(e.codigo); corregir(false) }
   }
+  const deFoto = async (f: File) => { ponLeyendo(true); fallar(null); const t = await qrDeFoto(f); ponLeyendo(false); if (t) lee(t); else { escanear(false); fallar('No se ve el código en esa foto. Que salga entero y nítido.') } }
   const manda = async (ev: FormEvent) => {
     ev.preventDefault(); if (va || !listo) return
     ir(true); fallar(null)
@@ -50,7 +51,7 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
     <h2 className="titular">Vincular un Link</h2>
     {!corrige ? <div className="vin-f"><Icono n="link" t={24} /><span className="crece"><b>{link}</b><small className="tinta2">Código puesto</small></span><button type="button" className="bt chico tono" onClick={otro}>Cambiar</button></div>
       : <>
-        {escanea ? <Lector hecho={lee} cerrar={() => escanear(false)} /> : puedeEscanear() ? <button type="button" className="bt tono" onClick={() => { fallar(null); escanear(true) }}><Icono n="escanear" t={20} />Leer el código QR</button> : <p className="etiqueta tinta2 vin-p">Abre su QR con la cámara del teléfono, o escríbelo.</p>}
+        {escanea ? <Lector hecho={lee} foto={deFoto} cerrar={() => escanear(false)} /> : <div className="vin-qr">{puedeEscanear() && <button type="button" className="bt tono" onClick={() => { fallar(null); escanear(true) }}><Icono n="escanear" t={20} />Leer el código QR</button>}<FotoQr t={puedeEscanear() ? 'De una foto' : 'Foto del código QR'} foto={deFoto} leyendo={leyendo} /></div>}
         <label className="cl-c"><span>Identificador, empieza por EL</span><input className="vi-in" name="link" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} placeholder="EL-XXXX-XXXX" value={link} onChange={(e) => { ponLink(escribirLink(e.target.value)); ponPor('manual'); fallar(null) }} /></label>
         {A.length > 0 && <div className="vin-l" role="group" aria-label="Encendidos sin vincular"><span className="etiqueta tinta2 vin-p">Encendidos sin vincular</span>{A.map((l) => <button type="button" key={l.linkId} className="ac-f" aria-pressed={l.linkId === link} onClick={() => { ponLink(l.linkId); ponPor('wifi'); fallar(null) }}><Icono n="link" t={20} /><span className="crece"><b>{l.linkId}</b><small>{[l.inversor ?? 'Inversor sin identificar', l.simulado && 'simulado'].filter(Boolean).join(', ')}</small></span></button>)}</div>}
         <label className="cl-c"><span>Código, 6 números</span><input className="vi-in" name="codigo" inputMode="numeric" autoComplete="off" maxLength={6} value={codigo} onChange={(e) => { ponCodigo(e.target.value.replace(/\D/g, '').slice(0, 6)); fallar(null) }} /></label>
@@ -75,9 +76,13 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
 }
 
 /** Lee el QR con la cámara de dentro de la app. */
-function Lector({ hecho, cerrar }: { hecho: (texto: string) => void; cerrar: () => void }) {
-  const { video, estado } = useEscaner(hecho, 300)
-  if (estado === 'no') return <div className="vi-esc sin"><span>No se pudo abrir el lector</span><small>Abre el QR con la cámara del teléfono, o escríbelo</small><button type="button" className="bt en-sol" onClick={cerrar}>Escribirlo</button></div>
+function FotoQr({ t, foto, leyendo }: { t: string; foto: (f: File) => void; leyendo?: boolean }) {
+  return <label className="bt tono vin-foto"><Icono n="foto" t={20} />{leyendo ? 'Leyendo' : t}<input type="file" accept="image/*" className="oculto" disabled={leyendo} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) foto(f) }} /></label>
+}
+
+function Lector({ hecho, foto, cerrar }: { hecho: (texto: string) => void; foto: (f: File) => void; cerrar: () => void }) {
+  const { video, estado } = useEscaner(hecho, 300, true)
+  if (estado === 'no') return <div className="vi-esc sin"><span>No se pudo abrir la cámara</span><FotoQr t="Foto del código QR" foto={foto} /><button type="button" className="bt en-sol" onClick={cerrar}>Escribirlo</button></div>
   return <div className="vi-esc vin-v" data-leido={estado === 'leida'}><video ref={video} autoPlay muted playsInline /><span role="status">{estado === 'leida' ? 'Leído' : 'Apunta al código del Link'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirlo</button></div>
 }
 

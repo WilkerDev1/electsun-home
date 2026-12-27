@@ -44,6 +44,64 @@ describe('deshacer un cobro', () => {
   })
 })
 
+describe('hasta cuándo se puede', () => {
+  const fila = async <T extends { id: string; deshacerHasta?: string }>(ruta: string, id: string, token = admin) => (await e.ok<{ filas: T[] }>('GET', `${ruta}&porPagina=200`, { token })).filas.find((f) => f.id === id)!
+  const en24 = () => new Date(e.ctx.ahora().getTime() + 24 * HORA).toISOString()
+
+  it('las listas lo dicen del cobro y de la atendida recientes, y callan pasado el plazo', async () => {
+    const [f] = await e.ctx.bd.insert(t.facturas).values({ numero: 'FAC-PRUEBA-3', sistemaId: casa, moneda: 'DOP', lineas, subtotal: 100, impuesto: 0, total: 100, estado: 'pendiente', emitida: '2026-12-20' }).returning()
+    const cobro = (token = admin) => fila<Api.FilaFactura>('/listas/facturas?sistema=' + casa, f!.id, token)
+    expect((await cobro()).deshacerHasta).toBeUndefined()
+    await e.ok('POST', `/facturas/${f!.id}/pago`, { token: admin, cuerpo: { fecha: '2026-12-26', forma: 'efectivo' } })
+    expect((await cobro()).deshacerHasta).toBe(en24())
+    expect((await cobro(cliente)).deshacerHasta).toBeUndefined()
+
+    const { solicitud: { id } } = await e.ok<{ solicitud: Api.Solicitud }>('POST', `/sistemas/${casa}/solicitudes`, { token: cliente, cuerpo: { tipo: 'otro', detalle: 'Para el plazo' } })
+    const atendida = (token = admin) => fila<Api.FilaSolicitud>('/listas/solicitudes?sistema=' + casa, id, token)
+    expect((await atendida()).deshacerHasta).toBeUndefined()
+    await e.ok('POST', `/solicitudes/${id}/atender`, { token: tecnico, cuerpo: {} })
+    expect((await atendida()).deshacerHasta).toBe(en24())
+
+    await pasadas(25, async () => { expect((await cobro()).deshacerHasta).toBeUndefined(); expect((await atendida()).deshacerHasta).toBeUndefined() })
+    await pide('DELETE', `/facturas/${f!.id}/pago`)
+    expect((await cobro()).deshacerHasta).toBeUndefined()
+  })
+})
+
+describe('dos personas a la vez', () => {
+  const con = (ruta: string, hasta?: string) => `${ruta}?hasta=${encodeURIComponent(hasta!)}`
+
+  it('con la pantalla vieja no se deshace el cobro que otro apuntó después', async () => {
+    const [f] = await e.ctx.bd.insert(t.facturas).values({ numero: 'FAC-PRUEBA-4', sistemaId: casa, moneda: 'DOP', lineas, subtotal: 100, impuesto: 0, total: 100, estado: 'pendiente', emitida: '2026-12-20' }).returning()
+    const ruta = `/facturas/${f!.id}/pago`, cobra = (forma: string) => e.ok<Api.Factura>('POST', ruta, { token: admin, cuerpo: { fecha: '2026-12-26', forma } })
+    const viejo = (await cobra('efectivo')).deshacerHasta
+    expect(viejo).toBe(new Date(e.ctx.ahora().getTime() + 24 * HORA).toISOString())
+    await pasadas(1, async () => {
+      await e.ok('DELETE', con(ruta, viejo), { token: admin })
+      const nuevo = (await cobra('transferencia')).deshacerHasta
+      expect(await codigo('DELETE', con(ruta, viejo))).toEqual([409, 'ya_cambio'])
+      expect((await e.ctx.bd.select().from(t.facturas).where(eq(t.facturas.id, f!.id)))[0]).toMatchObject({ estado: 'pagada', formaPago: 'transferencia' })
+      expect((await pide('DELETE', con(ruta, nuevo))).cuerpo).toMatchObject({ estado: 'pendiente' })
+    })
+  })
+
+  it('la solicitud que ya había cerrado otro no trae plazo, y su plazo viejo no vale para la segunda vez', async () => {
+    const { solicitud: { id } } = await e.ok<{ solicitud: Api.Solicitud }>('POST', `/sistemas/${casa}/solicitudes`, { token: cliente, cuerpo: { tipo: 'otro', detalle: 'A la vez' } })
+    const ruta = `/solicitudes/${id}/atender`, atiende = (token: string, nota: string) => e.ok<Api.Solicitud>('POST', ruta, { token, cuerpo: { nota } })
+    const viejo = (await atiende(tecnico, 'La suya')).deshacerHasta
+    expect(viejo).toBeDefined()
+    const otra = await atiende(admin, 'La mía')
+    expect(otra).toMatchObject({ estado: 'cerrada', nota: 'La suya' })
+    expect(otra.deshacerHasta).toBeUndefined()
+    await pasadas(1, async () => {
+      await e.ok('DELETE', con(ruta, viejo), { token: tecnico })
+      const nuevo = (await atiende(admin, 'La segunda')).deshacerHasta
+      expect(await codigo('DELETE', con(ruta, viejo), undefined, tecnico)).toEqual([409, 'ya_cambio'])
+      expect((await pide('DELETE', con(ruta, nuevo))).cuerpo).toMatchObject({ estado: 'enviada', nota: null })
+    })
+  })
+})
+
 describe('deshacer una solicitud atendida', () => {
   it('se vuelve a abrir como estaba, también por el técnico que la atiende', async () => {
     const { solicitud: { id } } = await e.ok<{ solicitud: Api.Solicitud }>('POST', `/sistemas/${casa}/solicitudes`, { token: cliente, cuerpo: { tipo: 'otro', detalle: 'Prueba' } })

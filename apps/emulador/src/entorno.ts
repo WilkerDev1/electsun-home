@@ -15,8 +15,8 @@ export const VENTANAS = Number(process.env.EMULADOR_VENTANAS || 0)
 export const SALIDAS = Number(process.env.EMULADOR_SALIDAS || 0)
 const broker = URL.parse(process.env.MQTT_URL || `mqtt://${process.env.MQTT_HOST || '127.0.0.1'}:${process.env.MQTT_PUERTO || 1883}`)
 export const DESTINO_MQTT = { host: broker?.hostname || '127.0.0.1', port: Number(broker?.port || 1883) }
-/** Ventana del Link que lee el inversor real. `0`: la consola no ofrece la planta «Real». */
-export const REAL = process.env.LINK_REAL_URL === '0' ? null : process.env.LINK_REAL_URL || 'http://127.0.0.1:8092'
+/** Ventana del Link que lee un inversor real. Sin ella, o con `0`, la consola no ofrece la planta «Real» y a nadie se le pide nada. */
+export const REAL = process.env.LINK_REAL_URL && process.env.LINK_REAL_URL !== '0' ? process.env.LINK_REAL_URL : null
 /** Cómo se llama en la consola y qué edificio la dibuja. El nombre solo vive en el `.env`. */
 export const REAL_NOMBRE = process.env.LINK_REAL_NOMBRE?.trim() || null
 /** Lo que le cabe a su batería, en kWh. No se lee del inversor: sin este dato la consola no dice cuánto queda guardado ni cuánto dura. */
