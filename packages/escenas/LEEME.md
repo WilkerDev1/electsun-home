@@ -35,7 +35,7 @@ casa `--calidad 85 --calidad-detalle 67`, finca `--calidad 83`, comercio `--cali
 # Fotos de los equipos
 
 `salida/equipos/<pieza>/` trae cada equipo sobre fondo transparente, y `salida/equipos/equipos.json` dice qué hay y dónde. Las genéricas valen
-para cualquier marca; las demás recuerdan a los equipos instalados, sin logotipos ni nombres. La excepción es `weco-xts`, hecho a medida y con su logotipo.
+para cualquier marca; las demás recuerdan a los equipos instalados, sin logotipos ni nombres. Las excepciones son `weco-xts` y `weco-bateria-16k`, hechos a medida y con su logotipo.
 
 - **Qué imagen usar:** `porCatalogo[<id del catálogo>]` da la `pieza`, la `generica` que la sustituye y si es `exacta`. Con `exacta: false` la imagen se parece, no es ese modelo.
 - **Estados y vistas:** `piezas[p].estados[e]["tres-cuartos" | "frontal"]`. Por ejemplo, la batería de pared `cerrada` y `abierta`, o la apilable `1` a `4` y `abierta`.
@@ -49,6 +49,8 @@ para cualquier marca; las demás recuerdan a los equipos instalados, sin logotip
   parpadeo, así que hay que animarlas o decirlo con texto. `piezas["weco-xts"].luces` trae los ritmos del manual, en segundos: `enciende` y `apaga`, o `ritmo: "fija"`.
   Dentro de `luz-bien`, `sin_calle` es el parpadeo lento sin la calle; dentro de `luz-espera`, `actualizando` es el rápido.
   Tiene además el estado `abierta`, con la contratapa puesta, y la vista `inferior`, con las conexiones y sin el módulo Wi-Fi. Su `frontal` se ve 10° desde abajo; las demás, casi a nivel.
+- **WeCo 16K0-LV:** la luz de estado es la ranura del frente. `inversor` es la salida de las cuatro prensas de atrás, por la derecha; `comunicacion`, la de los puertos, por la izquierda. La `caja` cuenta las
+  pestañas de pared y la antena, que sobresalen de los 480 mm.
 - **Anclas y `caja`:** en fracción de la imagen, con el origen arriba a la izquierda. Si un ancla queda detrás de la pieza, es el punto de salida del cable. Un valor fuera de 0 a 1 cae fuera del encuadre.
 - **Tamaño:** 1400 px de lado mayor, y lo mismo en `480/`. `mm_por_px` sirve para ponerlas juntas a escala real.
 - **Vuelta completa:** `giro` en el inversor híbrido y la batería de pared, con las luces ya puestas. Cárgala solo al tocar.
@@ -68,3 +70,16 @@ bisagra, en el eje vertical (-112° es abierta), y lleva consigo las letras y la
 de la app ni para guiar a nadie hasta que un técnico las confirme. `weco-xts-bornes` las enseña y por eso no se entrega.
 
 Rehacer: `python3 xts_dibujos.py` y, en Colab, `blender -b -P xts_glb.py -- weco-xts.glb 60000`, que escribe los dos archivos.
+
+## Modelo 3D de la batería WeCo 16K0-LV
+
+`~/Proyectos/electsun-home-material/3d/equipos/weco-16k0/` guarda `weco-16k0.blend`, `weco-16k0.glb` (metros, el suelo en z = 0) y `comparacion.png`, con la foto de la ficha al lado: es de WeCo y no entra
+en el repositorio. Se quitan sueltos `logo_weco`, `letras_16k0`, `letras_battery`, `antena`, `modulo_wifi` (accesorio opcional), `soportes_pared`, `tapa_lateral` y `tapa_trasera`. `luz_estado` cambia de color.
+
+**Visto en foto y en plano:** cuerpo, tapa y zócalo curvos, 16 tornillos, ranura, logotipo, letras, asas, tapa del costado con sus 10 tornillos, esquina recortada, las cuatro prensas, botón, antena, pestañas y ruedas.
+
+**Sin confirmar:** lo que acaba en `_sin_confirmar` solo sale en el dibujo del manual V2.1 y nadie lo ha comprobado en un equipo: `puertos_comunicacion` (LINK-A, CAN, LINK-B y OPERATOR), `rotulos_conexiones` (también el
+B+, B−, B+, B− de las prensas), `borne_tierra`, `valvula_alivio` (qué es ese círculo es una suposición), `tapa_fusible` y `bornes_potencia`, detrás de la tapa del costado. Sus colores son supuestos. No se usan para
+guiar a nadie hasta que un técnico los confirme. `weco-bateria-16k-conexiones` los enseña y por eso no se entrega. El fondo del asa y el mecanismo de las ruedas, por dentro, son aproximados.
+
+Rehacer: `python3 w16_dibujos.py` y, en Colab, `blender -b -P xts_glb.py -- weco-16k0.glb 60000 weco-bateria-16k`.

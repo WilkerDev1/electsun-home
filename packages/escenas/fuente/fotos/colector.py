@@ -1,7 +1,7 @@
 """Registro de piezas: nombre -> función que la construye en la escena y devuelve sus datos."""
 import importlib
 
-MODULOS = ("p_inversores", "p_baterias", "p_paneles", "p_link", "p_electricos", "p_exterior", "p_marcas", "p_xts")
+MODULOS = ("p_inversores", "p_baterias", "p_paneles", "p_link", "p_electricos", "p_exterior", "p_marcas", "p_xts", "p_weco16k")
 
 
 def _tabla():
