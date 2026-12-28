@@ -13,7 +13,7 @@
 .dj .dj-t.mal { border-color: var(--fallaViva); }
 .dj .dj-t.falta { border: 2px dashed var(--solTrazo); } .dj .dj-t.porpon { background: color-mix(in srgb, var(--celda) 55%, transparent); } .dj .dj-t.porpon .dj-f { color: var(--tinta2); }
 .dj-f { width: 100%; display: flex; align-items: center; justify-content: center; flex: none; pointer-events: none; position: relative; }
-.dj-n { display: flex; align-items: center; justify-content: center; gap: 2px; align-self: stretch; margin: 7px -4px 0; font: 600 13px/16px 'Electsun Sans', system-ui, sans-serif; color: var(--tinta2); letter-spacing: -.025em; white-space: nowrap; } .dj-n b { color: var(--tinta); font-weight: 700; margin-left: 2px; } .dj-n b.mal { color: var(--falla); margin-left: 6px; } .dj-n .ico { flex: none; }
+.dj-n { display: flex; align-items: center; justify-content: center; gap: 2px; align-self: stretch; margin: 7px -4px 0; font: 600 13px/16px 'Electsun Sans', system-ui, sans-serif; color: var(--tinta2); letter-spacing: -.025em; white-space: nowrap; } .dj-n b { color: var(--tinta); font-weight: 700; margin-left: 2px; } .dj-n b.mal { color: var(--falla); margin-left: 6px; }
 .dj-v, .dj-tx { font: 700 17px/20px 'Electsun Cifra', 'Electsun Sans', system-ui, sans-serif; letter-spacing: -.01em; white-space: nowrap; } .dj-v small { font: 600 13px/1 'Electsun Sans', system-ui, sans-serif; margin-left: 2px; color: var(--tinta2); } .dj-v i { font-style: normal; font-weight: 600; margin-right: 3px; font-size: 14px; color: var(--tinta2); } .dj-v.larga { font-size: 13px; letter-spacing: -.03em; } .dj-v.larga small { font-size: 12px; } .dj-v.larga i { font-size: 12px; margin-right: 1px; } .dj-v.sin-v { color: var(--tinta2); } .dj-v.tope { font-weight: 600; color: var(--tinta2); }
 .dj-v small.van, .dm .dg-e .dj-v small.van { margin-left: 5px; } .dj-v:has(.van) { font-size: 15px; } .dj-v:has(.van) small { font-size: 12px; margin-left: 1px; } .dj-v:has(.van) small.van { margin-left: 4px; }
 .dj-tx { font: 700 14px/20px 'Electsun Sans', system-ui, sans-serif; } .dj-tx.larga { font-size: 13px; letter-spacing: -.02em; } .dj-tx.mal, .dj-v.mal, .dj-v.mal small { color: var(--falla); }
@@ -96,7 +96,7 @@
 .dj-s.duda { border-style: dashed; } .dj .dj-t.noesta { border: 2px dashed color-mix(in srgb, var(--tinta) 42%, transparent); }
 .dj-faltan { flex: none; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--celda3); font: 600 14px/18px 'Electsun Sans', system-ui, sans-serif; white-space: nowrap; box-shadow: 0 0 0 5px var(--celda); cursor: pointer; } .dj-faltan[aria-pressed=true] { background: var(--solCaja); color: var(--sobreSol); }
 .dj-faltan-p { position: absolute; z-index: 5; left: 12px; top: calc(70px + var(--arr)); } .dj-faltan-p .dj-faltan { min-height: 44px; border-radius: 22px; box-shadow: none; }
-.esc-d { container: cabina / inline-size; } @container cabina (max-width: 780px) { .dj-faltan > span { display: none; } }
+ @container cabina (max-width: 780px) { .dj-faltan > span { display: none; } }
 .dm .dg-e.solo { padding: 3px; } .dm .dg-e.solo .num { margin: 0; }
 .dm .dj-t.c-carga .dj-n { font-size: max(13px, calc(13px * var(--z, 1) / var(--k, 1))); line-height: 1.12; white-space: normal; text-wrap: balance; } .dm .dj-t.c-carga .dj-n .corta { white-space: normal; }
 

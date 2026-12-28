@@ -3,7 +3,7 @@
 .capa-der.cl-capa { width: min(440px, 92vw); }
 .cl-av { flex-direction: row; align-items: flex-start; gap: 14px; padding: 16px; } .cl-av > svg { flex: none; } .cl-av b, .cl-av small { display: block; } .cl-av p { margin: 2px 0 4px; } .cl-av .bt { margin-top: 12px; }
 .cl-nada { align-items: center; justify-content: center; gap: 10px; min-height: 180px; color: var(--bien); }
-.cl-c { display: grid; gap: 6px; } .cl-c > span { font: 600 14px/20px 'Electsun Sans'; color: var(--tinta2); padding: 0 6px; }
+.cl-c { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } .cl-c > span { font: 600 14px/20px 'Electsun Sans'; color: var(--tinta2); padding: 0 6px; }
 .anotar { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; } .anotar p { flex: 1 1 130px; } .ahorro .anotar { margin-top: 12px; }
 /* Dar acceso: la fila en la ficha del sistema y su hoja. */
 .ac-f { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 10px; padding: 8px 14px; border-radius: 18px; background: var(--celda2); text-align: left; } .ac-f b, .ac-f small { display: block; } .ac-f b { font: 600 15px/20px 'Electsun Sans'; } .ac-f small { font: 500 13px/18px 'Electsun Sans'; overflow-wrap: anywhere; } .ac-f:disabled { opacity: 1; cursor: default; }

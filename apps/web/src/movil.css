@@ -11,7 +11,7 @@
 [data-app] :is(.viva.movil, .m-pano .pano, .movil > main > .t-heroe, .vi-camino) > .cielo { top: calc(-1 * var(--sube)); }
 .movil, .adm-m { padding-left: var(--izq); padding-right: var(--der); } .m-barra { padding-left: max(12px, var(--izq)); padding-right: max(12px, var(--der)); }
 /* Lo que lleva una hoja acaba por encima de la barra de gestos, y su fila de acción también. */
-.capa-abajo .hoja-m { padding-bottom: max(32px, calc(var(--aba) + 12px)); } .capa-abajo :is(.ficha-eq, .or-l, .dn-hoja, .aj, .pp-v, .ad-hoja) { padding-bottom: max(28px, calc(var(--aba) + 12px)); }
+.capa-abajo .hoja-m { padding-bottom: max(32px, calc(var(--aba) + 12px)); } .capa-abajo :is(.ficha-eq, .dn-hoja, .aj, .pp-v, .ad-hoja) { padding-bottom: max(28px, calc(var(--aba) + 12px)); }
 .capa-abajo.hj :is(.ad-acc, .ad-h-b) { padding-bottom: max(12px, var(--aba)); }
 /* El menú pasa por detrás de la hora sin mezclarse con ella. */
 .capa-izq > .menu::before { content: ''; position: sticky; z-index: 3; top: 0; flex: none; height: var(--arr); margin: calc(-14px - var(--arr)) -12px 14px; background: linear-gradient(var(--fondo) 80%, transparent); pointer-events: none; }
