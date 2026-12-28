@@ -46,6 +46,7 @@ class Texto {
     var valor: String = ""
     var para: String = ""
     var atiende: Boolean = false
+    var si: Boolean = false
     var noche: Boolean = false
     var amanece: Int = -1
     var anochece: Int = -1
@@ -116,6 +117,11 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     override fun onResume(activity: AppCompatActivity) {
         // Se vuelve de la ventana del permiso o de los ajustes: se apunta cómo quedó.
         permiso.estado()
+        Subida.vuelve()
+    }
+
+    override fun onPause(activity: AppCompatActivity) {
+        Subida.seVa(activity.applicationContext)
     }
 
     /** Con la app abierta. La de arranque se mira en `load`. */
@@ -305,6 +311,20 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
             enlace = null
             invoke.resolve(r)
         }
+    }
+
+    /** Por la base de datos de WorkManager: fuera del hilo de la interfaz. */
+    @Command
+    fun subidaPendiente(invoke: Invoke) {
+        val si = datos(invoke).si
+        Thread {
+            try {
+                Subida.pendiente(activity.applicationContext, si)
+                invoke.resolve()
+            } catch (e: Exception) {
+                invoke.reject(e.javaClass.simpleName)
+            }
+        }.start()
     }
 
     @Command

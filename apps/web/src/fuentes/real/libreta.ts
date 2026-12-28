@@ -4,7 +4,9 @@
  */
 import type { Trazo } from '../../lapiz.ts'
 import type { Trabajo } from '../../datos/visita.ts'
+import type { Api } from '@electsun/contratos'
 import { almacen } from './almacen.ts'
+import type { Pendiente } from './cola.ts'
 import { escribir } from './copias.ts'
 
 export interface FotoSuelta { id: string; campo: string; rotulo: string; tomada: number }
@@ -54,6 +56,24 @@ export const libretasDe = (yo: string): Record<string, Libreta> => { carga(); re
 export function anota(yo: string, id: string, f: (l: Libreta) => Libreta) { carga(); if (hay()) T = relee(); T = { ...T, [yo]: { ...T[yo], [id]: f(T[yo]?.[id] ?? {}) } }; guarda(`${yo}|${id}`) }
 /** Las fotos que solo están aquí, de cualquiera: al cambiar de cuenta no se tiran. */
 export const fotosDeLibreta = () => { carga(); return Object.values(T).flatMap((q) => Object.values(q).flatMap((l) => (l.enviada ? [] : (l.fotos ?? []).map((f) => f.id)))) }
+
+/** Lo que hay que recordar de algo que acaba de entrar en el servidor. Pasa igual con la app abierta que con ella cerrada (`fondo.ts`). `r`: lo que contestó. */
+export function anotaSubido(yo: string, p: Pendiente, r: unknown) {
+  const id = p.visitaId
+  switch (p.tipo) {
+    case 'foto': { const f = r as Api.Foto; anota(yo, id, (l) => ({ ...l, nombres: { ...l.nombres, [f.id]: p.foto.clienteId } })); break }
+    case 'hallazgo': { const h = r as Api.Hallazgo; if (h.id !== p.hallazgo.clienteId) anota(yo, id, (l) => ({ ...l, puestos: { ...l.puestos, [h.id]: l.puestos?.[p.hallazgo.clienteId] ?? '' } })); break }
+    // Lo que contesta la visita entera.
+    case 'respuestas': case 'cambios': case 'cambio': case 'quitarCambio': case 'empezar': case 'preparar': case 'enviar': {
+      if (r) {
+        const v = r as Api.Visita, q = v.llego
+        // Lo suyo puede haberse guardado en otra visita: aquí sigue llamándose igual, y el servidor entiende los dos nombres.
+        if (v.id !== id || (q && !libretaDe(yo, id).llego)) anota(yo, id, (l) => ({ ...l, ...(v.id !== id ? { alla: v.id } : {}), ...(q ? { llego: l.llego ?? { porque: q.porque, motivo: q.motivo } } : {}) }))
+      }
+      if (p.tipo === 'enviar') anota(yo, id, (l) => ({ ...l, enviada: Date.now() }))
+    }
+  }
+}
 
 // ── Las imágenes ──
 /** La dirección de una foto guardada en el aparato no sobrevive a recargar: se rehace la primera vez que se pide. */

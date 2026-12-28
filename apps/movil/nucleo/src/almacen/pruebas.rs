@@ -602,3 +602,41 @@ fn el_apk_solo_si_sube_y_hay_de_su_arquitectura() {
     let ruta = a.trae_apk(&h, &archivo, c.0.join("apk")).unwrap();
     assert_eq!(fs::read(ruta).unwrap(), apk);
 }
+
+// ── Sin la app delante ─────────────────────────────────────────────────────
+
+#[test]
+fn en_segundo_plano_solo_valen_las_confirmadas_y_no_se_borran_mientras_se_usan() {
+    let c = Carpeta::nueva();
+    let a = Almacen::nuevo(c.0.join("p"), 1, 10, String::new());
+    assert!(a.confirmado().carpeta().is_none(), "sin nada bajado, las del APK");
+    pon(&a, 11, None).unwrap();
+    assert!(a.confirmado().carpeta().is_none(), "bajadas y sin abrir");
+    a.arranca();
+    assert!(a.confirmado().carpeta().is_none(), "a prueba");
+    assert!(a.confirma(11).unwrap());
+    let usa = a.confirmado();
+    let de = usa.carpeta().unwrap().to_owned();
+    assert!(de.ends_with("p11"));
+    // La app se abre, prueba otras y las confirma: las de antes siguen mientras alguien las lee.
+    pon(&a, 12, None).unwrap();
+    a.arranca();
+    assert_eq!(a.confirmado().carpeta(), Some(de.as_path()));
+    assert!(a.confirma(12).unwrap());
+    assert!(de.join("index.html").is_file());
+    drop(usa);
+    a.arranca();
+    assert!(!de.exists());
+    // Y no apunta intentos: eso es de la app.
+    assert!(a.confirmado().carpeta().unwrap().ends_with("p12"));
+}
+
+#[test]
+fn en_segundo_plano_solo_se_da_la_pagina_de_subir() {
+    for si in ["/subir.html", "/assets/subir-Ab12.js"] {
+        assert!(es_de_subir(si), "{si}");
+    }
+    for no in ["/index.html", "/", "", "/assets/", "/assets/a.css", "/assets/../index.js", "/assets/x/y.js", "/escenas/casa.json", "subir.html"] {
+        assert!(!es_de_subir(no), "{no}");
+    }
+}

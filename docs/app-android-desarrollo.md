@@ -51,6 +51,8 @@ adb shell "am start -a android.intent.action.VIEW -c android.intent.category.BRO
 
 Para leer un QR con la cámara: arranca con `-camera-back virtualscene -virtualscene-poster wall=<qr.png>` y, ya en el lector, `adb emu automation play $ANDROID_HOME/emulator/resources/macros/Walk_to_image_room`.
 
+Lo pendiente con la app cerrada: quítala deslizándola de «recientes» (`force-stop` anula los trabajos). El trabajo se ve con `adb shell dumpsys jobscheduler | grep -A60 net.electsun.home/`, y cómo fue, con `adb logcat -s electsun:I`: una línea por intento, sin decir qué se mandó. `adb reboot` corta como quedarse sin batería.
+
 Si añades una pantalla con dirección propia, ponla en `apps/movil/enlaces.json` y en el manifiesto (se escribe solo al compilar): `apps/web/pruebas/enlaces.test.ts` los compara.
 
 ## Publicar pantallas

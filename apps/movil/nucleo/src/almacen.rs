@@ -7,6 +7,7 @@ use std::{
     fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard, PoisonError},
 };
 
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,39 @@ pub struct Eleccion {
     pub carpeta: Option<PathBuf>,
     /// Arranca a prueba: hace falta que las pantallas digan «listo».
     pub prueba: bool,
+}
+
+/// Las carpetas que se están leyendo sin la app delante. La app y el trabajo de fondo son el mismo proceso: con esto basta.
+static EN_USO: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+fn en_uso() -> MutexGuard<'static, Vec<PathBuf>> {
+    EN_USO.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Unas pantallas elegidas que no se borran mientras esto viva. Sin carpeta: las que van dentro del APK.
+pub struct EnUso {
+    carpeta: Option<PathBuf>,
+}
+
+impl EnUso {
+    pub fn carpeta(&self) -> Option<&Path> {
+        self.carpeta.as_deref()
+    }
+}
+
+impl Drop for EnUso {
+    fn drop(&mut self) {
+        if let Some(c) = &self.carpeta {
+            let mut u = en_uso();
+            if let Some(i) = u.iter().position(|x| x == c) {
+                u.swap_remove(i);
+            }
+        }
+    }
+}
+
+/// Lo único que se da sin la app delante: la página de subir y sus guiones. Ni la app ni sus dibujos se abren desde ahí.
+pub fn es_de_subir(ruta: &str) -> bool {
+    ruta == "/subir.html" || ruta.strip_prefix("/assets/").is_some_and(|r| r.ends_with(".js") && !r.contains('/'))
 }
 
 pub struct Almacen {
@@ -144,9 +178,10 @@ impl Almacen {
     fn limpia(&self, quedan: &[u64]) -> Result<(), Fallo> {
         let quedan: Vec<PathBuf> = quedan.iter().map(|n| self.carpeta(*n)).collect();
         let Ok(lista) = fs::read_dir(&self.raiz) else { return Ok(()) };
+        let usadas = en_uso();
         for f in lista.flatten() {
             let r = f.path();
-            if f.file_name() == "estado.json" || quedan.contains(&r) {
+            if f.file_name() == "estado.json" || quedan.contains(&r) || usadas.contains(&r) {
                 continue;
             }
             self.paso()?;
@@ -183,6 +218,15 @@ impl Almacen {
         let quedan: Vec<u64> = e.activo.iter().chain(e.prueba.iter().map(|p| &p.paquete)).map(|p| p.numero).collect();
         let _ = self.limpia(&quedan);
         elegido
+    }
+
+    /// Las pantallas para trabajar sin la app delante: las confirmadas, nunca unas a prueba. No cambia nada de lo guardado.
+    pub fn confirmado(&self) -> EnUso {
+        // Con la lista cogida nadie borra entre elegir y apuntar.
+        let mut usadas = en_uso();
+        let carpeta = self.lee().activo.filter(|p| self.vale(p)).map(|p| self.carpeta(p.numero));
+        usadas.extend(carpeta.clone());
+        EnUso { carpeta }
     }
 
     /// Las pantallas de `numero` arrancaron bien. Devuelve si eso confirmó algo.
@@ -253,15 +297,17 @@ impl Almacen {
         let mut e = self.lee();
         e.prueba = None;
         self.guarda(&e)?;
+        let usadas = en_uso();
         for f in fs::read_dir(&self.raiz)?.flatten() {
             let r = f.path();
             let es_paquete = f.file_name().to_string_lossy().strip_prefix('p').is_some_and(|n| n.parse::<u64>().is_ok());
             let queda = e.activo.iter().map(|p| p.numero).chain(sirviendo).any(|n| r == self.carpeta(n));
-            if es_paquete && !queda {
+            if es_paquete && !queda && !usadas.contains(&r) {
                 self.paso()?;
                 fs::remove_dir_all(&r)?;
             }
         }
+        drop(usadas);
         self.paso()?;
         fs::rename(&tmp, self.carpeta(m.numero))?;
         self.paso()?;

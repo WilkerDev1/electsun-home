@@ -309,7 +309,7 @@ const VUELTA = {
       await va(ofi, `taller/${S.sid}`, 2000)
       await abrePieza(ofi, /^Qué inversor/); await abrePieza(ofi, /^LXP-LB-US 12K/); await cierraPanel(ofi)
       await abrePieza(ofi, /^Qué paneles/); await abrePieza(ofi, /^CS6\.1-72TB-590/)
-      const cuantos = ofi.getByRole('textbox', { name: 'Cuántos paneles' }).or(ofi.locator('input[aria-label="Cuántos paneles"]')).first(); await cuantos.fill('20'); await cuantos.press('Enter'); await ofi.waitForTimeout(600)
+      const cuantos = ofi.getByRole('textbox', { name: 'Cantidad de paneles' }).or(ofi.locator('input[aria-label="Cuántos paneles"]')).first(); await cuantos.fill('20'); await cuantos.press('Enter'); await ofi.waitForTimeout(600)
       await boton(ofi, 'Un string').click(); await boton(ofi, '2 de 7 y 1 de 6').click(); await ofi.waitForTimeout(500); await cierraPanel(ofi)
       await abrePieza(ofi, /^Qué batería/); await abrePieza(ofi, /^PowerGem Max/); await cierraPanel(ofi)
       await abrePieza(ofi, /^Para qué es la batería/); await boton(ofi, 'De diario').click()

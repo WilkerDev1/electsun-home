@@ -13,7 +13,7 @@ import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { diaDe as numeroDe, fechaDe, local, larga, corta, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
-import { anota, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
+import { anota, anotaSubido, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
 import { DE_AQUI, NO_VALE } from '../fuentes/real/subidas.ts'
 import { ahoraMs, alPublicar, caduca, enLinea, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
@@ -57,12 +57,12 @@ const DE_SISTEMA = new Set<Pendiente['tipo']>(['instalacion', 'dibujo', 'lectura
 subidas.alEnviar((p, r) => {
   if (DE_SISTEMA.has(p.tipo)) return
   const id = p.visitaId, u = yo(), mia = (f: (m: Api.MiAgenda) => Api.MiAgenda) => { retocar('miAgenda', {}, f); caduca('miAgenda') }, suya = (f: (v: Api.Visita) => Api.Visita) => { if (!retocar('visita', { id }, f)) caduca('visita', id) }
-  corregido(p)
+  corregido(p); if (u) anotaSubido(u, p, r)
   switch (p.tipo) {
-    case 'foto': { const f = r as Api.Foto; if (u) anota(u, id, (l) => ({ ...l, nombres: { ...l.nombres, [f.id]: p.foto.clienteId } })); suya((v) => ({ ...v, fotos: [...v.fotos.filter((q) => q.id !== f.id), f] })); break }
+    case 'foto': { const f = r as Api.Foto; suya((v) => ({ ...v, fotos: [...v.fotos.filter((q) => q.id !== f.id), f] })); break }
     case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => junta(c, conNombres(p.datos, alla(id)), p.hecho))) caduca('campoVisita', id); break
     case 'quitarFoto': suya((v) => ({ ...v, fotos: v.fotos.filter((q) => q.id !== p.id) })); break
-    case 'hallazgo': case 'editarHallazgo': { const h = r as Api.Hallazgo; if (u && p.tipo === 'hallazgo' && h.id !== p.hallazgo.clienteId) anota(u, id, (l) => ({ ...l, puestos: { ...l.puestos, [h.id]: l.puestos?.[p.hallazgo.clienteId] ?? '' } })); suya((v) => ({ ...v, hallazgos: v.hallazgos.some((q) => q.id === h.id) ? v.hallazgos.map((q) => (q.id === h.id ? h : q)) : [...v.hallazgos, h] })); break }
+    case 'hallazgo': case 'editarHallazgo': { const h = r as Api.Hallazgo; suya((v) => ({ ...v, hallazgos: v.hallazgos.some((q) => q.id === h.id) ? v.hallazgos.map((q) => (q.id === h.id ? h : q)) : [...v.hallazgos, h] })); break }
     case 'quitarHallazgo': suya((v) => ({ ...v, hallazgos: v.hallazgos.filter((h) => h.id !== p.id) })); break
     case 'hecho': mia((m) => conHecho(m, p.hecho)); caduca('flota'); break
     case 'desmarcar': mia((m) => ({ ...m, agenda: { ...m.agenda, hechos: m.agenda.hechos.filter((h) => h.id !== p.id) } })); caduca('flota'); break
@@ -72,13 +72,8 @@ subidas.alEnviar((p, r) => {
     case 'agendar': { const v = r as Api.VisitaResumen; mia((m) => conNueva(m, p, v.id)); caduca('flota'); caduca('fichaSistema', p.sistema); caduca('historial'); break }
     default: {
       if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id)
-      if (r && u) {
-        const v = r as Api.Visita, q = v.llego
-        // Lo suyo puede haberse guardado en otra visita: aquí sigue llamándose igual, y el servidor entiende los dos nombres.
-        if (v.id !== id || (q && !libretaDe(u, id).llego)) anota(u, id, (l) => ({ ...l, ...(v.id !== id ? { alla: v.id } : {}), ...(q ? { llego: l.llego ?? { porque: q.porque, motivo: q.motivo } } : {}) }))
-      }
       if (p.tipo === 'preparar') { const v = r as Api.Visita; mia((m) => conPreparado({ ...m, visitas: m.visitas.map((q) => (q.id === id ? { ...q, llevar: v.llevar ?? q.llevar } : q)) }, id, p.entrada)); caduca('flota') }
-      if (p.tipo === 'enviar') { mia((m) => conHecho(m, p.termine)); if (u) anota(u, id, (l) => ({ ...l, enviada: Date.now() })); caduca('flota'); caduca('historial') }
+      if (p.tipo === 'enviar') { mia((m) => conHecho(m, p.termine)); caduca('flota'); caduca('historial') }
     }
   }
 })
