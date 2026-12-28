@@ -5,8 +5,8 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -16,6 +16,7 @@ import android.webkit.WebView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -44,12 +45,19 @@ class Texto {
     var valor: String = ""
     var para: String = ""
     var atiende: Boolean = false
+    var noche: Boolean = false
+    var amanece: Int = -1
+    var anochece: Int = -1
 }
 
 @TauriPlugin
 class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     private var web: WebView? = null
     private var suyos = false
+    /** Las pantallas no se hicieron cargo de los bordes: los aparta el binario. */
+    private var aparta = false
+    /** La página ya se ve. Hasta entonces se ve la ventana, con el logotipo del arranque, a través del WebView. */
+    private var pintada = false
     private var fondo = 0
     private var bordes = JSONObject().put("arriba", 0).put("abajo", 0).put("izq", 0).put("der", 0).put("teclado", 0)
     private val secreto by lazy { Secreto(activity) }
@@ -81,7 +89,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val depurando = activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         // En depuración la demo es `http://10.0.2.2` y la página `https`: fuera de ella, nada en claro.
         if (depurando) webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        val noche = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val noche = Tema.puesto(activity)
         webView.isHapticFeedbackEnabled = true
         WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         if (Build.VERSION.SDK_INT >= 29) {
@@ -90,7 +98,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         fondo = Color.parseColor(if (noche) NOCHE else DIA)
-        webView.setBackgroundColor(fondo)
+        webView.setBackgroundColor(Color.TRANSPARENT)
         // La ventana todavía se está montando: el WebView aún no tiene padre.
         webView.post { miraBordes(webView) }
 
@@ -115,13 +123,13 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
                 bordes = nuevos
                 avisa("bordes", bordes)
             }
-            v.setBackgroundColor(fondo)
-            if (suyos) {
-                v.setPadding(0, 0, 0, 0)
-                insets
-            } else {
+            if (aparta && !suyos) {
                 v.setPadding(barras.left, barras.top, barras.right, maxOf(barras.bottom, teclado.bottom))
                 WindowInsetsCompat.CONSUMED
+            } else {
+                v.setPadding(0, 0, 0, 0)
+                // Sin el teclado: desde la versión 139 el WebView también se encoge con él, y las pantallas ya se apartan solas.
+                WindowInsetsCompat.Builder(insets).setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE).build()
             }
         }
         ViewCompat.requestApplyInsets(padre)
@@ -129,11 +137,26 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun repinta() {
         val w = web ?: return
+        if (!pintada) return ViewCompat.requestApplyInsets((w.parent as? View) ?: w)
         w.setBackgroundColor(fondo)
         ((w.parent as? View) ?: w).let {
             it.setBackgroundColor(fondo)
+            activity.window.setBackgroundDrawable(ColorDrawable(fondo))
             ViewCompat.requestApplyInsets(it)
         }
+    }
+
+    /** La página está lista: en cuanto se vea, la ventana se queda con el fondo liso, y si nadie pidió los bordes, se apartan. */
+    private fun yaPinta() {
+        val w = web ?: return
+        if (pintada) return
+        w.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+            override fun onComplete(id: Long) {
+                // El aviso llega un cuadro antes de verse. Quitar entonces el logotipo de la ventana lo hacía parpadear.
+                w.postDelayed({ if (!pintada) { pintada = true; repinta() } }, 200)
+            }
+        })
+        w.postDelayed({ if (!suyos) { aparta = true; ViewCompat.requestApplyInsets((w.parent as? View) ?: w) } }, 1000)
     }
 
     /** Con un WebView viejo la app se vería rota: se dice y se lleva a actualizarlo. */
@@ -165,6 +188,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val claro = datos(invoke).fondo == "claro"
         activity.runOnUiThread {
             fondo = Color.parseColor(if (claro) DIA else NOCHE)
+            yaPinta()
             repinta()
             val c = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
             // Sobre un fondo claro, los iconos van oscuros.
@@ -172,6 +196,14 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
             c.isAppearanceLightNavigationBars = claro
             invoke.resolve()
         }
+    }
+
+    /** Lo llama el puente, no las pantallas. */
+    @Command
+    fun tema(invoke: Invoke) {
+        val a = datos(invoke)
+        Tema.guarda(activity, a.noche, a.amanece, a.anochece)
+        invoke.resolve()
     }
 
     @Command

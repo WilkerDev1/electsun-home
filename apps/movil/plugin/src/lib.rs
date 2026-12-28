@@ -77,7 +77,7 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
     Builder::<R>::new("electsun")
         .js_init_script(guion)
         .invoke_handler(tauri::generate_handler![
-            capa, listo, barras, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
+            capa, listo, barras, tema, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
             archivo_abre, archivo_comparte
         ])
         .on_navigation(|webview, url| {
@@ -248,6 +248,15 @@ async fn barras<R: Runtime>(app: AppHandle<R>, fondo: String) -> Result<(), Stri
         return Err("fondo".into());
     }
     en_android(app, "barras", json!({ "fondo": fondo })).await.map(drop)
+}
+
+/// Con qué tema abre Android la ventana la próxima vez. Lo pide el puente, no las pantallas. Los minutos, del día; -1: no va según la hora.
+#[tauri::command]
+async fn tema<R: Runtime>(app: AppHandle<R>, noche: bool, amanece: i32, anochece: i32) -> Result<(), String> {
+    if (amanece, anochece) != (-1, -1) && !(0 <= amanece && amanece < anochece && anochece < 1440) {
+        return Err("horas".into());
+    }
+    en_android(app, "tema", json!({ "noche": noche, "amanece": amanece, "anochece": anochece })).await.map(drop)
 }
 
 #[tauri::command]

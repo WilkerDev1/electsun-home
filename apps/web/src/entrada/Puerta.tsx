@@ -3,7 +3,7 @@
  * No existe en el prototipo; está hecho con sus piezas y es nuestro, así que un parche del diseñador no lo toca.
  */
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { cuentaDe, falloFlota, hayFlota, reintentar, respaldo, segunFalla, servidorMal, sinRedDe } from '../datos/app.ts'
+import { alDiaDe, cuentaDe, falloFlota, hayFlota, reintentar, respaldo, segunFalla, servidorMal, sinRedDe } from '../datos/app.ts'
 import { FLOTA } from '../datos/flota.ts'
 import { usePedido } from '../datos/vinculo.ts'
 import { sol } from '../datos/modelo.ts'
@@ -120,7 +120,8 @@ function useEnlace(listo: boolean, papel: Papel) {
 }
 /** Al pie: no se está hablando con Electsun, o algo no se pudo poner al día. */
 function Rotulo() {
-  const sin = sinRedDe(), caido = servidorMal(), quien = segunFalla('telefono', 'electsun')
+  const sin = sinRedDe(), caido = servidorMal(), quien = segunFalla('telefono', 'electsun'), vuelve = alDiaDe()
+  if (vuelve) return <p className="pu-red tarda" role="status"><Icono n="reloj" t={16} />Poniendo al día, datos de {vuelve}</p>
   if (sin && quien === 'telefono') return <p className="pu-red" role="status"><Icono n="sindatos" t={16} />Sin conexión, datos de {sin}</p>
   return sin || caido ? <p className="pu-red" role="status"><Icono n="sindatos" t={16} /><span>{sin ? <>{segunFalla('')}<small>Datos de {sin}</small></> : caido}</span><button type="button" onClick={reintentar}>Reintentar</button></p> : null
 }

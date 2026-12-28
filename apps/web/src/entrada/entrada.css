@@ -26,6 +26,8 @@
 @media (min-width: 1120px) { .pu-red { bottom: 16px; } }
 .pu-red button { pointer-events: auto; min-height: 32px; margin: -6px -8px -6px 2px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: inherit; font: 700 13px/18px 'Electsun Sans'; text-decoration: underline; cursor: pointer; }
 /* En dos renglones: con el botón al lado, en uno no cabe en un teléfono. */
+/* Con buena señal se pone al día antes de que haga falta decirlo. */
+.pu-red.tarda { animation: pu-tarda 200ms 500ms both; } @keyframes pu-tarda { from { opacity: 0; } }
 .pu-red small { display: block; font: 500 12px/16px 'Electsun Sans'; opacity: .8; }
 /* Con el teclado abierto: la casa deja su sitio y el botón queda a la vista. */
 @media (max-width: 899px) and (max-height: 600px) { .pu-e { min-height: 12px; } .pu-t { gap: 10px; padding: 14px 20px 16px; } .pu-t > img { height: 30px; } .pu-f { gap: 8px; } .pu-c { gap: 3px; } .pu-c input { height: 50px; } .pu-c .ic { bottom: 3px; } .pu-n { padding: 8px 12px 10px; } .pu-m { min-height: 0; } .pu-m:empty { position: absolute; } }

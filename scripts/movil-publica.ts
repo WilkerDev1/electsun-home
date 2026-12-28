@@ -110,18 +110,26 @@ function empaquetaLigeros(dist: string, salida: string, raiz: string) {
   })
 }
 
-export function publicaPantallas(o: { dist: string; salida: string; canal: string; clave: Clave; version: string; ahora?: number }) {
+/**
+ * Cada `capa` tiene su manifiesto, `<canal>-pantallas-<capa>.json`: sacar pantallas de una no deja sin las suyas a quien sigue en otra. Los
+ * binarios 0.1 y 0.2 piden el nombre sin número y son de la 2: mientras quede alguien en ellos, se escribe también para ellos, y solo con la 2.
+ */
+const CAPA_SIN_NOMBRE = 2
+const manifiestosDe = (salida: string, canal: string) => readdirSync(salida).filter((f) => new RegExp(`^${canal}-pantallas(-\\d+)?\\.json$`).test(f))
+
+export function publicaPantallas(o: { dist: string; salida: string; canal: string; clave: Clave; version: string; ahora?: number; capa?: number }) {
   if (!existsSync(join(o.dist, 'index.html'))) throw new Error(`No hay pantallas construidas en ${o.dist}.`)
   mkdirSync(o.salida, { recursive: true })
-  const nombre = `${o.canal}-pantallas.json`, numero = numeroNuevo(anterior(join(o.salida, nombre)), o.ahora), raiz = `pantallas-${o.canal}-${numero}`
+  const capa = o.capa ?? capaActual(), nombre = `${o.canal}-pantallas-${capa}.json`, viejo = `${o.canal}-pantallas.json`, nombres = capa === CAPA_SIN_NOMBRE ? [nombre, viejo] : [nombre]
+  const antes = Math.max(...nombres.map((n) => anterior(join(o.salida, n)))), numero = numeroNuevo(antes, o.ahora), raiz = `pantallas-${o.canal}-${numero}`
   const entero = empaqueta(o.dist, join(o.salida, `${raiz}.tar.gz`)), ligeros = empaquetaLigeros(o.dist, o.salida, raiz)
-  const m = { tipo: 'pantallas', canal: o.canal, numero, capa: capaActual(), version: o.version, ...entero, ...(ligeros.length && { ligeros }) }
-  firmaManifiesto(o.salida, nombre, m, o.clave)
-  // El de antes se queda: puede que alguien lo esté bajando.
+  const m = { tipo: 'pantallas', canal: o.canal, numero, capa, version: o.version, ...entero, ...(ligeros.length && { ligeros }) }
+  for (const n of nombres) firmaManifiesto(o.salida, n, m, o.clave)
+  // Se quedan los que dice algún manifiesto, sea de la capa que sea, y el de antes: puede que alguien lo esté bajando.
   const suyo = new RegExp(`^pantallas-${o.canal}-(\\d+)(-[0-9a-f]{8})?\\.tar\\.gz$`), de = (f: string) => Number(suyo.exec(f)?.[1])
-  const paquetes = readdirSync(o.salida).filter((f) => suyo.test(f)), quedan = [...new Set(paquetes.map(de))].sort((a, b) => b - a).slice(0, 2)
+  const paquetes = readdirSync(o.salida).filter((f) => suyo.test(f)), quedan = [antes, ...manifiestosDe(o.salida, o.canal).map((f) => anterior(join(o.salida, f)))]
   for (const f of paquetes) if (!quedan.includes(de(f))) rmSync(join(o.salida, f))
-  return m
+  return { ...m, manifiestos: nombres }
 }
 
 /** Lo que dice el APK de sí mismo, con `aapt2` del SDK. */
@@ -175,7 +183,7 @@ function principal(): void {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: RAIZ, encoding: 'utf8' }).trim()
     if (!v['sin-construir']) execFileSync('pnpm', ['--filter', '@electsun/web', 'build:movil'], { cwd: RAIZ, stdio: 'inherit' })
     const m = publicaPantallas({ dist, salida, canal, clave, version: git('rev-parse', '--short', 'HEAD') })
-    console.log(`Pantallas ${m.numero} (${m.version}), ${[m, ...(m.ligeros || [])].map((x) => (x.bytes / 1e6).toFixed(1)).join(' y ')} MB.`)
+    console.log(`Pantallas ${m.numero} (${m.version}), ${[m, ...(m.ligeros || [])].map((x) => (x.bytes / 1e6).toFixed(1)).join(' y ')} MB, capa ${m.capa}.\nPara subir, en este orden: ${[m, ...(m.ligeros || [])].map((x) => x.archivo).concat(m.manifiestos.flatMap((n) => [`${n}.minisig`, n])).join(' ')}`)
   }
   if (v.apk?.length) console.log(`APK ${publicaApk({ apks: v.apk, salida, canal, clave, escenas: v.escenas ? resolve(v.escenas) : join(dist, LISTA) }).version}.`)
   console.log(`Listo en ${salida}: copia la carpeta a MOVIL_DIR del servidor, el manifiesto y su firma al final.`)

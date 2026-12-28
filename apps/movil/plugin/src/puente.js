@@ -38,11 +38,27 @@
   })
   // Página nueva: nada que cerrar todavía, y el gesto de atrás vuelve a ser del sistema.
   setTimeout(function () { pide('atras', { atiende: false }).catch(function () {}) }, 0)
+  // El logotipo ya está en la ventana de arranque: el de la página no nace otra vez (`apps/web/index.html`).
+  var alHaber = function (f) {
+    if (document.documentElement) return f(document.documentElement)
+    var o = new MutationObserver(function () { if (document.documentElement) { o.disconnect(); f(document.documentElement) } })
+    o.observe(document, { childList: true })
+  }
+  alHaber(function (raiz) { raiz.setAttribute('data-arranque', '') })
   // Mientras las pantallas no digan de qué color van las barras, se siguen de su tema de día o de noche.
   addEventListener('DOMContentLoaded', function () {
     var raiz = document.documentElement
     var sigue = function () { if (!suyas) pide('barras', { fondo: raiz.getAttribute('data-tema') === 'noche' ? 'oscuro' : 'claro' }).catch(function () {}) }
     new MutationObserver(sigue).observe(raiz, { attributes: true, attributeFilter: ['data-tema'] })
     sigue()
+    // Con qué tema se abre la próxima vez. `data-tema-horas`: a qué minutos amanece y anochece, si va según la hora; si no está, el puesto.
+    var dicho = ''
+    var tema = function () {
+      var h = (raiz.getAttribute('data-tema-horas') || '').split(' ').map(Number), noche = raiz.getAttribute('data-tema') === 'noche', va = h.length === 2 && h[0] >= 0 && h[1] > h[0]
+      var t = { noche: noche, amanece: va ? h[0] : -1, anochece: va ? h[1] : -1 }, clave = JSON.stringify(t)
+      if (clave !== dicho) { dicho = clave; pide('tema', t).catch(function () { dicho = '' }) }
+    }
+    new MutationObserver(tema).observe(raiz, { attributes: true, attributeFilter: ['data-tema', 'data-tema-horas'] })
+    tema()
   })
 })()

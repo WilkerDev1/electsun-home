@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="fondo">#FF0A111E</color>
+    <!-- La casa del logotipo: de noche va en blanco (`apps/web/index.html`). -->
+    <color name="marca_casa">#FFFFFFFF</color>
 </resources>

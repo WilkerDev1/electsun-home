@@ -2,4 +2,6 @@
 <resources>
     <!-- Los fondos de la app de día y de noche (`apps/web/src/tokens`), para que el arranque no dé un fogonazo. -->
     <color name="fondo">#FFE8EEF5</color>
+    <!-- La casa del logotipo: de noche va en blanco (`apps/web/index.html`). -->
+    <color name="marca_casa">#FF0F2C64</color>
 </resources>

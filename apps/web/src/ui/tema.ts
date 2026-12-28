@@ -4,16 +4,17 @@ import { color } from '../../tokens'
 import { sol } from '../datos/modelo.ts'
 import { mirando } from './mirar.ts'
 import { temaEnBarras } from '../nativo/barras.ts'
+import { esApp } from '../nativo/puente.ts'
 
 export type Tema = 'hora' | 'dia' | 'noche'
 const CLAVE = 'electsun-tema', oyen = new Set<() => void>()
 const lee = (): Tema => { try { const v = localStorage.getItem(CLAVE); return v === 'dia' || v === 'noche' ? v : 'hora' } catch { return 'hora' } }
 let tema: Tema | null = null
 export const elegido = (): Tema => (tema ??= lee())
-export function ponTema(t: Tema) { tema = t; try { if (mirando) { /* vale mientras se mira */ } else if (t === 'hora') localStorage.removeItem(CLAVE); else localStorage.setItem(CLAVE, t) } catch { /* sin almacén: vale mientras esté abierta */ } oyen.forEach((f) => f()) }
+export function ponTema(t: Tema) { tema = t; diceHoras(); try { if (mirando) { /* vale mientras se mira */ } else if (t === 'hora') localStorage.removeItem(CLAVE); else localStorage.setItem(CLAVE, t) } catch { /* sin almacén: vale mientras esté abierta */ } oyen.forEach((f) => f()) }
 export const useTema = (): Tema => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, elegido)
 /** Viste la página y, con ella, la barra de arriba del teléfono. */
-export function viste(t: 'dia' | 'noche') { const r = document.documentElement; if (r.dataset.tema !== t) r.dataset.tema = t; temaEnBarras(t); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
+export function viste(t: 'dia' | 'noche') { const r = document.documentElement; diceHoras(); if (r.dataset.tema !== t) r.dataset.tema = t; temaEnBarras(t); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color[t].fondo) }
 /**
  * El de ahora mismo, antes de dibujar nada. Si la página naciera de día y pasara a noche al montarse, el navegador podía quedarse
  * pintando el fondo de día en lo que se fundía, con las letras ya de noche.
@@ -22,6 +23,16 @@ export function visteAlAbrir() {
   const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Santo_Domingo', hour: '2-digit', minute: '2-digit' }).format().split(':').map(Number)
   viste(temaA(elegido(), h! + m! / 60))
 }
+/** A qué minuto del día amanece y anochece para el tema, con la hora de Santo Domingo. */
+export function minutosDelTema(): [number, number] {
+  const de = (m: number) => temaA('hora', m / 60), busca = (a: 'dia' | 'noche', desde: number) => { let m = desde; while (m < desde + 720 && de(m) !== a) m++; return m }
+  return [busca('dia', 0), busca('noche', 720)]
+}
+/**
+ * Para el binario de Android, que abre su ventana antes de que exista la página: con el tema según la hora, a qué minutos cambia. Con uno elegido no
+ * está, y vale el de `data-tema`. Lo recoge `apps/movil/plugin/src/puente.js`.
+ */
+function diceHoras() { if (!esApp || mirando) return; const r = document.documentElement; if (elegido() === 'hora') { const v = minutosDelTema().join(' '); if (r.dataset.temaHoras !== v) r.dataset.temaHoras = v } else delete r.dataset.temaHoras }
 /** El que toca a esa hora. */
 export const temaA = (t: Tema, h: number): 'dia' | 'noche' => (t !== 'hora' ? t : sol(h).altura < -0.6 ? 'noche' : 'dia')
 

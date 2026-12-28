@@ -64,6 +64,7 @@ export const sinVisita = (): Parada => JORNADA[0]!
 export const hayFlota = () => true
 export const falloFlota = (): string | null => null
 export const sinRedDe = (): string | null => null
+export const alDiaDe = (): string | null => null
 /** Los datos del prototipo no fallan. */
 export const atasco = (): 'senal' | 'servidor' | 'fallo' | null => null
 export const servidorMal = (): string | null => null

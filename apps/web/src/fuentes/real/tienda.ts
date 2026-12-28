@@ -16,7 +16,7 @@ interface Casilla { v?: unknown; /** Cuándo llegó. 0: nunca, o hay que repetir
 /** El momento que se está pintando. `ms`: hora universal. `h` y `dia`: los de la zona del sistema. */
 export const hora = { ms: 0, h: 0, dia: 0, zona: ZONA, lat: 18.48, lon: -69.93, version: 0 }
 /** Hace cuánto que no se habla con el servidor. Nulo: hay conexión. `porque`: quién falla, mientras no la haya. */
-export const red: { sinDesde: number | null; porque: Corte } = { sinDesde: null, porque: 'internet' }
+export const red: { sinDesde: number | null; porque: Corte; /** Se vuelve tras un rato fuera y aún no contestó nadie: de cuándo es lo que se ve. */ vuelve: number | null } = { sinDesde: null, porque: 'internet', vuelve: null }
 export const vivas = new Map<string, Api.Lectura>()
 /** Quién está dentro: lo que no puede pedir no se pide. */
 export const quien: { yo: Api.Usuario | null } = { yo: null }
@@ -36,7 +36,7 @@ export const alPublicar = (f: () => void) => { rehacer.push(f); f() }
 export const enLinea = () => red.sinDesde === null
 
 function ponHora() {
-  const ms = red.sinDesde ?? Date.now() + desvio
+  const ms = red.sinDesde ?? red.vuelve ?? Date.now() + desvio
   // Nunca se repite ni va hacia atrás: con eso se rehace lo que depende de la hora.
   hora.ms = Math.max(ms, hora.ms + 1); hora.version++; Object.assign(hora, local(hora.ms, hora.zona))
 }
@@ -48,7 +48,7 @@ const pronto = () => { avisado ??= setTimeout(publicar, 40) }
 function hayContacto(suya?: string) {
   contacto = Date.now()
   if (suya) { const d = Date.parse(suya) - contacto; desvio = Math.abs(d) < 5000 ? 0 : d; if (Math.abs(desvio - recordado()) > 2000) try { if (desvio) localStorage.setItem(RELOJ, String(desvio)); else localStorage.removeItem(RELOJ) } catch { /* sin sitio: queda en memoria */ } }
-  abre(); caidas = 0
+  abre(); caidas = 0; if (red.vuelve !== null) { red.vuelve = null; pronto() }
   // Al volver puede ser otro el que atiende: se pregunta de nuevo si es el de respaldo.
   if (red.sinDesde !== null) { red.sinDesde = null; for (const [k, c] of casillas) { c.espera = 0; if (k.startsWith('soporte|')) c.en = 0 } pronto() }
 }
@@ -65,7 +65,7 @@ function cierra(e: ErrorDatos) {
   puerta = setTimeout(() => { puerta = null; if (typeof document === 'undefined' || !document.hidden) publicar() }, ms + 5)
 }
 /** Al abrir sin señal, lo que se ve es de la última copia y la hora también. */
-function sinContacto(porque: Corte = 'internet') { if (red.sinDesde !== null && red.porque === porque) return; red.porque = porque; red.sinDesde ??= contacto ? contacto + desvio : Date.now() + desvio; pronto() }
+function sinContacto(porque: Corte = 'internet') { if (red.sinDesde !== null && red.porque === porque) return; red.porque = porque; red.vuelve = null; red.sinDesde ??= contacto ? contacto + desvio : Date.now() + desvio; pronto() }
 
 const claveDe = <N extends NombreRuta>(n: N, p: Peticion<N>) => `${n}|${p.id ?? ''}|${p.consulta ? JSON.stringify(p.consulta) : ''}`
 /** Lo último que se sabe. Si falta o tiene más de `caduca` ms, además lo pide. */
@@ -148,9 +148,25 @@ export function seguir(id: string | null) {
 export function refrescar() { abre(); const hace = Date.now() - 90_000; for (const c of casillas.values()) if (c.vista > hace) { c.en = 0; c.espera = 0 } publicar() }
 
 const CADA = 15_000, alCortar = () => sinContacto()
-const late = () => { if (!document.hidden) { for (const [k, c] of casillas) if (!c.va && c.vista && Date.now() - c.vista > 600_000) casillas.delete(k); publicar() } }
+/** Lo que nadie ha pedido en esto se suelta. */
+const OLVIDO = 600_000
+/** Más que esto entre dos latidos: la app estuvo oculta o el aparato, dormido. */
+const FUERA = 60_000
+let latio = 0, volvio = 0
+/**
+ * Con la app oculta nadie pide nada, y no por eso deja de estar en pantalla: el olvido se cuenta desde que se volvió. Si no, al volver tras un rato
+ * se borraba lo que se estaba viendo y todo se montaba de cero. Se ve lo de antes, con su hora, hasta que conteste el servidor.
+ */
+const late = () => {
+  if (document.hidden) return
+  const ya = Date.now(); if (ya - latio > FUERA) { volvio = ya; if (contacto && ya - contacto > FUERA && red.sinDesde === null) red.vuelve = contacto + desvio }
+  // Un latido después sin nada pedido: no había nada que poner al día.
+  else if (red.vuelve !== null && ![...casillas.values()].some((c) => c.va)) red.vuelve = null
+  latio = ya; for (const [k, c] of casillas) if (!c.va && c.vista && ya - Math.max(c.vista, volvio) > OLVIDO) casillas.delete(k)
+  publicar()
+}
 export function arrancar(f: Fuente, yo: Api.Usuario | null = null) {
-  parar(); fuente = f; quien.yo = yo; publicar()
+  parar(); fuente = f; quien.yo = yo; latio = Date.now(); publicar()
   if (typeof document === 'undefined') return
   latido = setInterval(late, CADA); document.addEventListener('visibilitychange', late); addEventListener('online', refrescar); addEventListener('offline', alCortar)
 }
@@ -160,7 +176,7 @@ let sesiones = 0; export const sesionDe = () => sesiones
 export function parar() {
   sesiones++
   if (latido) { clearInterval(latido); latido = null; document.removeEventListener('visibilitychange', late); removeEventListener('online', refrescar); removeEventListener('offline', alCortar) }
-  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; red.porque = 'internet'; abre(); caidas = 0; ultimo = null; contacto = 0; desvio = recordado()
+  dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; red.vuelve = null; red.porque = 'internet'; abre(); caidas = 0; ultimo = null; contacto = 0; desvio = recordado()
 }
 /** Para las pruebas: deja una respuesta como si acabara de llegar, y la hora donde se diga. */
 export function poner<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>) { casillas.set(claveDe(n, p), { v, en: Date.now(), va: false, error: null, intentos: 0, espera: 0, vista: 0 }) }
