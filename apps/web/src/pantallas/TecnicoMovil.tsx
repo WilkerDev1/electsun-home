@@ -3,7 +3,7 @@ import { usar } from '../contexto'
 import { avisosDe, donde, sinVisita, tituloDia } from '../datos/app.ts'
 import { agendaDe } from '../datos/flota.ts'
 import { horaParada } from '../datos/jornada.ts'
-import { duracion, fraccionDia, num, sol } from '../datos/modelo.ts'
+import { duracion, fraccionDia, sol } from '../datos/modelo.ts'
 import { Cielo, suelo } from '../escena/Cielo'
 import { Luces, temaDe, usePaquete } from '../escena/Escena'
 import { copa } from '../escena/perfiles'
@@ -20,7 +20,7 @@ import { abreAvisos, navega } from '../ui/Navegacion'
 import { useTirar } from './ClienteMovil'
 import { EnPausa } from './visita/Boton'
 import { Guardado } from './visita/Guardado'
-import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
+import { ArcoJornada, Atajos, CeldaActividad, CeldaFlota, CeldasLinks, CeldasVisita, CeldaVence, DiaFlota, Empezar, enArco, kmRuta, Lleva, Piezas, Ruta, Sistemas, TeNecesitan } from './tecnico'
 import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { useBajado, Velo } from '../ui/Velo'
 import { aumento } from '../nativo/letra.ts'
@@ -48,7 +48,7 @@ export function TecnicoMovil() {
   useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
   const E = useVistaFlota('inicio-tecnico', false, (t) => !['mapa', 'ficha'].includes(t)), { tarjetas } = useOperacion(false), P: Mapa = { ...delTablero(tarjetas),
     agenda: { w: 6, alto: 380, sin: ag.nada ? 'Sin visitas' : null, ve: () => <section className="bloque" aria-label="La visita">{ag.p ? <><CeldasVisita {...ag} p={ag.p} boton={ag.p.id && <div className="celda"><Empezar p={ag.p} mapa={false} /></div>} />{!ag.enCurso && <div className="celda"><Lleva p={ag.p} /></div>}</> : <p className="celda b-nada"><Icono n="calendario" t={26} />Sin visitas</p>}</section> },
-    ruta: { w: 6, alto: 260, sin: ag.nada || !ag.lista.length ? 'Sin visitas' : null, ve: () => <section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? `Ruta ${(ag.cuando ?? 'mañana').replace(/^(hoy|mañana)$/, 'de $1').replace(/^(?!de )(el )?/, 'del ')}`  : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{ag.lista.some((p) => p.km !== null) && `${num(ag.lista.reduce((a, p) => a + (p.km ?? 0), 0), 0)} km`}</span></div><Ruta /></div></section> },
+    ruta: { w: 6, alto: 260, sin: ag.nada || !ag.lista.length ? 'Sin visitas' : null, ve: () => <section className="bloque"><div className="celda"><div className="cabeza"><h2>{ag.manana ? `Ruta ${(ag.cuando ?? 'mañana').replace(/^(hoy|mañana)$/, 'de $1').replace(/^(?!de )(el )?/, 'del ')}`  : 'Ruta de hoy'}</h2><span className="etiqueta tinta2">{kmRuta(ag.lista)}</span></div><Ruta /></div></section> },
     necesitan: { w: 6, alto: 260, ve: () => <section aria-label="Te necesitan"><h2 className="titular m-t">Te necesitan</h2><TeNecesitan /></section> },
     atajos: { w: 6, alto: 180, ve: () => <Atajos /> },
     flota: { w: 6, alto: 460, ve: () => <section className="bloque" aria-label="La flota"><CeldaFlota /><DiaFlota /><div className="celda"><Piezas sel={pieza} elegir={elegir} /></div></section> },
