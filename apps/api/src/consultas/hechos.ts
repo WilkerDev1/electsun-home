@@ -47,6 +47,33 @@ async function medidasDe(ctx: Ctx, s: Sistema, v: Visita): Promise<NonNullable<A
 /** Cada hecho sin lo que cuesta armar: las medidas de una visita solo se calculan para las de la página que se pide. */
 type Fila = Api.Hecho & { de?: Visita }
 
+/** Lo que se deshizo de algo de este sistema, y quién. */
+async function deshechos(ctx: Ctx, s: Sistema, que: 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta_deshecha', de: typeof facturas | typeof solicitudes | typeof cotizaciones, titulo: (numero: string) => string) {
+  const numero = 'numero' in de ? de.numero : sql<string>`''`
+  const filas = await ctx.bd.select({ id: registro.id, cuando: registro.cuando, quien: registro.quien, numero, antes: registro.antes }).from(registro).innerJoin(de, eq(registro.de, de.id)).where(and(eq(registro.que, que), eq(de.sistemaId, s.id)))
+  return filas.map((x) => ({ id: `${que}:${x.id}`, ts: x.cuando.toISOString(), titulo: titulo(x.numero), detalle: x.antes?.entregada ? 'Al cliente ya le había llegado. No la abrió.' : null, quien: x.quien }))
+}
+
+type DeCotizacion = Pick<Api.Hecho, 'id' | 'ts' | 'titulo' | 'detalle'> & { tipo: 'cotizacion' } & Partial<Api.Hecho>
+/** Las cotizaciones enviadas y, a la oficina, lo que se deshizo de ellas y de los cobros. Sin importes. `entregar`: quien lo pide las está viendo. */
+export async function deCotizaciones(ctx: Ctx, u: Quien, s: Sistema, entregar = false): Promise<DeCotizacion[]> {
+  const r: DeCotizacion[] = []
+  if (!u.sinDinero) {
+    const suyas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador')))
+    if (entregar) await anotarEntregas(ctx, u, suyas)
+    // Sin fecha de envío no se sabe dónde va en la línea: no se le pone una.
+    for (const c of suyas) if (c.enviada) r.push({ id: `cotizacion:${c.id}`, tipo: 'cotizacion', ts: c.enviada.toISOString(), titulo: `Cotización ${c.numero}`, detalle: c.motivo, visitaId: c.visitaId, abierto: c.estado === 'enviada' })
+  }
+  if (u.rol === 'administrador') {
+    r.push(...[
+      ...await deshechos(ctx, s, 'envio_deshecho', cotizaciones, (n) => `Se retiró la cotización ${n}`),
+      ...await deshechos(ctx, s, 'respuesta_deshecha', cotizaciones, (n) => `Se deshizo la respuesta a la cotización ${n}`),
+      ...await deshechos(ctx, s, 'cobro_deshecho', facturas, (n) => `Se deshizo el cobro ${n}`),
+    ].map((x) => ({ ...x, tipo: 'cotizacion' as const })))
+  }
+  return r
+}
+
 export async function historial(
   ctx: Ctx, u: Quien, s: Sistema, q: { pagina: number; porPagina: number; tipos?: string | undefined },
 ): Promise<Api.PaginaHistorial> {
@@ -122,15 +149,7 @@ export async function historial(
       })
     }
   }
-  if (quiere('cotizacion') && !u.sinDinero) {
-    const suyas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador')))
-    await anotarEntregas(ctx, u, suyas)
-    // Sin fecha de envío no se sabe dónde va en la línea: no se le pone una.
-    for (const c of suyas) {
-      if (!c.enviada) continue
-      hecho({ id: `cotizacion:${c.id}`, tipo: 'cotizacion', ts: c.enviada.toISOString(), titulo: `Cotización ${c.numero}`, detalle: c.motivo, visitaId: c.visitaId, abierto: c.estado === 'enviada' })
-    }
-  }
+  if (quiere('cotizacion')) for (const x of await deCotizaciones(ctx, u, s, true)) hecho(x)
   if (quiere('solicitud')) {
     for (const x of await ctx.bd.select().from(solicitudes).where(eq(solicitudes.sistemaId, s.id))) {
       hecho({
@@ -141,19 +160,7 @@ export async function historial(
   }
 
   // Lo que se deshizo y quién: cosa de la casa. Un técnico, solo lo de las solicitudes.
-  if (campo && (quiere('cotizacion') || quiere('solicitud'))) {
-    const deshechos = async (que: 'cobro_deshecho' | 'atendida_deshecha' | 'envio_deshecho' | 'respuesta_deshecha', tipo: 'cotizacion' | 'solicitud', de: typeof facturas | typeof solicitudes | typeof cotizaciones, titulo: (numero: string) => string) => {
-      if (!quiere(tipo) || (tipo === 'cotizacion' && rol !== 'administrador')) return
-      const numero = 'numero' in de ? de.numero : sql<string>`''`
-      for (const x of await ctx.bd.select({ id: registro.id, cuando: registro.cuando, quien: registro.quien, numero, antes: registro.antes }).from(registro).innerJoin(de, eq(registro.de, de.id)).where(and(eq(registro.que, que), eq(de.sistemaId, s.id)))) {
-        hecho({ id: `${que}:${x.id}`, tipo, ts: x.cuando.toISOString(), titulo: titulo(x.numero), detalle: x.antes?.entregada ? 'Al cliente ya le había llegado. No la abrió.' : null, quien: x.quien })
-      }
-    }
-    await deshechos('envio_deshecho', 'cotizacion', cotizaciones, (n) => `Se retiró la cotización ${n}`)
-    await deshechos('respuesta_deshecha', 'cotizacion', cotizaciones, (n) => `Se deshizo la respuesta a la cotización ${n}`)
-    await deshechos('cobro_deshecho', 'cotizacion', facturas, (n) => `Se deshizo el cobro ${n}`)
-    await deshechos('atendida_deshecha', 'solicitud', solicitudes, () => 'Se volvió a abrir una solicitud')
-  }
+  if (campo && quiere('solicitud')) for (const x of await deshechos(ctx, s, 'atendida_deshecha', solicitudes, () => 'Se volvió a abrir una solicitud')) hecho({ ...x, tipo: 'solicitud' })
 
   filas.sort((a, b) => b.ts.localeCompare(a.ts) || a.id.localeCompare(b.id))
   const pagina: Api.Hecho[] = []

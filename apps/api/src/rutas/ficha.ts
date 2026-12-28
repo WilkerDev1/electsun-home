@@ -4,7 +4,7 @@ import type { Api } from '@electsun/contratos'
 import { sistemas } from '../bd/esquema.ts'
 import { ErrorHttp } from '../contexto.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
-import { eventosDe, fichaAlerta } from '../consultas/alerta.ts'
+import { diasEventos, eventosDe, fichaAlerta } from '../consultas/alerta.ts'
 import { cadenas } from '../consultas/cadenas.ts'
 import { detalleInversor, historiaInversores } from '../consultas/inversores.ts'
 import { fichaSistema } from '../consultas/ficha-sistema.ts'
@@ -15,7 +15,7 @@ import type { Manejadores } from './tipos.ts'
 
 const DATOS = ['calibre', 'tipo', 'conductores', 'proteccionA'] as const
 
-export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistema' | 'stringsSistema' | 'inversorSistema' | 'historiaInversores' | 'editarCircuito' | 'fichaAlerta' | 'eventos'> = {
+export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistema' | 'stringsSistema' | 'inversorSistema' | 'historiaInversores' | 'editarCircuito' | 'fichaAlerta' | 'eventos' | 'diasEventos'> = {
   async fichaSistema({ ctx, u, s }) {
     return fichaSistema(ctx, u, s)
   },
@@ -30,6 +30,9 @@ export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistem
     if (largo <= 0) throw new ErrorHttp(400, 'rango_invalido', 'El rango termina antes de empezar.')
     if (largo > 400 * 86_400_000) throw new ErrorHttp(400, 'rango_largo', 'Como mucho 400 días.')
     return eventosDe(ctx, u, s, consulta)
+  },
+  async diasEventos({ ctx, u, s, consulta }) {
+    return diasEventos(ctx, u, s, consulta)
   },
   async fotosSistema({ ctx, u, s, consulta }) {
     return fotosDelSistema(ctx, u, s, consulta)

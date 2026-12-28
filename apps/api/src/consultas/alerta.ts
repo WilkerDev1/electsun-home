@@ -2,7 +2,7 @@
  * Una alerta por dentro: lo que significa con sus propios números (`dominio/explica.ts`), la curva que lo prueba y las otras
  * veces. Y todo lo que le pasó al sistema en un rato, por carriles. Lo que no se puede saber no se dice.
  */
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql, type Column } from 'drizzle-orm'
 import { z } from 'zod'
 import { Api } from '@electsun/contratos'
 import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas, type Oculta } from '../bd/esquema.ts'
@@ -12,12 +12,13 @@ import { enElBreaker, propuesta } from '../dominio/acometida.ts'
 import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
 import { carrilDe, explicacionDe, explicar, llenar, type Clave, type Huecos } from '../dominio/explica.ts'
 import { GOLPE, saltoEntre } from '../dominio/golpe.ts'
+import { RATOS } from '../dominio/ratos.ts'
 import { RUIDO_W, SIN_CALLE_V } from '../dominio/situacion.ts'
 import { aLas, diaLocal, fechaCorta, hora12 } from '../dominio/tiempo.ts'
 import { cuandoFue } from './agenda.ts'
 import { deVisita } from './casos.ts'
 import { perfilDe } from './equipos.ts'
-import { duracionDe, NOMBRE_VISITA, PARPADEO_MS, visibles } from './hechos.ts'
+import { deCotizaciones, duracionDe, NOMBRE_VISITA, PARPADEO_MS, visibles } from './hechos.ts'
 import { origenActual } from './historia.ts'
 import { plantaDe, puestoDe } from './planta.ts'
 import { detalle, disponiblesDe, series } from './series.ts'
@@ -330,50 +331,133 @@ function segundos(t: Date, zona: string): string {
 // ── Todo lo que le pasó, por carriles ──
 export const MAX_EVENTOS = 2000
 
-/** Un suceso con sus horas. `que`, lo demás: solo se pide de los que caben. */
-interface Suceso { id: string; desde: Date; hasta: Date | null; abierto: boolean; que: () => Omit<Api.Evento, 'id' | 'desde' | 'hasta' | 'abierto'> }
+/** Un suceso con sus horas y por dónde va. `que`, lo demás: solo se pide de los que caben. */
+interface Suceso {
+  id: string; desde: Date; hasta: Date | null; abierto: boolean; carril: Api.Carril; gravedad: Api.Alerta['gravedad'] | null
+  que: () => Pick<Api.Evento, 'titulo' | 'alertaId' | 'visitaId' | 'dato'>
+}
+/** Lo que vence no es algo que pasó: va con los papeles. */
+const VENCE: readonly Api.Asunto[] = ['garantia', 'contrato']
+const minimo = (c: Column, k: string) => sql<number | null>`min(case when jsonb_typeof(${c} -> ${k}) = 'number' then (${c} ->> ${k})::float end)`
+const maximo = (c: Column, k: string) => sql<number | null>`max(case when jsonb_typeof(${c} -> ${k}) = 'number' then (${c} ->> ${k})::float end)`
 
-export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: string; hasta: string }): Promise<Api.EventosSistema> {
-  const desde = new Date(q.desde), hasta = new Date(q.hasta), rol = u.rol, E: Suceso[] = []
-  const pon = (e: Suceso) => { if (e.desde < hasta && (e.hasta ? e.hasta >= desde : e.abierto || e.desde >= desde)) E.push(e) }
+/**
+ * El dato corto de cada alerta. Los de la tensión, la batería y el calor salen de sus lecturas, con las mismas reglas que la
+ * ficha: si de ese rato no queda lo bastante para asegurarlo, no se dice. El cliente no recibe el texto del fabricante.
+ */
+async function datosCortos(ctx: Ctx, s: Sistema, rol: Api.Rol, A: Alerta[]): Promise<Map<string, string>> {
+  const r = new Map<string, string>(), ahora = ctx.ahora(), umbral = ctx.config.socBajo
+  const deLecturas = A.filter((a) => (a.asunto === 'voltaje_calle' && !a.golpe) || a.asunto === 'bateria_baja' || REGLAS.some((q) => q.codigo === a.asunto)), ids = deLecturas.map((a) => a.id)
+  const origen = ids.length ? await origenActual(ctx, s.id) : null
+  const L = new Map(origen === null ? [] : (await ctx.bd.select({
+    id: alertas.id, v1: minimo(crudo.valores, 'red.tension'), V1: maximo(crudo.valores, 'red.tension'), v2: minimo(crudo.valores, 'red.2.tension'), V2: maximo(crudo.valores, 'red.2.tension'),
+    v3: minimo(crudo.valores, 'red.3.tension'), V3: maximo(crudo.valores, 'red.3.tension'), soc: minimo(crudo.valores, 'bateria.soc'),
+    bateria_caliente: maximo(crudo.valores, 'bateria.temperatura'), inversor_caliente: maximo(crudo.valores, 'inversor.temperatura'),
+  }).from(alertas).innerJoin(crudo, and(eq(crudo.sistemaId, s.id), eq(crudo.origen, origen), gte(crudo.ts, alertas.desde), sql`${crudo.ts} <= coalesce(${alertas.hasta}, ${ahora.toISOString()}::timestamptz)`))
+    .where(and(eq(alertas.sistemaId, s.id), inArray(alertas.id, ids))).groupBy(alertas.id)).map((x) => [x.id, x]))
+  const bajas = deLecturas.filter((a) => a.asunto === 'bateria_baja').map((a) => a.id)
+  const M = new Map(origen === null || !bajas.length ? [] : (await ctx.bd.select({ id: alertas.id, soc: sql<number | null>`min(${cubos.soc})` }).from(alertas)
+    .innerJoin(cubos, and(eq(cubos.sistemaId, s.id), eq(cubos.origen, origen), gte(cubos.ts, alertas.desde), sql`${cubos.ts} <= coalesce(${alertas.hasta}, ${ahora.toISOString()}::timestamptz)`))
+    .where(and(eq(alertas.sistemaId, s.id), inArray(alertas.id, bajas))).groupBy(alertas.id)).map((x) => [x.id, x.soc]))
+
+  for (const a of A) {
+    const x = L.get(a.id), di = (t: string | null | undefined) => { if (t) r.set(a.id, t) }
+    // De una larga y vieja solo se guardan el principio y el final: ahí no se sabe hasta dónde llegó.
+    const entera = (a.hasta ?? ahora).getTime() - a.desde.getTime() <= 2 * RATOS.dentroMs || ahora.getTime() - a.desde.getTime() < ctx.config.retencionCrudoDias * DIA
+    const regla = REGLAS.find((q) => q.codigo === a.asunto)
+    if (a.golpe) di(a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, hasta ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
+    else if (a.asunto === 'voltaje_calle' && x && entera) {
+      const Q = ([[x.v1, x.V1], [x.v2, x.V2], [x.v3, x.V3]] as const).flatMap(([bajo, alto]) => (bajo === null || alto === null ? [] : [{ bajo, alto, b: bandaDe(s, [{ t: 0, v: bajo }, { t: 0, v: alto }]) }]))
+      const q = Q.find(({ bajo, alto, b }) => b && (bajo < b.min || alto > b.max)) ?? Q[0]
+      if (q) di(uno(q.bajo) === uno(q.alto) ? `${uno(q.alto)} V` : `${uno(q.bajo)} a ${uno(q.alto)} V`)
+    } else if (a.asunto === 'bateria_baja') {
+      const V = [x?.soc, M.get(a.id)].filter((v) => typeof v === 'number'), bajo = V.length ? Math.min(...V) : null
+      if (bajo !== null && (bajo <= umbral || (entera && x?.soc != null))) di(`bajó a ${entero(bajo)} %`)
+    } else if (regla) {
+      const alto = x?.[a.asunto as 'bateria_caliente' | 'inversor_caliente'] ?? null
+      if (alto !== null && alto >= regla.abre) di(`llegó a ${uno(alto)} °C`)
+    } else if (rol !== 'cliente' && (a.asunto === 'falla_equipo' || a.asunto === 'aviso_equipo')) di(a.tecnico?.split(SIN_CORRIENTE)[0])
+    else if (a.afectados?.some((q) => (q.diferencia ?? 0) < 0)) di(`${Math.round(-Math.min(...a.afectados.map((q) => q.diferencia ?? 0)) * 100)} % menos`)
+  }
+  return r
+}
+
+/** Todo lo de un sistema que esa cuenta puede ver, sin orden. `entre`: solo lo que toca ese rato. */
+async function sucesosDe(ctx: Ctx, u: Quien, s: Sistema, papeles: boolean, entre?: { desde: Date; hasta: Date }) {
+  const rol = u.rol, E: Suceso[] = [], pon = (e: Suceso) => { if (!entre || (e.desde < entre.hasta && (e.hasta ? e.hasta >= entre.desde : e.abierto || e.desde >= entre.desde))) E.push(e) }
 
   // De todas, solo sus horas: una alerta vieja pudo repetirse hoy, así que el tope va por cada vez y no por cuándo empezó.
-  const [momento, horas, cortes, suyas] = await Promise.all([
+  const [momento, horas, cortes, suyas, dinero] = await Promise.all([
     momentoDe(ctx, s.id),
-    ctx.bd.select({ id: alertas.id, codigo: alertas.codigo, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas)
-      .where(and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))),
+    ctx.bd.select({ id: alertas.id, codigo: alertas.codigo, clase: alertas.clase, asunto: alertas.asunto, gravedad: alertas.gravedad, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas)
+      .where(and(eq(alertas.sistemaId, s.id), papeles ? undefined : notInArray(alertas.asunto, [...VENCE]), entre && lt(alertas.desde, entre.hasta), entre && or(isNull(alertas.hasta), gte(alertas.hasta, entre.desde)))),
     ctx.bd.select({ linkId: linkCortes.linkId, desde: linkCortes.desde, hasta: linkCortes.hasta }).from(linkCortes)
-      .where(and(eq(linkCortes.sistemaId, s.id), lt(linkCortes.desde, hasta), or(isNull(linkCortes.hasta), gte(linkCortes.hasta, desde)))),
+      .where(and(eq(linkCortes.sistemaId, s.id), entre && lt(linkCortes.desde, entre.hasta), entre && or(isNull(linkCortes.hasta), gte(linkCortes.hasta, entre.desde)))),
     ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)),
+    papeles ? deCotizaciones(ctx, u, s) : [],
   ])
-  const enteras = new Map<string, Alerta>()
+  const enteras = new Map<string, Alerta>(), datos = new Map<string, string>()
   for (const { id, ...a } of horas) {
     if (!leToca(a, rol)) continue
+    const vence = VENCE.includes(a.asunto), de = { carril: vence ? 'papeles' as const : carrilDe(a), gravedad: a.gravedad }
+    const que = () => {
+      const x = enteras.get(id)!, api = alertaApi({ ...x, veces: 1 }, rol, momento)
+      return { titulo: x.asunto === 'apagon' ? 'Corte de red' : api.titulo, alertaId: id, visitaId: null, dato: vence ? api.detalle || null : datos.get(id) ?? null }
+    }
+    // Lo que vence es de un día: el aviso sigue abierto, pero no está pasando nada.
+    if (vence) pon({ id: `alerta:${id}:0`, desde: a.desde, hasta: null, abierto: false, ...de, que })
     // Cada vez que pasó, en su sitio.
-    episodiosDe(a).forEach((e, i) => pon({
-      id: `alerta:${id}:${i}`, ...e, abierto: !e.hasta,
-      que: () => { const x = enteras.get(id)!; return { carril: carrilDe(x), titulo: x.asunto === 'apagon' ? 'Corte de red' : alertaApi({ ...x, veces: 1 }, rol, momento).titulo, gravedad: x.gravedad, alertaId: id, visitaId: null } },
-    }))
+    else episodiosDe(a).forEach((e, i) => pon({ id: `alerta:${id}:${i}`, ...e, abierto: !e.hasta, ...de, que }))
   }
   // El silencio que ya cuenta su alerta no se pinta dos veces.
   const callado = horas.filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
   for (const c of cortes) {
     const h = c.hasta ?? ctx.ahora()
     if (h.getTime() - c.desde.getTime() < PARPADEO_MS || callado.some((e) => e.desde < h && (e.hasta ?? ctx.ahora()) > c.desde)) continue
-    pon({ id: `corte_link:${c.linkId}:${c.desde.getTime()}`, desde: c.desde, hasta: c.hasta, abierto: !c.hasta, que: () => ({ carril: 'conexion', titulo: 'El monitoreo se quedó sin conexión', gravedad: 'info', alertaId: null, visitaId: null }) })
+    pon({ id: `corte_link:${c.linkId}:${c.desde.getTime()}`, desde: c.desde, hasta: c.hasta, abierto: !c.hasta, carril: 'conexion', gravedad: 'info', que: () => ({ titulo: 'El monitoreo se quedó sin conexión', alertaId: null, visitaId: null, dato: null }) })
   }
   for (const v of visibles(suyas, rol)) {
-    const dura = duracionDe(v), cuando = dura ? v.empezada! : cuandoFue(v), de = { gravedad: null, alertaId: null, visitaId: v.id }
-    pon({ id: `visita:${v.id}`, desde: cuando, hasta: dura ? new Date(cuando.getTime() + dura * MIN) : null, abierto: false, que: () => ({ carril: 'visitas', titulo: NOMBRE_VISITA[v.tipo], ...de }) })
-    v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, desde: cuando, hasta: null, abierto: false, que: () => ({ carril: 'cambios', titulo: c.descripcion, ...de }) }))
+    const dura = duracionDe(v), cuando = dura ? v.empezada! : cuandoFue(v), de = { gravedad: null, abierto: false }, suya = { alertaId: null, visitaId: v.id }, salud = v.estado === 'cerrada' ? v.salud : v.saludCalculada?.puntaje ?? null
+    pon({ id: `visita:${v.id}`, desde: cuando, hasta: dura ? new Date(cuando.getTime() + dura * MIN) : null, carril: 'visitas', ...de, que: () => ({ titulo: NOMBRE_VISITA[v.tipo], ...suya, dato: salud === null ? null : `Salud ${salud}` }) })
+    // La nota del cambio es de la casa.
+    v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, desde: cuando, hasta: null, carril: 'cambios', ...de, que: () => ({ titulo: c.descripcion, ...suya, dato: (rol !== 'cliente' && c.nota) || null }) }))
   }
+  for (const c of dinero) pon({ id: c.id, desde: new Date(c.ts), hasta: null, abierto: false, carril: 'papeles', gravedad: null, que: () => ({ titulo: c.titulo, alertaId: null, visitaId: null, dato: c.detalle }) })
+  /** Lo que hace falta para `que`, de las alertas que se vayan a decir. */
+  const llena = async (L: Suceso[]) => {
+    const ids = [...new Set(L.flatMap((e) => (e.id.startsWith('alerta:') ? [e.id.split(':')[1]!] : [])))]
+    if (!ids.length) return
+    const A = await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))
+    for (const a of A) enteras.set(a.id, a)
+    for (const [id, d] of await datosCortos(ctx, s, rol, A)) datos.set(id, d)
+  }
+  return { E, enteras, llena }
+}
 
+export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: string; hasta: string; papeles?: boolean | undefined }): Promise<Api.EventosSistema> {
+  const desde = new Date(q.desde), hasta = new Date(q.hasta), { E, enteras, llena } = await sucesosDe(ctx, u, s, !!q.papeles, { desde, hasta })
   E.sort((a, b) => a.desde.getTime() - b.desde.getTime() || a.id.localeCompare(b.id))
-  const caben = E.slice(-MAX_EVENTOS), ids = [...new Set(caben.flatMap((e) => (e.id.startsWith('alerta:') ? [e.id.split(':')[1]!] : [])))]
-  if (ids.length) for (const a of await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))) enteras.set(a.id, a)
+  const caben = E.slice(-MAX_EVENTOS)
+  await llena(caben)
   return {
     desde: desde.toISOString(), hasta: hasta.toISOString(), faltan: E.length - caben.length,
     // Una alerta que se borrara entre las dos preguntas ya no está.
     eventos: caben.filter((e) => !e.id.startsWith('alerta:') || enteras.has(e.id.split(':')[1]!)).map(({ que, ...e }) => ({ ...e, ...que(), desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null })),
   }
+}
+
+/** Cuánto pasó cada día, desde lo primero que hay. Sin títulos ni datos: años enteros caben en una respuesta. */
+export async function diasEventos(ctx: Ctx, u: Quien, s: Sistema, q: { papeles?: boolean | undefined }): Promise<Api.DiasEventos> {
+  const { E } = await sucesosDe(ctx, u, s, !!q.papeles), ahora = ctx.ahora(), dias = new Map<number, string>()
+  // El día cambia, como mucho, de cuarto en cuarto de hora: darle formato a cada una es lo que más pesa.
+  const diaDe = (t: Date) => { const k = Math.floor(t.getTime() / (15 * MIN)), v = dias.get(k) ?? diaLocal(t, s.zonaHoraria); dias.set(k, v); return v }
+  const G = new Map<string, Api.DiasEventos['dias'][number]>()
+  for (const e of E) {
+    const dia = diaDe(e.desde), fin = e.hasta ?? (e.abierto ? ahora : e.desde), hasta = diaDe(fin), k = `${dia}|${e.carril}|${e.gravedad}`, g = G.get(k)
+    if (!g) { G.set(k, { dia, carril: e.carril, gravedad: e.gravedad, n: 1, hasta: hasta > dia ? hasta : null }); continue }
+    g.n++
+    if (hasta > dia && (!g.hasta || hasta > g.hasta)) g.hasta = hasta
+  }
+  const primero = E.reduce<Date | null>((a, e) => (!a || e.desde < a ? e.desde : a), null)
+  return { primero: primero?.toISOString() ?? null, dias: [...G.values()].sort((a, b) => a.dia.localeCompare(b.dia) || a.carril.localeCompare(b.carril)) }
 }

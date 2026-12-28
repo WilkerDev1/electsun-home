@@ -1,7 +1,8 @@
 /** El gemelo ficticio de `src/datos/alerta.ts`: un corte de red corto cada pocos días y lo que tenga hoy cada sistema del prototipo. Siempre salen iguales. */
 import type * as Real from '../../../datos/alerta.ts'
 import { mirando } from '../../../ui/mirar.ts'
-import { sucesosDe } from './ficha.ts'
+import { diceDia, diceTramo } from '../../real/adaptar/tiempo.ts'
+import { historialDe, sucesosDe } from './ficha.ts'
 import { itemPor } from './flota.ts'
 import { reloj } from './modelo.ts'
 import { nombreDe } from './periodos.ts'
@@ -14,16 +15,24 @@ export const ocultarAlerta: typeof Real.ocultarAlerta = async (_s, id, si) => { 
 export const relojS: typeof Real.relojS = (ms) => reloj(horaDe(ms)).replace(/(\s)/, `:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}$1`)
 export const claveMomento: typeof Real.claveMomento = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '')
 export const momentoDeClave: typeof Real.momentoDeClave = (k) => { const q = /^(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(k ?? ''), ms = q ? Date.parse(`${q[1]}T${q[2]}:${q[3]}:${q[4]}Z`) : NaN; return Number.isFinite(ms) && ms <= a(0, AHORA) ? { ms, hace: dia(ms), h: horaDe(ms) } : null }
-export const CARRILES: typeof Real.CARRILES = { red: 'Red', inversor: 'Inversor', bateria: 'Batería', strings: 'Strings', conexion: 'Conexión', visitas: 'Visitas', cambios: 'Cambios' }
+export const CARRILES: typeof Real.CARRILES = { red: 'Red', inversor: 'Inversor', bateria: 'Batería', strings: 'Strings', conexion: 'Conexión', visitas: 'Visitas', cambios: 'Cambios', papeles: 'Papeles' }
 
 function todos(sistema: string): Real.EventoL[] {
-  const x = itemPor(sistema), L: Real.EventoL[] = [], pon = (id: string, carril: Real.Carril, t: string, desde: number, hasta: number | null, g: Real.Gravedad | null, visita: string | null = null) => L.push({ id, carril, t, desde, hasta: hasta ?? a(0, AHORA), abierto: hasta === null, g, alerta: g ? id : null, visita, cuando: cuando(desde), lapso: hasta === null ? 'sigue' : hasta > desde ? `duró ${Math.round((hasta - desde) / 6e4)} min` : '' })
+  const x = itemPor(sistema), L: Real.EventoL[] = [], pon = (id: string, carril: Real.Carril, t: string, desde: number, hasta: number | null, g: Real.Gravedad | null, visita: string | null = null, dato = '') => L.push({ id, carril, t, desde, hasta: hasta ?? a(0, AHORA), abierto: hasta === null, g, alerta: g ? id : null, visita, cuando: cuando(desde), lapso: hasta === null ? 'sigue' : hasta > desde ? `duró ${Math.round((hasta - desde) / 6e4)} min` : '', hora: reloj(horaDe(desde)), k: dia(desde), dato })
   if (x?.tipo !== 'aislado') for (let k = 360; k > 0; k -= 9) pon(`corte-${k}`, 'red', 'Corte de red', a(k, 6 + (k % 12)), a(k, 6 + (k % 12) + 0.8), 'info')
-  pon('visita-40', 'visitas', 'Mantenimiento', a(40, 9), a(40, 11), null)
+  if (x) for (const h of historialDe(x)) if (h.que !== 'aviso') pon(h.id, h.que === 'cambio' ? 'cambios' : 'visitas', h.titulo, a(h.hace, 9), h.que === 'cambio' ? a(h.hace, 9) : a(h.hace, 9 + (h.dura ?? 1)), null, h.que === 'cambio' ? null : h.id, h.salud ? `Salud ${h.salud}` : '')
   if (x) for (const q of sucesosDe(x, AHORA)) if (q.g !== 'bien') pon(`hoy-${q.n}-${q.h}`, q.n === 'sindatos' ? 'conexion' : q.n === 'termometro' ? 'bateria' : q.n === 'alerta' ? 'strings' : 'red', q.t, a(0, q.h), q.hasta ? null : a(0, q.h), q.g)
   return L.sort((p, q) => p.desde - q.desde)
 }
 export const eventosDe: typeof Real.eventosDe = (sistema, k0, dias) => ({ L: todos(sistema).filter((e) => e.hasta >= a(k0, 0) && e.desde < a(k0 - dias, 0)), faltan: 0 })
+export const tramoDe: typeof Real.tramoDe = (sistema, desde, hasta) => ({ L: todos(sistema).filter((e) => e.hasta >= desde && e.desde <= hasta), falta: [], mal: null })
+export const reintentarTramo: typeof Real.reintentarTramo = () => {}
+export const diasDe: typeof Real.diasDe = (sistema) => { const T = todos(sistema); return { primero: T[0]?.desde ?? null, dias: T.map((e) => ({ k: e.k, c: e.carril, g: e.g, n: 1, fin: dia(e.hasta) < e.k ? dia(e.hasta) : null })) } }
+export const ahoraL: typeof Real.ahoraL = () => a(0, AHORA)
+const HOY = CERO / D
+export const nombreDia: typeof Real.nombreDia = (k) => diceDia(HOY - k, HOY)
+export const nombreTramo: typeof Real.nombreTramo = (de, z) => diceTramo(de, z, a(0, AHORA), ZONA)
+export const mesDe: typeof Real.mesDe = (n) => { const h = new Date(CERO), de = Date.UTC(h.getUTCFullYear(), h.getUTCMonth() - n, 1), z = Date.UTC(h.getUTCFullYear(), h.getUTCMonth() - n + 1, 1); return { t: new Date(de).toLocaleDateString('es', { month: 'long', timeZone: ZONA }).replace(/^./, (c) => c.toUpperCase()), k: HOY - de / D, dias: (z - de) / D, hueco: (new Date(de).getUTCDay() + 6) % 7 } }
 export const diasConEventos: typeof Real.diasConEventos = (sistema, k0, dias) => new Map(todos(sistema).filter((e) => e.g && dia(e.desde) <= k0 && dia(e.desde) > k0 - dias).map((e) => [dia(e.desde), { g: e.g!, n: 1 }]))
 export const diasMarcados: typeof Real.diasMarcados = (sistema, ini) => { const I = ini.map((_, i) => ini.length - 1 - i), M = diasConEventos(sistema, ini.length - 1, ini.length); return ini.length > 12 || ini.length === 7 ? I.map((k) => M.get(k)) : [] }
 export const inicioHace: typeof Real.inicioHace = (k) => a(k, 0)

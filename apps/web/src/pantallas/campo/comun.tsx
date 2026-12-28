@@ -18,11 +18,7 @@ export const casa = (q: string, ...t: (string | null | undefined)[]) => { const 
 export function useReposo<T>(v: T, ms = 350): T { const [r, poner] = useState(v); useEffect(() => { const t = setTimeout(() => poner(v), ms); return () => clearTimeout(t) }, [v, ms]); return r }
 
 export const Busca = ({ v, poner, que }: { v: string; poner: (v: string) => void; que: string }) => <label className="cl-bus"><Icono n="buscar" t={18} /><input type="search" value={v} placeholder={que} aria-label={`Buscar: ${que.toLowerCase()}`} onChange={(e) => poner(e.target.value)} /></label>
-/** Un filtro. Sin elegir dice qué filtra; elegido, se marca. Con una sola opción no sale. */
-export function Elige({ que, v, poner, de }: { que: string; v: string; poner: (v: string) => void; de: { v: string; t: string }[] }) {
-  if (de.length < 2 && !v) return null
-  return <label className={`ca-elige ${v ? 'on' : ''}`}><span className="corta">{de.find((q) => q.v === v)?.t ?? que}</span><Icono n="abajo" t={16} /><select aria-label={que} value={v} onChange={(e) => poner(e.target.value)}><option value="">{que}: todo</option>{de.map((q) => <option key={q.v} value={q.v}>{q.t}</option>)}</select></label>
-}
+export { Elige } from '../../ui/Elige'
 export const TONO = { mal: { fondo: 'var(--fallaCaja)', tinta: 'var(--sobreFalla)' }, sol: { fondo: 'var(--solCaja)', tinta: 'var(--sobreSol)' }, cal: { fondo: 'var(--celda3)', tinta: 'var(--tinta)' }, bien: { fondo: 'var(--bienCaja)', tinta: 'var(--sobreBien)' }, bat: { fondo: 'var(--bateriaCaja)', tinta: 'var(--sobreBateria)' } } as const
 export type Tono = keyof typeof TONO
 const VIVO: Partial<Record<Tono, string>> = { mal: 'var(--fallaViva)', sol: 'var(--sol)' }

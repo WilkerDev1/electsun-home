@@ -245,6 +245,8 @@ export function hechosDe(x: Item, ahora: number): Hecho[] {
   const c = x.sinLink ? null : casoEntero(x, ahora), t = c && c.prueba !== 'puesta' ? cuandoCaso(c) : null
   return t ? [{ id: 'abierto', hace: 0, ...t, lapso: `sigue abierto, ${t.lapso}`, que: 'aviso', titulo: c!.titulo, quien: '' }, ...historialDe(x)] : historialDe(x)
 }
+export const ultimoAvisoDe = (x: Item): Hecho | undefined => historialDe(x).find((q) => q.que === 'aviso')
+export function hechosHasta(x: Item, _ms: number): { M: Map<string, Hecho>; falta: boolean } { return { M: new Map(historialDe(x).map((q) => [q.id, q])), falta: false } }
 export const abiertosDe = (x: Item) => historialDe(x).flatMap((q) => (q.hallazgos ?? []).filter((z) => z.estado !== 'resuelto').map((z, i) => ({ ...z, id: `${q.id}-${i}`, hace: q.hace })))
 
 // ── Servicio ──

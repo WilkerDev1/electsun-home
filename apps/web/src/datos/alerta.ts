@@ -1,7 +1,7 @@
 /** Una alerta por dentro, quitarla de las vistas previas y todo lo que le pasó a un sistema, con la hora del sistema. */
 import type { Api } from '@electsun/contratos'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
-import { conHora, corta, desfase, deTs, diaDe, fechaDe, msDe, partes, reloj, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { conHora, corta, desfase, deTs, diaDe, diceDia, diceTramo, fechaDe, local, msDe, partes, reloj, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, cambiar, falloDe, hora, leer, mandar, sesionDe } from '../fuentes/real/tienda.ts'
 import { mirando } from '../ui/mirar.ts'
@@ -97,8 +97,8 @@ export function fichaDeAlerta(sistema: string, id: string): FichaA | string | nu
 export const reintentarFicha = (sistema: string, id: string) => caduca('fichaAlerta', `${sistema}/${id}`)
 
 // ── La línea de tiempo ──
-export interface EventoL { id: string; carril: Carril; t: string; desde: number; /** El final, o ahora si sigue. Igual que `desde`: fue de un momento. */ hasta: number; abierto: boolean; g: Gravedad | null; alerta: string | null; visita: string | null; cuando: string; lapso: string }
-export const CARRILES: Record<Carril, string> = { red: 'Red', inversor: 'Inversor', bateria: 'Batería', strings: 'Strings', conexion: 'Conexión', visitas: 'Visitas', cambios: 'Cambios' }
+export interface EventoL { id: string; carril: Carril; t: string; desde: number; /** El final, o ahora si sigue. Igual que `desde`: fue de un momento. */ hasta: number; abierto: boolean; g: Gravedad | null; alerta: string | null; visita: string | null; cuando: string; lapso: string; /** Solo la hora a la que empezó, y hace cuántos días. */ hora: string; k: number; /** Lo que lo explica en pocas letras. Vacío: no hay nada corto que decir. */ dato: string }
+export const CARRILES: Record<Carril, string> = { red: 'Red', inversor: 'Inversor', bateria: 'Batería', strings: 'Strings', conexion: 'Conexión', visitas: 'Visitas', cambios: 'Cambios', papeles: 'Papeles' }
 const RATO = 5 * 60_000
 /** Lo que pasó entre dos días, contados desde hoy hacia atrás. Nulo mientras llega; un texto si no se pudo. */
 export function eventosDe(sistema: string, k0: number, dias: number): { L: EventoL[]; faltan: number } | string | null {
@@ -106,7 +106,56 @@ export function eventosDe(sistema: string, k0: number, dias: number): { L: Event
   if (!r) { const e = falloDe('eventos', p); return e ? e.message : null }
   return { L: r.eventos.map((e) => eventoDe(e, z)), faltan: r.faltan }
 }
-const eventoDe = (e: Api.Evento, z: string): EventoL => ({ id: e.id, carril: e.carril, t: e.titulo, desde: Date.parse(e.desde), hasta: e.hasta ? Date.parse(e.hasta) : e.abierto ? hora.ms : Date.parse(e.desde), abierto: e.abierto, g: e.gravedad, alerta: e.alertaId, visita: e.visitaId, cuando: cuando(e.desde, z), lapso: e.hasta || e.abierto ? lapso(e.desde, e.hasta) : '' })
+const eventoDe = (e: Api.Evento, z: string): EventoL => { const d = deTs(e.desde, z); return { id: e.id, carril: e.carril, t: e.titulo, desde: Date.parse(e.desde), hasta: e.hasta ? Date.parse(e.hasta) : e.abierto ? hora.ms : Date.parse(e.desde), abierto: e.abierto, g: e.gravedad, alerta: e.alertaId, visita: e.visitaId, cuando: cuando(e.desde, z), lapso: e.hasta || e.abierto ? lapso(e.desde, e.hasta) : '', hora: relojDe(d.h), k: hora.dia - d.dia, dato: e.dato ?? '' } }
+
+// ── El Historial: una sola tira de tiempo ──
+/** Se pide por bloques fijos de cuatro semanas: moverse no pide dos veces lo mismo y, al día siguiente, lo de antes sigue valiendo. */
+const BLOQUE = 28
+/** `falta`: los ratos que aún no han llegado, en ms. Ahí no se sabe qué pasó. `mal`: por qué no se pudieron pedir. */
+export interface TramoL { L: EventoL[]; falta: [number, number][]; mal: string | null }
+type Bloque = { r: Api.EventosSistema } | { de: number; a: number; mal: string | null }
+/** Uno con más de lo que cabe en una respuesta se pide por mitades: no se pierde nada. */
+function bloque(sistema: string, dia: number, dias: number, z: string, papeles: boolean): Bloque[] {
+  const de = msDe(dia, 0, z), a = msDe(dia + dias, 0, z), p = { id: sistema, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString(), ...(papeles && { papeles: 'true' as const }) } }, r = leer('eventos', p, a > hora.ms ? RATO : 6 * RATO)
+  if (!r) return [{ de, a, mal: falloDe('eventos', p)?.message ?? null }]
+  if (r.faltan > 0 && dias > 1) { const m = dias >> 1; return [...bloque(sistema, dia, m, z, papeles), ...bloque(sistema, dia + m, dias - m, z, papeles)] }
+  return [{ r }]
+}
+const hechos = new Map<string, { R: unknown[]; de: string; v: TramoL }>()
+/** Lo que pasó en ese rato, del más antiguo al más reciente, con lo que haya llegado. `papeles`: también las cotizaciones y lo que está por vencer. */
+export function tramoDe(sistema: string, desde: number, hasta: number, papeles = false): TramoL {
+  const z = zonaDe(sistema), i0 = Math.floor(local(desde, z).dia / BLOQUE), i1 = Math.floor(local(Math.min(hasta, hora.ms), z).dia / BLOQUE), B: Bloque[] = []
+  for (let i = i0; i <= i1; i++) B.push(...bloque(sistema, i * BLOQUE, BLOQUE, z, papeles))
+  // Mientras no llegue nada nuevo es la misma lista: quien la pinta no repite el trabajo. Lo que sigue crece de minuto en minuto.
+  const k = `${sistema}|${papeles}|${i0}|${i1}`, R = B.map((b) => ('r' in b ? b.r : b.mal ?? '')), ya = hechos.get(k), abierto = B.some((b) => 'r' in b && b.r.eventos.some((e) => e.abierto)), de = `${hora.dia}|${z}|${abierto ? Math.floor(hora.ms / 60_000) : ''}`
+  if (ya && ya.de === de && ya.R.length === R.length && ya.R.every((q, i) => q === R[i])) return ya.v
+  const M = new Map<string, EventoL>(); for (const b of B) if ('r' in b) for (const e of b.r.eventos) if (!M.has(e.id)) M.set(e.id, eventoDe(e, z))
+  const F = B.flatMap((b) => ('r' in b ? [] : [b])), v: TramoL = { L: [...M.values()].sort((p, q) => p.desde - q.desde || (p.id < q.id ? -1 : 1)), falta: F.map((b) => [b.de, Math.min(b.a, hora.ms)]), mal: F.find((b) => b.mal)?.mal ?? null }
+  if (hechos.size > 400) hechos.clear(); hechos.set(k, { R, de, v }); return v
+}
+/** Lo que no llegó, otra vez. */
+export const reintentarTramo = (sistema: string) => { caduca('eventos', sistema); caduca('diasEventos', sistema) }
+/** Cuánto pasó un día por un carril con una gravedad. `k`: hace cuántos días; `fin`: hasta qué día llegó la más larga, si pasó de ese. */
+export interface DiaL { k: number; c: Carril; g: Gravedad | null; n: number; fin: number | null }
+/** Todos los días con algo desde el principio, del más antiguo al más reciente. */
+export interface DiasL { primero: number | null; dias: DiaL[] }
+const cuentas = new WeakMap<Api.DiasEventos, { hoy: number; v: DiasL }>()
+/** Nulo mientras llega; un texto si no se pudo. */
+export function diasDe(sistema: string, papeles = false): DiasL | string | null {
+  const p = { id: sistema, consulta: papeles ? { papeles: 'true' as const } : {} }, r = leer('diasEventos', p, RATO); if (!r) return falloDe('diasEventos', p)?.message ?? null
+  const ya = cuentas.get(r); if (ya?.hoy === hora.dia) return ya.v
+  const v: DiasL = { primero: r.primero ? Date.parse(r.primero) : null, dias: r.dias.map((d) => ({ k: hora.dia - diaDe(d.dia), c: d.carril, g: d.gravedad, n: d.n, fin: d.hasta ? hora.dia - diaDe(d.hasta) : null })) }
+  cuentas.set(r, { hoy: hora.dia, v }); return v
+}
+/** Ahora mismo, en ms, con la hora del servidor. */
+export const ahoraL = () => hora.ms
+/** «Hoy», «Ayer», «sáb 26 dic». `k`: hace cuántos días. */
+export const nombreDia = (k: number) => diceDia(hora.dia - k, hora.dia)
+/** Lo que se ve de la tira, en palabras. */
+export const nombreTramo = (a: number, b: number, sistema: string) => diceTramo(a, b, hora.ms, zonaDe(sistema))
+/** El mes de hace `n`: cómo se llama, hace cuántos días empezó, cuántos tiene y en qué día de la semana cae el primero (0, lunes). */
+export function mesDe(n: number): { t: string; k: number; dias: number; hueco: number } { const p = partes(hora.dia), de = Date.UTC(p.anio, p.mes - n, 1) / D, a = Date.UTC(p.anio, p.mes - n + 1, 1) / D, q = partes(de); return { t: `${MES_ENTERO[q.mes]}${q.anio === p.anio ? '' : ` ${q.anio}`}`, k: hora.dia - de, dias: a - de, hueco: (q.semana + 6) % 7 } }
+const MES_ENTERO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 /** Los días de un periodo con algo que contar, para marcarlos en las barras: el tono más grave de cada uno. `k`: hace cuántos días. Vacío mientras no llega. */
 export function diasConEventos(sistema: string, k0: number, dias: number): Map<number, { g: Gravedad; n: number }> {
   const r = eventosDe(sistema, k0, dias), M = new Map<number, { g: Gravedad; n: number }>(), P = { critica: 0, aviso: 1, info: 2 }, z = zonaDe(sistema); if (!r || typeof r === 'string') return M

@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { colorString } from '../../../tokens'
 import { usarQuieto } from '../../contexto'
 import { limiteBateria, sinAhora, TOCA, ultimoDia } from '../../datos/app.ts'
-import { aireDe, casoDe, cuandoCaso, desdeCuando, diasDe, historialDe, porMedirDe, puestaDe, revisionesDe, fechaHace, sucesosDe, vecinosDe, type Caso } from '../../datos/ficha.ts'
+import { aireDe, ultimoAvisoDe, casoDe, cuandoCaso, desdeCuando, diasDe, porMedirDe, puestaDe, revisionesDe, fechaHace, sucesosDe, vecinosDe, type Caso } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
 import { en, horaDe, N, num } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie } from '../../datos/parametros.ts'
@@ -61,7 +61,7 @@ function Medir({ x, c, agendar }: { x: Item; c: Caso; agendar?: () => void }) {
 }
 /** El panel que manda en la ficha: el problema con su prueba y sus pasos, y debajo las comprobaciones que hace el sistema solo. */
 export function Diagnostico({ x, sel, elegir, paso, pisar, agendar, verHistoria, ancha }: { x: Item; sel: string | null; elegir: (id: string) => void; paso: number | null; pisar: (n: number | null) => void; agendar?: () => void; verHistoria: () => void; ancha?: boolean }) {
-  const { ahora, avisar } = usarQuieto(), red = useRed(x), c = useMemo(() => casoDe(x, ahora), [x, ahora]), R = useMemo(() => revisionesDe(x, ahora, red), [x, ahora, red]), bien = R.filter((r) => r.nota === 'bien').length, ult = historialDe(x).find((q) => q.que === 'aviso')
+  const { ahora, avisar } = usarQuieto(), red = useRed(x), c = useMemo(() => casoDe(x, ahora), [x, ahora]), R = useMemo(() => revisionesDe(x, ahora, red), [x, ahora, red]), bien = R.filter((r) => r.nota === 'bien').length, ult = ultimoAvisoDe(x)
   const lista = R.length > 0 && <div className="bloque" data-t="revision"><div className="celda rev-c"><div className="cabeza"><h3>Revisión automática</h3><span className="puntos" aria-label={`${bien} de ${R.length} bien`}>{R.map((r) => <i key={r.id} className={r.nota} />)}</span></div>{R.map((r) => <FilaRevision key={r.id} r={r} on={sel === r.eq} elegir={elegir} />)}</div></div>
   const mudo = c ? null : sinAhora(x); if (mudo) return <div className={`diag ${ancha ? 'ancha' : ''}`}><div className="bloque"><div className="celda cal diag-b"><Insignia n={mudo.n} de="gema" a="galleta6" t={64} fondo="var(--calle)" tinta="#fff" icono={34} /><div className="crece"><h2 className="titular">{mudo.t}</h2><p className="etiqueta tinta2">{mudo.d}</p></div></div></div>{lista}</div>
   if (!c) return <div className={`diag ${ancha ? 'ancha' : ''}`}><div className="bloque"><div className="celda bien diag-b"><Insignia n="hecho" de="soleada" a="flor" t={64} fondo="var(--bien)" tinta="var(--celda)" icono={34} /><div className="crece"><h2 className="titular">Todo bien</h2><p className="etiqueta tinta2">{ult ? `Último aviso: ${[(ult.cuando ?? fechaHace(ult.hace, false)).replace(/^[HA]/, (q) => q.toLowerCase()), ult.lapso].filter(Boolean).join(', ')}` : 'Sin avisos'}</p></div></div></div>{lista}</div>

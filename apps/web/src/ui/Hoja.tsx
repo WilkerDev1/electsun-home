@@ -4,7 +4,7 @@ import { muelles } from '../../tokens'
 import { quieto } from '../movimiento'
 import { alCambiarBordes, bordes } from '../nativo/bordes.ts'
 import { tacto } from '../nativo/tacto.ts'
-import { useAtras, type Pieza } from './atras.ts'
+import { loDeEncima, useAtras, type Pieza } from './atras.ts'
 import { destino, paradasDe, type Paradas } from './paradas.ts'
 
 /** Cuántas cosas tienen quieta la página: al cerrar una, sigue quieta por las que quedan debajo. */
@@ -14,7 +14,7 @@ export function useAtrapa(abierta: boolean, ref: RefObject<HTMLElement | null>, 
   const cierra = useRef(cerrar), sigue = useIsPresent(); cierra.current = cerrar; useAtras(abierta && sigue, cerrar, { nodo: ref, que })
   useEffect(() => {
     if (!abierta) return
-    const antes = document.activeElement as HTMLElement | null, tecla = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
+    const antes = document.activeElement as HTMLElement | null, tecla = (e: globalThis.KeyboardEvent) => { /* Con una encima de otra, la tecla es de la de encima. */ const alto = loDeEncima()?.pieza; if (alto && !alto.queda && alto.nodo !== ref) return; if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
     document.addEventListener('keydown', tecla, true); quietas++; document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
     return () => { document.removeEventListener('keydown', tecla, true); if (!--quietas) document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
   }, [abierta]) // eslint-disable-line -- solo al abrir y al cerrar: si dependiera de `cerrar`, cada redibujo le quitaría el foco a lo que se está usando

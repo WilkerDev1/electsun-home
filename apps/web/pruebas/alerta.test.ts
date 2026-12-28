@@ -12,7 +12,6 @@ import { fechaDe, msDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { arrancar, hora, leer, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 import { trozoDias } from '../src/graficas/ventana.ts'
 import { claveDe, vecinos } from '../src/pantallas/alerta/vecinos.ts'
-import { grupos } from '../src/pantallas/alerta/Linea.tsx'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const FLOTA0 = Api.Flota.parse(lee('flota')), FICHA = Api.FichaSistema.parse(lee('naco-ficha')), ID = FICHA.sistema.id, Z = 'America/Santo_Domingo'
@@ -75,7 +74,7 @@ describe('ir a ese momento', () => {
     const m = momentoDeClave(k, ID)!; expect(m.ms).toBe(Date.parse('2026-12-24T03:30:20Z')); expect(m.h).toBeCloseTo(23.5 + 20 / 3600)
   })
   it('de una a la siguiente se pasa por todas, también las del mismo minuto y las del mismo segundo', () => {
-    const e = (n: number, hora_: string, q: Partial<EventoL> = {}): EventoL => ({ id: `e${n}`, carril: 'red', t: `Alerta ${n}`, desde: Date.parse(`2026-12-23T${hora_}Z`), hasta: 0, abierto: false, g: 'info', alerta: `${n}`.repeat(8), visita: null, cuando: '', lapso: '', ...q })
+    const e = (n: number, hora_: string, q: Partial<EventoL> = {}): EventoL => ({ id: `e${n}`, carril: 'red', t: `Alerta ${n}`, desde: Date.parse(`2026-12-23T${hora_}Z`), hasta: 0, abierto: false, g: 'info', alerta: `${n}`.repeat(8), visita: null, cuando: '', lapso: '', hora: '', k: 0, dato: '', ...q })
     const visita = { g: null, alerta: null, visita: 'a'.repeat(8) }, L = [e(1, '16:34:40'), e(2, '16:35:10.2'), e(3, '16:35:10.7'), e(4, '16:35:10.7'), e(5, '17:00:00', { ...visita, carril: 'cambios' }), e(6, '17:00:00', { ...visita, carril: 'visitas' }), e(7, '18:00:00')]
     const en = (k: string) => vecinos(L, ID, k, momentoDeClave(k, ID)!.ms), anda = (de: EventoL, a: 'antes' | 'luego') => { const r = [de.t]; for (let q = en(claveDe(de, ID))[a]; q && r.length < 20; q = en(claveDe(q, ID))[a]) { expect(en(claveDe(q, ID)).este).toBe(q); r.push(q.t) } return r }
     expect(anda(L[0]!, 'luego')).toEqual([1, 2, 3, 4, 6, 7].map((n) => `Alerta ${n}`)); expect(anda(L[6]!, 'antes')).toEqual([7, 6, 4, 3, 2, 1].map((n) => `Alerta ${n}`))
@@ -105,12 +104,6 @@ describe('la línea de tiempo', () => {
     expect([...diasConEventos(ID, 6, 7)].sort()).toEqual([[1, { g: 'aviso', n: 1 }], [3, { g: 'critica', n: 2 }]])
     expect(diasMarcados(ID, [6, 5, 4, 3, 2, 1, 0].map((k) => d(k, 0)))).toEqual([undefined, undefined, undefined, { g: 'critica', n: 2 }, undefined, { g: 'aviso', n: 1 }, undefined])
     expect(horaEnFila(Date.parse(d(5, 6)), 6, ID)).toBeCloseTo(30); expect(inicioHace(6, ID)).toBe(Date.parse(d(6, 0)))
-  })
-  it('las que caen juntas van en un grupo con su número; al acercarse se separan; una larga no se traga a las de dentro', () => {
-    const E = Array.from({ length: 200 }, (_, i) => ({ e: { id: String(i) } as never, a: i * 3.6, b: i * 3.6 })), G = grupos(E, (h) => 100 + h, 0, 720, 24, 100, 820)
-    expect(G.length).toBeLessThanOrEqual(31); expect(G.reduce((n, g) => n + g.E.length, 0)).toBe(200); expect(G.every((g, i) => !i || g.x0 - G[i - 1]!.x0 >= 24)).toBe(true)
-    expect(grupos(E, (h) => 100 + h * 40, 0, 18, 24, 100, 820).every((g) => g.E.length === 1)).toBe(true)
-    const L = grupos([{ e: { id: 'larga' } as never, a: 0, b: 500 }, { e: { id: 'corta' } as never, a: 300, b: 301 }], (h) => 100 + h, 0, 720, 24, 100, 820); expect(L.map((g) => g.E.length)).toEqual([1, 1]); expect(L[0]!.x1).toBeLessThan(L[1]!.x0)
   })
 })
 

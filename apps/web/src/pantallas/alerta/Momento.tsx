@@ -20,7 +20,7 @@ import { abreAlerta } from './abre.ts'
 import { claveDe, vecinos } from './vecinos.ts'
 
 /** Qué se enseña primero según de qué vaya. */
-const DE_CARRIL: Record<EventoL['carril'], string> = { red: 'red', inversor: 'energia', bateria: 'bateria', strings: 'strings', conexion: 'energia', visitas: 'energia', cambios: 'energia' }
+const DE_CARRIL: Record<EventoL['carril'], string> = { red: 'red', inversor: 'energia', bateria: 'bateria', strings: 'strings', conexion: 'energia', visitas: 'energia', cambios: 'energia', papeles: 'energia' }
 const DIAS = 31
 
 function Marco({ titulo, children }: { titulo: string; children: ReactNode }) {

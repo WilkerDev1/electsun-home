@@ -1,5 +1,5 @@
 /**
- * Las alertas usadas de verdad contra una demostración (`MODO_DEMO=1`): quitar una de lo que se ve de un vistazo, deshacer, abrir su ficha, ir a su momento y volver, y la línea de tiempo.
+ * Las alertas usadas de verdad contra una demostración (`MODO_DEMO=1`): quitar una de lo que se ve de un vistazo, deshacer, abrir su ficha, ir a su momento y volver, y el Historial. Los gestos de la línea, en `recorrido-historial.mjs`.
  *
  *   node herramientas/recorrido-alertas.mjs http://127.0.0.1:8150 <sistema con una alerta de hoy>
  *
@@ -22,9 +22,7 @@ await paso('tocar la barra abre la ficha, con qué significa y su curva', async 
 await paso('«Ver en la gráfica» lleva al momento', async () => { await hoja.getByRole('button', { name: 'Ver en la gráfica' }).click(); await p.locator('[data-seguida]').first().waitFor(); await quieta(900); que(/^\/momento\/.+\/\d{4}-\d\d-\d\d-\d{6}-[0-9a-f]{8}$/.test(ruta()), ruta()); return p.locator('[data-seguida]').first().getAttribute('data-tramo') })
 await paso('la anterior, y atrás vuelve a la ficha del sistema', async () => { const antes = ruta(); await p.locator('.alt-mh .ic').first().click(); await quieta(1200); que(ruta() !== antes, 'no cambió'); await p.goBack(); await quieta(900); return que(ruta() === `/sistemas/${ID}`, ruta()) })
 await paso('la cabeza de la marca, en la gráfica, abre su ficha', async () => { await p.locator('.asa-s').first().waitFor(); await p.locator('.asa-s').last().scrollIntoViewIfNeeded(); await p.locator('.asa-s circle').last().click(); await hoja.waitFor(); await p.keyboard.press('Escape'); await quieta(500) })
-await paso('la línea de tiempo: del mes al año, y tocar uno abre algo', async () => {
-  const l = p.locator('.lt').first(); await l.scrollIntoViewIfNeeded(); await l.locator('.lt-e').first().waitFor(); const n = await l.locator('.lt-e').count(); await l.getByText('Año', { exact: true }).click(); await l.locator('.lt-e').first().waitFor(); await quieta(500)
-  const g = l.locator('.lt-e.varios').first(); if (await g.count()) { await g.click(); await quieta(900); que((await l.locator('.lt-v').count()) || (await l.locator('.lt-l').count()) || (await p.locator('.lt-l').count()), 'el grupo no hace nada') }
-  await l.getByText('Día', { exact: true }).click(); await l.locator('.lt-e:not(.varios), .lt-e').first().click(); await quieta(900); que((await hoja.count()) || (await p.locator('.lt-l').count()) || (await l.locator('.lt-v').count()), 'no abre nada'); return `${n} en el mes` })
+await paso('en el Historial, la primera se amplía ahí mismo y lleva a su ficha', async () => { const l = p.locator('.hh'); await l.scrollIntoViewIfNeeded(); const n = l.locator('.ht-h').first(); await n.waitFor(); await n.click(); await quieta(900); que(movil ? await l.locator('.ht-c').count() : await l.locator('.hl-p > *').count(), 'no se amplía'); await p.keyboard.press('Escape'); return `${await l.locator('.ht').count()} tarjetas` })
+await paso('y en la línea de tiempo están las mismas', async () => { const l = p.locator('.hh'); await l.getByText('Línea de tiempo', { exact: true }).click(); await l.locator('.li-e').first().waitFor(); await l.locator('.li-h').getByText('Año', { exact: true }).click(); await quieta(600); const n = await l.locator('.li-e').count(); await l.getByText('Lista', { exact: true }).click(); return que(n > 0, `${n} marcas en el año`) })
 await paso('la consola, limpia, y nada se sale de ancho', async () => { que(!fallos.length, [...new Set(fallos)].join(' | ')); const s = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); que(s <= 0, `se sale ${s}`) })
 await b.close(); console.log(malos.length ? `${malos.length} mal: ${malos.join(' · ')}` : 'todo bien'); process.exitCode = malos.length ? 1 : 0

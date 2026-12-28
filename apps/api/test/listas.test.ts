@@ -433,7 +433,7 @@ describe('el cliente ve su sistema a fondo', () => {
       const base = ids.flatMap((i) => (r.ruta.includes(':alerta') ? suyas : ['']).map((a) => r.ruta.replace(':id', i).replace(':vista', 'inicio-cliente').replace(':alerta', a)))
       for (const ruta of base) {
         const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : nombre === 'detalleSeries' ? [`claves=pv.potencia,carga.potencia&desde=${new Date(e.ctx.ahora().getTime() - 3_600_000).toISOString()}`]
-          : nombre === 'eventos' ? [`desde=${new Date(e.ctx.ahora().getTime() - 399 * 86_400_000).toISOString()}&hasta=${e.ctx.ahora().toISOString()}`] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
+          : nombre === 'eventos' ? [`desde=${new Date(e.ctx.ahora().getTime() - 399 * 86_400_000).toISOString()}&hasta=${e.ctx.ahora().toISOString()}&papeles=true`] : nombre === 'diasEventos' ? ['papeles=true'] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
         for (const q of consultas) {
           rutas.push(q ? `${ruta}?${q}` : ruta)
           if (r.consulta && 'formato' in (r.consulta as { shape?: object }).shape!) rutas.push(`${ruta}?${q ? `${q}&` : ''}formato=csv`)

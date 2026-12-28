@@ -3,7 +3,7 @@ import { casoDeFicha, principal as principalDe, puestaDeFicha, type PasoPuesta }
 import { hallazgoDe, hechosDe, rato, TIPOS } from '../fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
 import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sistema.ts'
-import { conHora, corta, cuandoFue, deTs, diaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
+import { conHora, corta, cuandoFue, deTs, diaDe, fechaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora, leer } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
 import { balance, num, sol, suma, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
@@ -161,6 +161,19 @@ export function historialDe(x: Item): Hecho[] {
   const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
   const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []
   return hechosDe(p.filas, F?.filas ?? [], f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) }, hora.ms)
+}
+/** El último aviso, abierto o pasado. */
+export function ultimoAvisoDe(x: Item): Hecho | undefined { const p = leer('historial', { id: x.id, consulta: { tipos: 'alerta', porPagina: 1 } }, 5 * 60_000); return p && hechosDe(p.filas, [], [], hora.zona, hora.dia, () => undefined, hora.ms)[0] }
+let ultimos: { R: unknown[]; dia: number; v: Map<string, Hecho> } | null = null
+/** Las visitas, los cambios y los papeles hasta ese momento hacia atrás, por su id, con sus medidas y sus fotos. `falta`: queda algo por llegar. */
+export function hechosHasta(x: Item, ms: number): { M: Map<string, Hecho>; falta: boolean } {
+  const P: Api.PaginaHistorial[] = [], F: Api.PaginaFotos[] = [], dia = fechaDe(deTs(new Date(ms).toISOString(), hora.zona).dia); let falta = false
+  for (let n = 1; n <= 40; n++) { const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60, ...(n > 1 && { pagina: n }) } }, 5 * 60_000); if (!p) { falta = true; break } P.push(p); const u = p.filas.at(-1); if (n * p.porPagina >= p.totalFilas || !u || Date.parse(u.ts) < ms) break }
+  if (P.some((p) => p.filas.some((q) => q.visita?.fotos))) for (let n = 1; n <= 40; n++) { const p = leer('fotosSistema', { id: x.id, consulta: { porPagina: 100, ...(n > 1 && { pagina: n }) } }, 30 * 60_000); if (!p) { falta = true; break } F.push(p); const u = p.filas.at(-1); if (n * p.porPagina >= p.totalFilas || !u || u.fecha < dia) break }
+  const f = fichaDe(x.id), S = f?.sistema.equipos ?? [], R = [...P, ...F, f]
+  if (ultimos && ultimos.dia === hora.dia && ultimos.R.length === R.length && ultimos.R.every((q, i) => q === R[i])) return { M: ultimos.v, falta }
+  const v = new Map(hechosDe(P.flatMap((p) => p.filas), F.flatMap((p) => p.filas), f?.sistema.strings ?? [], hora.zona, hora.dia, (id) => { const e = S.find((q) => q.id === id); return e && idDe(e.tipo) }, hora.ms).map((q) => [q.id, q] as const))
+  ultimos = { R, dia: hora.dia, v }; return { M: v, falta }
 }
 export const abiertosDe = (x: Item) => (fichaDe(x.id)?.hallazgos ?? []).map((h) => ({ ...hallazgoDe(h), id: h.id, hace: hora.dia - diaDe(h.fecha) }))
 
