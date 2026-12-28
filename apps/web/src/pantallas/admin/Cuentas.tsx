@@ -1,8 +1,9 @@
 /** Las cuentas del equipo: la ficha de cada una, sus hojas (alta, enlace, quitar el acceso, zona) y los ajustes de la oficina. */
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { marcable, porWhatsApp } from '../../telefono.ts'
+import { useEffect, useState, type FormEvent } from 'react'
 import { usar } from '../../contexto'
-import { copia, correoVale } from '../../datos/acceso.ts'
-import { cuentas, daAccesos, enlaceDe, guardaCuenta, guardaZona, HAY_CUENTAS, marcable, mensajeEquipo, pendienteDe, ponAcceso, type Clase, type Cuenta, type Datos, type Enlace, type Pendiente } from '../../datos/cuentas.ts'
+import { correoVale } from '../../datos/acceso.ts'
+import { cuentas, daAccesos, enlaceDe, guardaCuenta, guardaZona, HAY_CUENTAS, mensajeEquipo, pendienteDe, ponAcceso, type Clase, type Cuenta, type Datos, type Pendiente } from '../../datos/cuentas.ts'
 import { FuncionesEnPrueba } from './Funciones'
 import { PROVINCIAS } from '../../datos/mapa.ts'
 import { cuantosQuedan, HAY_PROBLEMAS } from '../../datos/problemas.ts'
@@ -10,26 +11,27 @@ import { iniciales } from '../../datos/negocio.ts'
 import { Icono } from '../../iconos'
 import { Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
+import { suelta } from '../../ui/suelta.ts'
 import { Mio } from '../campo/Ajustes'
+import { HojaEnlace } from '../HojaEnlace'
 import { useElegido } from './comun'
 import { Marco } from './Pantallas'
 
 const CLASES: Record<Clase, string> = { tecnico: 'Técnico', oficina: 'Oficina', administrador: 'Administrador' }
-type Abierta = { que: 'datos'; id: string | null; clase: Clase; luego?: (id: string) => void } | { que: 'zona' | 'enlace' | 'quitar' | 'devolver'; id: string } | null
-let abierta: Abierta = null; const oyen = new Set<() => void>()
-const pon = (a: Abierta) => { abierta = a; oyen.forEach((f) => f()) }
+type Abierta = { que: 'datos'; id: string | null; clase: Clase; luego?: (id: string) => void } | { que: 'zona' | 'enlace' | 'quitar' | 'devolver'; id: string }
+const { pon, use: useAbierta } = suelta<Abierta>()
 /** `id` nulo: una cuenta nueva, con esa clase ya puesta. */
 export const abreCuenta = (id: string | null, clase: Clase, luego?: (id: string) => void) => pon({ que: 'datos', id, clase, luego })
 const TITULO = { datos: 'Cuenta', zona: 'Zona y teléfono', enlace: 'Enlace de acceso', quitar: 'Quitar acceso', devolver: 'Devolver acceso' }
 
 export function HojasCuenta() {
-  const a = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha } = usar(), cerrar = () => pon(null)
+  const a = useAbierta(), { ancha } = usar(), cerrar = () => pon(null)
   return <Capa abierta={!!a} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera={a?.que === 'datos' || a?.que === 'zona'} nombre={a ? TITULO[a.que] : 'Cuenta'} clase="cl-capa">{a && <Cual key={a.que + a.id} a={a} cerrar={cerrar} />}</Capa>
 }
-function Cual({ a, cerrar }: { a: NonNullable<Abierta>; cerrar: () => void }) {
+function Cual({ a, cerrar }: { a: Abierta; cerrar: () => void }) {
   const c = a.id ? cuentas()?.find((q) => q.id === a.id) : undefined
   if (a.id && !c) return <div className="cl-h"><Carga /></div>
-  return a.que === 'datos' ? <Formulario c={c ?? null} clase={a.clase} cerrar={cerrar} luego={a.luego} /> : a.que === 'zona' ? <Zona c={c!} cerrar={cerrar} /> : a.que === 'enlace' ? <HojaEnlace c={c!} cerrar={cerrar} /> : a.que === 'quitar' ? <Quitar c={c!} cerrar={cerrar} /> : <Devolver c={c!} cerrar={cerrar} />
+  return a.que === 'datos' ? <Formulario c={c ?? null} clase={a.clase} cerrar={cerrar} luego={a.luego} /> : a.que === 'zona' ? <Zona c={c!} cerrar={cerrar} /> : a.que === 'enlace' ? <Enlazar c={c!} cerrar={cerrar} /> : a.que === 'quitar' ? <Quitar c={c!} cerrar={cerrar} /> : <Devolver c={c!} cerrar={cerrar} />
 }
 const Mal = ({ t }: { t: string | null }) => (t ? <p className="etiqueta cu-mal" role="alert">{t}</p> : null)
 const visitas = (n: number) => `${n} ${n === 1 ? 'visita' : 'visitas'}`
@@ -81,18 +83,8 @@ function Zona({ c, cerrar }: { c: Cuenta; cerrar: () => void }) {
     <Mal t={mal} />
     <div className="vi-hb"><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="submit" className="bt en-sol crece" disabled={va || !telVale(tel)}>{va ? 'Guardando' : 'Guardar'}</button></div></form>
 }
-/** El enlace solo existe mientras esta hoja está abierta. */
-function HojaEnlace({ c, cerrar }: { c: Cuenta; cerrar: () => void }) {
-  const { avisar } = usar(), [q, poner] = useState<Enlace | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [aMano, mostrar] = useState(false), campo = useRef<HTMLTextAreaElement>(null)
-  const pide = async () => { if (va) return; ir(true); fallar(null); const r = await enlaceDe(c.id); ir(false); if (typeof r === 'string') fallar(r); else poner(r) }
-  const copiar = async () => { if (await copia(q!.url)) return avisar('Enlace copiado'); mostrar(true); setTimeout(() => campo.current?.select(), 50) }
-  return <div className="cl-h vi-hoja ac-h"><h2 className="titular">{q ? 'Enlace listo' : c.conClave ? 'Clave nueva' : 'Enviar enlace'}</h2>
-    <p className="ac-q"><b>{c.nombre}</b><span className="tinta2">{c.correo}</span></p>
-    {!q && <p className="etiqueta tinta2">{c.conClave ? 'Ya puso su clave. El enlace nuevo la cambia.' : 'Sirve 72 horas y se usa una vez.'}</p>}
-    {q && <><p className="ac-v"><Icono n="reloj" t={20} />Vale hasta {/^(hoy|mañana)/.test(q.vence) ? '' : 'el '}{q.vence}</p>{aMano && <textarea ref={campo} className="vi-in ac-u" readOnly rows={3} value={q.url} aria-label="Enlace" onFocus={(e) => e.target.select()} />}</>}
-    <Mal t={mal} />
-    <div className="vi-hb">{q ? <><button type="button" className="bt tono" onClick={() => void copiar()}><Icono n="documento" t={18} />Copiar</button><a className="bt en-sol crece" href={`https://wa.me/${marcable(c.telefono)}?text=${encodeURIComponent(mensajeEquipo(q))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></> : <><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="button" className="bt en-sol crece" disabled={va} onClick={() => void pide()}>{va ? 'Creando' : 'Crear enlace'}</button></>}</div></div>
-}
+const Enlazar = ({ c, cerrar }: { c: Cuenta; cerrar: () => void }) => <HojaEnlace titulo={c.conClave ? 'Clave nueva' : 'Enviar enlace'} nota={c.conClave ? 'Ya puso su clave. El enlace nuevo la cambia.' : 'Sirve 72 horas y se usa una vez.'} nombre={c.nombre} correo={c.correo}
+  crear={() => enlaceDe(c.id)} whatsapp={(q) => porWhatsApp(c.telefono, mensajeEquipo(q))} cerrar={cerrar} />
 function Quitar({ c, cerrar }: { c: Cuenta; cerrar: () => void }) {
   const { avisar } = usar(), [p, poner] = useState<Pendiente | string | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false)
   useEffect(() => { let sigo = true; void pendienteDe(c.id).then((r) => { if (sigo) poner(r) }); return () => { sigo = false } }, [c.id])

@@ -2,7 +2,7 @@
  * Cotizar desde la oficina. La hoja: a quién, qué, sus líneas, la nota que lee el cliente y hasta cuándo vale; se guarda sin enviar o se envía.
  * La de una avería dice antes si la cubre el contrato o la garantía: cubierta, se agenda sin cobrar. Y lo que se puede hacer con una ya hecha, según cómo esté.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { usar } from '../../contexto'
 import { encendida } from '../../datos/funciones.ts'
 import { llego, recuerda, recuerdaA } from '../../datos/app.ts'
@@ -13,16 +13,17 @@ import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
 import { cifraEscrita } from '../../ui/cifraEscrita.ts'
 import { Capa } from '../../ui/Navegacion'
+import { suelta } from '../../ui/suelta.ts'
 import { Avatar, Dinero, Fichas, rd, useNegocio, verVisita } from './comun'
 
 /** Lo que ya se sabe al abrirla: desde la ficha, el cliente; desde un sistema, el sistema. */
 export interface Pedida { cliente?: string; sistema?: string; /** La avería que se cotiza. */ averia?: Averia; /** El borrador que se corrige. */ borrador?: Cotizacion; /** Con la nueva ya en el servidor. */ creada?: (id: string) => void }
-let abierta: (Pedida & { n: number }) | null = null, veces = 0; const oyen = new Set<() => void>()
-const pon = (p: Pedida | null) => { abierta = p && { ...p, n: ++veces }; oyen.forEach((f) => f()) }
-export const abreCotizar = (p: Pedida = {}) => pon(p)
+let veces = 0
+const { pon, use: useAbierta } = suelta<Pedida & { n: number }>()
+export const abreCotizar = (p: Pedida = {}) => pon({ ...p, n: ++veces })
 
 export function HojaCotizar() {
-  const a = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha, ver } = usar(), cerrar = () => pon(null)
+  const a = useAbierta(), { ancha, ver } = usar(), cerrar = () => pon(null)
   // Al cambiar de pantalla no se queda abierta encima de la nueva.
   useEffect(() => cerrar, [ver.id, ver.de])
   return <Capa abierta={!!a} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera nombre={a?.borrador ? 'Borrador de cotización' : 'Cotización nueva'} clase="cl-capa">{a && <Nueva key={a.n} a={a} cerrar={cerrar} />}</Capa>

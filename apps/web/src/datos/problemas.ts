@@ -3,7 +3,7 @@ import type { Api } from '@electsun/contratos'
 import { conHora, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { almacen } from '../fuentes/real/almacen.ts'
 import { avisos } from '../fuentes/real/entrada.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { ahoraMs, caduca, falloDe, hora, leer, mandar, quien, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { ultimosErrores } from '../ui/errores.ts'
@@ -91,5 +91,5 @@ export async function marcaArreglado(id: string, si: boolean): Promise<string | 
     const p = await mandar('marcarProblema', { id, entrada: { arreglado: si } })
     for (const e of ['abiertos', 'arreglados'] as const) for (let i = 1; i <= 20; i++) retocar('problemas', consulta(e, i), (v) => ({ ...v, filas: v.filas.map((f) => (f.id === id ? p : f)) }))
     caduca('problemas'); return null
-  } catch (e) { return e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.' }
+  } catch (e) { return porque(e) }
 }

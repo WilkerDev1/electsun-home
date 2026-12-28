@@ -1,7 +1,8 @@
 /** Las cuentas del equipo (técnicos, oficina y administradores): las ven la oficina y los administradores, y solo estos las cambian. */
+import type { Enlace } from './acceso.ts'
 import type { Api } from '@electsun/contratos'
 import { cuandoFue, deTs } from '../fuentes/real/adaptar/tiempo.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { caduca, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { reloj } from './modelo.ts'
 import { cuando } from './negocio.ts'
@@ -23,7 +24,6 @@ export interface Cuenta {
 }
 export interface Datos { nombre: string; correo: string; telefono: string; clase: Clase; provincias: string[] }
 export interface Pendiente { porSoltar: number; confirmadas: number; enCurso: number; sistemas: number }
-export interface Enlace { url: string; vence: string }
 export interface Cambio { id: string; soltadas: number; enCurso: number }
 
 const fue = (ts: string) => cuandoFue(deTs(ts, hora.zona), hora.dia)
@@ -40,7 +40,6 @@ export function cuentas(): Cuenta[] | null {
 }
 /** Si quien mira da y quita accesos. Sale de su cuenta, que se vuelve a pedir: si le bajan a oficina, deja de verlo. */
 export const daAccesos = () => cuentas()?.some((c) => c.yo && c.clase === 'administrador') ?? false
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Lo que cambia cuando cambia el equipo: las listas de técnicos, sus visitas y los huecos. */
 const cambiaron = () => { caduca('cuentas'); caduca('tecnicos'); caduca('flota'); caduca('semana'); caduca('huecos') }
 
@@ -71,5 +70,3 @@ export async function ponAcceso(id: string, activo: boolean): Promise<Cambio | {
   try { const r = await mandar('activarCuenta', { id, entrada: { activo } }); cambiaron(); return { id, soltadas: r.soltadas, enCurso: r.enCurso } } catch (e) { cambiaron(); return { mal: porque(e) } }
 }
 export const mensajeEquipo = (q: Enlace) => `Con este enlace pones tu clave y entras a la app de Electsun: ${q.url}\nVale hasta ${/^(hoy|mañana)/.test(q.vence) ? '' : 'el '}${q.vence} y se usa una sola vez.`
-/** Solo cifras y con código de país, para `tel:` y WhatsApp. */
-export const marcable = (t: string | null) => { const c = t?.replace(/\D/g, ''); return !c ? '' : c.length === 10 ? `1${c}` : c }

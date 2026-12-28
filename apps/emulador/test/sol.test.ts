@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cieloClaro, enPlano, posicionSolar, turbidez } from '../src/sol.ts'
+import { posicionSol } from '@electsun/sol'
+import { cieloClaro, enPlano, turbidez } from '../src/sol.ts'
 
 /** Calculado con pvlib 0.16.2 (docs/investigacion/firmware-y-emuladores.md): 18,47 N, 69,89 O, 15 m, hora local. */
 const LINKE = [3.85, 3.6, 4.2, 4.3, 4.75, 4.6, 4.65, 5.15, 4.65, 4.4, 4.0, 3.65]
@@ -13,7 +14,7 @@ const t = (local: string) => Date.parse(`${local}:00-04:00`) / 1000
 
 describe('sol', () => {
   it.each(PVLIB)('%s coincide con pvlib', (cuando, el, az, ghi, dni, dhi) => {
-    const s = posicionSolar(t(cuando), 18.47, -69.89)
+    const s = posicionSol(t(cuando) * 1000, 18.47, -69.89)
     expect(Math.abs(s.elevacion - el)).toBeLessThan(0.05)
     expect(Math.abs(s.azimut - az)).toBeLessThan(0.1)
     const c = cieloClaro(s, LINKE[Number(cuando.slice(5, 7)) - 1]!, 15)
@@ -23,14 +24,14 @@ describe('sol', () => {
   })
 
   it('coincide con el ejemplo del algoritmo SPA de NREL', () => {
-    const s = posicionSolar(Date.parse('2003-10-17T12:30:30-07:00') / 1000, 39.742476, -105.1786)
+    const s = posicionSol(Date.parse('2003-10-17T12:30:30-07:00'), 39.742476, -105.1786)
     expect(90 - s.elevacion).toBeCloseTo(50.1116, 1)
     expect(s.azimut).toBeCloseTo(194.3402, 1)
   })
 
   it('transpone al plano como Hay-Davies de pvlib, salvo la reflexión del vidrio', () => {
     // pvlib: 21-12-2026 12:40, 18,486 N 69,931 O, Linke 4, 15° al sur → 878,5 W/m²
-    const s = posicionSolar(t('2026-12-21T12:40'), 18.486, -69.931)
+    const s = posicionSol(t('2026-12-21T12:40') * 1000, 18.486, -69.931)
     const p = enPlano(s, cieloClaro(s, 4), { azimut: 180, inclinacion: 15 })
     expect(p.directa + p.difusa).toBeGreaterThan(878.5 * 0.975)
     expect(p.directa + p.difusa).toBeLessThan(878.5)

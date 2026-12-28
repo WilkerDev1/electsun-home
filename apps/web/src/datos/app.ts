@@ -2,6 +2,7 @@
  * Lo que las vistas del prototipo traían escrito a mano: la fecha, quién está dentro, los contadores, qué va con cada problema.
  * Tiene un gemelo en `src/fuentes/ficticia/datos/app.ts` que devuelve lo del prototipo. No llega por parche: es nuestro.
  */
+import { marcable, porWhatsApp } from '../telefono.ts'
 import { mirando } from '../ui/mirar.ts'
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
 import { loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
@@ -127,7 +128,7 @@ export const fallaEnBateria = (x: Item) => casoDe(x, hora.h)?.clave?.startsWith(
 /** Lo que se dice al llamar si no hay a dónde. */
 export const sinTelefono = (x: Item) => `${x.cliente || 'El cliente'} no tiene teléfono anotado`
 /** Abre WhatsApp con el mensaje escrito; sin teléfono, se elige a quién. */
-export const avisaCliente = (x: Item, texto: string) => { open(`https://wa.me/${telefonoDe(x) ?? ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener') }
+export const avisaCliente = (x: Item, texto: string) => { open(porWhatsApp(telefonoDe(x), texto), '_blank', 'noopener') }
 /** Cuando no hay ninguna visita por delante, la casa que se enseña arriba: la que más lo necesita. */
 export const sinVisita = (): Parada => ({ item: necesitan()[0] ?? FLOTA[0] ?? SIN_ITEM, hora: NaN, dura: NaN, tipo: 'Preventiva', km: null, lleva: [] })
 /** ¿Ya se sabe algo de la flota? Mientras no, las listas vacías no quieren decir «ninguno». */
@@ -165,7 +166,7 @@ export const esNueva = (v: Visita) => !!v.nueva
 /** Quien lleva ese sistema, para la visita que aún no tiene fecha. */
 export const encargadoDe = (x: Item) => DATOS?.sistemas.find((s) => s.id === x.id)?.tecnico?.nombre ?? TECNICOS.find((t) => t.id === yoId())?.nombre ?? '—'
 /** Teléfono del cliente, solo cifras y con código de país; nulo si no está anotado. */
-export function telefonoDe(x: Item): string | null { const t = fichaDe(x.id)?.sistema.contacto?.telefono?.replace(/\D/g, ''); return !t ? null : t.length === 10 ? `1${t}` : t }
+export function telefonoDe(x: Item): string | null { return marcable(fichaDe(x.id)?.sistema.contacto?.telefono) }
 /** Marca o quita «averiado». Devuelve el motivo si no se pudo. */
 export const marcarAveria = (x: Item, averiado: boolean): Promise<string | null> => mandar('marcarAveria', { id: x.id, entrada: { averiado, motivo: '' } }).then(() => { caduca('fichaSistema', x.id); caduca('flota'); return null }, (e: unknown) => (e instanceof Error ? e.message : 'No se pudo guardar.'))
 /** La rejilla de 14 días: qué pasó con las lecturas de cada media hora. */
@@ -289,7 +290,7 @@ export const elegidoDe = (que: 'tecnico' | 'cotizacion' | 'rinde'): string | nul
 export const seDeshace = (d: () => void) => (d === fijo ? undefined : d)
 /** «≈ 12 km»; nada si no se sabe de dónde sale. */
 export const kmTexto = (km: number | null) => (km === null ? '' : `≈ ${num(km, 0)} km`)
-const manda = (t: string, texto: string) => { open(`https://wa.me/${t}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener'); return null }
+const manda = (t: string, texto: string) => { open(porWhatsApp(t, texto), '_blank', 'noopener'); return null }
 const escribe = (x: Item, texto: string): string | null => { const t = telefonoDe(x); if (!t) return fichaLista(x) === true ? `${x.cliente} no tiene teléfono anotado` : 'Un momento, aún se carga su teléfono'; return manda(t, texto) }
 const recordatorio = (q: Cotizacion, nombre: string) => `Hola, ${nombre}. Le recordamos la cotización ${q.numero}, ${q.motivo}, por ${q.moneda === 'USD' ? 'US$' : 'RD$'} ${num(q.total, 2)}. Vence el ${fechaEn(q.vence)}.`
 /** Abre WhatsApp con el recordatorio escrito. Devuelve lo que hay que decir, si hay algo. */

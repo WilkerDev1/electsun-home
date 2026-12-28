@@ -40,3 +40,5 @@ export function rotula(L: Rotulo[], ocupado: Caja[], aire = 0): Record<string, P
   }
   return r
 }
+/** Un modo largo va en dos líneas, partido por el espacio más cercano a la mitad. */
+export const dosLineas = (t: string) => { if (t.length < 15) return t; const E = [...t.matchAll(/ /g)].map((q) => q.index); if (!E.length) return t; const k = E.reduce((a, q) => (Math.abs(q - t.length / 2) < Math.abs(a - t.length / 2) ? q : a)); return `${t.slice(0, k)}\n${t.slice(k + 1)}` }

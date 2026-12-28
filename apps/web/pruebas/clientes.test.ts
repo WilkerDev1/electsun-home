@@ -1,9 +1,10 @@
 /** Clientes: lo que se enseña de cada uno y lo que se manda al corregirlo. */
+import { marcable, porWhatsApp } from '../src/telefono.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
-import { fichaDeCliente, filasClientes, guardaCliente, paraLlamar } from '../src/datos/clientes.ts'
+import { fichaDeCliente, filasClientes, guardaCliente } from '../src/datos/clientes.ts'
 import { fecha, lee } from '../src/datos/negocio.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
@@ -38,4 +39,4 @@ it('corregir manda la lista entera de contactos, con el principal primero y lo v
   expect(mandado).toHaveLength(1); const e = mandado[0]!.entrada as { nombre: string; contactos: Record<string, unknown>[] }
   expect(e.nombre).toBe('Cliente Inventado'); expect(e.contactos[0]).toMatchObject({ id: U(31), telefono: '809-555-0101' }); expect(e.contactos[1]!.telefono ?? null).toBeNull(); expect(e.contactos.map((c) => c.correo ?? null)).toEqual([null, null])
 })
-it('un teléfono de diez cifras se marca con el 1', () => { expect(paraLlamar('809-555-0101')).toBe('18095550101'); expect(paraLlamar(null)).toBeNull() })
+it('un teléfono de diez cifras se marca con el 1', () => { expect(marcable('809-555-0101')).toBe('18095550101'); expect(marcable(null)).toBeNull(); expect(porWhatsApp(null, 'a b')).toBe('https://wa.me/?text=a%20b') })

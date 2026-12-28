@@ -5,7 +5,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { deTs, diaDe, fechaDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alrededor, enPalabras, MANANA, TARDE, type Tramo } from './dicho.ts'
@@ -76,7 +76,6 @@ const opcion = (o: Api.Opcion): OpcionS => {
   const pierden = o.decision.visitas.filter((c) => c.antes?.confirmada && !c.despues?.confirmada).map((c) => casaDe(c.antes!.casa).nombre), avisos = [...new Set(o.consecuencia.avisos.map((a) => { const c = o.decision.visitas.find((q) => q.despues?.id === a.visita)?.despues?.casa; return c && o.consecuencia.avisos.length > 1 ? `${casaDe(c).nombre}: ${a.texto}` : a.texto }))]
   return { razon: o.razon, trae: o.consecuencia.texto, pierden, avisos, limpia: !pierden.length && !avisos.length, visita: o.visita, cruda: o }
 }
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 const intenta = async <T,>(f: () => Promise<T>): Promise<T | string> => { try { return await f() } catch (e) { return porque(e) } }
 const opciones = (p: Promise<Api.Opcion[]>) => intenta(async () => (await p).map(opcion))
 

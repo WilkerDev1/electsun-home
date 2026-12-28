@@ -2,23 +2,23 @@
  * Una visita ya enviada, para volver a verla: el informe tal como lo recibe el cliente y, debajo, lo que se anotó y se midió.
  * Se abre desde cualquier sitio con `abreInforme`. Cada quien ve lo que la API le manda.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { usar } from '../../contexto'
 import { useCerrada, type DatosCerrada } from '../../datos/cerrada.ts'
 import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
+import { suelta } from '../../ui/suelta.ts'
 import { CotizarAveria } from '../admin/CotizarHoja'
 import { Informe } from '../informe/Informe'
 import { Foto, HOJA } from '../visita/Camara'
 import { Trazos } from '../visita/dibujos'
 
-let abierta: string | null = null; const oyen = new Set<() => void>()
-const pon = (id: string | null) => { abierta = id; oyen.forEach((f) => f()) }
+const { pon, use: useAbierta } = suelta<string>()
 export const abreInforme = (visita: string) => pon(visita)
 
 export function InformeCerrado() {
-  const id = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha, ver } = usar(), cerrar = () => pon(null)
+  const id = useAbierta(), { ancha, ver } = usar(), cerrar = () => pon(null)
   // Al cambiar de pantalla no se queda abierto encima de la nueva.
   useEffect(() => cerrar, [ver.id, ver.de])
   return <Capa abierta={!!id} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera nombre="Informe de la visita" clase="cv-capa">{id && <Visita key={id} id={id} cerrar={cerrar} />}</Capa>

@@ -4,6 +4,7 @@
  * desplegables, ni en las cuentas. El buscador de texto corre sobre lo ya recortado: con una serie entera, un cliente
  * no encuentra lo que solo ve enmascarada.
  */
+import { llano } from '../dominio/texto.ts'
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
 import { encendida, type Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
@@ -30,12 +31,11 @@ import { resumenesDe } from './visitas.ts'
 export const TOPE_CSV = 100_000
 
 // ── El motor común ─────────────────────────────────────────────────────────
-const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Todas las palabras, en cualquier orden. */
 function coincide(q: string | undefined, textos: (string | null | undefined)[]): boolean {
   if (!q) return true
-  const todo = normal(textos.filter(Boolean).join(' '))
-  return normal(q).split(/\s+/).every((p) => todo.includes(p))
+  const todo = llano(textos.filter(Boolean).join(' '))
+  return llano(q).split(/\s+/).every((p) => todo.includes(p))
 }
 
 /** Ningún identificador: para un `in` que no debe encontrar nada. */
@@ -481,7 +481,7 @@ export async function listaSolicitudes(ctx: Ctx, u: Quien, c: Api.ConsultaSolici
 // ── Buscador global ────────────────────────────────────────────────────────
 export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promise<Api.Busqueda> {
   const vacia: Api.Busqueda = { q: c.q, sistemas: [], clientes: [], equipos: [], visitas: [], totales: { sistemas: 0, clientes: 0, equipos: 0, visitas: 0 } }
-  if (normal(c.q).length < 2) return vacia
+  if (llano(c.q).length < 2) return vacia
   const { lista, porId, ids } = await alcance(ctx, u)
   const atiende = u.rol !== 'cliente'
   const [filasClientes, todosEquipos, filasVisitas] = await Promise.all([
@@ -493,8 +493,8 @@ export async function buscar(ctx: Ctx, u: Quien, c: Api.ConsultaBusqueda): Promi
 
   /** Primero lo que empieza como se escribió; después, por nombre. */
   const ordenados = <T>(hallados: T[], nombre: (x: T) => string) => {
-    const q = normal(c.q)
-    return hallados.sort((a, b) => Number(!normal(nombre(a)).startsWith(q)) - Number(!normal(nombre(b)).startsWith(q)) || comparar.compare(nombre(a), nombre(b)))
+    const q = llano(c.q)
+    return hallados.sort((a, b) => Number(!llano(nombre(a)).startsWith(q)) - Number(!llano(nombre(b)).startsWith(q)) || comparar.compare(nombre(a), nombre(b)))
   }
   const deSistemas = ordenados(lista.filter((s) => coincide(c.q, [s.nombre, s.sector, s.provincia, s.direccion, clienteDe.get(s.clienteId)?.nombre])), (s) => s.nombre)
   const atendidos = new Set(lista.map((s) => s.clienteId))

@@ -1,4 +1,5 @@
 /** Lo que comparten las pantallas de la oficina y del técnico que salen del menú: buscar, filtrar, los datos de una ficha y qué se puede hacer. */
+import { llano } from '../../texto.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { telefonoDe, yoId } from '../../datos/app.ts'
@@ -11,7 +12,6 @@ import { Escritorio } from '../../ui/Escritorio'
 import { verVisita } from '../admin/comun'
 import { llama, VistaItem, Visitar } from '../tecnico'
 
-const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 /** Todas las palabras, en cualquier orden. */
 export const casa = (q: string, ...t: (string | null | undefined)[]) => { const T = llano(t.filter(Boolean).join(' ')); return llano(q).split(/\s+/).filter(Boolean).every((w) => T.includes(w)) }
 /** Lo que se escribe, cuando se deja de escribir: para lo que busca el servidor. */

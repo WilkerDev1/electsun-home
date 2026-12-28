@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { usar, usarQuieto } from '../contexto'
 import type { Donde, Vivo } from '../datos/corte.ts'
 import { textoConductor } from '../datos/app.ts'
@@ -10,7 +10,7 @@ import { Icono } from '../iconos'
 import { FotoEstudio, usePiezas } from '../pantallas/estudio'
 import { Cifra } from '../ui/base'
 import { circuito, deCable, type Circuito, type Tramo } from './circuito'
-import { coloca, rotula, type Rotulo } from './coloca'
+import { coloca, dosLineas, rotula, type Rotulo } from './coloca'
 import { enPts, pedazo, planoDe, tubo, type Cable, type Cuerda, type Nodo, type P, type Plano } from './plano'
 import { useLienzo, type Margen } from './useLienzo'
 
@@ -59,15 +59,6 @@ function Listo({ p, alta, corte, margen, elegir, chapas }: Props & { p: Plano })
   const { sistema: s, dia, h, estado, m } = usar(), c = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), [vis, viva] = useVida<HTMLDivElement>()
   const W = p.w, H = p.h, L = useLienzo(W, H, margen, [1.55, 2.7]), sin = m.pv === null, g = Math.max(0, Math.min(1, sol(h).altura / 30)), /** La farola del poste, encendida a la hora que se mira. */ noche = esNoche(h)
   const zona = (id: string) => { if (id === 'paneles') { const X = p.cuerdas, x = Math.min(...X.map((q) => q.x)), y = Math.min(...X.map((q) => q.y)); return { x, y, w: Math.max(...X.map((q) => q.x + q.w)) - x, h: Math.max(...X.map((q) => q.y + q.h)) - y } } const q = /^s\d/.test(id) ? p.cuerdas[+id.slice(1)] : null; if (q) return { x: q.x, y: q.y - 30, w: q.w, h: q.h + 60 }; const n = p.nodos.find((x) => x.id === id || (id === 'bateria' && x.id === 'bateria')); if (n) return { x: n.x, y: n.y, w: n.w, h: n.alto }; const k = p.cables.find((x) => x.id === id || x.tramo === id); return k ? { x: k.et[0] - 160, y: k.et[1] - 120, w: 320, h: 240 } : null }
-  // Con el foco en un equipo, las flechas van al más cercano en esa dirección.
-  const tecla = (e: KeyboardEvent) => {
-    if (e.key === '+' || e.key === '=') return L.acerca(1.35); if (e.key === '-') return L.acerca(1 / 1.35); if (e.key === '0') return L.encaja()
-    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || (e.target as Element).closest('[role=slider]')) return; e.preventDefault()
-    const yo = (e.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (!yo) return L.desplaza(-d[0]! * 80, -d[1]! * 80)
-    const a = yo.getBoundingClientRect(), o = { x: a.x + a.width / 2, y: a.y + a.height / 2 }; let mejor: HTMLElement | null = null, md = 1e9
-    for (const n of L.mundo.current!.querySelectorAll<HTMLElement>('button[data-id]')) { if (n === yo) continue; const r = n.getBoundingClientRect(), x = r.x + r.width / 2 - o.x, y = r.y + r.height / 2 - o.y, av = x * d[0]! + y * d[1]!, lat = Math.abs(x * d[1]!) + Math.abs(y * d[0]!); if (av > 8) { const q = av + lat * 2.2; if (q < md) { md = q; mejor = n } } }
-    mejor?.focus({ preventScroll: true })
-  }
   // O todos los strings llevan su nombre o todos llevan solo el número: manda el más corto.
   const larga = Math.min(...p.cuerdas.map((q) => q.w)) >= (alta ? 330 : 360)
   const cab = (k: Cable) => { const t = deCable(k, c); return { k, t, v: vida(k, t, c), corto: (m.sinLuz && k.tramo === 'calle') || (!!t?.string?.caido), calla: k.id === 'datos' && !c.link.enLinea } }, C = p.cables.map(cab)
@@ -110,7 +101,7 @@ function Listo({ p, alta, corte, margen, elegir, chapas }: Props & { p: Plano })
   }, [p, L.z, L.nivel, L.escala, notas, s, larga, c.modo, c.link.enLinea]) // eslint-disable-line
   const en = (id: string, si: readonly [number, number]) => R[id] ?? si
   return (
-    <ConVida value={viva}><div ref={(n) => { L.caja.current = n; vis.current = n }} className="dg" data-nivel={L.nivel} data-vida={viva ? 'si' : 'no'} tabIndex={0} role="application" aria-label={`Diagrama eléctrico de ${s.nombre}. Flechas para moverse, más y menos para acercar.`} onKeyDown={tecla} onClick={(e) => { if (!(e.target as Element).closest('button, [role=button], .dg-ui')) elegir(null) }}>
+    <ConVida value={viva}><div ref={(n) => { L.caja.current = n; vis.current = n }} className="dg" data-nivel={L.nivel} data-vida={viva ? 'si' : 'no'} tabIndex={0} role="application" aria-label={`Diagrama eléctrico de ${s.nombre}. Flechas para moverse, más y menos para acercar.`} onKeyDown={L.tecla} onClick={(e) => { if (!(e.target as Element).closest('button, [role=button], .dg-ui')) elegir(null) }}>
       <div ref={L.mundo} className={`dg-mundo ${sin ? 'gris' : ''}`} style={{ width: W, height: H, ['--panel' as string]: `url(${new URL(`${import.meta.env.BASE_URL}escenas/equipos/panel-bifacial/480/frontal.webp`, location.href)})` }}>
         <div className="dg-real">
           <svg viewBox={`0 0 ${W} ${H}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -137,8 +128,6 @@ function Listo({ p, alta, corte, margen, elegir, chapas }: Props & { p: Plano })
   )
 }
 const rotulo = (n: Nodo, c: Circuito, casa: string) => ({ inversor: `Inversor ${n.nombre}, ${c.sin ? 'sin lectura' : c.modo ?? ''}`.replace(/, $/, ''), casa: `${casa}, ${num(c.T.casa!.kw)} kW`, link: `Electsun Link, ${c.link.enLinea ? 'en línea' : 'sin conexión'}` }[n.id] ?? n.nombre)
-/** Un modo largo va en dos líneas, partido por el espacio más cercano a la mitad. */
-const dosLineas = (t: string) => { if (t.length < 15) return t; const E = [...t.matchAll(/ /g)].map((q) => q.index); if (!E.length) return t; const k = E.reduce((a, q) => (Math.abs(q - t.length / 2) < Math.abs(a - t.length / 2) ? q : a)); return `${t.slice(0, k)}\n${t.slice(k + 1)}` }
 /** Lo que se lee encima de cada equipo sin acercarse. */
 function dentro(n: Nodo, c: Circuito, soc: number | null): { v?: number | null; u?: string; t?: string; mal?: boolean; y?: number } | null {
   if (n.id.startsWith('bateria')) return { v: soc, u: '%' }

@@ -7,7 +7,7 @@ import type { Api } from '@electsun/contratos'
 import { alertaDe, citasDe, TIPO } from '../fuentes/real/adaptar/flota.ts'
 import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import type { Tramo } from './dicho.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { ErrorDatos, porque } from '../fuentes/real/fuente.ts'
 import { num } from './modelo.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, enLinea, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
@@ -326,7 +326,6 @@ export interface EntradaCotizacion {
 export const nuevoIntento = () => uuid()
 /** El día de aquí a `d`, como lo pide un campo de fecha. */
 export const isoDe = (d: number) => fechaDe(hora.dia + d)
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Lo que hay que volver a pedir cuando cambia una cotización. */
 function cotizado(cliente: string | undefined, sistema: string) {
   caduca('listaCotizacionesTodas'); caduca('flota'); caduca('semana'); caduca('visita'); if (cliente) caduca('fichaCliente', cliente); if (sistema) { caduca('cotizaciones', sistema); caduca('fichaSistema', sistema); caduca('historial', sistema) }

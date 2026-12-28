@@ -4,7 +4,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { deTs, diaDe, fechaDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { caduca, cambiar, hora, leer, mandar, retocar } from '../fuentes/real/tienda.ts'
 import { DATOS } from './flota.ts'
 import { fichaDe } from './sistemas.ts'
@@ -36,7 +36,6 @@ export function cuotaDe(sistema: string): CuotaC | null { const s = enFlota(sist
 /** Todo lo que falta por apuntar en la flota, lo más viejo primero. */
 export const porApuntar = (): PeriodoC[] => (DATOS?.sistemas ?? []).flatMap((s) => (s.contrato?.cuota && s.cobroDelPlan ? cuotaC(s.id, s.contrato.cuota, s.cobroDelPlan).sinCobro : [])).sort((a, b) => a.desde.localeCompare(b.desde))
 
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Lo que contestó el servidor se ve ya; lo demás se vuelve a pedir. */
 function alDia(s: Api.Sistema) {
   const c = s.contrato

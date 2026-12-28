@@ -4,7 +4,7 @@ import { ConVida, Corriente, useVida } from '../escena/Corriente'
 import { Icono } from '../iconos'
 import { FotoEstudio } from '../pantallas/estudio'
 import { tubo } from '../diagrama/plano'
-import { useLienzo, type Margen } from '../diagrama/useLienzo'
+import { FLECHAS, useLienzo, type Margen } from '../diagrama/useLienzo'
 import type { Id, Instalacion } from './motor.ts'
 import type { Esquema, Grupo } from './grupos.ts'
 import { cabe, FILAS, llevaSimbolo, ordena, PASO, type Disposicion, type Forma, type Orden, type Tarjeta } from './orden.ts'
@@ -56,19 +56,15 @@ export function Dibujo({ inst, forma, disp, pintura, foto, modo, nombre, sel, el
   const arrastro = useRef(0), toca = (id: Id | null) => { if (performance.now() - arrastro.current > 350) elegir(id) }
   const cancela = () => { agarre.current = null; llevar(null) }
   const tecla = (e: KeyboardEvent) => {
-    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id, d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id, d = FLECHAS[e.key]
     if (editar && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? editar.rehacer() : editar.deshacer() }
     if (editar && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); return editar.rehacer() }
     if (e.key === 'Escape' && lleva) { e.stopPropagation(); return cancela() }
-    if (e.key === '+' || e.key === '=') return L.acerca(1.35); if (e.key === '-') return L.acerca(1 / 1.35); if (e.key === '0') return L.encaja()
-    if (!d) return; e.preventDefault(); const t = id && base.tarjetas.find((q) => q.g.id === id)
-    if (editar && t) { // Si delante hay otra tarjeta, salta al otro lado.
-      for (let n = 1; n < 60; n++) { const x = t.x + d[0]! * PASO * n, y = t.y + d[1]! * PASO * n; if (cabe(base, t.g.id, x, y)) { suelta(t.g.id, x, y); decir(''); return } } decir('No cabe más allá'); return
+    const t = id && base.tarjetas.find((q) => q.g.id === id)
+    if (editar && t && d) { e.preventDefault(); // Si delante hay otra tarjeta, salta al otro lado.
+      for (let n = 1; n < 60; n++) { const x = t.x + d[0] * PASO * n, y = t.y + d[1] * PASO * n; if (cabe(base, t.g.id, x, y)) { suelta(t.g.id, x, y); decir(''); return } } decir('No cabe más allá'); return
     }
-    const yo = (e.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (!yo) return L.desplaza(-d[0]! * 80, -d[1]! * 80)
-    const a = yo.getBoundingClientRect(), p = { x: a.x + a.width / 2, y: a.y + a.height / 2 }; let mejor: HTMLElement | null = null, md = 1e9
-    for (const q of L.mundo.current!.querySelectorAll<HTMLElement>('button[data-id]')) { if (q === yo) continue; const r = q.getBoundingClientRect(), x = r.x + r.width / 2 - p.x, y = r.y + r.height / 2 - p.y, av = x * d[0]! + y * d[1]!, lat = Math.abs(x * d[1]!) + Math.abs(y * d[0]!); if (av > 8 && av + lat * 2.2 < md) { md = av + lat * 2.2; mejor = q } }
-    mejor?.focus({ preventScroll: true })
+    L.tecla(e)
   }
   const plano = modo === 'plano', deMira = mira?.en ?? null, mover = { onPointerMove: mueve, onPointerUp: sube, onPointerCancel: cancela, 'data-agarra': '' }, calla = grande && Object.values(pintura.h).some((q) => q.calla), holgura = grande && L.escala && L.caja.current ? Math.max(0, Math.floor((L.caja.current.clientWidth - margen.l - margen.r) / L.escala - base.w) / 2) : 0, crece = Math.min(1.16, Math.max(1, L.escala ** 0.45))
   return <ConVida value={viva && !fijo && !editar}><div ref={(n) => { L.caja.current = n; vis.current = n }} className={`dg dj ${grande ? 'dm' : ''} ${mini ? 'mini' : ''}`} data-nivel={grande ? L.nivel : undefined} data-modo={modo} data-dentro={!!dentro} data-editar={!!editar} data-pide={!!pide} data-forma={forma} tabIndex={mini ? -1 : 0} role="application" aria-label={`${plano ? 'Plano' : 'Montaje'} de ${nombre}. ${editar ? 'Flechas para mover la pieza elegida.' : 'Flechas para moverse, más y menos para acercar.'}`} onKeyDown={tecla} onClick={(e) => { if (!(e.target as Element).closest('button, [role=button], .dg-ui')) elegir(null) }}>

@@ -1,4 +1,5 @@
 /** Crear un sistema: lo que se va anotando y el envío (`POST /sistemas`). Lo que lleva puesto se dice después, en su taller. Aquí está también el catálogo. */
+import { llano } from '../texto.ts'
 import type { Api } from '@electsun/contratos'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { ahoraMs, caduca, leer, mandar } from '../fuentes/real/tienda.ts'
@@ -40,7 +41,6 @@ export async function ubicaEnlace(enlace: string): Promise<{ lat: number; lon: n
 // ── El catálogo ──
 export interface FichaC { id: string; modelo: string; marca: string; v: number | null; /** Es de la clase del sistema que se está creando. */ cabe: boolean }
 const CLASE: Record<QueEquipo, 'inverter' | 'panel' | 'battery'> = { inversor: 'inverter', panel: 'panel', bateria: 'battery' }, CIFRA: Record<QueEquipo, string> = { inversor: 'powerKW', panel: 'powerW', bateria: 'capacityKWh' }
-const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 /** Nulo mientras no llega. Primero los de su clase; dentro, por marca y tamaño. */
 export function buscaEquipo(q: QueEquipo, tipo: Tipo | null, texto: string): FichaC[] | null {
   const C = leer('catalogo', {}, 864e5); if (!C) return null
