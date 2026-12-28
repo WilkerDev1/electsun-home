@@ -167,6 +167,12 @@ describe('lo que se acepta guardar', () => {
   it('tiene topes', () => {
     expect(excede({ puestas: Array.from({ length: 8 }, (_, i) => ({ id: `grafica:${i}`, config: G })) })).toBeNull()
     expect(excede({ puestas: Array.from({ length: 9 }, (_, i) => ({ id: `grafica:${i}`, config: G })) })?.codigo).toBe('demasiadas_graficas')
+    // Las de un solo aparato también cuentan, con las generales y sin contar dos veces la misma.
+    const nueve = Array.from({ length: 9 }, (_, i) => ({ id: `grafica:${i}`, config: G }))
+    expect(excede({ en: { movil: { puestas: nueve } } })?.codigo).toBe('demasiadas_graficas')
+    expect(excede({ puestas: nueve.slice(0, 5), en: { ancho: { puestas: nueve.slice(4) } } })?.codigo).toBe('demasiadas_graficas')
+    expect(excede({ puestas: nueve.slice(0, 8), en: { movil: { puestas: nueve.slice(0, 8) }, ancho: { puestas: nueve.slice(2, 8) } } })).toBeNull()
+    expect(excede({ puestas: nueve.slice(0, 4), en: { movil: { puestas: nueve.slice(4, 8) }, ancho: { puestas: nueve.slice(5) } } })).toBeNull()
     expect(excede({ puestas: CATALOGO.slice(0, 41).map((x) => ({ id: x.id })) })?.codigo).toBe('demasiadas_tarjetas')
   })
 
@@ -181,6 +187,9 @@ describe('lo que se acepta guardar', () => {
     const base = pon({}, 'huella'), mio = pon(quita(base, 'mes'), 'records'), suyo = recoge(ordena(base, 'ancho', [{ id: 'dia' }, { id: 'mes' }]), 'dia', true)
     expect(funde(base, mio, suyo)).toEqual({ puestas: [{ id: 'huella' }, { id: 'records' }], quitadas: ['mes'], recogidas: ['dia'], orden: suyo.orden })
     expect(funde(base, base, suyo)).toEqual(suyo)
+    // Aquí le cambié el periodo y allí la quitaron: sigue, con lo mío. Al revés, se va.
+    const g = pon({}, 'grafica:a', { ...G, periodo: 'dia' }), mes = pon(g, 'grafica:a', { ...G, periodo: 'mes' })
+    expect(funde(g, mes, quita(g, 'grafica:a'))).toEqual(mes); expect(funde(g, quita(g, 'grafica:a'), mes)).toEqual({ quitadas: ['grafica:a'] })
     expect(funde(base, {}, suyo)).toEqual({ recogidas: ['dia'], orden: suyo.orden })
   })
 })
