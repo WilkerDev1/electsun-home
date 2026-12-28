@@ -33,12 +33,12 @@ export function ocultarAlerta(sistema: string, id: string, ocultas: boolean): Pr
 export const relojS = (ms: number, zona: string) => relojDe(deTs(new Date(ms).toISOString(), zona).h).replace(/(:\d\d)?(\s)/, (_, m: string | undefined, e: string) => `${m ?? ':00'}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}${e}`)
 const cuando = (ts: string, zona: string) => conHora(deTs(ts, zona), hora.dia)
 const lapso = (desde: string, hasta: string | null) => (hasta ? `duró ${rato(Date.parse(hasta) - Date.parse(desde))}` : `lleva ${rato(Math.max(0, hora.ms - Date.parse(desde)))}`)
-/** «2026-12-27-1933»: el día y la hora en la zona del sistema. Va en la dirección. */
-export function claveMomento(ms: number, sistema: string): string { const t = deTs(new Date(ms).toISOString(), zonaDe(sistema)), m = Math.floor(t.h * 60 + 1e-6); return `${fechaDe(t.dia)}-${String(Math.floor(m / 60)).padStart(2, '0')}${String(m % 60).padStart(2, '0')}` }
+/** «2026-12-27-193305-1a2b3c4d»: el día y la hora en la zona del sistema, y de quién: dos cosas pueden pasar en el mismo segundo. Va en la dirección. */
+export function claveMomento(ms: number, sistema: string, de?: string | null): string { const t = deTs(new Date(ms).toISOString(), zonaDe(sistema)), m = Math.floor(t.h * 60 + 1e-6), dos = (n: number) => String(n).padStart(2, '0'); return `${fechaDe(t.dia)}-${dos(Math.floor(m / 60))}${dos(m % 60)}${dos(Math.floor(ms / 1000) % 60)}${de ? `-${de.slice(-8)}` : ''}` }
 /** Nulo: esa dirección no dice ningún momento. */
 export function momentoDeClave(k: string | undefined, sistema: string): { ms: number; hace: number; h: number } | null {
-  const q = /^(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)$/.exec(k ?? ''); if (!q || +q[2]! > 23 || +q[3]! > 59 || !Number.isFinite(Date.parse(q[1]!))) return null
-  const dia = diaDe(q[1]!), h = +q[2]! + +q[3]! / 60, ms = msDe(dia, h, zonaDe(sistema)); return ms > hora.ms + 60_000 ? null : { ms, hace: hora.dia - dia, h }
+  const q = /^(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)(\d\d)(?:-[0-9a-f]{8})?$/.exec(k ?? ''); if (!q || +q[2]! > 23 || +q[3]! > 59 || +q[4]! > 59 || !Number.isFinite(Date.parse(q[1]!))) return null
+  const dia = diaDe(q[1]!), h = +q[2]! + +q[3]! / 60 + +q[4]! / 3600, ms = Math.round(msDe(dia, h, zonaDe(sistema)) / 1000) * 1000; return ms > hora.ms + 60_000 ? null : { ms, hace: hora.dia - dia, h }
 }
 
 // ── La ficha ──

@@ -42,9 +42,9 @@ afterAll(async () => {
 describe('el técnico no recibe importes', () => {
   it('ninguna de sus rutas trae dinero', async () => {
     const vistas: [NombreApi, unknown][] = []
-    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string } = {}): Promise<T> {
+    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string; alerta?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':inversor', x.inversor ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':inversor', x.inversor ?? '').replace(':alerta', x.alerta ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -186,6 +186,12 @@ describe('el técnico no recibe importes', () => {
     const ficha = await pide<Api.FichaSistema>('fichaSistema', casa)
     expect(ficha.cotizaciones?.length).toBeGreaterThan(0)
     await pide('historial', casa, { consulta: '?porPagina=100' })
+    // Una alerta por dentro, lo que pasó en un rato, y quitarla de lo que ve de un vistazo.
+    const [avisada] = await e.ctx.bd.select({ id: t.alertas.id }).from(t.alertas).where(eq(t.alertas.sistemaId, casa)).limit(1)
+    const deAhora = e.ctx.ahora().getTime()
+    await pide('fichaAlerta', casa, { alerta: avisada!.id })
+    await pide('eventos', casa, { consulta: `?desde=${new Date(deAhora - 30 * 864e5).toISOString()}&hasta=${new Date(deAhora).toISOString()}` })
+    await pide('ocultarAvisos', '', { cuerpo: { ids: [avisada!.id], ocultas: true } })
     await pide('fotosSistema', casa)
     await pide('stringsSistema', casa)
     // Los documentos: el de los importes ni se nombra.

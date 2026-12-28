@@ -12,8 +12,8 @@ const cuando = (ms: number) => `${nombreDe('dia', dia(ms)).medio}, ${reloj(horaD
 export const puedeOcultar: typeof Real.puedeOcultar = () => !mirando
 export const ocultarAlerta: typeof Real.ocultarAlerta = async (_s, id, si) => { if (si) OCULTAS.add(id); else OCULTAS.delete(id); return null }
 export const relojS: typeof Real.relojS = (ms) => reloj(horaDe(ms)).replace(/(\s)/, `:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}$1`)
-export const claveMomento: typeof Real.claveMomento = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', '-').replace(/:/, '')
-export const momentoDeClave: typeof Real.momentoDeClave = (k) => { const q = /^(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)$/.exec(k ?? ''), ms = q ? Date.parse(`${q[1]}T${q[2]}:${q[3]}:00Z`) : NaN; return Number.isFinite(ms) && ms <= a(0, AHORA) ? { ms, hace: dia(ms), h: horaDe(ms) } : null }
+export const claveMomento: typeof Real.claveMomento = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '')
+export const momentoDeClave: typeof Real.momentoDeClave = (k) => { const q = /^(\d{4}-\d\d-\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(k ?? ''), ms = q ? Date.parse(`${q[1]}T${q[2]}:${q[3]}:${q[4]}Z`) : NaN; return Number.isFinite(ms) && ms <= a(0, AHORA) ? { ms, hace: dia(ms), h: horaDe(ms) } : null }
 export const CARRILES: typeof Real.CARRILES = { red: 'Red', inversor: 'Inversor', bateria: 'Batería', strings: 'Strings', conexion: 'Conexión', visitas: 'Visitas', cambios: 'Cambios' }
 
 function todos(sistema: string): Real.EventoL[] {

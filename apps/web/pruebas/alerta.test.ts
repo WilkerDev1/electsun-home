@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { claveMomento, diasConEventos, diasMarcados, eventosDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS } from '../src/datos/alerta.ts'
+import { claveMomento, diasConEventos, diasMarcados, eventosDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
 import { casoDe, sucesosDe } from '../src/datos/ficha.ts'
 import { fuenteFina } from '../src/datos/finas.ts'
 import { FLOTA } from '../src/datos/flota.ts'
@@ -11,6 +11,7 @@ import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { fechaDe, msDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { arrancar, hora, leer, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 import { trozoDias } from '../src/graficas/ventana.ts'
+import { claveDe, vecinos } from '../src/pantallas/alerta/vecinos.ts'
 import { grupos } from '../src/pantallas/alerta/Linea.tsx'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
@@ -53,11 +54,19 @@ describe('lo que se ve de un vistazo', () => {
 })
 
 describe('ir a ese momento', () => {
-  it('la dirección lleva la hora del sistema, no la del servidor, y vuelve al mismo minuto', () => {
-    const ms = Date.parse('2026-12-24T03:30:20Z'), k = claveMomento(ms, ID); expect(k).toBe('2026-12-23-2330')
-    const m = momentoDeClave(k, ID)!; expect(m.ms).toBe(Date.parse('2026-12-24T03:30:00Z')); expect(m.h).toBeCloseTo(23.5)
+  it('la dirección lleva la hora del sistema, no la del servidor, y vuelve al mismo segundo', () => {
+    const ms = Date.parse('2026-12-24T03:30:20.400Z'), k = claveMomento(ms, ID, id(1)); expect(k).toBe(`2026-12-23-233020-${id(1).slice(-8)}`); expect(claveMomento(ms, ID)).toBe('2026-12-23-233020')
+    const m = momentoDeClave(k, ID)!; expect(m.ms).toBe(Date.parse('2026-12-24T03:30:20Z')); expect(m.h).toBeCloseTo(23.5 + 20 / 3600)
   })
-  it('una dirección mal escrita, o de mañana, no es ningún momento', () => { for (const k of [undefined, '', 'ayer', '2026-13-40-1000', '2026-12-23-2560', `${fechaDe(hora.dia + 1)}-1000`]) expect(momentoDeClave(k, ID)).toBeNull() })
+  it('de una a la siguiente se pasa por todas, también las del mismo minuto y las del mismo segundo', () => {
+    const e = (n: number, hora_: string, q: Partial<EventoL> = {}): EventoL => ({ id: `e${n}`, carril: 'red', t: `Alerta ${n}`, desde: Date.parse(`2026-12-23T${hora_}Z`), hasta: 0, abierto: false, g: 'info', alerta: `${n}`.repeat(8), visita: null, cuando: '', lapso: '', ...q })
+    const visita = { g: null, alerta: null, visita: 'a'.repeat(8) }, L = [e(1, '16:34:40'), e(2, '16:35:10.2'), e(3, '16:35:10.7'), e(4, '16:35:10.7'), e(5, '17:00:00', { ...visita, carril: 'cambios' }), e(6, '17:00:00', { ...visita, carril: 'visitas' }), e(7, '18:00:00')]
+    const en = (k: string) => vecinos(L, ID, k, momentoDeClave(k, ID)!.ms), anda = (de: EventoL, a: 'antes' | 'luego') => { const r = [de.t]; for (let q = en(claveDe(de, ID))[a]; q && r.length < 20; q = en(claveDe(q, ID))[a]) { expect(en(claveDe(q, ID)).este).toBe(q); r.push(q.t) } return r }
+    expect(anda(L[0]!, 'luego')).toEqual([1, 2, 3, 4, 6, 7].map((n) => `Alerta ${n}`)); expect(anda(L[6]!, 'antes')).toEqual([7, 6, 4, 3, 2, 1].map((n) => `Alerta ${n}`))
+    // Un rato en el que no pasó nada: lo de antes y lo de después.
+    expect(en('2026-12-23-133000')).toEqual({ antes: L[5], luego: L[6] })
+  })
+  it('una dirección mal escrita, o de mañana, no es ningún momento', () => { for (const k of [undefined, '', 'ayer', '2026-13-40-100000', '2026-12-23-256000', '2026-12-23-1000', '2026-12-23-100000-x', `${fechaDe(hora.dia + 1)}-100000`]) expect(momentoDeClave(k, ID)).toBeNull() })
   it('la hora con segundos y las marcas del eje, en la zona del sistema', () => {
     const ms = Date.parse('2026-12-23T23:33:05Z'); expect(relojS(ms, Z).replace(/\s/g, ' ')).toMatch(/^7:33:05 p/)
     const M = marcasDe(ms - 9e5, ms + 9e5, 4, Z); expect(M.length).toBeGreaterThan(1); expect(M.length).toBeLessThanOrEqual(4); expect(M.every((m) => m.ms % 6e5 === 0)).toBe(true)

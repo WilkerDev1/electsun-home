@@ -25,7 +25,7 @@ export function Ficha({ sistema, id, elegir, dentro }: { sistema: string; id: st
   const f = fichaDeAlerta(sistema, id), c = usar(), ocultar = useOcultar()
   if (!f) return <div className="alt-f"><div className="celda ca-nada"><Carga /></div></div>
   if (typeof f === 'string') return <div className="alt-f"><div className="celda ca-nada"><Icono n="sindatos" t={32} /><b className="subtitulo">{f}</b><button type="button" className="bt chico tono" onClick={() => reintentarFicha(sistema, id)}>Probar otra vez</button></div></div>
-  const alMomento = () => { cierraAlerta(); c.ir({ id: 'momento', de: sistema, eq: claveMomento(f.desde, sistema) }) }, [icono, quien] = QUIEN[f.hacer.quien], campo = c.papel !== 'cliente'
+  const alMomento = () => { cierraAlerta(); c.ir({ id: 'momento', de: sistema, eq: claveMomento(f.desde, sistema, id) }) }, [icono, quien] = QUIEN[f.hacer.quien], campo = c.papel !== 'cliente'
   return <div className={`alt-f alt-g ${f.g}`}>
     <div className="bloque"><div className={`celda ${f.abierta && f.g !== 'info' ? TONO[f.g] : ''} alt-t`}><div className="fila"><Marca viva={f.abierta} n={/_equipo$/.test(f.asunto) ? ICONO_CARRIL[f.carril] : QUE[f.asunto as keyof typeof QUE]?.n ?? 'info'} tono={TONO[f.g]} de={f.g === 'critica' ? 'estallido' : f.g === 'aviso' ? 'pentagono' : 'galleta6'} t={48} /><div className="crece"><h2 className="titular">{f.titulo}</h2><p className="etiqueta tinta2">{f.cuando}, {f.lapso}</p></div></div>
         <p className="alt-q"><span className="alt-p">{NOMBRE_TONO[f.g]}</span>{!f.abierta && <span>Ya pasó</span>}{f.veces.length > 0 && <span>{f.veces.length} veces ese día</span>}{!dentro && <span className="tinta2">{f.casa}</span>}</p></div>

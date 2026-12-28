@@ -9,7 +9,7 @@ import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas
 import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, type Alerta } from '../alertas.ts'
 import { noExiste, type Ctx } from '../contexto.ts'
 import { enElBreaker, propuesta } from '../dominio/acometida.ts'
-import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
+import { DE_CAMPO, entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
 import { carrilDe, explicacionDe, explicar, llenar, type Clave, type Huecos } from '../dominio/explica.ts'
 import { GOLPE, saltoEntre } from '../dominio/golpe.ts'
 import { RUIDO_W, SIN_CALLE_V } from '../dominio/situacion.ts'
@@ -331,12 +331,19 @@ export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: stri
   const toca = (d: Date, h: Date | null, abierto: boolean) => d < hasta && (h ? h >= desde : abierto || d >= desde)
   const pon = (e: Omit<Api.Evento, 'desde' | 'hasta'>, d: Date, h: Date | null) => { if (toca(d, h, e.abierto)) E.push({ ...e, desde: d.toISOString(), hasta: h?.toISOString() ?? null }) }
 
+  // Lo que no le toca al cliente se deja fuera aquí: si no, gastaría del tope.
+  const suyo = and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), rol === 'cliente' ? notInArray(alertas.codigo, [...DE_CAMPO]) : undefined, lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))
+  const orden = [desc(alertas.desde), desc(alertas.id)]
   const [momento, filas, cortes, suyas] = await Promise.all([
     momentoDe(ctx, s.id),
-    ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))).orderBy(desc(alertas.desde)).limit(MAX_EVENTOS),
-    ctx.bd.select().from(linkCortes).where(and(eq(linkCortes.sistemaId, s.id), lt(linkCortes.desde, hasta), or(isNull(linkCortes.hasta), gte(linkCortes.hasta, desde)))).orderBy(desc(linkCortes.desde)).limit(MAX_EVENTOS),
+    ctx.bd.select().from(alertas).where(suyo).orderBy(...orden).limit(MAX_EVENTOS),
+    ctx.bd.select({ linkId: linkCortes.linkId, desde: linkCortes.desde, hasta: linkCortes.hasta }).from(linkCortes)
+      .where(and(eq(linkCortes.sistemaId, s.id), lt(linkCortes.desde, hasta), or(isNull(linkCortes.hasta), gte(linkCortes.hasta, desde)))),
     ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)),
   ])
+  // Las que no caben, las más antiguas: solo sus horas, para decir cuántas faltan.
+  const viejas = filas.length < MAX_EVENTOS ? [] : await ctx.bd.select({ codigo: alertas.codigo, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas).where(suyo).orderBy(...orden).offset(MAX_EVENTOS)
+  const sinSitio = viejas.flatMap(episodiosDe).filter((e) => toca(e.desde, e.hasta, !e.hasta)).length
   for (const a of filas) {
     if (!leToca(a, rol)) continue
     // Cada vez que pasó, en su sitio.
@@ -344,7 +351,7 @@ export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: stri
     episodiosDe(a).forEach((e, i) => pon({ id: `alerta:${a.id}:${i}`, carril: carrilDe(a), titulo, abierto: !e.hasta, gravedad: a.gravedad, alertaId: a.id, visitaId: null }, e.desde, e.hasta))
   }
   // El silencio que ya cuenta su alerta no se pinta dos veces.
-  const callado = filas.filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
+  const callado = [...filas, ...viejas].filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
   for (const c of cortes) {
     const h = c.hasta ?? ctx.ahora()
     if (h.getTime() - c.desde.getTime() < PARPADEO_MS || callado.some((e) => e.desde < h && (e.hasta ?? ctx.ahora()) > c.desde)) continue
@@ -356,5 +363,5 @@ export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: stri
     v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, carril: 'cambios', titulo: c.descripcion, abierto: false, gravedad: null, alertaId: null, visitaId: v.id }, cuando, null))
   }
   E.sort((a, b) => a.desde.localeCompare(b.desde) || a.id.localeCompare(b.id))
-  return { desde: desde.toISOString(), hasta: hasta.toISOString(), eventos: E.slice(-MAX_EVENTOS), faltan: Math.max(0, E.length - MAX_EVENTOS) }
+  return { desde: desde.toISOString(), hasta: hasta.toISOString(), eventos: E.slice(-MAX_EVENTOS), faltan: sinSitio + Math.max(0, E.length - MAX_EVENTOS) }
 }
