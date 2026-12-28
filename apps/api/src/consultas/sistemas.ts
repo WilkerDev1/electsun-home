@@ -4,12 +4,12 @@ import type { Api } from '@electsun/contratos'
 import { accesosUsados, asignaciones, clientes, fotos, sistemas, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { diaLocal, sumarMeses } from '../dominio/tiempo.ts'
-import { equipoApi, inversoresDe, perfilDe } from './equipos.ts'
+import { equipoApi, inversoresDe } from './equipos.ts'
 import { inversoresDelSistema } from './inversores.ts'
-import { saludDelDia } from './salud.ts'
+import { saludesDelDia } from './salud.ts'
 import { monitoreoDe } from './vivo.ts'
-import { situacionDe } from './situacion.ts'
-import { alertasActivas, leToca } from '../alertas.ts'
+import { deAhora, type DeAhora } from './situacion.ts'
+import { leToca } from '../alertas.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
 export type Cliente = typeof clientes.$inferSelect
@@ -102,11 +102,12 @@ export async function puedeVer(ctx: Ctx, u: Quien, sistemaId: string): Promise<S
 }
 
 /** A quién llamar y adónde ir. Solo para quien va a ir: al cliente le llega nulo. */
-export async function contactoDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema['contacto']> {
+async function contactoDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema['contacto']> {
   if (rol === 'cliente') return null
   const [c] = await ctx.bd.select().from(clientes).where(eq(clientes.id, s.clienteId))
-  return c ? { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null
+  return c ? contactoCon(s, c) : null
 }
+export const contactoCon = (s: Sistema, c: Cliente): NonNullable<Api.Sistema['contacto']> => ({ nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud })
 
 /** De más a menos parecido a «una foto de la instalación». Ni pantallas, ni etiquetas, ni daños. */
 const PARA_MINIATURA = ['despues_paneles', 'antes_paneles', 'despues_equipos', 'antes_inversor']
@@ -128,17 +129,17 @@ export async function fotosDeSistemas(ctx: Ctx, sistemaIds: string[]): Promise<M
 
 const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string | null> => (await fotosDeSistemas(ctx, [sistemaId])).get(sistemaId) ?? null
 
-export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
-  const perfil = await perfilDe(ctx, s.id)
-  const activas = (await alertasActivas(ctx, s.id)).filter((a) => leToca(a, rol, ctx.funciones.apagadas))
+/** `detalle`: con lo que ha llegado del Link en el mes. */
+export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false, ahora?: DeAhora): Promise<Api.SistemaResumen> {
+  const a = ahora ?? await deAhora(ctx, s)
   const monitoreo = await monitoreoDe(ctx, s.id, detalle)
   const [cliente] = rol === 'cliente' ? [] : await ctx.bd.select({ n: clientes.nombre }).from(clientes).where(eq(clientes.id, s.clienteId))
   return {
     id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia,
-    potenciaKwp: perfil.potenciaKwp,
-    salud: await saludDelDia(ctx, s),
-    alertasActivas: activas.length,
-    situacion: await situacionDe(ctx, s, perfil),
+    potenciaKwp: a.perfil.potenciaKwp,
+    salud: (await saludesDelDia(ctx, [s], a)).get(s.id)!,
+    alertasActivas: a.activas.filter((x) => leToca(x, rol, ctx.funciones.apagadas)).length,
+    situacion: a.situacion,
     averiado: s.averia,
     monitoreo,
     cliente: cliente?.n ?? null,
@@ -159,11 +160,11 @@ export function visitasDelPlan(s: Sistema, suyas: { tipo: string; estado: string
   return { incluidas: c.visitasIncluidas, usadas }
 }
 
-export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Sistema> {
-  const p = await perfilDe(ctx, s.id), varios = inversoresDe(p).length > 1
+export async function detalleSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, ahora?: DeAhora): Promise<Api.Sistema> {
+  const a = ahora ?? await deAhora(ctx, s), p = a.perfil, varios = inversoresDe(p).length > 1
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria), inversores = varios ? await inversoresDelSistema(ctx, s, p, rol) : null
   return {
-    ...(await resumenSistema(ctx, s, rol, true)), ...(inversores && { inversores }),
+    ...(await resumenSistema(ctx, s, rol, true, a)), ...(inversores && { inversores }),
     zonaHoraria: s.zonaHoraria, latitud: s.latitud, longitud: s.longitud,
     almacenamientoKwh: p.almacenamientoKwh, reservaPct: s.reservaPct, ...(s.usoBateria && { usoBateria: s.usoBateria }), potenciaInversorKw: p.inversorKw,
     equipos: p.equipos.map((e) => equipoApi(e, rol, hoy)),

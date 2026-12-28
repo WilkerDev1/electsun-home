@@ -2,7 +2,7 @@
 import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cotizaciones, diarios, fotos, hallazgos, links, ultimos, visitas } from '../bd/esquema.ts'
-import { alertaApi, alertasActivas, leToca, sinVer } from '../alertas.ts'
+import { alertaApi, leToca, sinVer } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
 import { propuesta } from '../dominio/acometida.ts'
 import { calculado, estimado, falta, medido } from '../dominio/dato.ts'
@@ -13,9 +13,8 @@ import { paraOficina } from './cotizaciones.ts'
 import { anotarEntregas } from './deshacer.ts'
 import { conHora } from './agenda.ts'
 import { casosDe } from './casos.ts'
-import { enlaceDe } from './enlaces.ts'
 import { plantaDe } from './planta.ts'
-import { perfilDe, type Perfil } from './equipos.ts'
+import type { Perfil } from './equipos.ts'
 import { imagenDe, lecturasDe, tecnicaDe } from './ficha.ts'
 import { circuitoDe, leerInstalacion } from './instalacion.ts'
 import { consolidar, consolidarDia, origenActual } from './historia.ts'
@@ -23,9 +22,10 @@ import { fichaMonitoreo } from './monitoreo.ts'
 import { proximoMantenimiento } from './motivos.ts'
 import { puestaDe } from './puesta.ts'
 import { calcularSalud } from './salud.ts'
+import { deAhora } from './situacion.ts'
 import { detalleSistema, type Quien, type Sistema } from './sistemas.ts'
-import { lecturaDe, lecturaPara, perfilDeRegistros } from './vivo.ts'
-import { hallazgoApi, resumenVisita } from './visitas.ts'
+import { lecturaPara, perfilDeRegistros } from './vivo.ts'
+import { hallazgoApi, resumenesDe } from './visitas.ts'
 
 type Link = typeof links.$inferSelect
 
@@ -73,10 +73,7 @@ async function proximaDe(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.Visita
   const abiertas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(eq(visitas.sistemaId, s.id), inArray(visitas.estado, ['programada', 'en_curso'])))))
     .sort((a, b) => a.programada.getTime() - b.programada.getTime())
   const v = abiertas.find((x) => x.estado === 'en_curso') ?? abiertas.find((x) => x.programada >= ctx.ahora()) ?? abiertas.at(-1)
-  if (!v) return null
-  const r = await resumenVisita(ctx, v, rol)
-  // De lo que aún no se ha publicado, el cliente solo sabe que existe, cuándo y por qué.
-  return rol === 'cliente' ? { ...r, salud: null, resumen: null, avance: 0, portada: null } : r
+  return v ? (await resumenesDe(ctx, [v], rol))[0]! : null
 }
 
 async function hallazgosAbiertos(ctx: Ctx, s: Sistema, rol: Api.Rol): Promise<Api.HallazgoAbierto[]> {
@@ -109,14 +106,11 @@ async function cotizacionesDe(ctx: Ctx, s: Sistema, u: Quien): Promise<Api.Ficha
 
 export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.FichaSistema> {
   const rol = u.rol, ahora = ctx.ahora()
+  const a = await deAhora(ctx, s), { perfil, link, activas: todas } = a
   // Primero la salud: deja guardada la de hoy, que es la que lee el resumen.
-  const salud = await calcularSalud(ctx, s, ahora, rol)
-  const sistema = await detalleSistema(ctx, s, rol)
-  const perfil = await perfilDe(ctx, s.id)
-  const cruda = await lecturaDe(ctx, s.id)
-  const lectura = cruda && lecturaPara(cruda, rol)
-  const link = await enlaceDe(ctx, s.id)
-  const todas = await alertasActivas(ctx, s.id)
+  const salud = await calcularSalud(ctx, s, { momento: ahora, rol, ahora: a })
+  const sistema = await detalleSistema(ctx, s, rol, a)
+  const lectura = a.lectura && lecturaPara(a.lectura, rol)
   const activas = todas.filter((a) => leToca(a, rol, ctx.funciones.apagadas))
   const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
   const vence = await proximoMantenimiento(ctx, s.id)

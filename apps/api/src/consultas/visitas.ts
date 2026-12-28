@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, campoVisita, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, campoVisita, clientes, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { esta, estabaEncendida } from '../funciones.ts'
 import { TOPE_GRAVE } from '../dominio/indice.ts'
@@ -8,8 +8,8 @@ import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { avance, esDeLaHoja, sinHoja, sinRevisar, type Contexto } from '@electsun/contratos/visita'
-import { armarPerfil, enmascarar, equipoApi, inversoresDe, nombreDe, perfilDe, type Perfil } from './equipos.ts'
-import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
+import { armarPerfil, enmascarar, equipoApi, inversoresDe, nombreDe, perfilDe, perfilesDe, type Perfil } from './equipos.ts'
+import { contactoCon, VISITA_ABIERTA, type Cliente } from './sistemas.ts'
 import { conHora, llegoDe, puestasDe, cargar, soltadaDe, terminoDe, type ConHora } from './agenda.ts'
 import { DURACION_MIN, motivosDeLaCasa, origenDe, proximoMantenimiento } from './motivos.ts'
 import { lasDelViaje } from './quien-va.ts'
@@ -27,19 +27,32 @@ export const contextoDe = (tipo: Api.TipoSistema, p: Perfil): Contexto => ({
 /** Cómo era el sistema en esa visita: lo que guardó al empezar, o lo de hoy si aún no empezó o es anterior. */
 export const perfilVisita = async (ctx: Ctx, v: Visita): Promise<Perfil> => (v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfilDe(ctx, v.sistemaId))
 
-/** La lista guardada o, si nadie la ha tocado, la que se propone. De una cerrada o cancelada sin lista no se inventa una. */
-export async function llevarDe(ctx: Ctx, v: Visita): Promise<Api.ItemLlevar[] | null> {
-  if (v.llevar) return v.llevar
-  if (v.estado === 'cerrada' || v.estado === 'cancelada') return null
-  const p = await perfilVisita(ctx, v)
-  const [aviso] = v.alertaId ? await ctx.bd.select({ asunto: alertas.asunto }).from(alertas).where(eq(alertas.id, v.alertaId)) : []
-  const [hallazgo] = v.hallazgoId ? await ctx.bd.select({ tipo: hallazgos.tipo }).from(hallazgos).where(eq(hallazgos.id, v.hallazgoId)) : []
-  const [link] = await ctx.bd.select({ id: links.linkId }).from(links).where(eq(links.sistemaId, v.sistemaId))
-  return proponerLlevar({
-    tipo: v.tipo, asunto: aviso?.asunto, hallazgo: hallazgo?.tipo,
-    baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: !!link,
-  })
+/** Lo mismo, para muchas. */
+async function perfilesVisita(ctx: Ctx, filas: Visita[]): Promise<(v: Visita) => Perfil> {
+  const hoy = await perfilesDe(ctx, filas.flatMap((v) => (v.sistemaInicial ? [] : v.sistemaId)))
+  return (v) => (v.sistemaInicial ? armarPerfil(v.sistemaInicial) : hoy.get(v.sistemaId)!)
 }
+
+/** Qué llevar a cada una: la lista guardada o, si nadie la ha tocado, la que se propone. De una cerrada o cancelada sin lista no se inventa una. */
+export async function llevanDe(ctx: Ctx, filas: Visita[]): Promise<Map<string, Api.ItemLlevar[] | null>> {
+  const faltan = filas.filter((v) => !v.llevar && v.estado !== 'cerrada' && v.estado !== 'cancelada'), avisos = faltan.flatMap((v) => v.alertaId ?? []), deHallazgos = faltan.flatMap((v) => v.hallazgoId ?? [])
+  const propuestas = new Map<string, Api.ItemLlevar[]>()
+  if (faltan.length) {
+    const perfil = await perfilesVisita(ctx, faltan)
+    const asuntos = new Map(avisos.length ? (await ctx.bd.select({ id: alertas.id, asunto: alertas.asunto }).from(alertas).where(inArray(alertas.id, avisos))).map((a) => [a.id, a.asunto]) : [])
+    const tipos = new Map(deHallazgos.length ? (await ctx.bd.select({ id: hallazgos.id, tipo: hallazgos.tipo }).from(hallazgos).where(inArray(hallazgos.id, deHallazgos))).map((h) => [h.id, h.tipo]) : [])
+    const conLink = new Set((await ctx.bd.select({ de: links.sistemaId }).from(links).where(inArray(links.sistemaId, faltan.map((v) => v.sistemaId)))).map((l) => l.de))
+    for (const v of faltan) {
+      const p = perfil(v)
+      propuestas.set(v.id, proponerLlevar({
+        tipo: v.tipo, asunto: asuntos.get(v.alertaId ?? ''), hallazgo: tipos.get(v.hallazgoId ?? ''),
+        baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: conLink.has(v.sistemaId),
+      }))
+    }
+  }
+  return new Map(filas.map((v) => [v.id, v.llevar ?? propuestas.get(v.id) ?? null]))
+}
+export const llevarDe = async (ctx: Ctx, v: Visita) => (await llevanDe(ctx, [v])).get(v.id)!
 
 /** Cuándo se hará el próximo mantenimiento: el día de la visita que va por él o, si nadie la ha puesto, el que toca. */
 async function proximaDe(ctx: Ctx, sistemaId: string): Promise<string | null> {
@@ -102,22 +115,28 @@ export function hojaDe(ctx: Ctx, v: Pick<Visita, 'plantilla' | 'respuestas' | 'd
 }
 
 /** `rol`: a quién se le cuenta. */
-export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: Perfil): Promise<Api.VisitaResumen> {
-  const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId))
-  const [t] = v.tecnicoId ? await ctx.bd.select({ n: usuarios.nombre }).from(usuarios).where(eq(usuarios.id, v.tecnicoId)) : []
-  const suyas = await fotosDe(ctx, v.id)
-  const [conLaHora] = await conHora(ctx, [v])
-  return armarResumen(ctx, conLaHora!, rol, {
-    s: s!, tecnico: t?.n ?? null, fotos: suyas, contacto: await contactoDe(ctx, s!, rol),
-    // El perfil solo hace falta para el avance de una visita sin terminar.
-    perfil: perfil ?? (v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? undefined : await perfilVisita(ctx, v)),
+export const resumenVisita = async (ctx: Ctx, v: Visita, rol: Api.Rol) => (await resumenesDe(ctx, await conHora(ctx, [v]), rol))[0]!
+
+/** El de cada una, en el mismo orden y con las mismas consultas para una que para cientos. La hora sale de la agenda entera: por eso llega ya puesta. */
+export async function resumenesDe(ctx: Ctx, filas: ConHora<Visita>[], rol: Api.Rol): Promise<Api.VisitaResumen[]> {
+  if (!filas.length) return []
+  const casas = new Map((await ctx.bd.select({ s: sistemas, c: clientes }).from(sistemas).innerJoin(clientes, eq(sistemas.clienteId, clientes.id)).where(inArray(sistemas.id, filas.map((v) => v.sistemaId)))).map((x) => [x.s.id, x]))
+  const tecnicos = await nombresDe(ctx, filas.map((v) => v.tecnicoId))
+  const suyas = Map.groupBy(await ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, filas.map((v) => v.id))).orderBy(asc(fotos.tomada)), (f) => f.visitaId)
+  // El perfil solo hace falta para el avance de una visita sin terminar.
+  const sinAcabar = filas.filter((v) => v.estado !== 'cerrada' && v.estado !== 'pendiente_validacion'), perfil = await perfilesVisita(ctx, sinAcabar)
+  return filas.map((v) => {
+    const { s, c } = casas.get(v.sistemaId)!
+    return armarResumen(ctx, v, rol, { s, tecnico: tecnicos.get(v.tecnicoId ?? '') ?? null, fotos: suyas.get(v.id) ?? [], cliente: c, perfil: sinAcabar.includes(v) ? perfil(v) : undefined })
   })
 }
 
-/** El resumen con todo ya leído: para quien arma muchos a la vez. */
+/** El resumen con todo ya leído: para quien ya lo tiene de otra cosa. */
 export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
-  s: typeof sistemas.$inferSelect; tecnico: string | null; fotos: (typeof fotos.$inferSelect)[]; contacto: Api.VisitaResumen['contacto']; perfil?: Perfil
+  s: typeof sistemas.$inferSelect; tecnico: string | null; fotos: (typeof fotos.$inferSelect)[]; cliente: Cliente | undefined; perfil?: Perfil
 }): Api.VisitaResumen {
+  // De lo que aún no se ha publicado, el cliente solo sabe que existe, cuándo y por qué.
+  const velada = rol === 'cliente' && v.estado !== 'cerrada'
   const candidatas = rol === 'cliente' ? x.fotos.filter((f) => dePortada(v.plantilla.id, f)) : x.fotos
   const portada = candidatas.find((f) => f.tipo === 'despues') ?? candidatas[0]
   return {
@@ -130,12 +149,12 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
     // Nombra la visita de otra casa: al cliente no le toca.
     ...(rol !== 'cliente' && { tramo: v.tramo }),
     cerrada: v.cerrada?.toISOString() ?? null, tecnico: x.tecnico,
-    resumen: v.resumen, salud: v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
-    portada: portada ? fotoApi(portada).url : null,
-    contacto: x.contacto,
+    resumen: velada ? null : v.resumen, salud: velada ? null : v.estado === 'cerrada' ? v.salud : (v.saludCalculada?.puntaje ?? null),
+    portada: portada && !velada ? fotoApi(portada).url : null,
+    contacto: rol !== 'cliente' && x.cliente ? contactoCon(x.s, x.cliente) : null,
     motivo: v.motivo, alertaId: v.alertaId, solicitudId: v.solicitudId, hallazgoId: v.hallazgoId,
     duracionMin: v.duracionMin ?? DURACION_MIN[v.tipo],
-    avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1
+    avance: velada ? 0 : v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1
       : x.perfil ? avance(hojaDe(ctx, v, x.fotos).plantilla, contextoDe(x.s.tipo, x.perfil), v.respuestas, x.fotos.map((f) => f.campo)) : 0,
   }
 }

@@ -322,7 +322,7 @@ export async function sembrar(ctx: Ctx, o: { claveDemo: string; historico?: (pla
   // La gráfica de salud: una foto por semana de las últimas ocho.
   for (const id of Object.values(ids)) {
     const [s] = await ctx.bd.select().from(t.sistemas).where(eq(t.sistemas.id, id))
-    for (let semanas = 8; semanas >= 0; semanas--) await calcularSalud(ctx, s!, new Date(ahora.getTime() - semanas * 7 * 86_400_000))
+    for (let semanas = 8; semanas >= 0; semanas--) await calcularSalud(ctx, s!, { momento: new Date(ahora.getTime() - semanas * 7 * 86_400_000) })
   }
   return { sistemas: ids, historia: origenes }
 }

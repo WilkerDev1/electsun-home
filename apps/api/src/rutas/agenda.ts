@@ -8,12 +8,12 @@ import { clientes, hallazgos, hechosVisita, sistemas, usuarios, visitas } from '
 import { limitador } from '../claves.ts'
 import { ubicar } from '../consultas/enlace-mapa.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { anotarHecho, anotarTermine, cargar, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, YA_NO_VA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
+import { anotarHecho, anotarTermine, cargar, conHora, decidirEn, enAgenda, ponerTerminada, puestasDe, SEMANA, YA_NO_VA, soltadaDe, vanA, llegoDe, type Cargada } from '../consultas/agenda.ts'
 import { proximoMantenimiento } from '../consultas/motivos.ts'
 import { origenDe } from '../consultas/motivos.ts'
 import { puedeMandar } from '../consultas/quien-va.ts'
 import { puedeVer, sistemasDe } from '../consultas/sistemas.ts'
-import { llevarDe, resumenVisita } from '../consultas/visitas.ts'
+import { llevanDe, resumenesDe } from '../consultas/visitas.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, rangoDias, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { enlaceA } from '../whatsapp.ts'
@@ -172,8 +172,8 @@ export const agendaRutas: Manejadores<
     tecnicoEn(a, tecnico)
     const suyas = jornada(a, tecnico, dia).paradas.map((p) => p.visita)
     const filas = suyas.length ? await ctx.bd.select({ v: visitas, direccion: sistemas.direccion }).from(visitas).innerJoin(sistemas, eq(visitas.sistemaId, sistemas.id)).where(inArray(visitas.id, suyas)) : []
-    const detalles: Record<string, { direccion: string | null; llevar: string[] }> = {}
-    for (const { v, direccion } of filas) detalles[v.id] = { direccion, llevar: ((await llevarDe(ctx, v)) ?? []).map((x) => (x.cantidad > 1 ? `${x.cantidad} ${x.nombre}` : x.nombre)) }
+    const detalles: Record<string, { direccion: string | null; llevar: string[] }> = {}, llevan = await llevanDe(ctx, filas.map((f) => f.v))
+    for (const { v, direccion } of filas) detalles[v.id] = { direccion, llevar: (llevan.get(v.id) ?? []).map((x) => (x.cantidad > 1 ? `${x.cantidad} ${x.nombre}` : x.nombre)) }
     const texto = mensajeTecnico(a, tecnico, dia, detalles)
     return { texto, whatsapp: enlaceA(null, texto) }
   },
@@ -194,11 +194,11 @@ export const agendaRutas: Manejadores<
     const dias = rangoDias(hoy, sumarDias(hoy, 6)).map((dia) => jornada(a, u.id, dia)).filter((j) => j.dia === hoy || j.paradas.length)
     const suyas = new Set([...dias.flatMap((j) => [...j.paradas, ...j.avisos]).map((p) => p.visita)]), casas = new Set(a.visitas.filter((v) => suyas.has(v.id)).map((v) => v.casa))
     const filas = suyas.size ? await ctx.bd.select().from(visitas).where(inArray(visitas.id, [...suyas])) : [], nombre = (t: string) => a.tecnicos.find((x) => x.id === t)!.nombre
-    const detalles: Api.VisitaDelDia[] = []
-    for (const v of filas) {
-      const r = await resumenVisita(ctx, v, u.rol)
-      detalles.push({ id: v.id, tipo: v.tipo, informe: v.estado, avance: r.avance, sistema: r.sistema, sector: r.sector, contacto: ve.has(v.sistemaId) ? r.contacto : null, con: vanA(v).filter((t) => t !== u.id).map(nombre), confirmada: !!v.confirmada, llevar: (await llevarDe(ctx, v)) ?? [] })
-    }
+    const resumidas = await resumenesDe(ctx, await conHora(ctx, filas, entera), u.rol), llevan = await llevanDe(ctx, filas)
+    const detalles = filas.map((v, i): Api.VisitaDelDia => {
+      const r = resumidas[i]!
+      return { id: v.id, tipo: v.tipo, informe: v.estado, avance: r.avance, sistema: r.sistema, sector: r.sector, contacto: ve.has(v.sistemaId) ? r.contacto : null, con: vanA(v).filter((t) => t !== u.id).map(nombre), confirmada: !!v.confirmada, llevar: llevan.get(v.id) ?? [] }
+    })
     const deCasa = <T extends { casa: string }>(L: T[]) => L.filter((x) => casas.has(x.casa))
     return {
       ahora: new Date(a.ahora).toISOString(), hoy, dias, visitas: detalles,

@@ -18,8 +18,7 @@ import { facturaLuzDe, propioDelDia, valorar, valorDe, type Valoracion } from '.
 import { gruposDe, perfilDe, reservaDe, type Perfil } from './equipos.ts'
 import { diasParados } from './averias.ts'
 import { avisosEntre, coberturaDe, consolidar, consolidarDia, cubosEntre, diasConMezcla, diasEntre, diasLlenos, origenActual, rango, sinLuz } from './historia.ts'
-import { situacionDe } from './situacion.ts'
-import { lecturaDe } from './vivo.ts'
+import { deAhora } from './situacion.ts'
 
 export type Sistema = typeof sistemas.$inferSelect
 
@@ -343,14 +342,13 @@ export async function bateria(ctx: Ctx, s: Sistema, periodo: Api.Periodo, fecha?
   const q = await periodoDe(ctx, s, periodo, fecha, corridos)
   const p = await perfilDe(ctx, s.id)
   const hay = p.conBateria
-  const lectura = hay ? await lecturaDe(ctx, s.id) : null
+  const { lectura, situacion } = hay ? await deAhora(ctx, s) : { lectura: null, situacion: null }
   const viva = lectura && !lectura.antigua ? lectura : null
   const n = (k: string): number | null => (typeof viva?.valores[k] === 'number' ? (viva.valores[k] as number) : null)
   const dato = (k: string) => (!hay ? falta('sin_bateria') : medido(n(k), viva ? 'sin_medida' : 'sin_datos', 3))
   const capacidad = p.almacenamientoKwh
   const potencia = n('bateria.potencia'), soc = n('bateria.soc'), soh = n('bateria.soh')
   const max = n('bateria.celda.max'), min = n('bateria.celda.min')
-  const situacion = hay ? await situacionDe(ctx, s, p) : null
   const util = capacidad === null ? null : capacidad * ((soh ?? 100) / 100)
   const { pct: reserva, supuesta } = reservaDe(ctx, s)
 
