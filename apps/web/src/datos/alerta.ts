@@ -3,7 +3,7 @@ import type { Api } from '@electsun/contratos'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { conHora, corta, desfase, deTs, diaDe, diceDia, diceTramo, fechaDe, local, msDe, partes, reloj, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { caduca, cambiar, falloDe, hora, leer, mandar, sesionDe } from '../fuentes/real/tienda.ts'
+import { caduca, cambiar, copiar, falloDe, hora, leer, mandar, sesionDe } from '../fuentes/real/tienda.ts'
 import { mirando } from '../ui/mirar.ts'
 import { itemPor, zonaDe, type Item } from './flota.ts'
 
@@ -33,7 +33,7 @@ export function ocultarAlerta(sistema: string, id: string, ocultas: boolean): Pr
   cola = va.catch(() => {})
   // Con otra orden de la misma detrás, manda esa. Al entrar se pone otra vez: lo que se pidió entretanto pudo llegar sin ella.
   // Si entró otra persona, ni se manda lo que esperaba ni se le toca nada.
-  return va.then(() => { if (!sigue()) return null; q.oculta = ocultas; q.leido ||= ocultas; if (q.van === 1) comoPide(); return null }, (e: unknown) => { if (!sigue()) return null; if (q.van === 1) deja(q.oculta, () => q.leido); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
+  return va.then(() => { if (!sigue()) return null; q.oculta = ocultas; q.leido ||= ocultas; if (q.van === 1) { comoPide(); copiar('flota'); copiar('alertas', { id: sistema }) } return null }, (e: unknown) => { if (!sigue()) return null; if (q.van === 1) deja(q.oculta, () => q.leido); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
     .finally(() => { if (!--q.van && sabido.get(id) === q) sabido.delete(id) })
 }
 

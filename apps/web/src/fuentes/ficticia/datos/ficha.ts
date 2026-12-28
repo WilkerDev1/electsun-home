@@ -274,6 +274,7 @@ export function cortesDe(x: Item, ahora: number): Corte[] {
 export const NOMBRE_CORTE = { luz: 'Sin red eléctrica', internet: 'Sin internet', inversor: 'El inversor no contestó' }
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. */
 export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'poste' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; g: 'critica' | 'aviso' | 'info' | 'bien'; id?: string; oculta?: boolean; cuando?: string; dura?: string }
+export const sabeSucesos = (_x: Item): boolean | null => true
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const L: Suceso[] = []
   if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, g: 'critica' })

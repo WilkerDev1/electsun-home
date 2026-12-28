@@ -4,7 +4,7 @@ import { hallazgoDe, hechosDe, rato, TIPOS } from '../fuentes/real/adaptar/histo
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
 import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sistema.ts'
 import { conHora, corta, cuandoFue, deTs, diaDe, fechaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
-import { hora, leer } from '../fuentes/real/tienda.ts'
+import { falloDe, hora, leer, visto } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
 import { balance, num, sol, suma, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
@@ -216,9 +216,18 @@ function deHoy(desde: string, hasta: string | null): Pick<Suceso, 'h' | 'hasta' 
   const a = deTs(desde, hora.zona), b = hasta ? deTs(hasta, hora.zona) : null; if (a.dia > hora.dia || (b && b.dia < hora.dia)) return null
   return { h: a.dia === hora.dia ? a.h : 0, hasta: b ? (b.dia > hora.dia ? 24 : b.h) : 24, cuando: a.dia === hora.dia ? relojDe(a.h) : conHora(a, hora.dia), dura: b ? rato(Date.parse(hasta!) - Date.parse(desde)) : `lleva ${rato(Math.max(0, hora.ms - Date.parse(desde)))}` }
 }
+const DE_CALLE = { periodo: 'semana', corridos: 'true' } as const
+/** Si ya se sabe todo lo de hoy, para poder decir que no hay nada. Nulo: aún viene. Falso: algo no se pudo traer. */
+export function sabeSucesos(x: Item): boolean | null {
+  const p = { id: x.id }, deCalle = { ...p, consulta: DE_CALLE }, faltan = [!fichaDe(x.id) && falloDe('fichaSistema', p), !visto('alertas', p) && falloDe('alertas', p), x.tipo !== 'aislado' && !visto('calle', deCalle) && falloDe('calle', deCalle)].filter((q) => q !== false)
+  return faltan.length ? (faltan.some((q) => q) ? false : null) : true
+}
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const f = fichaDe(x.id), r: Suceso[] = []; if (!f) return r
-  const A = leer('alertas', { id: x.id }, 5 * 60_000) ?? [], de = (id?: string | null) => { const a = id ? A.find((q) => q.id === id) : undefined; return id ? { id, ...(a?.oculta && { oculta: true }) } : {} }
+  const lasDe = { id: x.id }, sabidas = leer('alertas', lasDe, 5 * 60_000)
+  // Hasta saber cuáles ocultó no se enseña ninguna: al recargar, la que ya había quitado salía un momento. Si no se pueden traer, salen.
+  if (!sabidas && !falloDe('alertas', lasDe)) return r
+  const A = sabidas ?? [], de = (id?: string | null) => { const a = id ? A.find((q) => q.id === id) : undefined; return id ? { id, ...(a?.oculta && { oculta: true }) } : {} }
   for (const c of f.casos) { if (!c.desde || c.clave === 'averiado' || c.clave === 'sin_red' || deTs(c.desde, hora.zona).dia !== hora.dia) continue; const n = c.clave === 'sin_comunicacion' ? 'sindatos' : c.clave.endsWith('_caliente') ? 'termometro' : c.gravedad === 'info' ? 'info' : 'alerta', q = deHoy(c.desde, null)!; r.push({ ...q, hasta: n === 'sindatos' ? 24 : undefined, n, t: n === 'sindatos' ? 'Sin datos' : c.string ? `${c.string.nombre} cae` : c.titulo, g: c.gravedad, ...de(c.alertaId) }) }
   // El apagón que sigue lo dice la situación; los que acabaron, `/calle` y los avisos, con su minuto. De las lecturas salen los que aún no estén ahí: uno de dos minutos no se ve en ellas.
   const sin = f.casos.find((c) => c.clave === 'sin_red'), L = A.filter((a) => a.hasta && a.asunto !== 'garantia' && a.asunto !== 'contrato'), luz: Suceso[] = [], junto = (q: { h: number; hasta?: number }) => luz.some((z) => z.h <= (q.hasta ?? q.h) + 0.2 && (z.hasta ?? z.h) >= q.h - 0.2)
@@ -226,7 +235,7 @@ export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const suya = (desde: string) => { const t = Date.parse(desde); return A.find((a) => a.asunto === 'apagon' && t >= Date.parse(a.desde) - 6e4 && t <= (a.hasta ? Date.parse(a.hasta) : hora.ms))?.id }
   const pon = (desde: string, hasta: string | null, g: Tono = 'info') => { const q = deHoy(desde, hasta); if (q && !junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', g, ...de(suya(desde)) }) }
   if (sin?.desde) pon(sin.desde, null, sin.gravedad)
-  if (x.tipo !== 'aislado') for (const c of leer('calle', { id: x.id, consulta: { periodo: 'semana', corridos: 'true' } }, 30 * 60_000)?.cortes ?? []) if (c.hasta) pon(c.desde, c.hasta)
+  if (x.tipo !== 'aislado') for (const c of leer('calle', { id: x.id, consulta: DE_CALLE }, 30 * 60_000)?.cortes ?? []) if (c.hasta) pon(c.desde, c.hasta)
   for (const a of L) {
     // Uno que junta varias veces va de la primera a la última: esas horas no son lo que duró.
     const varias = /\d veces/.test(a.titulo); if (a.asunto === 'apagon') { if (!varias) pon(a.desde, a.hasta); continue }

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { claveMomento, diasConEventos, diasMarcados, eventosDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
-import { casoDe, sucesosDe } from '../src/datos/ficha.ts'
+import { casoDe, sabeSucesos, sucesosDe } from '../src/datos/ficha.ts'
 import { fuenteFina } from '../src/datos/finas.ts'
 import { FLOTA } from '../src/datos/flota.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
@@ -29,12 +29,24 @@ afterEach(parar)
 // La primera: las que dejan peticiones sin contestar ocupan el turno de las demás.
 it('la que ya no está, o no es suya, lo dice', async () => { responde = () => Promise.reject(new ErrorDatos(404, 'no_existe', 'No')); fichaDeAlerta(ID, id(7)); await new Promise((ok) => setTimeout(ok, 20)); expect(fichaDeAlerta(ID, id(7))).toBe('Esta alerta ya no está') })
 
+const conCaso = () => ({ ...FICHA, casos: [{ clave: 'voltaje_calle', gravedad: 'aviso', titulo: 'Tensión de red', desde: a(1), alertaId: id(1) }] }) as unknown as Api.FichaSistema
+it('si no se puede saber cuáles ocultó, las de hoy salen', async () => {
+  responde = () => Promise.reject(new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')); poner('fichaSistema', { id: ID }, conCaso()); publicar()
+  sucesosDe(x(), hora.h); await new Promise((ok) => setTimeout(ok, 20)); expect(sucesosDe(x(), hora.h).map((q) => q.id)).toContain(id(1)); expect(sabeSucesos(x())).toBe(false)
+})
+
 describe('lo que se ve de un vistazo', () => {
   it('una informativa no sale en rojo, y cada una sabe cuál es para abrirla', () => {
     pon([alerta(1), alerta(2, { desde: a(2), hasta: a(2.5), gravedad: 'critica', asunto: 'falla_equipo', titulo: 'Falla' })])
     const S = sucesosDe(x(), hora.h).filter((q) => q.id === id(1) || q.id === id(2)); expect(S.map((q) => [q.id, q.g])).toEqual([[id(1), 'info'], [id(2), 'critica']])
   })
   it('la oculta sigue en la gráfica, marcada como oculta', () => { pon([alerta(1, { oculta: true })]); expect(sucesosDe(x(), hora.h).find((q) => q.id === id(1))).toMatchObject({ oculta: true, g: 'info' }) })
+  it('al recargar no sale ninguna hasta saber cuáles ocultó', () => {
+    poner('fichaSistema', { id: ID }, conCaso()); publicar(); expect(sucesosDe(x(), hora.h)).toEqual([])
+    // Y mientras no se sepa, no se dice que no hay nada.
+    expect(sabeSucesos(x())).toBeNull()
+    pon([alerta(1, { oculta: true })]); expect(sucesosDe(x(), hora.h).filter((q) => q.id === id(1)).map((q) => q.oculta)).toContain(true)
+  })
   it('treinta en un día salen las treinta: recortar es cosa de la pantalla, que dice cuántas faltan', () => { pon(Array.from({ length: 30 }, (_, i) => alerta(i + 1, { desde: a(i * 0.02), hasta: a(i * 0.02 + 0.005) }))); expect(sucesosDe(x(), hora.h).filter((q) => q.id && q.g === 'info')).toHaveLength(30) })
   it('ocultar se ve ya, se manda y no cambia el estado del sistema', async () => {
     pon([alerta(1)]); const antes = casoDe(x(), hora.h)?.titulo; responde = (r) => (r === 'ocultarAvisos' ? Promise.resolve(null) : nunca())
