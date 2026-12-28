@@ -2,10 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { and, count, eq, gt, inArray, isNull, lt, ne, sql } from 'drizzle-orm'
 import { Api } from '@electsun/contratos'
 import { accesos, accesosUsados, alertas, avisosLeidos, preferencias, sesiones, usuarios } from '../bd/esquema.ts'
-import { leToca } from '../alertas.ts'
+import { leToca, type Alerta } from '../alertas.ts'
 import { marcarVistos } from '../avisos/enviar.ts'
 import { sinSesion } from '../consultas/aparatos.ts'
-import { sistemasDe } from '../consultas/sistemas.ts'
+import { comoEsta } from '../consultas/alerta.ts'
+import { sistemasDe, type Quien } from '../consultas/sistemas.ts'
 import { cifrar, comprobar, huella, limitador } from '../claves.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
@@ -34,7 +35,15 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
 const DEMASIADOS = (espera: number) => new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.', undefined, { espera })
 const GASTADO = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
 
-export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAcceso' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos' | 'preferencias' | 'guardarPreferencia'> {
+/** Esos avisos, si son todos suyos: con uno ajeno o que no existe no se marca ninguno. */
+async function suyasDe(ctx: Ctx, u: Quien, pedidos: string[]): Promise<Alerta[]> {
+  const ids = [...new Set(pedidos)], suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
+  const filas = await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))
+  if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId) || !leToca(a, u.rol))) throw noExiste()
+  return filas
+}
+
+export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAcceso' | 'usarAcceso' | 'salir' | 'yo' | 'avisosLeidos' | 'ocultarAvisos' | 'preferencias' | 'guardarPreferencia'> {
   const intentos = limitador(5, 15 * 60_000, ctx.ahora)
   const porIp = limitador(30, 15 * 60_000, ctx.ahora)
   // Se compara contra algo aunque el correo no exista, para que tarde lo mismo.
@@ -121,16 +130,22 @@ export function cuenta(ctx: Ctx): Manejadores<'entrar' | 'entrarDemo' | 'mirarAc
       return usuarioApi(p.u)
     },
     async avisosLeidos({ ctx, u, token, entrada }) {
-      const ids = [...new Set(entrada.ids)]
-      const suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
-      const filas = await ctx.bd.select({ id: alertas.id, sistemaId: alertas.sistemaId, codigo: alertas.codigo, veces: alertas.veces }).from(alertas).where(inArray(alertas.id, ids))
-      // Uno ajeno o que no existe y no se marca ninguno.
-      if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId) || !leToca(a, u.rol))) throw noExiste()
-      const leido = ctx.ahora()
+      const filas = await suyasDe(ctx, u, entrada.ids), leido = ctx.ahora()
       await ctx.bd.insert(avisosLeidos).values(filas.map((a) => ({ usuarioId: u.id, alertaId: a.id, veces: a.veces, leido })))
         .onConflictDoUpdate({ target: [avisosLeidos.usuarioId, avisosLeidos.alertaId], set: { veces: sql`excluded.veces`, leido } })
       // Visto en la campana es visto: se quita también de los teléfonos.
-      await marcarVistos(ctx, u.id, huella(token), { refs: ids })
+      await marcarVistos(ctx, u.id, huella(token), { refs: filas.map((a) => a.id) })
+      return { marcados: filas.length }
+    },
+    async ocultarAvisos({ ctx, u, token, entrada }) {
+      const filas = await suyasDe(ctx, u, entrada.ids), ids = filas.map((a) => a.id), leido = ctx.ahora()
+      // Devolverla no la deja otra vez sin leer.
+      if (!entrada.ocultas) await ctx.bd.update(avisosLeidos).set({ oculta: null }).where(and(eq(avisosLeidos.usuarioId, u.id), inArray(avisosLeidos.alertaId, ids)))
+      else {
+        await ctx.bd.insert(avisosLeidos).values(filas.map((a) => ({ usuarioId: u.id, alertaId: a.id, veces: a.veces, leido, oculta: comoEsta(a) })))
+          .onConflictDoUpdate({ target: [avisosLeidos.usuarioId, avisosLeidos.alertaId], set: { veces: sql`excluded.veces`, oculta: sql`excluded.oculta`, leido } })
+        await marcarVistos(ctx, u.id, huella(token), { refs: ids })
+      }
       return { marcados: filas.length }
     },
   }

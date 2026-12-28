@@ -52,7 +52,7 @@ export function casoDeFicha(f: Api.FichaSistema, hoy: number, ms: number, zona: 
   const medir: Medir[] = (c.medir ?? []).map((m) => ({ id: m.id, que: m.que, espera: espera(m.esperado, m.unidad) }))
   return {
     titulo: c.clave === 'averiado' ? motivoAveria(c.titulo) : a ? corto(a) : c.titulo, desde: !t ? '—' : t.dia === hoy ? relojDe(t.h).replace('\u00a0', ' ') : conHora(t, hoy).replace('\u00a0', ' '), hace: duracion(Math.round(h * 12) / 12),
-    tono: c.clave === 'sin_comunicacion' ? 'cal' : c.gravedad === 'critica' || c.clave === 'sin_red' ? 'mal' : 'sol', prueba: parado(f, ms) ? 'inversor' : PRUEBA[c.clave], desdeH: t && t.dia === hoy ? t.h : 0, linea: LINEA[c.clave] ?? ['pv', 'casa'], datos: datos.slice(0, 3),
+    tono: c.clave === 'sin_comunicacion' ? 'cal' : c.gravedad === 'critica' ? 'mal' : 'sol', prueba: parado(f, ms) ? 'inversor' : PRUEBA[c.clave], desdeH: t && t.dia === hoy ? t.h : 0, linea: LINEA[c.clave] ?? ['pv', 'casa'], datos: datos.slice(0, 3),
     antes: antes.length ? `También ${antes.join(' y ')}` : undefined,
     pasos: PASOS_REVISADOS ? [] : [], medir, toca: c.toca, lleva: (c.llevar ?? []).map(llevarDe),
     vecinos: (c.vecinos ?? []).map((v) => ({ id: v.sistemaId, nombre: v.nombre, km: Math.round(v.km), luz: v.calle === 'con_luz' ? true : v.calle === 'sin_luz' ? false : null })), clave: c.clave,

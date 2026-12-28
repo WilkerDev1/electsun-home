@@ -27,7 +27,7 @@ export function hechosDe(filas: readonly Api.PaginaHistorial['filas'][number][],
     if (q.tipo === 'cotizacion') return { ...base, que: 'cotizacion', quien: q.quien ?? '' }
     // Un aviso sin su hora ni lo que duró no dice nada: va en la propia fila.
     const t = deTs(q.ts, zona), fin = q.hasta ? deTs(q.hasta, zona) : null, dura = q.hasta ? `duró ${rato(Date.parse(q.hasta) - Date.parse(q.ts))}` : q.abierto ? ['sigue abierto', ...(ms ? [`lleva ${rato(ms - Date.parse(q.ts))}`] : [])].join(', ') : ''
-    return { ...base, que: 'aviso', quien: q.quien ?? '', cuando: conHora(t, hoy), lapso: dura, hasta: fin ? (fin.dia === t.dia ? relojDe(fin.h) : conHora(fin, hoy).toLowerCase()) : undefined }
+    return { ...base, que: 'aviso', g: q.gravedad ?? 'info', quien: q.quien ?? '', cuando: conHora(t, hoy), lapso: dura, hasta: fin ? (fin.dia === t.dia ? relojDe(fin.h) : conHora(fin, hoy).toLowerCase()) : undefined }
   }).sort((a, b) => a.hace - b.hace)
 }
 /** Lo que duró algo, en palabras. Lo de segundos no es «0 min». */

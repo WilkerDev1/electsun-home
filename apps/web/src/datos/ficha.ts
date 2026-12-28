@@ -1,5 +1,5 @@
 import type { Api } from '@electsun/contratos'
-import { casoDeFicha, puestaDeFicha, type PasoPuesta } from '../fuentes/real/adaptar/caso.ts'
+import { casoDeFicha, principal as principalDe, puestaDeFicha, type PasoPuesta } from '../fuentes/real/adaptar/caso.ts'
 import { hallazgoDe, hechosDe, rato, TIPOS } from '../fuentes/real/adaptar/historial.ts'
 import { barras, cortesDeFicha, llegadas, type Llegada } from '../fuentes/real/adaptar/monitoreo.ts'
 import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sistema.ts'
@@ -33,7 +33,7 @@ export interface Caso {
   titulo: string; desde: string; hace: string; tono: 'mal' | 'sol' | 'cal' | 'bat'; prueba: 'strings' | 'apagon' | 'mudo' | 'calor' | 'dias' | 'puesta' | 'curva' | 'inversor' | 'sinlink' | 'suelto'; /** Hora de hoy en que empezó; 0 si fue antes. */ desdeH?: number; datos: { v: string; u?: string; t: string }[]; antes?: string; pasos: Paso[]; lleva: { id: string; nombre: string; n: number; pieza?: boolean }[]
   /** Los parámetros que se dibujan cuando `prueba` es `curva`. */
   /** Lo demás que pide ojo en la misma planta, cada cosa en su equipo. */ tambien?: { t: string; en: string }[]; /** Hay pasos guardados hasta que un técnico los revise. */ pendiente?: boolean
-  linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso
+  linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso; /** La que se abre para saber más. */ alertaId?: string
 }
 /** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
 export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
@@ -45,7 +45,8 @@ export function casoDe(x: Item, _ahora: number): Caso | null {
   const f = fichaDe(x.id); if (!f) return null
   if (x.sinLink && !f.casos.length && !f.puesta) return { titulo: 'Sin monitoreo', desde: '—', hace: '', tono: 'cal', prueba: 'sinlink', datos: [], pasos: [], medir: [], toca: [], lleva: [] }
   const s = sistemaDe(x), i = caidoDe(s), E = s.entradas ?? [], W = E.map(placaDe), n = W.every((w) => w !== null) ? W as number[] : E.map((e) => e.n), tot = n.reduce((a, w) => a + w, 0)
-  return casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]! / tot : null)
+  const c = casoDeFicha(f, hora.dia, hora.ms, hora.zona, i >= 0 && tot ? n[i]! / tot : null), id = principalDe(f.casos)?.alertaId
+  return c && id ? { ...c, alertaId: id } : c
 }
 /** Marcado a mano como averiado, y por qué. */
 export const averiaDe = (x: Item) => fichaDe(x.id)?.sistema.averiado ?? null
@@ -155,7 +156,7 @@ export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filte
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
 /** `url`: la que subió el técnico. `lugar`: de qué parte es, para juntar el antes con el después. */
 export interface Foto { t: string; url?: string; lugar?: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
-export interface Hecho { id: string; hace: number; /** De un aviso: cuándo empezó, con su hora; hasta cuándo, y lo que duró o lleva. */ cuando?: string; hasta?: string; lapso?: string; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
+export interface Hecho { id: string; hace: number; /** De un aviso: su gravedad. */ g?: Exclude<Tono, 'bien'>; /** De un aviso: cuándo empezó, con su hora; hasta cuándo, y lo que duró o lleva. */ cuando?: string; hasta?: string; lapso?: string; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string; visita?: string }
 export function historialDe(x: Item): Hecho[] {
   const p = leer('historial', { id: x.id, consulta: { tipos: TIPOS, porPagina: 60 } }, 5 * 60_000); if (!p) return []
   const f = fichaDe(x.id), F = p.filas.some((q) => q.visita?.fotos) ? leer('fotosSistema', { id: x.id, consulta: { porPagina: 100 } }, 30 * 60_000) : undefined, S = f?.sistema.equipos ?? []
@@ -192,8 +193,10 @@ export interface Corte { dia: number; desde: number; hasta: number; que: 'luz' |
 export function cortesDe(x: Item, _ahora: number): Corte[] { const f = fichaDe(x.id); return f ? cortesDeFicha(f.monitoreo, hora.zona, hora.dia, hora.h) : [] }
 export function llegadasDe(x: Item, _ahora: number): (d: number, i: number) => Llegada { const f = fichaDe(x.id); return f ? llegadas(f.monitoreo, hora.dia) : () => null }
 export const NOMBRE_CORTE = { luz: 'Sin red eléctrica', internet: 'Sin lecturas', inversor: 'Sin respuesta del inversor' }
+/** Cómo se pinta algo: el rojo es solo de lo crítico. */
+export type Tono = Api.Alerta['gravedad'] | 'bien'
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. `cuando`: a qué hora; si empezó otro día, también cuál. `dura`: lo que duró o lo que lleva. */
-export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean; cuando?: string; dura?: string }
+export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'alerta' | 'info' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; g: Tono; /** La alerta que se abre al tocarlo. */ id?: string; /** Quien mira la quitó de aquí. */ oculta?: boolean; cuando?: string; dura?: string }
 const CORTOS: Partial<Record<Api.Alerta['asunto'], [Suceso['n'], string]>> = { apagon: ['sinluz', 'Corte de red'], sin_conexion: ['sindatos', 'Sin datos'], voltaje_calle: ['alerta', 'Tensión de red'], suelto_de_calle: ['alerta', 'Desconectado de la red'], bateria_caliente: ['termometro', 'Temperatura alta en la batería'], inversor_caliente: ['termometro', 'Temperatura alta en el inversor'] }
 /** Nulo: no toca hoy. */
 function deHoy(desde: string, hasta: string | null): Pick<Suceso, 'h' | 'hasta' | 'cuando' | 'dura'> | null {
@@ -202,21 +205,24 @@ function deHoy(desde: string, hasta: string | null): Pick<Suceso, 'h' | 'hasta' 
 }
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const f = fichaDe(x.id), r: Suceso[] = []; if (!f) return r
-  for (const c of f.casos) { if (!c.desde || c.clave === 'averiado' || c.clave === 'sin_red' || deTs(c.desde, hora.zona).dia !== hora.dia) continue; const n = c.clave === 'sin_comunicacion' ? 'sindatos' : c.clave.endsWith('_caliente') ? 'termometro' : 'alerta', q = deHoy(c.desde, null)!; r.push({ ...q, hasta: n === 'sindatos' ? 24 : undefined, n, t: n === 'sindatos' ? 'Sin datos' : c.string ? `${c.string.nombre} cae` : c.titulo, mal: true }) }
+  const A = leer('alertas', { id: x.id }, 5 * 60_000) ?? [], de = (id?: string | null) => { const a = id ? A.find((q) => q.id === id) : undefined; return id ? { id, ...(a?.oculta && { oculta: true }) } : {} }
+  for (const c of f.casos) { if (!c.desde || c.clave === 'averiado' || c.clave === 'sin_red' || deTs(c.desde, hora.zona).dia !== hora.dia) continue; const n = c.clave === 'sin_comunicacion' ? 'sindatos' : c.clave.endsWith('_caliente') ? 'termometro' : c.gravedad === 'info' ? 'info' : 'alerta', q = deHoy(c.desde, null)!; r.push({ ...q, hasta: n === 'sindatos' ? 24 : undefined, n, t: n === 'sindatos' ? 'Sin datos' : c.string ? `${c.string.nombre} cae` : c.titulo, g: c.gravedad, ...de(c.alertaId) }) }
   // El apagón que sigue lo dice la situación; los que acabaron, `/calle` y los avisos, con su minuto. De las lecturas salen los que aún no estén ahí: uno de dos minutos no se ve en ellas.
-  const sin = f.casos.find((c) => c.clave === 'sin_red'), L = leer('alertas', { id: x.id }, 5 * 60_000)?.filter((a) => a.hasta && a.asunto !== 'garantia' && a.asunto !== 'contrato') ?? [], luz: Suceso[] = [], junto = (q: { h: number; hasta?: number }) => luz.some((z) => z.h <= (q.hasta ?? q.h) + 0.2 && (z.hasta ?? z.h) >= q.h - 0.2)
-  const pon = (desde: string, hasta: string | null) => { const q = deHoy(desde, hasta); if (q && !junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', mal: true }) }
-  if (sin?.desde) pon(sin.desde, null)
+  const sin = f.casos.find((c) => c.clave === 'sin_red'), L = A.filter((a) => a.hasta && a.asunto !== 'garantia' && a.asunto !== 'contrato'), luz: Suceso[] = [], junto = (q: { h: number; hasta?: number }) => luz.some((z) => z.h <= (q.hasta ?? q.h) + 0.2 && (z.hasta ?? z.h) >= q.h - 0.2)
+  /** El corte es uno de los que junta la alerta de ese día. */
+  const suya = (desde: string) => { const t = Date.parse(desde); return A.find((a) => a.asunto === 'apagon' && t >= Date.parse(a.desde) - 6e4 && t <= (a.hasta ? Date.parse(a.hasta) : hora.ms))?.id }
+  const pon = (desde: string, hasta: string | null, g: Tono = 'info') => { const q = deHoy(desde, hasta); if (q && !junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', g, ...de(suya(desde)) }) }
+  if (sin?.desde) pon(sin.desde, null, sin.gravedad)
   if (x.tipo !== 'aislado') for (const c of leer('calle', { id: x.id, consulta: { periodo: 'semana', corridos: 'true' } }, 30 * 60_000)?.cortes ?? []) if (c.hasta) pon(c.desde, c.hasta)
   for (const a of L) {
     // Uno que junta varias veces va de la primera a la última: esas horas no son lo que duró.
     const varias = /\d veces/.test(a.titulo); if (a.asunto === 'apagon') { if (!varias) pon(a.desde, a.hasta); continue }
-    const q = deHoy(a.desde, a.hasta), [n, t] = CORTOS[a.asunto] ?? ['alerta', a.titulo.replace(/ \d+ veces.*$/, '')]; if (q) r.push({ ...q, ...(varias && { hasta: undefined, dura: /\d+ veces/.exec(a.titulo)![0] }), n: n as Suceso['n'], t, mal: true })
+    const q = deHoy(a.desde, a.hasta), [n, t] = CORTOS[a.asunto] ?? [a.gravedad === 'info' ? 'info' : 'alerta', a.titulo.replace(/ \d+ veces.*$/, '')]; if (q) r.push({ ...q, ...(varias && { hasta: undefined, dura: /\d+ veces/.exec(a.titulo)![0] }), n: n as Suceso['n'], t, g: a.gravedad, ...de(a.id) })
   }
   const d = diaFlota(x, ahora), i1 = Math.round(corteDe(x, ahora) * 6)
-  let a = -1; for (let i = 0; i <= i1; i++) { if (d.sinLuz[i] && a < 0) a = i; if (a >= 0 && (!d.sinLuz[i] || i === i1)) { const q = { h: a / 6, hasta: i / 6 }; if (!junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', mal: true, cuando: relojDe(q.h), dura: `≈ ${rato((q.hasta - q.h) * 36e5)}` }); a = -1 } }
+  let a = -1; for (let i = 0; i <= i1; i++) { if (d.sinLuz[i] && a < 0) a = i; if (a >= 0 && (!d.sinLuz[i] || i === i1)) { const q = { h: a / 6, hasta: i / 6 }; if (!junto(q)) luz.push({ ...q, n: 'sinluz', t: 'Corte de red', g: 'info', cuando: relojDe(q.h), dura: `≈ ${rato((q.hasta - q.h) * 36e5)}` }); a = -1 } }
   r.push(...luz)
-  if (x.desde !== undefined && x.desde >= 0 && x.desde < 24) r.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
+  if (x.desde !== undefined && x.desde >= 0 && x.desde < 24) r.push({ h: x.desde, n: 'link', t: 'Link en línea', g: 'bien' })
   return r.filter((q) => q.h <= ahora).sort((p, q) => p.h - q.h)
 }
 /** Las veces que se fue la luz en los últimos siete días. */

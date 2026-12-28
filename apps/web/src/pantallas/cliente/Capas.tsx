@@ -6,6 +6,8 @@ import { avisosAbiertos, pedirRevision, pedirServicio, sistemaDelAviso } from '.
 import { SISTEMAS } from '../../datos/sistemas.ts'
 import { Icono, type NombreIcono } from '../../iconos'
 import { Capa } from '../../ui/Navegacion'
+import { abreAlerta } from '../alerta/abre.ts'
+import { LineaTiempo } from '../alerta/Linea'
 
 export function Capas() {
   const { ancha, sistema: s } = usar(), [ve, abrir] = useState<'avisos' | 'pedir' | null>(null), cerrar = () => abrir(null), lado = ancha ? 'der' as const : 'abajo' as const
@@ -13,13 +15,13 @@ export function Capas() {
     const ir = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id === 'avisos') { e.preventDefault(); verAvisos(); abrir('avisos') } else if (id === 'pedir') { e.preventDefault(); abrir('pedir') } }
     addEventListener('ir', ir); return () => removeEventListener('ir', ir)
   }, [])
-  return <><Capa abierta={ve === 'avisos'} cerrar={cerrar} lado={lado} nombre="Avisos" clase="cl-capa"><Avisos /></Capa>
+  return <><Capa abierta={ve === 'avisos'} cerrar={cerrar} lado={lado} nombre="Avisos" clase="cl-capa"><Avisos cerrar={cerrar} /></Capa>
     <Capa abierta={ve === 'pedir'} cerrar={cerrar} lado={lado} nombre="Pedir servicio" clase="cl-capa"><Pedir key={`${s.id}${ve === 'pedir'}`} cerrar={cerrar} /></Capa></>
 }
-function Avisos() {
-  const { avisar } = usar(), L = avisosAbiertos(), [va, ir] = useState<string | null>(null)
+function Avisos({ cerrar }: { cerrar: () => void }) {
+  const { avisar, sistema: s } = usar(), abre = (id: string) => { const de = sistemaDelAviso(id); if (de) { cerrar(); abreAlerta(de, id) } }, L = avisosAbiertos(), [va, ir] = useState<string | null>(null)
   const pide = async (id: string) => { const s = SISTEMAS.find((q) => q.id === sistemaDelAviso(id)); if (!s) return; ir(id); const mal = await pedirRevision(s); ir(null); avisar(mal ?? 'Revisión pedida') }
-  return <div className="cl-h"><h2 className="titular">Avisos</h2>{L.length ? <div className="bloque">{L.map((a) => <div key={a.id} className={`celda cl-av ${a.mal ? 'mal' : ''}`}><Icono n={a.icono} /><div className="crece"><b className="subtitulo">{a.titulo}</b>{a.detalle && <p className="etiqueta">{a.detalle}</p>}<small className="mini tinta2">{SISTEMAS.length > 1 && a.sistema ? `${a.sistema}. ` : ''}{a.cuando}</small>{a.pedir && <button type="button" className="bt chico" disabled={va === a.id} onClick={() => void pide(a.id)}>Pedir revisión</button>}</div></div>)}</div> : <div className="bloque"><div className="celda cl-nada"><Icono n="hecho" t={36} /><b className="subtitulo">Todo bien</b></div></div>}</div>
+  return <div className="cl-h"><h2 className="titular">Avisos</h2>{L.length ? <div className="bloque">{L.map((a) => <div key={a.id} className={`celda cl-av ${a.mal ? 'mal' : ''}`}><Icono n={a.icono} /><div className="crece"><button type="button" className="cl-av-b" onClick={() => abre(a.id)}><b className="subtitulo">{a.titulo}</b>{a.detalle && <span className="etiqueta">{a.detalle}</span>}<small className="mini tinta2">{SISTEMAS.length > 1 && a.sistema ? `${a.sistema}. ` : ''}{a.cuando}</small></button>{a.pedir && <button type="button" className="bt chico" disabled={va === a.id} onClick={() => void pide(a.id)}>Pedir revisión</button>}</div></div>)}</div> : <div className="bloque"><div className="celda cl-nada"><Icono n="hecho" t={36} /><b className="subtitulo">Todo bien</b></div></div>}{s.id && !s.sinLink && <LineaTiempo sistema={s.id} titulo={SISTEMAS.length > 1 ? `Lo que ha pasado en ${s.nombre}` : 'Lo que ha pasado'} />}</div>
 }
 const PIDE = [['problema', 'alerta', 'Una falla'], ['mantenimiento', 'llave', 'Mantenimiento'], ['expansion', 'panel', 'Ampliar'], ['otro', 'ayuda', 'Otra cosa']] as const satisfies readonly (readonly [string, NombreIcono, string])[]
 function Pedir({ cerrar }: { cerrar: () => void }) {

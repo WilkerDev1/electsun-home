@@ -1,5 +1,5 @@
 /** Consolidación diaria, series por periodo y limpieza de lo viejo. */
-import { and, asc, between, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, between, desc, eq, getTableColumns, gt, gte, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { vecesTope, type Api } from '@electsun/contratos'
 import { posicionSol } from '@electsun/sol'
 import { alertas, climaHoras, crudo, crudoInversor, cubos, cubosInversor, diarios, equipos, escaneos, relevos, saludes, sistemas, ultimos } from '../bd/esquema.ts'
@@ -8,6 +8,7 @@ import type { Ctx } from '../contexto.ts'
 import { columnasDe, conMezcla, CUBO_MS, DIAS_ANTES, destinoDe, REGLA, rehacer, repartir, repartoDe, resumirDia, sumarTotales, type DiaGuardado } from '../dominio/energia.ts'
 import { COLUMNAS } from '../dominio/tramo.ts'
 import { ALTURA_DESPIERTO, SIN_CALLE_V, situacion } from '../dominio/situacion.ts'
+import { ratosDe, RATOS } from '../dominio/ratos.ts'
 import { tarifaDe } from '../dominio/tarifa.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { kwDe, reservaDe } from './equipos.ts'
@@ -461,15 +462,30 @@ export async function historia(
   }
 }
 
+/** La condición de no estar alrededor de una alerta: esas lecturas se quedan (`dominio/ratos.ts`). */
+async function fueraDeRatos(ctx: Ctx, sistemaId: string, varios: boolean): Promise<(ts: typeof crudo.ts | typeof crudoInversor.ts) => SQL | undefined> {
+  const ahora = ctx.ahora().getTime(), limite = ahora - ctx.config.retencionCrudoDias * 86_400_000
+  const suyas = await ctx.bd.select({ gravedad: alertas.gravedad, asunto: alertas.asunto, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas)
+    .where(and(eq(alertas.sistemaId, sistemaId), gte(alertas.desde, new Date(ahora - ctx.config.retencionCubosDias * 86_400_000))))
+  if (!suyas.length) return () => undefined
+  const cuantos = varios ? (await ctx.bd.select({ n: sql<number>`count(*)` }).from(equipos).where(and(eq(equipos.sistemaId, sistemaId), eq(equipos.tipo, 'inversor'), isNull(equipos.retirado))))[0]!.n : 1
+  // Los de estos días aún no se borran, y no gastan del tope.
+  const R = ratosDe(suyas.filter((a) => a.desde.getTime() - RATOS.margenMs < limite), ahora, Number(cuantos))
+  if (!R.length) return () => undefined
+  const texto = `{${R.map(([a, b]) => `[${new Date(a).toISOString()},${new Date(b).toISOString()}]`).join(',')}}`
+  return (ts) => sql`not (${ts} <@ ${texto}::tstzmultirange)`
+}
+
 export async function purgar(ctx: Ctx): Promise<void> {
   await consolidar(ctx)
   const antes = (dias: number) => new Date(ctx.ahora().getTime() - dias * 86_400_000)
   // Casa por casa: la clave de las dos tablas empieza por ella, y sin decirla se recorren enteras.
   for (const { id, varios } of await ctx.bd.select({ id: sistemas.id, varios: sistemas.variosDesde }).from(sistemas)) {
-    await ctx.bd.delete(crudo).where(and(eq(crudo.sistemaId, id), lt(crudo.ts, antes(ctx.config.retencionCrudoDias))))
+    const fuera = await fueraDeRatos(ctx, id, !!varios)
+    await ctx.bd.delete(crudo).where(and(eq(crudo.sistemaId, id), lt(crudo.ts, antes(ctx.config.retencionCrudoDias)), fuera(crudo.ts)))
     await ctx.bd.delete(cubos).where(and(eq(cubos.sistemaId, id), lt(cubos.ts, antes(ctx.config.retencionCubosDias))))
     if (varios) {
-      await ctx.bd.delete(crudoInversor).where(and(eq(crudoInversor.sistemaId, id), lt(crudoInversor.ts, antes(ctx.config.retencionCrudoDias))))
+      await ctx.bd.delete(crudoInversor).where(and(eq(crudoInversor.sistemaId, id), lt(crudoInversor.ts, antes(ctx.config.retencionCrudoDias)), fuera(crudoInversor.ts)))
       await ctx.bd.delete(cubosInversor).where(and(eq(cubosInversor.sistemaId, id), lt(cubosInversor.ts, antes(ctx.config.retencionCubosDias))))
       await ctx.bd.update(cubosInversor).set({ medidas: {} }).where(and(eq(cubosInversor.sistemaId, id), lt(cubosInversor.ts, antes(ctx.config.retencionDetalleDias)), sql`${cubosInversor.medidas} <> '{}'::jsonb`))
     }

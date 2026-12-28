@@ -11,6 +11,8 @@ import { Carga } from '../../ui/base'
 import { Fichas, TablaA, type ColA } from '../admin/comun'
 import { Marco, useSel } from '../admin/Pantallas'
 import { Prueba } from '../sistema/Diagnostico'
+import { abreAlerta } from '../alerta/abre.ts'
+import { Ficha } from '../alerta/Ficha'
 import { Acciones, Busca, casa, Elige, Espera, ListaSistemas, Marca, Nombre, useReposo, type Tono } from './comun'
 
 const TONO: Record<Gravedad, Tono> = { critica: 'mal', aviso: 'sol', info: 'cal' }
@@ -41,7 +43,12 @@ export function Alertas() {
   return <Marco titulo="Alertas" nombre="Alerta" clase="ca av" cerrar={cerrar} barra={ancha ? undefined : fichas} lista={lista} detalle={a ? <Detalle key={a.id} a={a} /> : null} />
 }
 
+/** La de un solo sistema es la misma ficha que en todas partes. Lo que no es una alerta del servidor (marcado a mano, o que no se lee) sigue con lo suyo. */
 function Detalle({ a }: { a: Alerta }) {
+  const s = cuantos(a) === 1 && !/^[ms]-/.test(a.S[0]!.id) ? a.S[0]! : null; if (!s) return <Suelta a={a} />
+  return <div className="ca-d alt-dentro"><div className="bloque"><div className="celda ca-t"><p className="ca-de"><b>{s.nombre}</b><span className="tinta2">{[s.sector, s.provincia, s.x?.cliente].filter(Boolean).join(', ')}</span></p>{s.marcado !== undefined && <p>{['Marcado como averiado', s.marcado].filter(Boolean).join(': ')}</p>}</div></div><Ficha dentro sistema={s.sistema} id={s.id} elegir={(id) => abreAlerta(s.sistema, id)} /></div>
+}
+function Suelta({ a }: { a: Alerta }) {
   const uno = cuantos(a) === 1 ? a.S[0]! : null, tono = a.hasta === null ? TONO[a.gravedad] : 'cal'
   return <div className="bloque ca-d"><div className={`celda ca-t ${a.hasta === null && a.gravedad !== 'info' ? tono : ''}`}><div className="fila"><Cara a={a} t={48} viva /><div className="crece"><h2 className="titular">{a.titulo}</h2><p className="etiqueta tinta2">{[a.cuando === '—' ? null : a.cuando, a.lapso].filter(Boolean).join(', ') || 'No se sabe desde cuándo'}</p></div></div>
       <p className="ca-de"><b>{uno ? uno.nombre : donde(a)}</b><span className="tinta2">{(uno ? [uno.sector, uno.provincia, uno.x?.cliente] : [a.S[0]!.provincia]).filter(Boolean).join(', ')}</span></p>{uno?.detalle && <p>{uno.detalle}</p>}{uno?.codigo && <p className="ca-cod">{uno.codigo}</p>}{uno?.marcado !== undefined && <p>{['Marcado como averiado', uno.marcado].filter(Boolean).join(': ')}</p>}</div>
@@ -57,7 +64,7 @@ function LaPrueba({ s }: { s: Suceso }) {
   if (del) return <ConHoy s={s}><Prueba x={x} c={del} alto={150} /></ConHoy>
   const bat = s.que === 'apagon' && dia!.soc.some((v) => v !== null)
   return <Hace value={d!.hace}><ConSistema sistema={y} dia={dia!} estado="normal" ahora={d!.fin}><div className="celda pru"><div className="fila entre"><h3 className="etiqueta tinta2">{bat ? 'Batería' : 'Potencia'}, {d!.t.toLowerCase()}</h3>{!bat && <span className="etiqueta"><span className="ley-2"><i style={{ background: 'var(--solTrazo)' }} />Paneles<i style={{ background: 'var(--casa)' }} />Consumo</span></span>}</div>
-    <Traza L={bat ? [{ id: 'soc', nombre: 'Batería', v: dia!.soc, color: 'var(--bateria)', relleno: true }] : [{ id: 'pv', nombre: 'Paneles', v: dia!.pv, color: 'var(--solTrazo)', relleno: true }, { id: 'casa', nombre: 'Consumo', v: dia!.casa, color: 'var(--casa)' }]} u={bat ? '%' : 'kW'} dec={bat ? 0 : 1} hasta={bat ? 100 : undefined} alto={150} nombre={s.titulo} fin={d!.fin} sucesos={[{ h: d!.desde, hasta: d!.hasta, n: s.que === 'sin_conexion' ? 'sindatos' : 'alerta', t: s.titulo, mal: true }]} /></div></ConSistema></Hace>
+    <Traza L={bat ? [{ id: 'soc', nombre: 'Batería', v: dia!.soc, color: 'var(--bateria)', relleno: true }] : [{ id: 'pv', nombre: 'Paneles', v: dia!.pv, color: 'var(--solTrazo)', relleno: true }, { id: 'casa', nombre: 'Consumo', v: dia!.casa, color: 'var(--casa)' }]} u={bat ? '%' : 'kW'} dec={bat ? 0 : 1} hasta={bat ? 100 : undefined} alto={150} nombre={s.titulo} fin={d!.fin} sucesos={[{ h: d!.desde, hasta: d!.hasta, n: s.que === 'sin_conexion' ? 'sindatos' : 'alerta', t: s.titulo, g: s.gravedad }]} /></div></ConSistema></Hace>
 }
 function ConHoy({ s, children }: { s: Suceso; children: React.ReactNode }) { const { ahora } = usar(), x = s.x!; return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
 /** Si ya le había pasado, cuándo y cuánto duró. */

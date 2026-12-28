@@ -267,6 +267,13 @@
       "when": 1798413146015,
       "tag": "0038_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798418753881,
+      "tag": "0039_ocultas",
+      "breakpoints": true
     }
   ]
 }

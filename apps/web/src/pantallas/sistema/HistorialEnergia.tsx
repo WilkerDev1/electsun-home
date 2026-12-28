@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usarQuieto } from '../../contexto'
+import { diasMarcados } from '../../datos/alerta.ts'
 import { historialDe, huellaDe, type BarraH, type HistorialE, type QueHistorial, type Sumas } from '../../datos/historial.ts'
 import { num } from '../../datos/modelo.ts'
-import { nuevoPeriodo, rotulos, type Rotulo } from '../../graficas/Columnas'
+import { MarcasDias, nuevoPeriodo, rotulos, type Rotulo } from '../../graficas/Columnas'
 import { EntraSale, type Cual } from '../../graficas/EntraSale'
 import { LadoALado } from '../../graficas/LadoALado'
 import { aprox, recordesDe } from '../../graficas/records.ts'
@@ -34,6 +35,7 @@ export function HistorialEnergia({ nombre }: { nombre: string }) {
   // La última no se quita: una gráfica sin nada no dice nada.
   const alterna = (c: Cual) => ver(ve.includes(c) ? (puestas.length > 1 ? ve.filter((q) => q !== c) : ve) : [...ve, c])
   const i = sobre ?? sel, x = i === null ? null : d[i] ?? null, T = x ?? E?.total ?? null, R = E ? recordesDe(d, puestas) : [], hu = huellaDe(s), nombra = (j: number): Rotulo => ({ corto: d[j]!.corto, medio: d[j]!.medio }), rotulo = que === 'semana' ? rotulos(n, nombra) : nombra, alto = ancha ? 380 : 300
+  const M = que !== 'total' && E && s.id ? diasMarcados(s.id, d.map((q) => q.id)) : null
   const Barras = lado ? LadoALado : EntraSale
   // Un récord que no se está viendo: la gráfica va a buscarlo.
   useEffect(() => { if (sel === null) return; const [a, b] = tramo.v, c = (sel + 0.5) * BARRA; if (c < a || c > b) anima(tramo.v, corre(tramo.v, c - (a + b) / 2, n * BARRA), tramo.pon) }, [sel]) // eslint-disable-line
@@ -45,7 +47,7 @@ export function HistorialEnergia({ nombre }: { nombre: string }) {
     <div className="hi-q" data-modo={modo}>{hay.map(([c, t, L]) => <button type="button" key={c} role="checkbox" aria-checked={puestas.includes(c)} className="celda" data-que={c} onClick={() => alterna(c)}><span className="hi-t"><i />{t}</span>
       {L.map(([k, dice, n]) => { const v = T ? (T[k] as number | null) : null; return <span key={k} className="hi-v">{L.length > 1 && (lado ? <i className={n === 'sale' ? 'rayas' : ''} /> : n && <Icono n={n} t={16} />)}<b className="cifra-s">{T && aprox(T, k) && '≈'}<Cifra {...enE(v)} /></b>{L.length > 1 && <small className="tinta2">{dice}</small>}</span> })}</button>)}</div>
     <div className="celda hi-g"><div className="fila entre hi-s">{x ? <><b className="subtitulo">{x.largo}</b><span className="fila">{x.futuro ? <span className="etiqueta tinta2">Aún no llega</span> : x.sol === null && x.casa === null ? <span className="etiqueta tinta2">Sin lecturas</span> : x.faltan > 0 && <span className="etiqueta tinta2">{diasFaltan(x.faltan)}</span>}{sel !== null && x.abre && sel === i && <button type="button" className="bt chico tono" onClick={() => va(x.abre!.que, x.abre!.paso)}>{x.abre.que === 'mes' ? 'Ver el mes' : 'Ver el año'}</button>}{sel !== null && <BotonIcono n="cerrar" nombre="Ver el periodo entero" chico claro onClick={() => elegir(null)} />}</span></> : <>{lado ? <span className="etiqueta tinta2">{que === 'mes' || que === 'semana' ? 'Por día' : que === 'total' && /^\d+$/.test(d[0]?.corto ?? '') ? 'Por año' : 'Por mes'}</span> : <span className="etiqueta tinta2 hi-l"><Icono n="entra" t={16} />Entra<Icono n="sale" t={16} />Sale</span>}<span className="fila">{!!E?.total.faltan && <span className="etiqueta tinta2">{diasFaltan(E.total.faltan)}</span>}<BotonIcono n="descargar" nombre="Descargar en una hoja de cálculo" chico claro disabled={!E} onClick={baja} /></span></>}</div>
-      {E ? <Barras d={d} ve={puestas} alto={alto} sel={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} rotulo={rotulo} nombre={`Energía, ${E.titulo}`} /> : <div className="hi-0" style={{ height: alto }}>{h === 'cargando' ? <Carga t={48} /> : <><Icono n={FALTA[h as 'nada'][0]} t={30} /><span>{FALTA[h as 'nada'][1]}</span></>}</div>}</div>
+      {E ? <MarcasDias value={M && ((j) => M[j])}><Barras d={d} ve={puestas} alto={alto} sel={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} rotulo={rotulo} nombre={`Energía, ${E.titulo}`} /></MarcasDias> : <div className="hi-0" style={{ height: alto }}>{h === 'cargando' ? <Carga t={48} /> : <><Icono n={FALTA[h as 'nada'][0]} t={30} /><span>{FALTA[h as 'nada'][1]}</span></>}</div>}</div>
     {R.length > 0 && <div className="hi-r" role="group" aria-label="Récords">{R.map((q) => <button type="button" key={q.t} className="celda" aria-pressed={sel === q.i} data-que={q.c} onClick={() => elegir(sel === q.i ? null : q.i)}><small className="tinta2">{q.t}</small><b className="cifra-s">{q.ca && '≈'}{num(enE(q.v).v, enE(q.v).dec)}<span className="u">{enE(q.v).u}</span></b><small>{d[q.i]!.medio}</small></button>)}</div>}
     {E?.contador && <div className="celda hi-c"><span className="etiqueta tinta2">Contador del inversor, desde que se encendió</span><span>{([['sol', 'producidos'], ['comprado', 'comprados'], ['vendido', 'vendidos']] as const).flatMap(([k, t]) => (E.contador![k] === null ? [] : [<span key={k}><b>{num(E.contador![k], 0)}</b> kWh {t}</span>]))}</span></div>}
   </div>{hu && <div className="bloque hi-hu"><Huella h={hu} /></div>}</div>

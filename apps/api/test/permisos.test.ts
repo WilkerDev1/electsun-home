@@ -47,6 +47,8 @@ beforeAll(async () => {
     }
   }
   otros[':inversor'] = (await e.ctx.bd.select({ id: t.equipos.id }).from(t.equipos).where(and(eq(t.equipos.sistemaId, idDemo('casa-hibrida')), eq(t.equipos.tipo, 'inversor'))))[0]!.id
+  otros[':alerta'] = idDemo('alerta:suelta')
+  await e.ctx.bd.insert(t.alertas).values({ id: otros[':alerta'], sistemaId: idDemo('casa-hibrida'), codigo: 'inversor.F12', clase: 'equipo', gravedad: 'aviso', asunto: 'aviso_equipo', titulo: 'Prueba', detalle: '', desde: e.ctx.ahora() })
   await marcado()
   // Para las rutas de cuentas, una de usar y tirar: quitarle el acceso no estorba a las demás pruebas.
   otros[':cuenta'] = idDemo('cuenta:suelta')
@@ -68,7 +70,7 @@ const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] 
 const marcado = () => e.ctx.bd.insert(t.hechosVisita).values({ id: otros[':hecho']!, visitaId: idDemo('a:preventiva'), tecnicoId: otros[':tecnico']!, que: 'salgo', cuando: e.ctx.ahora(), recibido: e.ctx.ahora() }).onConflictDoNothing()
 const conId = (ruta: string, quien: 'propio' | 'ajeno') => {
   const tipo = TRAMOS[ruta.split('/')[1] as keyof typeof TRAMOS]
-  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho|inversor|cuenta|problema)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
+  return ruta.replace(':id', ids[quien][tipo]).replace(':clave', 'inicio').replace(/:(visita|tecnico|hecho|inversor|cuenta|problema|alerta)/, (x) => otros[x]!) + (ruta.endsWith('/historia') ? '?periodo=dia' : '')
 }
 const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')

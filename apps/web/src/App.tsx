@@ -16,6 +16,7 @@ import { HojasCuenta } from './pantallas/admin/Cuentas'
 import { pantallaDe } from './pantallas/mapa'
 import { HojaCotizar } from './pantallas/admin/CotizarHoja'
 import { VisitaSuelta } from './pantallas/admin/Suelta'
+import { HojaAlerta } from './pantallas/alerta/Hoja'
 import { InformeCerrado } from './pantallas/cerrada/Cerrada'
 import { SistemaEscritorio } from './pantallas/sistema/Sistema'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
@@ -48,6 +49,7 @@ function Pantalla() {
     {visita ? <Visita key={ver.de} /> : sinCasa ? <><SinCasa />{ancha ? <Buscador /> : <MenuMovil />}</> : ancha ? <>{ficha ? <SistemaEscritorio /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminEscritorio /> : papel === 'tecnico' ? <TecnicoEscritorio /> : <ClienteEscritorio />}<Buscador /></> : <>{ficha ? <SistemaMovil /> : X ? <X key={ver.id} /> : papel === 'admin' ? <AdminMovil /> : papel === 'tecnico' ? <TecnicoMovil /> : <ClienteMovil />}<MenuMovil /></>}
     {papel === 'admin' && <><VisitaSuelta /><HojaCotizar /><HojasCuenta /></>}
     <InformeCerrado />
+    <HojaAlerta />
     <Vinculo />
     <div className="avisos" ref={encima} role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>Deshacer</button>}</motion.div>}</AnimatePresence></div>
     {demo && <Demo />}

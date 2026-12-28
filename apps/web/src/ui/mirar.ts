@@ -25,5 +25,5 @@ export const NOMBRE_COMO: Record<Como, string> = { cliente: 'cliente', tecnico: 
 export function encierra<V extends { id: string; de?: string }>(v: V): V | { id: 'sistema'; de: string } | null {
   if (mirando?.como !== 'tecnico') return v
   if (v.id === 'inicio') return { id: 'sistema', de: mirando.sistema }
-  return (v.id === 'sistema' || v.id === 'taller') && v.de === mirando.sistema ? v : null
+  return ['sistema', 'taller', 'momento', 'alerta'].includes(v.id) && v.de === mirando.sistema ? v : null
 }

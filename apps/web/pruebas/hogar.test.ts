@@ -28,6 +28,14 @@ beforeEach(() => {
 })
 afterEach(() => parar())
 
+describe('quitar un aviso leve de la portada', () => {
+  const pon = (q: object) => { poner('fichaSistema', { id: ID }, { ...FICHA, alertas: [alerta(q)] } as never); poner('flota', {}, flota({}, [alerta(q)])); publicar(); return avisoDe(yo(), 'normal', hora.h) }
+  it('el leve lleva su X y oculto ya no sale; el grave no se puede quitar aunque lo esté', () => {
+    expect(pon({ gravedad: 'aviso', asunto: 'inversor_caliente', titulo: 'Temperatura alta en el inversor' })).toMatchObject({ alerta: '11111111-1111-4111-8111-111111111111', cierra: true })
+    expect(pon({ gravedad: 'aviso', asunto: 'inversor_caliente', titulo: 'Temperatura alta en el inversor', oculta: true })).toBeNull()
+    const g = pon({ gravedad: 'critica', asunto: 'inversor_caliente', oculta: true }); expect(g).not.toBeNull(); expect(g).not.toHaveProperty('cierra')
+  })
+})
 describe('quién ve qué', () => {
   it('el cliente mira los suyos con su ficha; quien los atiende, la lista', () => { expect(SISTEMAS.map((s) => s.id)).toEqual([ID]); expect(yo().equipos.map((e) => e.id)).toContain('link'); arrancar(muda, { id: 't', nombre: 'Persona', correo: 'p@example.com', rol: 'tecnico' }); poner('flota', {}, flota()); publicar(); expect(FLOTA).toHaveLength(1); expect(SISTEMAS[0]!.id).toBe('') })
   it('el Link no enseña de qué cable cuelga si el servidor no se lo dice', () => { const l = yo().equipos.find((e) => e.id === 'link')!; expect(l.modelo).toBe('Electsun Link'); expect(linkDe(yo(), 'normal')).toMatchObject({ enLinea: true, via: 'Wi-Fi', barras: 4, llegan: null }) })

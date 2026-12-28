@@ -5,6 +5,7 @@ import * as c from './clientes.ts'
 import * as f from './ficha.ts'
 import * as g from './agenda.ts'
 import * as k from './campo.ts'
+import * as e from './alertas.ts'
 import * as a from './api.ts'
 import * as i from './instalacion.ts'
 import { LinkId } from './mensajes.ts'
@@ -57,6 +58,7 @@ export const RUTAS = {
   preferencias: { metodo: 'GET', ruta: '/yo/preferencias', resumen: 'Todo lo que guardaron mis pantallas, por clave', roles: todos, salida: z.record(z.string(), a.Preferencia) },
   guardarPreferencia: { metodo: 'PUT', ruta: '/yo/preferencias/:clave', resumen: 'Guardar lo de una pantalla: un objeto de hasta 8 KB, que sustituye al anterior', roles: todos, entrada: a.Preferencia, salida: a.Preferencia },
   avisosLeidos: { metodo: 'POST', ruta: '/yo/avisos/leidos', resumen: 'Dar por vistos los avisos de la campana', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
+  ocultarAvisos: { metodo: 'POST', ruta: '/yo/avisos/ocultos', resumen: 'Quitar alertas de mis vistas previas, o devolverlas con `ocultas: false`. No se cierran ni se le quitan a nadie más; ocultarlas las da por vistas', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200), ocultas: z.boolean() }), salida: z.strictObject({ marcados: z.number() }) },
   registrarAparato: { metodo: 'POST', ruta: '/yo/aparatos', resumen: 'Apuntar este teléfono para avisarle. Vale mientras viva la sesión; la ficha pasa a quien entró el último', roles: todos, entrada: a.EntradaAparato, salida: nada },
   avisosNuevos: { metodo: 'GET', ruta: '/yo/avisos/nuevos', resumen: 'Lo que la app pide al despertar: los avisos sin ver, escritos para quien los pide', roles: todos, salida: a.AvisosNuevos },
   avisosVistos: { metodo: 'POST', ruta: '/yo/avisos/vistos', resumen: 'Dar por vistos avisos del teléfono, por su número: se quitan también de los demás aparatos', roles: todos, entrada: z.strictObject({ numeros: z.array(z.int()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
@@ -108,6 +110,8 @@ export const RUTAS = {
   historia: { metodo: 'GET', ruta: '/sistemas/:id/historia', resumen: 'Serie y totales de un periodo', roles: todos, params: ID, consulta: z.strictObject({ periodo: a.Periodo, fecha: z.iso.date().optional(), corridos, formato: l.Formato }), salida: a.Historia },
   salud: { metodo: 'GET', ruta: '/sistemas/:id/salud', resumen: 'Salud del sistema, explicada', roles: todos, params: ID, consulta: conCsv, salida: a.Salud },
   alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
+  fichaAlerta: { metodo: 'GET', ruta: '/sistemas/:id/alertas/:alerta', resumen: 'Una alerta con lo que significa, la curva que la prueba y las otras veces', roles: todos, params: ID.extend({ alerta: z.uuid() }), salida: e.FichaAlerta },
+  eventos: { metodo: 'GET', ruta: '/sistemas/:id/eventos', resumen: 'Todo lo que le pasó entre dos momentos, hasta 400 días, por carriles', roles: todos, params: ID, consulta: e.ConsultaEventos, salida: e.EventosSistema },
 
   visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente ve las cerradas y, sin su contenido, las que están por hacer o en marcha', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
   crearVisita: { metodo: 'POST', ruta: '/sistemas/:id/visitas', resumen: 'Programar una visita, también desde una alerta, solicitud o hallazgo', roles: campo, params: ID, entrada: a.EntradaVisita, salida: a.VisitaResumen },

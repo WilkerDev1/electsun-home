@@ -1,7 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { useAncho, useMedia, useMuelle } from '../movimiento'
 import { Asas, useIds } from './comun'
+import type { Tono } from '../datos/ficha.ts'
+import { TONO_SUCESO } from './tono.ts'
 import { nuevoTramo, useTramo, useZoom, type Tramo } from './useZoom'
 import { BARRA, barraEn, barrasDe, cadaBarra, esDia, minimoBarras } from './ventana.ts'
 import { Ventanita } from './Zoom'
@@ -10,6 +12,8 @@ import { Ventanita } from './Zoom'
 export interface Rotulo { corto: string; medio: string }
 /** Lo que necesita quien pinta: dónde está cada barra, cuánto mide y cuánto alto hay. */
 export interface Marco { w: number; W: number; izq: number; /** Lo que ocupa cada una, con su hueco. */ paso: number; /** El ancho de la barra. */ a: number; /** Dónde empieza la barra `i`. */ x: (i: number) => number; /** Donde empieza y acaba lo que se pinta. */ arr: number; aba: number; /** Las que asoman. */ de: number; hasta: number; /** Falso: hay otra elegida y esta se aparta. */ on: (i: number) => boolean; /** Cabe su cifra encima. */ cabe: boolean; cerca: boolean }
+/** Qué barras tienen alertas, y la más grave: un punto debajo de cada una. Lo pone la pantalla. */
+export const MarcasDias = createContext<((i: number) => { g: Tono; n: number } | undefined) | null>(null)
 export const nuevoPeriodo = (n: number) => nuevoTramo([0, n * BARRA])
 /** Los rótulos de los días o meses que nombra `de`. En una semana, bajo la barra va el día de la semana; en un mes, el número. */
 export const rotulos = (n: number, de: (i: number) => Rotulo) => (i: number): Rotulo => { const q = de(i); return q.medio === 'hoy' ? { ...q, corto: 'hoy' } : n > 12 || !/^\S+ \d+$/.test(q.medio) ? q : { ...q, corto: q.medio.slice(0, 3) } }
@@ -24,7 +28,7 @@ export function Columnas({ n, rotulo, alto, izq = 38, der = 6, sel, elegir, sobr
   n: number; rotulo: (i: number) => Rotulo; alto: number; izq?: number; der?: number; sel: number | null; elegir: (i: number | null) => void; /** La que está debajo del ratón. */ sobre?: number | null; mirar?: (i: number | null) => void
   /** Compartido: todas las tiras van juntas. */ tramo?: Tramo; nombre: string; dice: (i: number) => string; max?: number; llena?: number; clase?: string; arriba?: number; /** Otra pieza dice qué trozo se ve. */ sinTramo?: boolean; /** En una tarjeta pequeña: se elige, pero no se acerca. */ fija?: boolean; children: (m: Marco) => { /** Los números y la rejilla: no se corren ni se recortan. */ eje?: ReactNode; barras: ReactNode }; defs?: ReactNode
 }) {
-  const [ref, { w }] = useAncho<HTMLDivElement>(340), propio = useMemo(() => nuevoPeriodo(n), [n]), T = n * BARRA, [vista, pon] = useTramo(suyo ?? propio), [va, vb] = vista, cerca = !esDia(vista, T), id = useIds(), asas = useMedia('(pointer: coarse)') && cerca, W = Math.max(10, w - izq - der), [cojo, coge] = useState(true)
+  const marcas = useContext(MarcasDias), [ref, { w }] = useAncho<HTMLDivElement>(340), propio = useMemo(() => nuevoPeriodo(n), [n]), T = n * BARRA, [vista, pon] = useTramo(suyo ?? propio), [va, vb] = vista, cerca = !esDia(vista, T), id = useIds(), asas = useMedia('(pointer: coarse)') && cerca, W = Math.max(10, w - izq - der), [cojo, coge] = useState(true)
   const paso = (W * BARRA) / (vb - va), X = (i: number) => izq + ((i * BARRA - va) / BARRA) * paso, arr = useMuelle(cerca && !sinTramo ? 40 : arriba, muelles.efecto.normal, 0.1), visto = sobre ?? sel, mia = sel === null ? null : (sel + 0.5) * BARRA
   // Un toque en los números del eje no es un toque en la primera barra.
   const da = (f: ((i: number | null) => void) | undefined, h: number | null, ya: number | null) => { const i = h === null ? null : barraEn(h, n); if (i !== ya) f?.(i) }
@@ -40,6 +44,7 @@ export function Columnas({ n, rotulo, alto, izq = 38, der = 6, sel, elegir, sobr
         {P.barras}
         {Z.marco && <rect x={izq + ((Math.min(...Z.marco) - va) / (vb - va)) * W} y={arr} width={(Math.abs(Z.marco[1] - Z.marco[0]) / (vb - va)) * W} height={m.aba - arr} rx="6" fill="var(--bateria)" opacity=".22" />}
       </g>
+      {marcas && <g clipPath={cerca ? `url(#${id('c')})` : undefined}>{Q.map((i) => { const q = marcas(i); return q && <circle key={i} cx={X(i) + paso / 2} cy={m.aba + 4.5} r={Math.min(3, paso / 3)} fill={TONO_SUCESO[q.g]}><title>{q.n === 1 ? '1 alerta' : `${q.n} alertas`}</title></circle> })}</g>}
       {Q.filter((i) => (n - 1 - i) % cada === 0 && i !== marca).map((i) => { const c = X(i) + paso / 2, z = (rot(i).length * 7) / 2; return c - z < izq - 14 || c + z > w + 3 || (marca !== null && Math.abs(c - xm) < pill + z + 3) ? null : <text key={i} x={c} y={alto - 6} textAnchor="middle" className="eje">{rot(i)}</text> })}
       {marca !== null && <g transform={`translate(${xm} ${alto - 11})`} style={{ pointerEvents: 'none' }}><rect x={-pill} y="-11" width={pill * 2} height="22" rx="11" fill="var(--flotante)" />{asas && marca === sel && <Asas x={pill - 7} />}<text textAnchor="middle" y="4.500" fontSize="12" fontWeight="600" fill="var(--sobreFlotante)">{texto}</text></g>}
     </svg>{!sinTramo && <QueBarras n={n} rotulo={rotulo} tramo={suyo ?? propio} clase="encima" />}</div>

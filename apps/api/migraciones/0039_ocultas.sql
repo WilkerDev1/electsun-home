@@ -1,0 +1,1 @@
+ALTER TABLE "avisos_leidos" ADD COLUMN "oculta" jsonb;

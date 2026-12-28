@@ -50,7 +50,7 @@ const DIA = 86_400_000
 
 const campos = new Map(PLANTILLA.pasos.flatMap((p) => p.campos).map((c) => [c.id, c]))
 /** Lo que la plantilla de la visita admite en ese campo. */
-const deVisita = (campo: string) => {
+export const deVisita = (campo: string) => {
   const c = campos.get(campo)
   const esperado = { min: c?.min ?? null, max: c?.max ?? null }
   return { esperado, segun: esperado.min === null && esperado.max === null ? null : 'plantilla' as const }

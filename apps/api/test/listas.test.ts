@@ -422,15 +422,18 @@ describe('el cliente ve su sistema a fondo', () => {
 
     const idsDe = async (tabla: typeof t.equipos | typeof t.visitas) => (await e.ctx.bd.select({ id: tabla.id }).from(tabla).where(eq(tabla.sistemaId, casa))).map((x) => x.id)
     const [deEquipos, deVisitas] = [await idsDe(t.equipos), await idsDe(t.visitas)]
+    const suyas = (await e.ctx.bd.select({ id: t.alertas.id }).from(t.alertas).where(eq(t.alertas.sistemaId, casa))).map((x) => x.id)
+    expect(suyas.length).toBeGreaterThan(0)
     const rutas: string[] = []
     for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
       if (r.metodo !== 'GET' || r.roles === 'publica' || !r.roles.includes('cliente')) continue
       const tipo = r.ruta.split('/')[1]
       const ids = !r.ruta.includes(':id') ? [''] : tipo === 'sistemas' ? [casa] : tipo === 'equipos' ? deEquipos : tipo === 'visitas' ? deVisitas : []
       if (r.ruta.includes(':id') && !['sistemas', 'equipos', 'visitas'].includes(tipo!)) continue
-      const base = ids.map((i) => r.ruta.replace(':id', i))
+      const base = ids.flatMap((i) => (r.ruta.includes(':alerta') ? suyas : ['']).map((a) => r.ruta.replace(':id', i).replace(':alerta', a)))
       for (const ruta of base) {
-        const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : nombre === 'detalleSeries' ? [`claves=pv.potencia,carga.potencia&desde=${new Date(e.ctx.ahora().getTime() - 3_600_000).toISOString()}`] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
+        const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : nombre === 'detalleSeries' ? [`claves=pv.potencia,carga.potencia&desde=${new Date(e.ctx.ahora().getTime() - 3_600_000).toISOString()}`]
+          : nombre === 'eventos' ? [`desde=${new Date(e.ctx.ahora().getTime() - 399 * 86_400_000).toISOString()}&hasta=${e.ctx.ahora().toISOString()}`] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']
         for (const q of consultas) {
           rutas.push(q ? `${ruta}?${q}` : ruta)
           if (r.consulta && 'formato' in (r.consulta as { shape?: object }).shape!) rutas.push(`${ruta}?${q ? `${q}&` : ''}formato=csv`)

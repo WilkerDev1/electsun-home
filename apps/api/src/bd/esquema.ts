@@ -488,6 +488,8 @@ export const alertas = pgTable('alertas', {
   uniqueIndex('alertas_abierta_unica').on(t.sistemaId, t.codigo).where(sql`hasta is null`),
 ])
 
+/** Las veces que había pasado, su gravedad y a cuántos les pasaba. */
+export interface Oculta { veces: number; gravedad: Api.Alerta['gravedad']; cuantos: number }
 /** Los avisos que cada uno ya vio en la campana. */
 export const avisosLeidos = pgTable('avisos_leidos', {
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
@@ -495,6 +497,8 @@ export const avisosLeidos = pgTable('avisos_leidos', {
   /** Cuántas veces había pasado al verlo: si vuelve a pasar, está otra vez sin leer. */
   veces: integer().notNull(),
   leido: ts().notNull(),
+  /** La quitó de sus vistas previas, y cómo estaba al hacerlo: si se repite o empeora, vuelve a salir. Nulo: no la ha quitado. */
+  oculta: jsonb().$type<Oculta>(),
 }, (t) => [primaryKey({ columns: [t.usuarioId, t.alertaId] })])
 
 export interface SistemaGuardado { equipos: (typeof equipos.$inferSelect)[]; strings: (typeof strings.$inferSelect)[] }

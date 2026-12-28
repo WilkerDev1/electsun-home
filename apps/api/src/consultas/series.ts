@@ -157,6 +157,22 @@ async function masAntiguo(ctx: Ctx, tabla: typeof crudo | typeof cubos | typeof 
   return f?.ts.getTime() ?? null
 }
 
+/** Con más hueco que esto entre dos lecturas, son dos ratos. */
+const RITMO_LENTO = 2 * 60_000
+/** Los ratos de los que quedan lecturas aunque ya sean viejas: los de alrededor de cada alerta. Salen de lo que hay, no de lo que debería. */
+async function ratosGuardados(ctx: Ctx, s: Sistema, puesto: string | null, deAntes: boolean, origen: Api.Lectura['origen'] | null, desde: number, hasta: number): Promise<{ desde: number; hasta: number }[]> {
+  if (origen === null || hasta <= desde || (!puesto && s.variosDesde && hasta > s.variosDesde.getTime())) return []
+  const de = async (t: typeof crudo | typeof crudoInversor) => ((await ctx.bd.execute(sql`
+    select min(ts) as desde, max(ts) as hasta from (
+      select ts, count(*) filter (where hueco) over (order by ts) as grupo from (
+        select ${t.ts} as ts, ${t.ts} - lag(${t.ts}) over (order by ${t.ts}) > ${`${RITMO_LENTO} milliseconds`}::interval as hueco from ${t}
+        where ${and(eq(t.sistemaId, s.id), eq(t.origen, origen), gte(t.ts, new Date(desde)), lt(t.ts, new Date(hasta)), 'puesto' in t ? eq(t.puesto, puesto!) : undefined)}
+      ) a
+    ) b group by grupo order by 1`)) as unknown as { rows: { desde: string; hasta: string }[] }).rows
+  const filas = puesto ? [...(deAntes ? await de(crudo) : []), ...await de(crudoInversor)] : await de(crudo)
+  return filas.map((f) => ({ desde: new Date(f.desde).getTime(), hasta: new Date(f.hasta).getTime() })).filter((r) => r.hasta > r.desde)
+}
+
 const elPrimero = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b))
 
 /** Un rato de cerca: las lecturas tal como llegaron y, donde ya no queden, las medias de cinco minutos. */
@@ -184,7 +200,11 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
   const paso = pasoPara(hasta - desde, q.puntos) * 1000
   const primero = rejilla + Math.floor((desde - rejilla) / paso) * paso
   // Si de parte del rango ya solo quedan medias, van las medias en todo: mezcladas, el pico de un lado parecería de los dos.
-  const enteras = lecturasDesde !== null && (tramosDesde === null || Math.max(desde, tramosDesde) >= Math.floor(lecturasDesde / CUBO_MS) * CUBO_MS)
+  // Menos alrededor de las alertas: ahí se conservan, y si cubren todo lo que hay de lo pedido, van ellas.
+  const ratos = lecturasDesde === null || desde < lecturasDesde ? await ratosGuardados(ctx, s, puesto, deAntes, origen, desde, Math.min(hasta, lecturasDesde ?? hasta)) : []
+  const cubre = (ts: number) => ts >= (lecturasDesde ?? Infinity) - CUBO_MS || ratos.some((r) => ts > r.desde - CUBO_MS && ts <= r.hasta)
+  const enUno = ratos.length > 0 && (await tramosEntre(ctx, s.id, puesto, new Date(desde), new Date(hasta))).every((c) => c.origen !== origen || cubre(c.ts.getTime()))
+  const enteras = (enUno || lecturasDesde !== null && (tramosDesde === null || Math.max(desde, tramosDesde) >= Math.floor(lecturasDesde / CUBO_MS) * CUBO_MS))
     // Con varios inversores, lo de la planta es una suma por tramos: no hay lecturas suyas.
     && !(!puesto && s.variosDesde && hasta > s.variosDesde.getTime())
 
@@ -213,7 +233,7 @@ export async function detalle(ctx: Ctx, s: Sistema, rol: Api.Rol, q: { claves: s
   const fecha = (t: number | null) => (t === null ? null : new Date(t).toISOString())
   return {
     desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(), origen, fuente: enteras || tramosDesde === null ? 'lecturas' : 'tramos',
-    guardado: { lecturas: { dias: retencionCrudoDias, desde: fecha(lecturasDesde) }, tramos: { dias: retencionCubosDias, desde: fecha(tramosDesde) } },
+    guardado: { lecturas: { dias: retencionCrudoDias, desde: fecha(lecturasDesde), ...(ratos.length && { ratos: ratos.map((r) => ({ desde: fecha(r.desde)!, hasta: fecha(r.hasta)! })) }) }, tramos: { dias: retencionCubosDias, desde: fecha(tramosDesde) } },
     series: claves.map((k): Api.SerieDetalle => {
       const m = metricaDe(k)
       if (!m || !visible(k, rol)) return { clave: k, etiqueta: m?.etiqueta ?? k, unidad: m?.unidad ?? null, motivo: m ? 'sin_permiso' : 'sin_medida', pasoS: null, agrupada: false, t: [], valores: [], min: null, max: null }

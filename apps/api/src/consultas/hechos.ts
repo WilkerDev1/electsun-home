@@ -13,18 +13,18 @@ import type { Quien, Sistema } from './sistemas.ts'
 import { dePortada, respuestasCliente, veFoto } from './para-cliente.ts'
 import { contextoDe, fotoApi, fotoCliente, perfilVisita, type Visita } from './visitas.ts'
 
-const NOMBRE_VISITA: Record<Api.VisitaResumen['tipo'], string> = { puesta_en_marcha: 'Puesta en marcha', preventiva: 'Mantenimiento', correctiva: 'Reparación' }
+export const NOMBRE_VISITA: Record<Api.VisitaResumen['tipo'], string> = { puesta_en_marcha: 'Puesta en marcha', preventiva: 'Mantenimiento', correctiva: 'Reparación' }
 const NOMBRE_SOLICITUD: Record<Api.Solicitud['tipo'], string> = {
   problema: 'un problema', revision: 'una revisión', mantenimiento: 'mantenimiento', expansion: 'una ampliación', garantia: 'una garantía', otro: 'ayuda',
 }
 const GRAVEDAD = { alta: 'critica', media: 'aviso', baja: 'info' } as const
 /** Menos que esto es un parpadeo al reconectar. */
-const PARPADEO_MS = 60_000
+export const PARPADEO_MS = 60_000
 /** Fuera de esto, la duración habla de cuándo volvió la señal y no de la visita. */
 const CREIBLE = { min: 5, max: 16 * 60 }
 
 /** Lo que el cliente ve de sus visitas: solo lo publicado. */
-const visibles = (vs: Visita[], rol: Api.Rol) => vs.filter((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'cancelada' && v.estado !== 'programada'))
+export const visibles = (vs: Visita[], rol: Api.Rol) => vs.filter((v) => (rol === 'cliente' ? v.estado === 'cerrada' : v.estado !== 'cancelada' && v.estado !== 'programada'))
 
 export const duracionDe = (v: Pick<Visita, 'empezada' | 'enviada' | 'terminada'>): number | null => {
   // Lo que dijo el técnico; el envío puede haber esperado horas a la señal.

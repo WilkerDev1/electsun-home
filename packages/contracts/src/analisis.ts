@@ -546,8 +546,11 @@ export const DetalleSeries = z.strictObject({
    * ese rato ya no quedan lecturas; ahí `minimos` y `maximos` son de esas medias, y acercarse más no enseña nada nuevo.
    */
   fuente: z.enum(['lecturas', 'tramos']),
-  /** Hasta dónde se puede acercar: antes de `lecturas.desde` solo hay medias de cinco minutos. */
-  guardado: z.strictObject({ lecturas: Guardado, tramos: Guardado }),
+  /**
+   * Hasta dónde se puede acercar: antes de `lecturas.desde` solo hay medias de cinco minutos, salvo en `ratos`, los de alrededor
+   * de una alerta, que se conservan. Vienen los que caen en lo pedido.
+   */
+  guardado: z.strictObject({ lecturas: Guardado.extend({ ratos: z.array(z.strictObject({ desde: ts, hasta: ts })).optional() }), tramos: Guardado }),
   series: z.array(SerieDetalle),
 })
 

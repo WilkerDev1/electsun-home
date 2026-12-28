@@ -25,7 +25,7 @@ export interface Momento { s: Api.Situacion; zona: string; momento: Date; escena
 /** Un calentamiento es un solo aviso, lo diga la temperatura medida o el inversor con sus propios códigos. */
 const CALOR: Partial<Record<Api.Asunto, 'equipo' | 'bateria'>> = { inversor_caliente: 'equipo', bateria_caliente: 'bateria' }
 const PESO = { info: 1, aviso: 2, critica: 3 } as const
-const SIN_CORRIENTE = ' · Sin corriente: '
+export const SIN_CORRIENTE = ' · Sin corriente: '
 /** El aviso que sale de las lecturas, sin esperar a que el equipo diga nada. */
 export const STRING_CAIDO = 'string_sin_corriente'
 /** El inversor va por su cuenta habiendo calle. */
