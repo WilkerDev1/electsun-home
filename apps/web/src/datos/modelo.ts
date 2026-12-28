@@ -1,5 +1,5 @@
 /** El día de un sistema en 144 tramos de 10 minutos, con las cuentas y los formatos que usan todas las pantallas. */
-import { irradianciaClara, posicionSol, salidaYPuesta } from '@electsun/sol'
+import { faseLuna, irradianciaClara, posicionSol, salidaYPuesta } from '@electsun/sol'
 import { medianoche, msDe, reloj } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, hora } from '../fuentes/real/tienda.ts'
 
@@ -29,6 +29,8 @@ export function salePone(k = 0): [number, number] {
 }
 const sitio = (h: number, dia: number) => posicionSol(msDe(dia, h, hora.zona), hora.lat, hora.lon)
 export function sol(h: number, dia = hora.dia) { return { altura: sitio(h, dia).altura, sale: SALE, pone: PONE } }
+/** Cómo está la luna hoy a esa hora. */
+export const luna = (h: number) => faseLuna(msDe(hora.dia, h, hora.zona))
 /** 0 al salir, 1 al ponerse; la noche se estira a los lados. Es la `d` de las escenas. */
 export const fraccionDia = (h: number) => { const d = (h - SALE) / (PONE - SALE); return d <= 1.5 ? d : d - 24 / (PONE - SALE) }
 /** W/m² sobre un techo inclinado 15° al sur, con cielo limpio. */
