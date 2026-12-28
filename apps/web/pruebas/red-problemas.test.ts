@@ -3,13 +3,14 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-let ancha = false, detalle: unknown, P: unknown = null
-vi.mock('../src/contexto', () => ({ usar: () => ({ ir: () => {}, ancha, avisar: () => {}, verSistema: () => {} }), useRecuerdo: (_: string, v: unknown) => [v, () => {}] }))
+let ancha = false, detalle: unknown, P: unknown = null, m = { sinLuz: false }
+vi.mock('../src/contexto', () => ({ usar: () => ({ ir: () => {}, ancha, m, avisar: () => {}, verSistema: () => {} }), useRecuerdo: (_: string, v: unknown) => [v, () => {}] }))
 vi.mock('../src/pantallas/admin/Pantallas', () => ({ Marco: (q: { detalle: unknown }) => { detalle = q.detalle; return null }, useSel: (p: string | null) => [ancha ? p : null, () => {}, () => {}] }))
 vi.mock('../src/datos/problemas.ts', () => ({ contados: () => P, marcaArreglado: async () => null }))
 const { Problemas } = await import('../src/pantallas/problemas/Problemas.tsx')
 const { numDe, roza } = await import('../src/datos/modelo.ts')
 const { Cifra } = await import('../src/ui/base.tsx')
+const { Parametros } = await import('../src/pantallas/sistema/Analisis.tsx')
 const { escrita } = await import('../src/instalacion/pintura.ts')
 
 describe('«Problemas» sin ninguno', () => {
@@ -28,6 +29,11 @@ describe('la red que roza el cero', () => {
   it('la cifra grande lo dice también a quien la oye', () => {
     const t = (q: object) => renderToString(createElement(Cifra, { u: 'kW', ...q } as never))
     expect(t({ v: 0, roza: true })).toContain('Menos de 0.1 kW'); expect(t({ v: 0 })).toContain('>0.0 kW'); expect(t({ v: null, roza: true })).toContain('Sin lectura'); expect(t({ v: 1.2, roza: true })).toContain('>1.2 kW')
+  })
+  it('la lista de Análisis: sale «Consumo y red», y en un apagón su cero es cero', () => {
+    const calle = { id: 'calle', nombre: 'Red', grupo: 'Consumo y red', pista: 'kW', u: 'kW', dec: 1, color: '', f: () => 0 }
+    const t = () => renderToString(createElement(Parametros, { P: [calle], ve: [], alternar: () => {}, valores: new Map([['calle', 0]]), van: {} } as never))
+    m = { sinLuz: false }; expect(t()).toContain('&lt;0.1'); m = { sinLuz: true }; expect(t()).toContain('0.0'); expect(t()).not.toContain('&lt;')
   })
   it('en el dibujo de la instalación', () => { expect(escrita({ v: 0, dec: 1, u: 'kW', roza: true })).toBe('<0.1'); expect(escrita({ v: 0, dec: 1, u: 'kW' })).toBe('0.0'); expect(escrita({ v: 2.5, dec: 1, u: 'kW', roza: true })).toBe('2.5') })
 })
