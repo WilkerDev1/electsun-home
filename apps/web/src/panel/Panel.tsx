@@ -9,6 +9,9 @@ import { acomoda, altoDe, cierra, COLS, mete, puestoHacia, puestoPara, recoge, t
 import type { PanelVivo, Tarjeta } from './usePanel'
 import { AjustaGrafica } from './Ajusta'
 import { OpcionesCarta } from './DeOficina'
+import { Previa } from './Previa'
+import { GRAFICA, seElige } from './useEditor'
+import type { ConfigGrafica } from '@electsun/vistas'
 import { createPortal } from 'react-dom'
 
 export const JUNTA = 12
@@ -47,7 +50,7 @@ interface Gesto { id: string; que: 'mueve' | 'estira'; nueva: boolean; ox: numbe
 /** El tablero de un papel. Fuera de «Personalizar» es un tablero corriente; dentro, cada tarjeta se arrastra, se estira, se quita y se añade. */
 export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un riel; las de al lado se quedan con su sitio. */ dobla?: string }) {
   const [ref, { w: ancho }] = useAncho<HTMLDivElement>(typeof innerWidth === 'undefined' ? 1200 : innerWidth - (innerWidth >= 1360 ? 288 : 112)), fila = useFila(), col = (ancho - (COLS - 1) * JUNTA) / COLS, pasoX = col + JUNTA, pasoY = fila + JUNTA, { T, editando } = p
-  const [tira, tirar] = useState<{ id: string; i: number; t: number; que: 'mueve' | 'estira'; nueva: boolean; fuera: boolean } | null>(null), gesto = useRef<Gesto | null>(null), mandos = useRef(new Map<string, Mando>()), [dicho, decir] = useState(''), [opina, opinar] = useState<string | null>(null), raf = useRef(0)
+  const [tira, tirar] = useState<{ id: string; i: number; t: number; que: 'mueve' | 'estira'; nueva: boolean; fuera: boolean } | null>(null), gesto = useRef<Gesto | null>(null), mandos = useRef(new Map<string, Mando>()), [dicho, decir] = useState(''), [opina, opinar] = useState<string | null>(null), [mira, verla] = useState<{ id: string; t: number } | null>(null), vista = useRef(mira), raf = useRef(0)
   const pieza = useCallback((id: string, t: number): Pieza => ({ id, ...T.get(id)!.tallas[t]! }), [T])
   const L = useMemo(() => { if (!tira) return p.L; const r = p.L.filter((q) => q.id !== tira.id); return tira.fuera ? r : mete(r, tira.i, { id: tira.id, t: tira.t }) }, [p.L, tira]), S = useMemo(() => { const A = acomoda(L.map((q) => pieza(q.id, q.t))); if (editando) return A; const C = cierra(A); return dobla ? recoge(C, dobla) : C }, [L, pieza, dobla, editando]), sitio = new Map(S.map((s) => [s.id, s]))
   const px = (s: { x: number; y: number; w: number; h: number }) => { const x = Math.round(s.x * pasoX), y = Math.round(s.y * pasoY); return { x, y, w: Math.round((s.x + s.w) * pasoX - JUNTA) - x, h: Math.round((s.y + s.h) * pasoY - JUNTA) - y } }
@@ -97,18 +100,23 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitar(id) }
   }, [talla, quitar])
   /** Al pulsarla en la galería entra donde se está mirando, no al final de la página. */
-  const anadir = useCallback((id: string, t: number) => { const v = vivo.current, y = Math.max(0, -(ref.current!.getBoundingClientRect().top - 90) / v.pasoY), resto = v.p.L.map((k) => v.pieza(k.id, k.t)), i = puestoPara(resto, v.pieza(id, t), { x: 0, y }, null); const n = v.p.poner(id, i, t); decir(`${v.p.T.get(id)!.nombre}, añadida`); ensena(n) }, []) // eslint-disable-line
+  const anadir = useCallback((id: string, t: number, config?: ConfigGrafica) => { const v = vivo.current, y = Math.max(0, -(ref.current!.getBoundingClientRect().top - 90) / v.pasoY), resto = v.p.L.map((k) => v.pieza(k.id, k.t)), i = puestoPara(resto, v.pieza(id, t), { x: 0, y }, null); const n = v.p.poner(id, i, t, config); verla(null); decir(`${v.p.T.get(id)!.nombre}, añadida`); ensena(n) }, []) // eslint-disable-line
 
+  if (mira) vista.current = mira
+  const Q = vista.current && T.get(vista.current.id), M = Q && px({ x: 0, y: 0, ...Q.tallas[vista.current!.t]! }), elige = !!mira && seElige(mira.id), pon = (config?: ConfigGrafica) => anadir(vista.current!.id, vista.current!.t, config)
   const hueco = tira && !tira.fuera ? px(sitio.get(tira.id)!) : null, alto = altoDe(S) * pasoY - JUNTA, orden = tira?.nueva ? [...p.L, { id: tira.id, t: tira.t }] : p.L
+  const propia = (c: ConfigGrafica) => <div className="tj cr-tj" style={{ height: 300 }}><div className="tj-c" style={{ width: '100%', height: 300 }}>{T.get('grafica')?.pinta({ w: 420, h: 300, t: 0, config: c })}</div></div>
   return <><div ref={ref} className="panel-e" data-edita={editando} style={{ height: alto + (editando ? 280 : 0), ['--col' as string]: `${pasoX}px`, ['--fil' as string]: `${pasoY}px` }}>
     {editando && <svg className="panel-r" width={ancho} height={Math.max(alto, (altoDe(S) + 3) * pasoY)} aria-hidden><defs><pattern id="celdas" width={pasoX} height={pasoY} patternUnits="userSpaceOnUse"><rect width={Math.max(1, col)} height={fila} rx="8" fill="currentColor" /></pattern></defs><rect width="100%" height="100%" fill="url(#celdas)" /></svg>}
     {hueco && <span className="tj-h" style={{ transform: `translate(${hueco.x}px, ${hueco.y}px)`, width: hueco.w, height: hueco.h }} />}
     {orden.map((q, i) => { const s = sitio.get(q.id), t = tira?.id === q.id ? tira.t : q.t, mia = tira?.id === q.id, g = gesto.current, z = s ? px(s) : px({ x: 0, y: 0, ...T.get(q.id)!.tallas[t]! }), r = ref.current?.getBoundingClientRect()
       return <Caja key={q.id} q={T.get(q.id)!} t={t} {...z} suave={suave} editando={editando} lleva={mia ? tira!.que : null} orden={i + 1} total={orden.length} nace={mia && tira!.nueva && g && r ? { x: g.cx - r.left - g.ox, y: g.cy - r.top - g.oy } : null} apunta={apunta} coge={coge} tecla={tecla} quitar={quitar} talla={talla} ajustar={p.ajustar} opinar={p.E.oficina ? opinar : undefined} fija={p.E.oficina && !!p.E.cartas.find((k) => k.id === q.id)?.fija} /> })}
   </div>
-    {createPortal(<AjustaGrafica config={(p.ajusta && T.get(p.ajusta)?.config) || null} cerrar={(c) => { if (c && p.ajusta) p.configurar(p.ajusta, c); p.ajustar(null) }} ancha pinta={(c) => <div className="tj cr-tj" style={{ height: 300 }}><div className="tj-c" style={{ width: '100%', height: 300 }}>{T.get('grafica')?.pinta({ w: 420, h: 300, t: 0, config: c })}</div></div>} />, document.body)}
+    {createPortal(<AjustaGrafica config={(p.ajusta && T.get(p.ajusta)?.config) || null} cerrar={(c) => { if (c && p.ajusta) p.configurar(p.ajusta, c); p.ajustar(null) }} ancha pinta={propia} />, document.body)}
+    {createPortal(<><Previa abierta={!!mira && !elige} cerrar={() => verla(null)} nombre={Q?.nombre ?? ''} icono={Q?.n ?? 'mas'} ancha W={M?.w ?? 600} poner={() => pon()} pinta={() => Q && M && <div className="tj cr-tj" style={{ height: M.h }}><div className="tj-c" style={{ width: M.w, height: M.h }}>{Q.pinta({ w: M.w, h: M.h, t: vista.current!.t })}</div></div>} />
+      <AjustaGrafica config={elige ? GRAFICA : null} nueva cerrar={(c, hecho) => (hecho ? pon(c ?? GRAFICA) : verla(null))} ancha pinta={propia} /></>, document.body)}
     {p.E.oficina && <OpcionesCarta E={p.E} id={opina} cerrar={() => opinar(null)} ancha />}
-    {editando && <><p id="tj-ayuda" className="oculto">Flechas para moverla, más y menos para cambiar la talla, suprimir para quitarla, control Z para deshacer.</p><span className="oculto" role="status">{dicho}</span><Galeria p={p} saca={saca} anadir={anadir} soltar={!!tira && !tira.nueva && tira.que === 'mueve'} encima={!!tira?.fuera} pasoX={pasoX} pasoY={pasoY} /></>}</>
+    {editando && <><p id="tj-ayuda" className="oculto">Flechas para moverla, más y menos para cambiar la talla, suprimir para quitarla, control Z para deshacer.</p><span className="oculto" role="status">{dicho}</span><Galeria p={p} saca={saca} mirar={(id, t) => verla({ id, t })} anadir={(id, t) => (seElige(id) ? verla({ id, t }) : anadir(id, t))} soltar={!!tira && !tira.nueva && tira.que === 'mueve'} encima={!!tira?.fuera} pasoX={pasoX} pasoY={pasoY} /></>}</>
 }
 /** Lo que la barra de arriba necesita saber para mandar, sea un tablero o una página. */
 export interface Mandos { editando: boolean; editar: (v: boolean) => void; puedeAtras: boolean; puedeAlante: boolean; deshacer: () => void; rehacer: () => void; deFabrica: boolean; original: () => void; /** Se añade desde un cajón, y no desde la bandeja de abajo. */ abreGaleria?: ((v: boolean) => void) | undefined; libres: readonly unknown[] }

@@ -36,7 +36,7 @@ export function useVisto<T extends Element>(margen = '-8% 0px') {
   const ref = useRef<T>(null), [visto, poner] = useState(regreso.ya)
   useEffect(() => {
     const n = ref.current; if (!n || visto) return
-    const o = new IntersectionObserver(([x]) => { if (x!.isIntersecting) { poner(true); o.disconnect() } }, { rootMargin: margen })
+    const o = new IntersectionObserver((avisos) => { if (avisos.at(-1)!.isIntersecting) { poner(true); o.disconnect() } }, { rootMargin: margen })
     o.observe(n); return () => o.disconnect()
   }, [visto, margen])
   return [ref, visto || quieto()] as const

@@ -270,7 +270,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   // Nada se dibuja fuera de la vista ni con la pestaña oculta.
   let enVista = true
   const alVer = () => { const v = enVista && !document.hidden; if (v !== visible) { visible = v; antes = performance.now(); if (v) pedir(); else { cancelAnimationFrame(cuadroPedido); cuadroPedido = 0 } } }
-  const ojo = new IntersectionObserver(([x]) => { enVista = x!.isIntersecting; alVer() })
+  const ojo = new IntersectionObserver((avisos) => { enVista = avisos.at(-1)!.isIntersecting; alVer() })
   ojo.observe(lona); document.addEventListener('visibilitychange', alVer)
   const perdido = (ev: Event) => { ev.preventDefault(); if (!cerrado) alFallar() }
   lona.addEventListener('webglcontextlost', perdido)

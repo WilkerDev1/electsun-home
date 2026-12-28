@@ -97,7 +97,7 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
 
   // La barra: aparece cuando el cielo se ha ido.
   const heroe = useRef<HTMLDivElement>(null), [ido, irse] = useState(false)
-  useEffect(() => { const o = new IntersectionObserver(([x]) => irse(!x!.isIntersecting), { rootMargin: '-64px 0px 0px' }); if (heroe.current) o.observe(heroe.current); return () => o.disconnect() }, [])
+  useEffect(() => { const o = new IntersectionObserver((avisos) => irse(!avisos.at(-1)!.isIntersecting), { rootMargin: '-64px 0px 0px' }); if (heroe.current) o.observe(heroe.current); return () => o.disconnect() }, [])
 
   const ficha = (
     <button type="button" className="sitio" onClick={() => { cerrarTodo(); elegir(true) }} aria-label={`${ed.nombre} simulada, ${d.equipos.inversor.marca} ${d.modelo}. Cambiar de planta o de equipos`}>

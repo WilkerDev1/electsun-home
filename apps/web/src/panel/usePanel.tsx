@@ -23,8 +23,8 @@ export function usePanel(todas: Tarjeta[], E: Editor) {
     E, T, L, cambia, ajusta, ajustar, configurar: E.configurar, editando: E.editando, editar: E.editar, deFabrica: E.deFabrica, puedeAtras: E.puedeAtras, puedeAlante: E.puedeAlante, deshacer: E.deshacer, rehacer: E.rehacer,
     libres: E.libres.flatMap((id) => D.get(id) ?? []), original: () => { E.original(); avisar('Como venía', E.deshacer) }, quitar: E.quitar,
     talla: (id: string, t: number) => cambia(L.map((q) => (q.id === id ? { id, t } : q))),
-    /** Moverla o añadirla. Una gráfica nueva abre lo que mide. */
-    poner: (id: string, i: number, t = 0): string => { if (L.some((q) => q.id === id)) { cambia(mete(L.filter((q) => q.id !== id), i, { id, t })); return id } const n = E.anadir(id, i, t); if (tarjetaDe(n)?.config) ajustar(n); return n },
+    /** Moverla o añadirla. Una gráfica nueva sin decir qué mide lo pregunta. */
+    poner: (id: string, i: number, t = 0, config?: ConfigGrafica): string => { if (L.some((q) => q.id === id)) { cambia(mete(L.filter((q) => q.id !== id), i, { id, t })); return id } const n = E.anadir(id, i, t, config); if (!config && tarjetaDe(n)?.config) ajustar(n); return n },
   }
 }
 export type PanelVivo = ReturnType<typeof usePanel>

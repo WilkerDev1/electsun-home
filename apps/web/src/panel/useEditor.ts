@@ -13,6 +13,9 @@ export interface Fuente { capas: Capas; disponibles: string[] | undefined; mio: 
 export interface Pide { vista: Vista; /** De qué casa es. Al pasar a otra, lo que se podía deshacer era de la anterior. */ casa?: string | null; forma: Forma; hay: Hay; fuente: Fuente; /** Qué tipos sabe pintar esta pantalla: los demás se guardan, pero no salen. */ tiene: (tipo: string) => boolean; /** Si se dice, manda quien llama: la oficina entra y sale en las tres vistas a la vez. */ editando?: boolean; alEditar?: (v: boolean) => void }
 /** La que trae puesta una gráfica recién añadida: la que más dice sin tocar nada. */
 export const GRAFICA: ConfigGrafica = { medidas: ['pv.potencia', 'carga.potencia'], periodo: 'dia', forma: 'area' }
+const ELIGE = new Set(CATALOGO.filter((x) => x.config).map((x) => x.id))
+/** Antes de ponerla hay que elegir qué mide. */
+export const seElige = (tipo: string) => ELIGE.has(tipo)
 /** Lo que solo cuenta qué se ha visto no es haber personalizado. */
 const tocada = (c: Cambios | null | undefined) => !!c && Object.keys(c).some((k) => k !== 'conocidas')
 export const PAPEL = { 'inicio-cliente': 'cliente', 'energia-cliente': 'cliente', 'equipos-cliente': 'cliente', 'inicio-tecnico': 'tecnico', 'sistema-tecnico': 'tecnico', 'inicio-admin': 'admin', 'sistema-admin': 'admin' } as const satisfies Record<Vista, string>

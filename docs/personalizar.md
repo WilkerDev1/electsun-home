@@ -117,8 +117,11 @@ Con menos de una semana de lecturas no salen el mes, el histórico ni comparar. 
 - **`Corrida`**: una página de tarjetas (la ficha, Energía, Equipos y el inicio del teléfono). En la computadora, en filas de doce columnas sin huecos (`enFilas`); en tableta, en dos columnas (`porColumnas`). Lo que está lejos ni pide sus datos ni se pinta (`Perezosa`).
 - **`Panel`**: el tablero del inicio de la computadora, como estaba.
 - **`Piezas`**: lo que una pantalla sabe pintar. Una tarjeta nueva se añade al catálogo y a `cliente/piezas.tsx` o `sistema/piezasFicha.tsx`. `sin` dice por qué hoy no tiene nada que contar: no sale, pero al personalizar se ve con su motivo.
+- **Añadir**: tocar una la enseña entera, con los datos de ahora, y abajo el botón que la pone (`Previa`); el «+» la pone sin más. La gráfica propia se elige ahí mismo: si se cierra sin tocar «Añadir», no queda puesta. Entra donde se está mirando y se marca un momento.
 - **Entrar**: mantener pulsada una tarjeta, «Personalizar» al final de la página o en el menú; en la computadora, el botón de arriba. No empieza sobre una gráfica que ya se lee con el dedo, ni con dos dedos, ni si el dedo se mueve.
-- **Llevar**: del asa, con la página corriendo sola junto a los bordes. Un segundo dedo o `Esc` la dejan donde estaba. Sin arrastrar: tocar el asa da subir y bajar; con teclado, flechas, `Inicio`, `Fin` y `Supr`.
+- **Llevar** (`llevar.ts`): del asa, o manteniéndola pulsada en cualquier parte, con la página corriendo sola junto a los bordes, igual de rápido sea la pantalla de 60 o de 120 Hz. `Esc` la deja donde estaba; otro dedo que roza la pantalla no la suelta. React le pone su sitio (`translate`) y el gesto lo que se separa de él (`transform`): ninguno escribe lo del otro, que es como quedaban huecos. Entre dos sitios no cambia hasta pasarse un poco de la raya.
+- **Sin arrastrar**: tocar el asa da subir y bajar; en el teléfono salen en la barra de abajo, para que no se vayan de debajo del dedo. Con teclado, flechas, `Inicio`, `Fin` y `Supr`.
+- **Al terminar** se queda delante la tarjeta que se estaba mirando.
 - **La ficha se ordena una vez para todos los sistemas**, y lo dice arriba. La chincheta sube esa sección justo debajo del diagrama; se puede deshacer.
 - Recorrido con dedos de verdad: `herramientas/recorrido-personalizar.mjs` (`telefono`, `ficha`, `tablero`, `oficina` y `marco`).
 

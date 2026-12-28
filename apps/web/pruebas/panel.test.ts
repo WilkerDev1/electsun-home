@@ -10,6 +10,7 @@ let fuera: Funcion[] = []
 vi.mock('../src/datos/funciones.ts', () => ({ apagadas: () => fuera }))
 const { useEditor, FLOTA_HAY, PAPEL } = await import('../src/panel/useEditor.ts')
 const { empuje, enFilas, enTramos, porColumnas, puestoEn } = await import('../src/panel/filas.ts')
+const { corre } = await import('../src/panel/llevar.ts')
 const { valorFinal } = await import('../src/graficas/ventana.ts')
 const { cambiaG, cuadra, enfrenta, nombreSolo } = await import('../src/graficas/propia.ts')
 beforeEach(() => { fuera = []; vi.stubGlobal('location', { search: '' }) })
@@ -74,6 +75,18 @@ describe('cuentas de la página', () => {
   })
   it('lo seguido que está igual va junto', () => expect(enTramos([1, 2, 12, 13, 3], (x) => x > 9)).toEqual([{ recogidas: false, de: [1, 2] }, { recogidas: true, de: [12, 13] }, { recogidas: false, de: [3] }]))
   it('dónde cae la que se lleva: nunca encima de lo que no se mueve ni fuera', () => { expect(puestoEn(10, 260, 300, 100, 1, 6)).toBe(2); expect(puestoEn(500, 130, 300, 100, 2, 6)).toBe(3); expect(puestoEn(10, -50, 300, 100, 1, 6, 2)).toBe(2); expect(puestoEn(10, 9000, 300, 100, 1, 6)).toBe(5) })
+  it('en la raya entre dos puestos se queda donde está, y pasada la raya cambia', () => {
+    // Fichas de 100: la raya entre la 2 y la 3 está en 300. Con el pulso del dedo no cambia; doce más allá, sí.
+    for (const y of [292, 300, 311]) expect(puestoEn(10, y, 300, 100, 1, 6, 0, 2)).toBe(2)
+    expect(puestoEn(10, 313, 300, 100, 1, 6, 0, 2)).toBe(3); for (const y of [308, 300, 289]) expect(puestoEn(10, y, 300, 100, 1, 6, 0, 3)).toBe(3)
+    expect(puestoEn(10, 287, 300, 100, 1, 6, 0, 3)).toBe(2)
+    // En dos columnas, también de lado.
+    expect(puestoEn(330, 50, 300, 100, 2, 6, 0, 0)).toBe(0); expect(puestoEn(340, 50, 300, 100, 2, 6, 0, 0)).toBe(1)
+  })
+  it('corre igual de rápido a 60 que a 120 cuadros por segundo', () => {
+    const en = (hz: number) => { let px = 0, resto = 0; for (let i = 0; i < hz; i++) { const q = corre(7, 1000 / hz, resto); px += q.px; resto = q.resto } return px }
+    expect(Math.abs(en(60) - en(120))).toBeLessThanOrEqual(1); expect(corre(18, 5000).px).toBeLessThan(60)
+  })
   it('la página corre solo junto a los bordes, y más cuanto más cerca', () => { expect(empuje(400, 60, 800)).toBe(0); expect(empuje(70, 60, 800)).toBeLessThan(empuje(120, 60, 800)); expect(empuje(120, 60, 800)).toBeLessThan(0); expect(empuje(790, 60, 800)).toBeGreaterThan(0); expect(empuje(9000, 60, 800)).toBe(18) })
   it('en tableta cada una va a la columna más corta, y las anchas solas', () => {
     expect(porColumnas([{ id: 'a', w: 6, alto: 500 }, { id: 'b', w: 6, alto: 200 }, { id: 'c', w: 6, alto: 200 }, { id: 'd', w: 12, alto: 300 }, { id: 'e', w: 6, alto: 100 }])).toEqual([{ a: ['a'], b: ['b', 'c'] }, { ancha: 'd' }, { ancha: 'e' }])
