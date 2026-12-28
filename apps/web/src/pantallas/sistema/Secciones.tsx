@@ -1,3 +1,4 @@
+import { LoQueVe } from '../../ui/VerComo.tsx'
 import { DarAcceso } from './Acceso'
 import { Documentos } from './Documentos'
 import { BotonGarantias } from './Garantias'
@@ -88,7 +89,7 @@ export function Contrato({ x }: { x: Item }) {
 }
 export function Cliente({ x, llamar }: { x: Item; llamar: () => void }) {
   const { avisar } = usarQuieto()
-  return <div className="bloque llena serv serv-c"><div className="celda"><h3 className="etiqueta tinta2">Cliente</h3><b className="titular">{x.cliente}</b><p className="etiqueta tinta2">{[x.sector, x.provincia].filter(Boolean).join(', ')}</p><div className="fsis-b"><button type="button" className="bt chico" onClick={llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico tono" onClick={() => avisar(escribeA(x))}>WhatsApp</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><DarAcceso x={x} /><TecnicoDelSistema key={`t${x.id}`} x={x} /><EdificioDelSistema key={`e${x.id}`} x={x} /></div></div>
+  return <div className="bloque llena serv serv-c"><div className="celda"><h3 className="etiqueta tinta2">Cliente</h3><b className="titular">{x.cliente}</b><p className="etiqueta tinta2">{[x.sector, x.provincia].filter(Boolean).join(', ')}</p><div className="fsis-b"><button type="button" className="bt chico" onClick={llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico tono" onClick={() => avisar(escribeA(x))}>WhatsApp</button><a className="ic chico claro" aria-label="Cómo llegar, en el mapa" title="Cómo llegar" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /></a></div><DarAcceso x={x} /><TecnicoDelSistema key={`t${x.id}`} x={x} /><EdificioDelSistema key={`e${x.id}`} x={x} /><LoQueVe sistema={x.id} /></div></div>
 }
 export function Cotizaciones({ x }: { x: Item }) {
   const { papel, ir } = usarQuieto(), S = servicioDe(x), admin = papel === 'admin', sinEnviar = useNegocio().cotizaciones.filter((q) => q.sistema === x.id && q.estado === 'borrador'), TONO = { aceptada: 'bien', enviada: 'aviso', vencida: 'gris', borrador: 'gris', rechazada: 'gris' }

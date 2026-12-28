@@ -20,7 +20,7 @@ export function usePanel(todas: Tarjeta[], E: Editor) {
   }, [D, clave, revisa]) // eslint-disable-line -- por lo que dicen las cartas
   const cambia = (v: Puesta[]) => { if (v.length !== L.length || v.some((x, i) => x.id !== L[i]!.id || x.t !== L[i]!.t)) E.ponOrden(v) }
   return {
-    T, L, cambia, ajusta, ajustar, configurar: E.configurar, editando: E.editando, editar: E.editar, deFabrica: E.deFabrica, puedeAtras: E.puedeAtras, puedeAlante: E.puedeAlante, deshacer: E.deshacer, rehacer: E.rehacer,
+    E, T, L, cambia, ajusta, ajustar, configurar: E.configurar, editando: E.editando, editar: E.editar, deFabrica: E.deFabrica, puedeAtras: E.puedeAtras, puedeAlante: E.puedeAlante, deshacer: E.deshacer, rehacer: E.rehacer,
     libres: E.libres.flatMap((id) => D.get(id) ?? []), original: () => { E.original(); avisar('Como venía', E.deshacer) }, quitar: E.quitar,
     talla: (id: string, t: number) => cambia(L.map((q) => (q.id === id ? { id, t } : q))),
     /** Moverla o añadirla. Una gráfica nueva abre lo que mide. */

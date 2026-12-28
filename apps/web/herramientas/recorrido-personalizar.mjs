@@ -1,14 +1,14 @@
 /**
  * Personalizar con dedos de verdad (eventos táctiles del navegador), con ratón y con teclado, contra una demostración con su API.
  *
- *   node herramientas/recorrido-personalizar.mjs http://127.0.0.1:8474 telefono|ficha|tablero
+ *   node herramientas/recorrido-personalizar.mjs http://127.0.0.1:8474 telefono|ficha|tablero|oficina|marco
  *
  * Cada caso entra con una cuenta distinta, así que pueden ir a la vez. Cambia el orden de sus tarjetas y al acabar deja la vista
  * como venía de fábrica. `CAPTURAS` y `NAVEGADOR`, como en `recorrido.mjs`; `ANCHO`, 390 si no se dice.
  */
 import { chromium } from 'playwright'
 import fs from 'node:fs'
-const [APP = 'http://127.0.0.1:8474', cual = 'telefono'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR } = process.env, PC = cual === 'tablero', W = PC ? 1440 : +(process.env.ANCHO || 390), H = PC ? 900 : W < 380 ? 740 : W > 700 ? 1180 : 844
+const [APP = 'http://127.0.0.1:8474', cual = 'telefono'] = process.argv.slice(2), { CAPTURAS, NAVEGADOR } = process.env, PC = cual === 'tablero' || cual === 'marco', W = PC ? 1440 : +(process.env.ANCHO || 390), H = PC ? 900 : W < 380 ? 740 : W > 700 ? 1180 : 844
 if (CAPTURAS) fs.mkdirSync(CAPTURAS, { recursive: true })
 const b = await chromium.launch(NAVEGADOR ? { executablePath: NAVEGADOR } : {}), c = await b.newContext({ viewport: { width: W, height: H }, hasTouch: !PC, isMobile: !PC, deviceScaleFactor: PC ? 1 : 1.5, locale: 'es-DO', timezoneId: 'America/Santo_Domingo' }), p = await c.newPage(), cdp = await c.newCDPSession(p); p.setDefaultTimeout(6000)
 let mal = 0; const fallos = [], ok = (t, v, x = '') => { if (!v) mal++; console.log(v ? 'bien' : 'MAL ', t, x) }, foto = (n) => CAPTURAS && p.screenshot({ path: `${CAPTURAS}/${n}-${W}.png` }), pausa = (ms) => p.waitForTimeout(ms)
@@ -79,6 +79,49 @@ const casos = {
     await p.keyboard.press('Control+z'); await pausa(400); await p.keyboard.press('Escape'); await pausa(500); ok('Escape sale', !(await editando()))
     await p.goto(APP); await p.locator('.tj').first().waitFor(); await pausa(1500); const orden = () => p.evaluate(() => [...document.querySelectorAll('[data-tj]')].map((n) => n.dataset.tj)); const T0 = await orden(); await boton('Personalizar').click(); await pausa(900); await foto('tablero-editando'); ok('el inicio se edita en su rejilla', T0.length > 4 && (await p.locator('html[data-personaliza]').count()) === 1, T0.join(' ')); await p.keyboard.press('Escape')
   },
+  /** La oficina, en la pantalla de un cliente que ya cambió algo suyo: nada le llega hasta guardar, y lo suyo se queda. */
+  async oficina() {
+    const O = await otra('Cliente'), S = (await O.api('/sistemas'))[0].id, mio = `/sistemas/${S}/vistas/energia-cliente/mia`, ve = async () => { await O.p.goto(`${APP}/energia`); await O.p.locator('[data-carta]').first().waitFor(); await pausa(1200); return O.p.evaluate(() => [...document.querySelectorAll('[data-carta]')].map((q) => q.dataset.carta)) }
+    await deja(O, S); await O.api(mio, { cambios: { quitadas: ['balance'] }, version: await version(O, mio) }); const antes = await ve(); ok('el cliente quitó una suya', !antes.includes('balance') && antes.includes('picos'), antes.join(' '))
+    await entra('Administración'); await p.goto(`${APP}/sistemas/${S}`); await p.locator('[data-carta="diagrama"]').waitFor(); await pausa(1500); await boton('Más', p).first().tap().catch(() => {}); await p.getByRole('button', { name: /^Personalizar para este cliente/ }).last().tap(); await p.locator('.of-b').waitFor({ timeout: 15000 }); await pausa(1200)
+    ok('dice de quién es lo que se toca', /Lo que ve\s+\S+/.test(await p.locator('.of-q').innerText()), (await p.locator('.of-q').innerText()).replace(/\s+/g, ' ')); ok('y ya está colocando, con las tarjetas delante', (await editando()) && (await p.locator('[data-ficha]').first().boundingBox()).y < H * 0.6)
+    await p.locator('.of-b').getByRole('button', { name: 'Energía' }).tap(); await p.locator('[data-ficha="picos"]').waitFor(); await pausa(700)
+    const opina = async (id, que) => { await p.locator(`[data-ficha="${id}"]`).getByRole('button', { name: /^Opciones de/ }).tap(); await pausa(500); await p.getByRole('dialog').last().getByRole('button', { name: que }).tap(); await pausa(600) }
+    await opina('energia', /^Fijar/); ok('fija lo dice', /Fija/.test(await p.locator('[data-ficha="energia"]').innerText())); await opina('picos', /^Ocultar/); ok('oculta se va', !(await fichas()).includes('picos'))
+    await boton('Deshacer', p.locator('.cr-barra')).tap(); await pausa(500); ok('deshacer la devuelve', (await fichas()).includes('picos')); await opina('picos', /^Ocultar/)
+    await p.locator('.of-b [aria-label=Opciones]').tap(); await pausa(800); const h = p.getByRole('dialog').last(), dice = await h.innerText(); ok('dice qué cambió el cliente', /Quitó/.test(dice), (/Quitó[^\n]*/.exec(dice) ?? [''])[0]); await foto('oficina-opciones')
+    const de = (t) => h.getByRole('checkbox', { name: t }), st = de(/^Strings/); await st.tap(); await pausa(500); ok('ofrece una técnica', (await st.getAttribute('aria-checked')) === 'true'); await p.keyboard.press('Escape'); await pausa(600)
+    ok('nada le llega sin guardar', igual(await ve(), antes)); await p.locator('.of-b').getByRole('button', { name: 'Guardar', exact: true }).tap(); await p.locator('.of-b').getByRole('button', { name: 'Guardado' }).waitFor(); await foto('oficina-guardado')
+    const L = await ve(), V = await O.api(`/sistemas/${S}/vistas/energia-cliente`); ok('guardado, le llega', !L.includes('picos') && L.includes('energia'), L.join(' ')); ok('lo suyo se queda', !L.includes('balance')); ok('puede añadir la técnica y no se le nombra la oculta', V.disponibles.includes('strings') && !JSON.stringify(V).includes('picos'))
+    await p.locator('.of-b [aria-label=Opciones]').tap(); await pausa(700); await h.getByRole('button', { name: 'Guardar como plantilla' }).tap(); await pausa(900); await h.getByRole('textbox').first().fill(NOMBRE); await h.getByRole('checkbox', { name: /^Finca El Limón/ }).tap(); await foto('oficina-plantilla'); await h.getByRole('button', { name: 'Guardar', exact: true }).tap(); await pausa(2500)
+    const A = await otra('Administración'), P = (await A.api('/plantillas-vista')).plantillas.find((q) => q.nombre === NOMBRE); ok('la plantilla queda en los dos', P?.sistemas.length === 2 && P.sistemas.includes(S)); ok('el cliente ve lo mismo por ella', igual(await ve(), L)); await foto('oficina-con-plantilla'); await p.keyboard.press('Escape'); await pausa(600)
+    await p.locator('.of-b [aria-label=Salir]').tap(); await p.locator('[data-carta="diagrama"]').waitFor({ timeout: 15000 }); await pausa(1500); ok('salir vuelve a la ficha', p.url().endsWith(`/sistemas/${S}`) && !(await p.locator('.of-b').count())); await p.locator('[data-carta="cliente"]').scrollIntoViewIfNeeded(); await pausa(900); await foto('oficina-ficha'); ok('la ficha dice qué plantilla tiene', (await p.getByText(`Plantilla «${NOMBRE}»`).count()) > 0)
+    const T = await otra('Técnico'); await T.p.goto(`${APP}/como/cliente/${S}`); await T.p.locator('.pu-como').waitFor(); await pausa(1500); ok('un técnico mira y no ajusta', !(await T.p.locator('.pu-como').getByRole('button', { name: 'Personalizar' }).count()))
+    await deja(O, S, A)
+  },
+  /** En la computadora, con su teléfono delante. */
+  async marco() {
+    await entra('Administración'); const S = await p.evaluate(() => fetch('/api/sistemas').then((r) => r.json())).then((L) => L.find((q) => q.nombre === 'Finca Arroyo Hondo').id); await p.goto(`${APP}/como/cliente/${S}`); await p.locator('.pu-como').getByRole('button', { name: 'Personalizar' }).click(); await p.locator('.of-b').waitFor(); await pausa(1500); ok('en la computadora, cada tarjeta con sus opciones', (await p.locator('.tj-o').count()) > 3)
+    await p.locator('.of-b').getByRole('button', { name: 'Teléfono' }).click(); const f = p.frameLocator('.of-tel iframe'); await f.locator('[data-ficha]').first().waitFor({ timeout: 20000 }); await pausa(1500); await foto('marco-telefono'); const L = () => f.locator('[data-ficha]').evaluateAll((N) => N.sort((a, z) => a.dataset.puesto - z.dataset.puesto).map((n) => n.dataset.ficha))
+    ok('el teléfono sale editando, sin otra barra dentro ni la página de detrás a medias', (await f.locator('.of-b, .pu-como').count()) === 0 && (await p.locator('html[data-personaliza]').count()) === 0); const A = await L(); await f.locator(`[data-ficha="${A.at(-1)}"] .cr-asa`).focus(); await p.keyboard.press('ArrowUp'); await pausa(600); const Z = await L(); ok('lo movido en el teléfono es del borrador de fuera', Z.indexOf(A.at(-1)) === A.length - 2 && (await p.locator('.of-b').getByRole('button', { name: 'Guardar', exact: true }).isEnabled()), Z.join(' '))
+    await p.locator('.of-b [aria-label=Opciones]').click(); await pausa(700); const h = p.getByRole('dialog').last(), q = h.getByRole('checkbox', { name: 'Análisis' }); await q.click(); await pausa(500); ok('las opciones van con el teléfono', (await q.getAttribute('aria-checked')) === 'true'); await q.click(); await pausa(400); await p.keyboard.press('Escape'); await pausa(600)
+    await p.locator('.of-b').getByRole('button', { name: 'Equipos' }).click(); await f.locator('[data-ficha="equipos"]').waitFor(); await pausa(600); await foto('marco-equipos'); ok('cambia de pantalla sin volver a cargar', true)
+    await p.locator('.of-b').getByRole('button', { name: 'Computadora' }).click(); await pausa(1500); ok('al volver, la misma pantalla en la computadora', p.url().endsWith('/equipos') && (await editando())); await foto('marco-vuelta')
+    await p.locator('.of-b [aria-label=Salir]').click(); await pausa(600); ok('con cambios, pregunta', (await p.getByText('Hay cambios sin guardar').count()) === 1); await foto('marco-salir'); await p.getByRole('button', { name: 'Salir sin guardar' }).last().click(); await p.locator('[data-carta="diagrama"], .fsis').first().waitFor({ timeout: 15000 }); await pausa(800); ok('sale a la ficha', p.url().endsWith(`/sistemas/${S}`)); const V = await p.evaluate((S) => fetch(`/api/sistemas/${S}/vistas/inicio-cliente`).then((r) => r.json()), S); ok('y no guardó nada', !V.sistema || !Object.keys(V.sistema.cambios).length)
+  },
+}
+/** Otra persona a la vez, con su propia sesión. */
+async function otra(papel) {
+  const c = await b.newContext({ viewport: { width: W, height: H }, locale: 'es-DO', timezoneId: 'America/Santo_Domingo' }), q = await c.newPage(); q.setDefaultTimeout(8000); await q.goto(APP); await boton(papel, q.locator('.pu-d')).click(); await q.locator('.esc, .movil, .adm-m').first().waitFor(); await pausa(800)
+  return { p: q, api: (r, cuerpo, metodo = cuerpo ? 'PUT' : 'GET') => q.evaluate(async ([r, cuerpo, metodo]) => { const x = await fetch(`/api${r}`, { method: metodo, ...(cuerpo && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) }) }), t = await x.text(); if (!x.ok) throw new Error(`${r} ${x.status} ${t.slice(0, 200)}`); return t ? JSON.parse(t) : null }, [r, cuerpo, metodo]) }
+}
+const NOMBRE = `De la prueba ${Date.now() % 1e6}`
+const version = async (O, r) => (await O.api(r.replace(/.mia$/, ''))).mio?.version ?? 0
+/** La casa de la prueba, como venía: sin nada del cliente, ni ajustes, ni la plantilla. */
+async function deja(O, S, A) {
+  A ??= await otra('Administración'); const mio = `/sistemas/${S}/vistas/energia-cliente/mia`, v = await version(O, mio); if (v) await O.api(mio, { cambios: {}, version: v })
+  const P = await A.api('/plantillas-vista'); for (const q of P.plantillas.filter((x) => x.nombre.startsWith('De la prueba'))) { await A.api(`/plantillas-vista/${q.id}`, undefined, 'DELETE') }
+  for (const n of ['inicio-cliente', 'energia-cliente', 'equipos-cliente']) { const s = (await A.api(`/sistemas/${S}/vistas/${n}`)).sistema; if (s && Object.keys(s.cambios).length) await A.api(`/sistemas/${S}/vistas/${n}`, { cambios: {}, version: s.version }) }
 }
 try { await casos[cual]() } catch (e) { mal++; console.log('MAL ', String(e.stack ?? e).slice(0, 700)); await foto(`${cual}-fallo`) }
 ok('sin errores en la consola', !fallos.length, [...new Set(fallos)].slice(0, 4).join(' | ')); await b.close(); console.log(mal ? `${mal} mal` : 'todo bien'); process.exit(mal ? 1 : 0)

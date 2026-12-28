@@ -6,7 +6,6 @@ import { RUTAS, type NombreApi } from '@electsun/contratos'
 
 const SIN_USAR: Partial<Record<NombreApi, string>> = {
   // Lo mismo llega por otra ruta.
-  sistemas: 'la lista sale de `flota`',
   ahora: 'la última lectura llega con `fichaSistema` y en vivo',
   salud: 'llega con `fichaSistema`',
   monitoreo: 'llega con `fichaSistema`',
@@ -34,8 +33,8 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   ajustarEmulador: 'es de la consola del emulador',
 }
 
-/** Las llamadas de la app: `pedir('x'…)`, `leer(cond ? 'x' : 'y'…)` o `RUTAS.x`. `caduca` no cuenta: solo olvida. */
-const LLAMADA = /\b(?:pedir|mandar|leer|visto|trae|poner|cambiar|recibir|retocar|falloDe)(?:<[^>()]*>)?\(\s*((?:[^'(),]*\?\s*)?'\w+'(?:\s*:\s*'\w+')?)/g
+/** Las llamadas de la app: `pedir('x'…)`, `conLaSuya('x'…)`, `leer(cond ? 'x' : 'y'…)` o `RUTAS.x`. `caduca` no cuenta: solo olvida. */
+const LLAMADA = /\b(?:pedir|conLaSuya|mandar|leer|visto|trae|poner|cambiar|recibir|retocar|falloDe)(?:<[^>()]*>)?\(\s*((?:[^'(),]*\?\s*)?'\w+'(?:\s*:\s*'\w+')?)/g
 
 function usadas(): Set<string> {
   const src = path.join(import.meta.dirname, '../src'), r = new Set<string>()

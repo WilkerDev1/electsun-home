@@ -61,10 +61,12 @@ export async function disponiblesEnAlguno(ctx: Ctx, u: Quien, vista: Api.NombreV
 }
 
 /** Lo que las cuentas de ese cliente cambiaron en esa vista: la oficina lo tiene que saber antes de tocarla. */
-async function delCliente(ctx: Ctx, vista: Api.NombreVista, s: Sistema): Promise<Api.Cambios[]> {
-  const cuentas = await ctx.bd.select({ id: usuarios.id, rol: usuarios.rol }).from(usuarios).where(and(eq(usuarios.clienteId, s.clienteId), eq(usuarios.rol, 'cliente')))
-  const suyas = await Promise.all(cuentas.map((u) => deLaPersona(ctx, u, vista, s.id)))
-  return suyas.flatMap((x) => [x.todos.cambios, x.mio!.cambios]).filter((c) => Object.keys(c).length > 0)
+async function delCliente(ctx: Ctx, vista: Api.NombreVista, s: Sistema): Promise<Api.DelCliente[]> {
+  const cuentas = await ctx.bd.select({ id: usuarios.id, rol: usuarios.rol, nombre: usuarios.nombre }).from(usuarios).where(and(eq(usuarios.clienteId, s.clienteId), eq(usuarios.rol, 'cliente')))
+  const suyas = await Promise.all(cuentas.map(async (u) => { const x = await deLaPersona(ctx, u, vista, s.id); return { quien: u.nombre, todos: x.todos.cambios, mio: x.mio!.cambios } }))
+  // Haber visto una tarjeta no es haber cambiado nada.
+  const toca = (c: Api.Cambios) => Object.keys(c).some((k) => k !== 'conocidas')
+  return suyas.filter((x) => toca(x.todos) || toca(x.mio))
 }
 
 export async function vistaGuardada(ctx: Ctx, u: Quien, vista: Api.NombreVista, s: Sistema | null): Promise<Api.VistaGuardada> {

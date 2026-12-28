@@ -14,6 +14,7 @@ import { BotonIcono } from '../ui/base'
 import { mirando, negar } from '../ui/mirar.ts'
 import { AjustaGrafica } from './Ajusta'
 import { empuje, enFilas, enTramos, porColumnas, puestoEn } from './filas.ts'
+import { OpcionesCarta } from './DeOficina'
 import { GaleriaHoja } from './GaleriaHoja'
 import { iconoDe, midio, Muestra, Perezosa, type Piezas } from './piezas'
 import type { Carta, Editor } from './useEditor'
@@ -27,7 +28,7 @@ interface Cogida { id: string; pid: number; x: number; y: number }
 export function Corrida({ E, piezas, donde, primeras = 2 }: { E: Editor; piezas: Piezas; /** De qué se está editando, dicho en la barra: «En todos los sistemas». */ donde?: string; /** Cuántas se pintan sin esperar. */ primeras?: number }) {
   const { ancha } = usarQuieto(), caja = useRef<HTMLDivElement>(null), [cogida, coger] = useState<Cogida | null>(null), vivo = useRef(E); vivo.current = E
   const personaliza = useCallback((c?: Cogida) => {
-    if (mirando) return negar()
+    if (mirando && !vivo.current.oficina) return negar()
     const y0 = caja.current?.getBoundingClientRect().top ?? 0
     flushSync(() => { coger(c ?? null); vivo.current.editar(true) })
     if (!c) { if (y0 < 0 || y0 > innerHeight * 0.6) scrollBy(0, (caja.current?.getBoundingClientRect().top ?? 0) - 96); return }
@@ -35,7 +36,10 @@ export function Corrida({ E, piezas, donde, primeras = 2 }: { E: Editor; piezas:
     const n = caja.current?.querySelector(`[data-ficha="${c.id}"]`)?.getBoundingClientRect(); if (n) scrollBy(0, n.top + 24 - c.y)
   }, [])
   useEffect(() => { const f = () => personaliza(); addEventListener('personalizar', f); return () => removeEventListener('personalizar', f) }, [personaliza])
-  usePulsada(caja, !E.editando, (id, e) => { tacto('largo'); personaliza({ id, pid: e.pointerId, x: e.clientX, y: e.clientY }) })
+  // La oficina entra ya colocando: se le ponen delante, que en el teléfono están debajo de la casa.
+  const deOficina = !!E.oficina && E.editando
+  useEffect(() => { if (!deOficina) return; const y = caja.current?.getBoundingClientRect().top ?? 0; if (y > innerHeight * 0.5) scrollBy(0, y - 150) }, [deOficina])
+  usePulsada(caja, !E.editando && (!mirando || E.oficina), (id, e) => { tacto('largo'); personaliza({ id, pid: e.pointerId, x: e.clientX, y: e.clientY }) })
   return <div ref={caja} className="cr" data-edita={E.editando}>
     {E.editando ? <Mesa E={E} piezas={piezas} cogida={cogida} ancha={ancha} donde={donde} /> : <><Ver E={E} piezas={piezas} primeras={primeras} />{!ancha && !mirando && <button type="button" className="bt tono or-pie" onClick={() => personaliza()}><Icono n="personalizar" t={20} />Personalizar</button>}</>}
   </div>
@@ -44,7 +48,7 @@ export function Corrida({ E, piezas, donde, primeras = 2 }: { E: Editor; piezas:
 function usePulsada(caja: React.RefObject<HTMLElement | null>, activa: boolean, al: (id: string, e: PointerEvent) => void) {
   const hace = useRef(al); hace.current = al
   useEffect(() => {
-    const n = caja.current; if (!n || !activa || mirando) return
+    const n = caja.current; if (!n || !activa) return
     let t = 0, p: { x: number; y: number; id: number } | null = null, blanco: EventTarget | null = null, va = false
     const deja = () => { clearTimeout(t); p = null }
     const baja = (e: PointerEvent) => {
@@ -101,7 +105,7 @@ const ALTO = { fila: 112, ancha: 196 }, /** En el teléfono, la tarjeta entera e
 /** Las tarjetas encogidas, todas del mismo alto: se llevan con el asa o con las flechas, y las demás se apartan. */
 function Mesa({ E, piezas, cogida, ancha, donde }: { E: Editor; piezas: Piezas; cogida: Cogida | null; ancha: boolean; donde?: string | undefined }) {
   const { avisar } = usarQuieto(), [ref, { w }] = useAncho<HTMLDivElement>(ancha ? 1100 : 360), cols = w >= 980 ? 3 : w >= 640 ? 2 : 1, H = (cols === 1 ? ALTO.fila : ALTO.ancha) + JUNTA, A = (w + JUNTA) / cols, C = E.cartas, base = C.findIndex((q) => !tarjetaDe(q.id)?.imprescindible), suelo = base < 0 ? C.length : base
-  const [lleva, llevar] = useState<{ id: string; i: number } | null>(null), gesto = useRef<{ id: string; pid: number; ox: number; oy: number; cx: number; cy: number; px: number; py: number; va: boolean; suelta: () => void } | null>(null), ficha = useRef<HTMLElement | null>(null), raf = useRef(0), [elegida, elegir] = useState<string | null>(null), [dicho, decir] = useState(''), [ajusta, ajustar] = useState<string | null>(null)
+  const [lleva, llevar] = useState<{ id: string; i: number } | null>(null), gesto = useRef<{ id: string; pid: number; ox: number; oy: number; cx: number; cy: number; px: number; py: number; va: boolean; suelta: () => void } | null>(null), ficha = useRef<HTMLElement | null>(null), raf = useRef(0), [elegida, elegir] = useState<string | null>(null), [dicho, decir] = useState(''), [ajusta, ajustar] = useState<string | null>(null), [opina, opinar] = useState<string | null>(null)
   const O = lleva ? (() => { const r = C.filter((q) => q.id !== lleva.id); r.splice(lleva.i, 0, C.find((q) => q.id === lleva.id)!); return r })() : C, puesto = new Map(O.map((q, i) => [q.id, i])), sitio = (i: number) => ({ x: (i % cols) * A, y: Math.floor(i / cols) * H })
   const vivo = useRef({ E, C, A, H, cols, suelo, lleva }); vivo.current = { E, C, A, H, cols, suelo, lleva }
   const [listo, sueltas] = useState(false); useEffect(() => { const t = setTimeout(() => sueltas(true), 60); return () => clearTimeout(t) }, []) // al encogerse, cada una aparece en su sitio; solo después se mueven con suavidad
@@ -147,14 +151,15 @@ function Mesa({ E, piezas, cogida, ancha, donde }: { E: Editor; piezas: Piezas; 
     <p id="cr-ayuda" className="oculto">Flechas para moverla, suprimir para quitarla, control Z para deshacer.</p><span className="oculto" role="status">{dicho}</span>
     <div ref={ref} className="cr-m" data-listo={listo} data-cols={cols} style={{ height: Math.ceil(C.length / cols) * H }}>{C.map((q) => { const p = piezas[q.tarjeta], z = sitio(puesto.get(q.id)!), mia = lleva?.id === q.id, quieta = !!tarjetaDe(q.id)?.imprescindible, t = E.nombre(q.id), graf = q.config, mudo = !p || q.recogida || p.sinMuestra || !!p.sin, dice = p?.sin || (q.recogida ? p?.dato?.() ?? 'Recogida' : null)
       const asa = quieta ? <span className="cr-asa fijo"><Icono n="candado" t={20} /></span> : <button type="button" className="cr-asa" aria-roledescription="tarjeta que se mueve" aria-describedby="cr-ayuda" aria-label={`Mover ${t}, ${puesto.get(q.id)! + 1} de ${C.length}`} onPointerDown={(e: Puntero) => { if (e.button || !e.isPrimary) return; agarra(q.id, e.pointerId, e.clientX, e.clientY, false) }} onClick={(e) => { if (e.detail === 0) elegir(elegida === q.id ? null : q.id) }} onKeyDown={(e) => tecla(q, e)}><Icono n="asa" t={22} /></button>
-      const nombre = <span className="cr-tn"><b>{t}</b>{!q.quitable && <small>{!quieta && <Icono n="candado" t={13} />}{quieta ? 'Siempre a la vista' : 'La dejó puesta Electsun'}</small>}{q.nueva && <em className="cr-n">Nueva</em>}</span>
+      const nombre = <span className="cr-tn"><b>{t}</b>{(!q.quitable || (E.oficina && q.fija)) && <small>{!quieta && <Icono n="candado" t={13} />}{quieta ? 'Siempre a la vista' : E.oficina ? 'Fija' : 'La dejó puesta Electsun'}</small>}{q.nueva && <em className="cr-n">Nueva</em>}</span>
       const botones = elegida === q.id && !quieta ? <><BotonIcono n="arriba" nombre={`Subir ${t}`} chico claro disabled={puesto.get(q.id)! <= suelo} onClick={() => pasa(q.id, C.indexOf(q) - 1)} /><BotonIcono n="abajo" nombre={`Bajar ${t}`} chico claro disabled={puesto.get(q.id) === C.length - 1} onClick={() => pasa(q.id, C.indexOf(q) + 1)} /><BotonIcono n="hecho" nombre="Dejarla aquí" chico claro onClick={() => elegir(null)} /></>
-            : <>{graf && <BotonIcono n="ajustes" nombre={`Cambiar ${t}`} chico claro onClick={() => ajustar(q.id)} />}{!quieta && <><BotonIcono n={q.recogida ? 'ampliar' : 'menos'} nombre={q.recogida ? `Abrir ${t}` : `Recoger ${t}`} chico claro onClick={() => { E.recoger(q.id, !q.recogida); decir(`${t}, ${q.recogida ? 'abierta' : 'recogida'}`) }} />{q.quitable && <BotonIcono n="cerrar" nombre={`Quitar ${t}`} chico claro onClick={() => quita(q)} />}</>}</>
+            : <>{graf && <BotonIcono n="ajustes" nombre={`Cambiar ${t}`} chico claro onClick={() => ajustar(q.id)} />}{!quieta && <>{E.oficina ? <BotonIcono n="puntos" nombre={`Opciones de ${t}`} chico claro onClick={() => opinar(q.id)} /> : <BotonIcono n={q.recogida ? 'ampliar' : 'menos'} nombre={q.recogida ? `Abrir ${t}` : `Recoger ${t}`} chico claro onClick={() => { E.recoger(q.id, !q.recogida); decir(`${t}, ${q.recogida ? 'abierta' : 'recogida'}`) }} />}{q.quitable && <BotonIcono n="cerrar" nombre={`Quitar ${t}`} chico claro onClick={() => quita(q)} />}</>}</>
       return <article key={q.id} data-ficha={q.id} data-puesto={puesto.get(q.id)} className="cr-t" data-lleva={mia} data-recogida={q.recogida} data-elegida={elegida === q.id} aria-label={t} style={{ width: A - JUNTA, height: H - JUNTA, ...(!mia && { translate: `${z.x}px ${z.y}px` }) }}>
         {cols === 1 ? <>{asa}{mudo ? <span className="cr-i" aria-hidden><Icono n={iconoDe(q.tarjeta)} t={30} /></span> : <Muestra W={w} h={MINI.h}>{() => p.ve({ id: q.id, config: q.config })}</Muestra>}<div className="cr-l">{nombre}{dice && <span className="cr-tr">{dice}</span>}<span>{botones}</span></div></>
           : <><header>{asa}{nombre}{botones}</header>{mudo ? <span className="cr-tr">{dice}</span> : <Muestra W={Math.max(380, (w * (p.w ?? 12)) / 12)} h={H - JUNTA - 56}>{() => p.ve({ id: q.id, config: q.config })}</Muestra>}</>}</article> })}</div>
     {nada && <p className="cr-que">Añade una tarjeta para empezar</p>}
-    {!ancha && createPortal(<div className="cr-barra" role="toolbar" aria-label="Personalizar"><BotonIcono n="deshacer" nombre="Deshacer" disabled={!E.puedeAtras} onClick={E.deshacer} /><button type="button" className="bt chico tono" disabled={E.deFabrica} onClick={() => { E.original(); avisar('Como venía', E.deshacer) }}>Original</button><button type="button" className="bt chico tono" disabled={!E.libres.length} onClick={() => E.abreGaleria(true)}><Icono n="mas" t={18} />Añadir</button><button type="button" className="bt chico en-sol" onClick={() => E.editar(false)}>Listo</button></div>, document.body)}
+    {!ancha && createPortal(<div className="cr-barra" role="toolbar" aria-label="Personalizar"><BotonIcono n="deshacer" nombre="Deshacer" disabled={!E.puedeAtras} onClick={E.deshacer} /><button type="button" className="bt chico tono" disabled={E.deFabrica} onClick={() => { E.original(); avisar('Como venía', E.deshacer) }}>Original</button><button type="button" className="bt chico tono" disabled={!E.libres.length} onClick={() => E.abreGaleria(true)}><Icono n="mas" t={18} />Añadir</button><button type="button" className="bt chico en-sol" onClick={() => E.editar(false)}>{E.oficina ? 'Ver' : 'Listo'}</button></div>, document.body)}
+    {E.oficina && <OpcionesCarta E={E} id={opina} cerrar={() => opinar(null)} ancha={ancha} />}
     {createPortal(<GaleriaHoja E={E} piezas={piezas} ancha={ancha} anadir={anade} />, document.body)}
     {createPortal(<AjustaGrafica config={C.find((q) => q.id === ajusta)?.config ?? null} cerrar={(c) => { if (c && ajusta) E.configurar(ajusta, c); ajustar(null) }} ancha={ancha} pinta={(c) => piezas['grafica']?.ve({ id: 'grafica:muestra', config: c })} />, document.body)}
   </>

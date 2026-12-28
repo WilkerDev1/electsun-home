@@ -4,11 +4,13 @@ import { disponiblesDe, esDeCliente, esDeSistema, type Cambios, type Vista } fro
 import type * as Real from '../../../datos/vistas.ts'
 import { escribe, lee } from '../../../ui/copiaOrden.ts'
 import { mirando, negar } from '../../../ui/mirar.ts'
+import { FLOTA } from './flota.ts'
 
-export type { Alcance, Hecho, LaVista, PlantillasVista, PlantillaVista, VistasDePlantilla } from '../../../datos/vistas.ts'
+export type { Alcance, DelCliente, Hecho, LaVista, ParaAjustar, PlantillasVista, PlantillaVista, VistasDePlantilla } from '../../../datos/vistas.ts'
 const oyen = new Set<() => void>(), oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 const trae = <T>(k: string, nada: T): T => { try { return (JSON.parse(lee(`vista:demo:${k}`) ?? 'null') as T | null) ?? nada } catch { return nada } }
 const pon = (k: string, v: unknown) => { escribe(`vista:demo:${k}`, JSON.stringify(v)); oyen.forEach((f) => f()) }
+export const puedeAjustar: typeof Real.puedeAjustar = () => mirando?.como === 'cliente' && !mirando.sinDinero
 const todo = (): Real.PlantillasVista => trae('plantillas', { plantillas: [], ajustados: [] })
 const ajuste = (s: string, v: Vista) => trae<{ cambios: Cambios; version: number }>(`ajuste:${v}:${s}`, { cambios: {}, version: 0 })
 
@@ -36,7 +38,7 @@ export const useVista: typeof Real.useVista = (vista, sistema, alcance = esDeCli
 export const guardaAjuste: typeof Real.guardaAjuste = async (sistema, vista, cambios, version) => {
   if (ajuste(sistema, vista).version !== version) return { mal: 'Alguien lo cambió mientras tanto.', cambiada: true }
   pon(`ajuste:${vista}:${sistema}`, { cambios, version: version + 1 })
-  return { ok: undefined }
+  return { ok: version + 1 }
 }
 export const usePlantillas: typeof Real.usePlantillas = () => { useSyncExternalStore(oye, () => lee('vista:demo:plantillas')); return todo() }
 export const crearPlantilla: typeof Real.crearPlantilla = async (nombre, vistas) => {
@@ -61,3 +63,9 @@ export const aplicarPlantilla: typeof Real.aplicarPlantilla = async (plantillaId
   pon('plantillas', { ...T, plantillas: T.plantillas.map((q) => ({ ...q, sistemas: [...q.sistemas.filter((s) => !sistemas.includes(s)), ...(q.id === plantillaId ? sistemas : [])] })) })
   return { ok: sistemas.length }
 }
+export const traeParaAjustar: typeof Real.traeParaAjustar = async (sistema, vista) => {
+  const p = todo().plantillas.find((q) => q.sistemas.includes(sistema)), a = ajuste(sistema, vista), suyo = { quien: 'El cliente', todos: trae<Cambios>(`${vista}:todos`, {}), mio: trae<Cambios>(`${vista}:${sistema}`, {}) }
+  return { ok: { plantilla: p ? { id: p.id, nombre: p.nombre, cambios: p.vistas[vista as keyof Real.VistasDePlantilla] ?? {} } : null, ajuste: a, delCliente: [suyo.todos, suyo.mio].some((c) => Object.keys(c).some((k) => k !== 'conocidas')) ? [suyo] : [] } }
+}
+export const traePlantillas: typeof Real.traePlantillas = async () => ({ ok: todo() })
+export const sistemasDePlantilla: typeof Real.sistemasDePlantilla = async () => ({ ok: FLOTA.map((x) => ({ id: x.id, nombre: x.nombre })) })

@@ -73,8 +73,8 @@ export function EnergiaVista({ d, falta, periodo, sistema, ponerPeriodo, pasar, 
   const P: Piezas = { ...piezasDe(sistema, ancha),
     energia: { w: 8, alto: 560, ve: () => (d ? <Principal key={periodo} d={d} sistema={sistema} pasar={pasar} ancha={ancha} sel={sel} elegir={elegir} seguidos={seguidos} debajo={ancha ? null : de} /> : espera) },
     balance: { w: 4, alto: 420, ve: () => (!d ? espera : ancha && de ? <div className="bloque sc-b con-cmp">{de}</div> : <DeDonde d={d} ancha={ancha} />) },
-    picos: { w: 6, alto: 420, sin: q && !q.horas ? 'Falta un día entero de lecturas' : null, ve: () => (d ? B(<Horas d={d} ancha={ancha} />) : espera) },
-    calor: { w: 6, alto: 320, sin: q && !q.rejilla ? 'Faltan días de lecturas' : null, ve: () => (d ? B(<Rejilla d={d} ancha={ancha} />) : espera) },
+    picos: { w: 6, alto: 420, sin: q && !q.horas && !d.reloj.leyendo ? 'Falta un día entero de lecturas' : null, ve: () => (d && !d.reloj.leyendo ? B(<Horas d={d} ancha={ancha} />) : espera) },
+    calor: { w: 6, alto: 320, sin: q && !q.rejilla && !d.calor.casa.leyendo && !d.calor.pv.leyendo ? 'Faltan días de lecturas' : null, ve: () => (d ? B(<Rejilla d={d} ancha={ancha} />) : espera) },
     propia: { w: 6, alto: 260, sin: !sistema.id || sistema.tipo === 'aislado' ? 'No está conectado a la red' : q && !q.propia ? 'Faltan días de lecturas' : null, ve: () => (d ? B(<Propia d={d} />) : espera) } }
   return <Seccion titulo="Energía" clase="sc-energia sc-corre" panel={E} barra={<div className="per-b"><Grupo bajo={ancha} nombre="Periodo" v={periodo} poner={ponerPeriodo} de={PERIODOS} />{(periodo === 'semana' || periodo === 'mes') && <ModoGrafica bajo={ancha} />}</div>}>
     {!d && falta === 'nada' ? <Hueco f="nada" alto={420} /> : <Corrida E={E} piezas={P} donde={sistema.nombre} />}

@@ -50,7 +50,7 @@ export interface TramoE {
   /** `/ahorro` → `puntos[].compradoKwh` y `entregadoKwh`. */ comprado: number | null; vendido: number | null
 }
 /** Una rejilla de día por hora: `/calor?dato=pv` y `?dato=carga`. */
-export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number }
+export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number; leyendo?: boolean }
 export interface VistaEnergia {
   periodo: Periodo; paso: number; titulo: string; hayAntes: boolean; bateria: boolean; calle: boolean
   /** `/historia` → `totales`: `pv`, `carga`, `importada`, `exportada`. */
@@ -65,7 +65,7 @@ export interface VistaEnergia {
   /** `/rendimiento` → `pico`, `kwhPorKwp` y `record`. */
   pico: { kw: number; cuando: string } | null; pleno: number | null; record: { kwh: number; cuando: string } | null
   /** `/ahorro` → `propia`. */ propia: Parte[]; /** Lo dice el propio inversor; si no, lleva «≈». */ dicho: boolean
-  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[] }
+  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[]; /** Aún viene de camino: que esté vacío no dice nada. */ leyendo?: boolean }
   calor: { pv: Rejilla; casa: Rejilla }
 }
 /** Lo que se le pide al servidor para ese periodo. La semana y el año son corridos: los 7 días y los 12 meses que acaban ahí. */
@@ -115,12 +115,12 @@ const parteDelMes = (k: number, puesta: number) => { const a = primero(k), z = p
 export function relojDeCasa(s: Sistema): VistaEnergia['reloj'] {
   const q = leer('relojCasa', { id: s.id, consulta: { dias: 14 } }, 2 * RATO), horas = Array<HoraCasa | null>(24).fill(null)
   for (const x of q?.horas ?? []) if (x.kwh !== null) { const o = origenDe(x.origenConsumo, x.kwh); horas[x.hora] = { h: x.hora, kw: x.kwh, ...(o ?? { sol: 0, bateria: 0, calle: 0, planta: 0, sin: x.kwh }) } }
-  return { dias: q?.dias ?? 0, horas }
+  return { dias: q?.dias ?? 0, horas, leyendo: !q && !falloDe('relojCasa', { id: s.id, consulta: { dias: 14 } }) }
 }
 function rejillaDe(s: Sistema, dato: 'pv' | 'carga', puesta: number): Rejilla {
   const n = Math.min(FILAS, Math.max(1, hora.dia - puesta + 1)), q = leer('calor', calorDe(s, dato), RATO), M = porFecha(q?.dias)
   const filas = Array.from({ length: n }, (_, j) => { const k = n - 1 - j; return { t: k ? String(partes(hora.dia - k).n) : 'Hoy', largo: diaLargo(k), horas: M.get(hora.dia - k)?.horas ?? Array<null>(24).fill(null) } })
-  return { filas, max: Math.max(0.1, ...filas.flatMap((f) => f.horas.map((v) => v ?? 0))) }
+  return { filas, leyendo: !q && !falloDe('calor', calorDe(s, dato)), max: Math.max(0.1, ...filas.flatMap((f) => f.horas.map((v) => v ?? 0))) }
 }
 
 // ── La calle ──

@@ -76,7 +76,8 @@ Al ordenar, pasar a `ordena` **todo lo que se ve**, en su orden. Al guardar, pas
 - **Versiones**: se manda la que se tenía (0 si no había nada). Si no es la última, 409 `version_vieja` con lo que hay en `actual`. Repetir exactamente lo ya guardado no es un error.
 - **Al cliente** no se le nombra ninguna interna ni oculta, ni quién las tocó, ni la plantilla. Lo que hoy se le oculta se le guarda para cuando vuelva.
 - **Errores**: `tarjeta_no_disponible` (403), `medida_no_vale`, `demasiadas_tarjetas` (40), `demasiadas_graficas` (8), `vista_ajena` (400). Lo que no existe o no cabe en la vista se cae sin error.
-- Mirando como otro («Ver como») no se guarda nada ni se ve lo personal de nadie.
+- **`delCliente`**: `[{ quien, todos, mio }]`, una por cuenta del cliente que haya cambiado algo. Haber visto una tarjeta no cuenta. Solo lo recibe la oficina.
+- Mirando como otro («Ver como») no se guarda nada ni se ve lo personal de nadie. La oficina ajusta desde ahí con su propia voz (abajo, «La oficina»).
 
 Migración `0040_vistas`: `vistas_personales`, `vistas_sistema`, `plantillas_vista` y `plantillas_vista_sistema`. Solo añade. Al publicar hay que correr `pnpm install`: hay un paquete nuevo en el espacio de trabajo.
 
@@ -85,7 +86,7 @@ Migración `0040_vistas`: `vistas_personales`, `vistas_sistema`, `plantillas_vis
 - `useVista(vista, sistema, alcance?)` → `capas`, `disponibles`, `mio`, `guarda`, `original` (con su deshacer), `cargando`, `rechazo` y, para la oficina, `plantilla`, `ajuste` y `delCliente`.
 - Guarda al momento en el aparato y sube después. Cada persona tiene sus copias. Si cambió en otro aparato, se juntan los dos gestos (`funde`).
 - La oficina: `guardaAjuste`, `usePlantillas`, `crearPlantilla`, `cambiarPlantilla`, `borrarPlantilla`, `aplicarPlantilla`. Necesitan señal.
-- Para enseñar lo que ve el cliente: `compone` con papel `cliente` y `capas: { plantilla, sistema, todos: delCliente[0], mio: delCliente[1] }`. Mientras se prueba un ajuste sin guardar, no pasar `disponibles`.
+- Para enseñar lo que ve una cuenta del cliente: `compone` con papel `cliente` y `capas: { plantilla, sistema, todos: q.todos, mio: q.mio }`, con `q` de `delCliente`. Mientras se prueba un ajuste sin guardar, no pasar `disponibles`.
 
 ## Lo que ya estaba ordenado
 
@@ -119,7 +120,18 @@ Con menos de una semana de lecturas no salen el mes, el histórico ni comparar. 
 - **Entrar**: mantener pulsada una tarjeta, «Personalizar» al final de la página o en el menú; en la computadora, el botón de arriba. No empieza sobre una gráfica que ya se lee con el dedo, ni con dos dedos, ni si el dedo se mueve.
 - **Llevar**: del asa, con la página corriendo sola junto a los bordes. Un segundo dedo o `Esc` la dejan donde estaba. Sin arrastrar: tocar el asa da subir y bajar; con teclado, flechas, `Inicio`, `Fin` y `Supr`.
 - **La ficha se ordena una vez para todos los sistemas**, y lo dice arriba. La chincheta sube esa sección justo debajo del diagrama; se puede deshacer.
-- Recorrido con dedos de verdad: `herramientas/recorrido-personalizar.mjs`.
+- Recorrido con dedos de verdad: `herramientas/recorrido-personalizar.mjs` (`telefono`, `ficha`, `tablero`, `oficina` y `marco`).
+
+## La oficina: «Personalizar para este cliente»
+
+Se entra desde la ficha (tarjeta «Cliente», «Más» o la barra) y desde la franja de «Ver como». Es la pantalla del cliente, con sus datos y su nombre arriba.
+
+- **Borrador** (`panel/ajuste.ts`): nada le llega al cliente hasta «Guardar», que manda las tres vistas tocadas. Si otro de la oficina guardó antes, se juntan los dos cambios y se pide mirarlo. Salir con cambios pregunta.
+- **Cada tarjeta** (`OpcionesCarta`): fijar, recoger y ocultar. **La pantalla** (`Opciones`): la plantilla y lo que el cliente puede añadir; ahí se le ofrecen las técnicas.
+- **Lo que cambió el cliente** se dice por cuenta y no se toca: «Verla como la tiene» lo pone encima, solo para mirar.
+- **Plantillas**: guardar esta pantalla como plantilla y ponerla en varios; corregirla dice antes en cuántos sistemas cambia. Lo ajustado en este sistema pasa a la plantilla y aquí se vacía, para que le llegue lo que se corrija después.
+- **Teléfono, desde la computadora**: la misma app en un marco de 390 px, sobre el mismo borrador. Por eso la web se deja enmarcar por sí misma (`frame-ancestors 'self'`, `x-frame-options: SAMEORIGIN`), y por nadie más. En la app de Android no sale el marco.
+- **La voz propia** (`fuentes/real/voz.ts`): mirando como cliente todo va con `ver-como` y nada se escribe. Las únicas excepciones son las rutas de `DE_OFICINA` (`fuentes/real/api.ts`), que van sin esa cabecera; la API vuelve a comprobar que sea la oficina. Un técnico que mira como cliente no tiene el botón, y si lo pidiera recibe 403.
 
 ## De dónde sale
 

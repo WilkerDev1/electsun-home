@@ -22,7 +22,8 @@ const politica = (pagina: string) => [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  // Solo la propia app: la oficina ve en un marco cómo queda el teléfono de un cliente.
+  "frame-ancestors 'self'",
 ].join('; ')
 
 /** Las que llevan guiones dentro: la app y la que sale cuando no hay servicio. */
@@ -43,7 +44,7 @@ export function cabecerasDeSeguridad(web: string | null): () => Record<string, s
       'x-content-type-options': 'nosniff',
       // La dirección puede llevar un código de acceso: no se le cuenta a nadie de dónde se viene.
       'referrer-policy': 'no-referrer',
-      'x-frame-options': 'DENY',
+      'x-frame-options': 'SAMEORIGIN',
       // Es para la gente de Electsun y sus clientes, no para un buscador.
       'x-robots-tag': 'noindex, nofollow',
     }

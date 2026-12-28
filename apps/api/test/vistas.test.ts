@@ -102,25 +102,25 @@ describe('lo que se le manda a cada quien', () => {
     expect(v.plantilla).toMatchObject({ id: null, nombre: null, quien: null })
     expect(v.disponibles).toContain('analisis')
     expect(v.disponibles).not.toContain('strings')
-    expect(compuesta(v)).toEqual(['energia', 'balance', 'propia', 'historico', 'huella'])
+    expect(compuesta(v)).toEqual(['energia', 'balance', 'historico', 'propia', 'huella'])
     // La oficina sí lo ve todo, y lo que el cliente cambió.
     await guardaMia(cliente, 'energia-cliente', { quitadas: ['huella'] })
     const o = await ver(admin, 'energia-cliente')
     expect(o.plantilla).toMatchObject({ id: p.id, nombre: 'Negocio secreto' })
     expect(o.sistema!.cambios.ocultas).toEqual(['picos'])
     expect(o.sistema!.quien).toBeTruthy()
-    expect(o.delCliente).toEqual([{ quitadas: ['huella'] }])
+    expect(o.delCliente).toEqual([{ quien: expect.any(String), todos: {}, mio: { quitadas: ['huella'] } }])
     expect((await ver(tecnico, 'energia-cliente')).delCliente).toBeNull()
   })
 
   it('lo que hoy se le oculta se le guarda, y vuelve cuando se le vuelve a abrir', async () => {
-    await guardaMia(cliente, 'energia-cliente', { orden: { ancho: [{ id: 'calor', t: 0 }, { id: 'energia', t: 0 }] } })
-    await guardaOficina({ ocultas: ['calor'] })
+    await guardaMia(cliente, 'energia-cliente', { orden: { ancho: [{ id: 'picos', t: 0 }, { id: 'energia', t: 0 }] } })
+    await guardaOficina({ ocultas: ['picos'] })
     const v = await ver(cliente, 'energia-cliente')
     expect(v.mio!.cambios.orden!.ancho).toEqual([{ id: 'energia', t: 0 }])
     expect((await guardaMia(cliente, 'energia-cliente', { orden: { ancho: [{ id: 'balance', t: 0 }, { id: 'energia', t: 0 }] } }, v.mio!.version)).estado).toBe(200)
     await guardaOficina({}, 'energia-cliente', 1)
-    expect(compuesta(await ver(cliente, 'energia-cliente'))[0]).toBe('calor')
+    expect(compuesta(await ver(cliente, 'energia-cliente'))[0]).toBe('picos')
   })
 
   it('lo mío para todos y lo de una casa van cada uno por su lado', async () => {

@@ -28,7 +28,7 @@ export function cuentaPasos() {
 }
 
 /** Se entra desde una hoja o un menú: primero que se cierre y deje su sitio en el historial. */
-export const verComo = (como: Como, sistema: string) => entra(`/como/${como}/${sistema}`, sistema)
+export const verComo = (como: Como, sistema: string, ajusta = false) => entra(`/como/${como}/${sistema}${ajusta ? '?ajusta=1' : ''}`, sistema)
 export function entra(a: string, sistema: string) {
   const va = (vueltas: number) => {
     if (marca().encima && vueltas) return void setTimeout(() => va(vueltas - 1), 30)

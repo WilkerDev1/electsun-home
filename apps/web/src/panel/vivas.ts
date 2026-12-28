@@ -1,16 +1,29 @@
 /** Las vistas de verdad, cada una con lo suyo: qué se compone, de qué sistema y dónde se guarda. */
-import type { Hay, Vista } from '@electsun/vistas'
+import type { Cambios, Hay, Vista } from '@electsun/vistas'
+import { useEffect, useMemo } from 'react'
 import { usarQuieto } from '../contexto'
 import type { Item } from '../datos/flota.ts'
 import { sistemaDe } from '../datos/flota.ts'
 import { diasLeidos, hayDe } from '../datos/inicio.ts'
 import { useVista } from '../datos/vistas.ts'
-import { FLOTA_HAY, useEditor } from './useEditor'
+import { apuntaEditor, cambiaAjuste, enMarco, ponAjuste, sueltaEditor, useAjuste } from './ajuste.ts'
+import { FLOTA_HAY, useEditor, type Fuente } from './useEditor'
 
 const forma = (ancha: boolean) => (ancha ? 'ancho' as const : 'movil' as const)
 export function useVistaCliente(vista: Extract<Vista, `${string}-cliente`>, ancha: boolean) {
-  const { sistema: s } = usarQuieto(), fuente = useVista(vista, s.id || null)
-  return useEditor({ vista, forma: forma(ancha), hay: hayDe(s), fuente, tiene: () => true })
+  const { sistema: s } = usarQuieto(), suya = useVista(vista, s.id || null), A = useAjuste(), u = A.activo ? A.vistas[vista] : undefined
+  const fuente = useMemo((): Fuente => {
+    if (!u) return suya
+    // Editando se ve lo que pone la oficina; al mirar, si se pide, con lo que cambió encima una de sus cuentas.
+    const c = A.editando ? null : u.de.delCliente.find((q) => q.quien === A.con), guarda = (x: Cambios) => cambiaAjuste(vista, x)
+    return { capas: { plantilla: u.de.plantilla?.cambios ?? null, sistema: u.mio, ...(c && { todos: c.todos, mio: c.mio }) }, disponibles: undefined, mio: u.mio, rechazo: null, guarda, original: () => { guarda({}); return () => guarda(u.mio) }, oficina: true }
+  }, [u, A.editando, A.con, suya, vista])
+  const E = useEditor({ vista, forma: forma(ancha), hay: hayDe(s), fuente, tiene: () => true, ...(u && { editando: A.editando && (enMarco || !A.telefono), alEditar: (v: boolean) => ponAjuste({ editando: v }) }) })
+  // Con el teléfono delante, la página de detrás no cuenta.
+  const cuenta = !!u && (enMarco || !A.telefono)
+  useEffect(() => { if (cuenta) apuntaEditor(vista, E) })
+  useEffect(() => (cuenta ? () => sueltaEditor(vista) : undefined), [cuenta, vista])
+  return E
 }
 /** El inicio del técnico o de la oficina: de toda la flota. */
 export const useVistaFlota = (vista: 'inicio-tecnico' | 'inicio-admin', ancha: boolean, tiene: (t: string) => boolean = () => true) => useEditor({ vista, forma: forma(ancha), hay: FLOTA_HAY, fuente: useVista(vista, null), tiene })

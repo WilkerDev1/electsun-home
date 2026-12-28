@@ -26,7 +26,7 @@ export interface TramoE {
   /** `/ahorro` → `puntos[].compradoKwh` y `entregadoKwh`. */ comprado: number | null; vendido: number | null
 }
 /** Una rejilla de día por hora: `/calor?dato=pv` y `?dato=carga`. */
-export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number }
+export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number; leyendo?: boolean }
 export interface VistaEnergia {
   periodo: Periodo; paso: number; titulo: string; hayAntes: boolean; bateria: boolean; calle: boolean
   /** `/historia` → `totales`: `pv`, `carga`, `importada`, `exportada`. */
@@ -41,7 +41,7 @@ export interface VistaEnergia {
   /** `/rendimiento` → `pico`, `kwhPorKwp` y `record`. */
   pico: { kw: number; cuando: string } | null; pleno: number | null; record: { kwh: number; cuando: string } | null
   /** `/ahorro` → `propia`. */ propia: Parte[]; /** Lo dice el propio inversor; si no, lleva «≈». */ dicho: boolean
-  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[] }
+  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[]; leyendo?: boolean }
   calor: { pv: Rejilla; casa: Rejilla }
 }
 const records = new Map<string, VistaEnergia['record']>()

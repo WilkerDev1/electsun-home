@@ -1,8 +1,8 @@
-import { RUTAS, VER_COMO, type Api, type Ruta } from '@electsun/contratos'
+import { RUTAS, VER_COMO, type Api, type NombreApi as NombreRuta, type Ruta, type Salida } from '@electsun/contratos'
 import { anotaPeticion } from '../../ui/errores.ts'
 import { conAzar } from '../../ui/reintento.ts'
 import { SOLO_MIRAS } from '../../ui/mirar.ts'
-import { ErrorDatos, errorDe, type Aviso, type Fuente } from './fuente.ts'
+import { ErrorDatos, errorDe, type Aviso, type Fuente, type Peticion } from './fuente.ts'
 
 /**
  * Lo que contesta el servidor, comprobado. Si trae un campo que esta versión de la app no conoce, se quita y se avisa por la consola: el teléfono
@@ -28,13 +28,17 @@ function firmar(x: unknown, cola: string): unknown {
   return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, firmar(v, cola)])) : x
 }
 
+/** Las únicas rutas que, mirando como cliente, salen sin la cabecera. Son de la oficina y solo tocan la disposición de sus tarjetas; quién puede lo decide la API. */
+const DE_OFICINA = ['vistaSistema', 'guardarVistaSistema', 'plantillasVista', 'crearPlantillaVista', 'editarPlantillaVista', 'borrarPlantillaVista', 'asignarPlantillaVista', 'sistemas'] as const
+export type DeOficina = (typeof DE_OFICINA)[number]
+
 /** Cliente de la API. Las rutas, los métodos y los tipos salen de RUTAS. */
-export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aquí todo se pide así y solo se lee. Lo que cambie algo no sale. */ mirar(pedido: string, negar: () => void): void } {
+export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aquí todo se pide así y solo se lee. Lo que cambie algo no sale. */ mirar(pedido: string, negar: () => void): void; /** Mirando, lo único que la oficina pide con su propia voz: ver y guardar lo que ve un cliente. */ propia<N extends DeOficina>(nombre: N, p?: Peticion<N>): Promise<Salida<N>> } {
   let mira: { pedido: string; negar: () => void } | null = null
   const soloMirar = () => { if (mira) { mira.negar(); throw new ErrorDatos(409, 'solo_mirar', SOLO_MIRAS) } }
   let token: string | null = null, vencio: () => void = () => {}
   const fotos = new Map<string, ReturnType<Fuente['foto']>>()
-  const cabeceras = (extra?: Record<string, string>) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...(mira && { [VER_COMO]: mira.pedido }), ...extra })
+  const cabeceras = (extra?: Record<string, string>, como = mira) => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...(como && { [VER_COMO]: como.pedido }), ...extra })
   /** El 401 de una sesión que ya se cambió no dice nada de la de ahora. */
   const caducada = (estado: number, usado: string | null) => { if (estado === 401 && usado && usado === token) vencio() }
   /** `que`: método y ruta de la tabla, para apuntar el fallo. Sin él, no se apunta. */
@@ -71,8 +75,24 @@ export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aqu�
     return leer(() => fetch(base + ruta, { method: 'POST', headers: cab, body: d, signal: senal }), usado, ['POST', de])
   }
 
+  const pide = async (nombre: NombreRuta, p: Peticion<NombreRuta> = {}, propia = false) => {
+    const r: Ruta = RUTAS[nombre], como = propia ? null : mira
+    if (r.metodo !== 'GET' && !propia) soloMirar()
+    const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
+    // Las que llevan dos, «sistema/alerta», cada uno en su sitio.
+    const dos = (r.ruta.match(/:\w+/g)?.length ?? 0) > 1, ids = dos ? (p.id ?? '').split('/') : [p.id ?? '']
+    const url = `${base}${r.ruta.replace(/:\w+/g, () => encodeURIComponent(ids.shift() ?? ''))}${consulta ? `?${consulta}` : ''}`
+    const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
+    const senal = p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined)
+    const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }, como), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: senal }), usado, [r.metodo, r.ruta], senal)
+    try { const v = entiende(r.salida, cuerpo, nombre); return como ? firmar(v, `${VER_COMO}=${encodeURIComponent(como.pedido)}`) : v } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
+  }
   return {
     demo: false,
+    async propia(nombre, p = {}) {
+      if (!(DE_OFICINA as readonly string[]).includes(nombre)) throw new Error(`${nombre} no se pide con la voz de la oficina`)
+      return await pide(nombre, p as never, true) as never
+    },
     mirar(pedido, negar) { mira = { pedido, negar }; fotos.clear() },
     ponerToken(t) { token = t; fotos.clear() },
     alVencer(f) { vencio = f },
@@ -80,18 +100,7 @@ export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aqu�
       // Sin galletas: la de este navegador puede ser ya la de quien entró después.
       await leer(() => fetch(base + RUTAS.salir.ruta, { method: RUTAS.salir.metodo, headers: { authorization: `Bearer ${t}` }, credentials: 'omit' }))
     },
-    async pedir(nombre, p = {}) {
-      const r: Ruta = RUTAS[nombre]
-      if (r.metodo !== 'GET') soloMirar()
-      const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
-      // Las que llevan dos, «sistema/alerta», cada uno en su sitio.
-      const dos = (r.ruta.match(/:\w+/g)?.length ?? 0) > 1, ids = dos ? (p.id ?? '').split('/') : [p.id ?? '']
-      const url = `${base}${r.ruta.replace(/:\w+/g, () => encodeURIComponent(ids.shift() ?? ''))}${consulta ? `?${consulta}` : ''}`
-      const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
-      const senal = p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined)
-      const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: senal }), usado, [r.metodo, r.ruta], senal)
-      try { const v = entiende(r.salida, cuerpo, nombre); return (mira ? firmar(v, `${VER_COMO}=${encodeURIComponent(mira.pedido)}`) : v) as never } catch (e) { anotaPeticion(r.metodo, `${r.ruta}: respuesta que no se entiende`, 200); throw e }
-    },
+    pedir: (nombre, p = {}) => pide(nombre, p as never) as never,
     // `tomada`: la hora en que se hizo, no la de cuando hubo señal.
     async subirFoto(id, f, senal) { return entiende(RUTAS.subirFoto.salida, await conFoto(RUTAS.subirFoto.ruta, id, f, { tipo: f.tipo, rotulo: f.rotulo, campo: f.campo, clienteId: f.clienteId, tomada: f.tomada }, senal), 'subirFoto') as Api.Foto },
     async subirFotoPieza(id, f, senal) { return entiende(RUTAS.subirFotoPieza.salida, await conFoto(RUTAS.subirFotoPieza.ruta, id, f, { pieza: f.pieza, que: f.que, rotulo: f.rotulo, clienteId: f.clienteId, tomada: f.tomada, lecturaId: f.lecturaId }, senal), 'subirFotoPieza') as Api.FotoPieza },

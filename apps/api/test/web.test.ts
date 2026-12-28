@@ -54,9 +54,9 @@ it('todo sale con las cabeceras de seguridad, y el guion de la página entra sol
   const huella = createHash('sha256').update('var cielo = 1').digest('base64')
   for (const ruta of ['/', '/index.html', '/clientes/nuevo', '/assets/app-abc123.js', '/sw.js', '/api/soporte', '/api/nada', '/api/yo']) {
     const h = (await pedir(ruta)).headers
-    expect(h, ruta).toMatchObject({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY' })
+    expect(h, ruta).toMatchObject({ 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' })
     const csp = String(h['content-security-policy'])
-    expect(csp, ruta).toContain("frame-ancestors 'none'")
+    expect(csp, ruta).toContain("frame-ancestors 'self'")
     expect(csp, ruta).toContain(`script-src 'self' 'sha256-${huella}';`)
     // Lo que la app necesita: imágenes en memoria y nada de fuera.
     expect(csp, ruta).toContain("img-src 'self' data: blob:")

@@ -3,13 +3,13 @@
  * computadora (`Panel`) y la lista de las páginas (`Corrida`) trabajan los dos sobre esto. Cada cambio se guarda solo.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CATALOGO, compone, conoce, intercala, nombreEn, ordena, pon, quita, recoge, tarjetaDe, type Cambios, type Capas, type Carta, type ConfigGrafica, type Forma, type Hay, type Vista } from '@electsun/vistas'
+import { CATALOGO, compone, conoce, disponiblesDe, intercala, marca, nombreEn, ordena, pon, quita, recoge, tarjetaDe, type Cambios, type Capas, type Carta, type ConfigGrafica, type Forma, type Hay, type Vista } from '@electsun/vistas'
 import { apagadas } from '../datos/funciones.ts'
 import { mirando } from '../ui/mirar.ts'
 
 /** De dónde salen las capas y adónde van. En lo mío, `useVista`; cuando la oficina edita lo de un cliente, su borrador. */
 export interface Fuente { capas: Capas; disponibles: string[] | undefined; mio: Cambios; rechazo: string | null; guarda(c: Cambios): void; original(): () => void; /** Lo edita la oficina para un cliente: no hay «visto» que apuntar, y lo del cliente no se toca. */ oficina?: boolean }
-export interface Pide { vista: Vista; forma: Forma; hay: Hay; fuente: Fuente; /** Qué tipos sabe pintar esta pantalla: los demás se guardan, pero no salen. */ tiene: (tipo: string) => boolean }
+export interface Pide { vista: Vista; forma: Forma; hay: Hay; fuente: Fuente; /** Qué tipos sabe pintar esta pantalla: los demás se guardan, pero no salen. */ tiene: (tipo: string) => boolean; /** Si se dice, manda quien llama: la oficina entra y sale en las tres vistas a la vez. */ editando?: boolean; alEditar?: (v: boolean) => void }
 /** La que trae puesta una gráfica recién añadida: la que más dice sin tocar nada. */
 export const GRAFICA: ConfigGrafica = { medidas: ['pv.potencia', 'carga.potencia'], periodo: 'dia', forma: 'area' }
 /** Lo que solo cuenta qué se ha visto no es haber personalizado. */
@@ -18,11 +18,13 @@ export const PAPEL = { 'inicio-cliente': 'cliente', 'energia-cliente': 'cliente'
 /** Con qué se compone un inicio de toda la flota: ahí nada depende de un sistema. */
 export const FLOTA_HAY: Hay = { dias: 345, clima: true, bateria: true, calle: true, link: true, tarifa: true, plan: true, visita: true, papeles: 1 }
 
-export function useEditor({ vista, forma, hay, fuente, tiene }: Pide) {
-  const [galeria, abreGaleria] = useState(false), [editando, abrir] = useState(() => new URLSearchParams(location.search).get('personalizar') === '1'), atras = useRef<Paso[]>([]), alante = useRef<Paso[]>([]), [, latir] = useState(0)
-  const fuera = apagadas(), claveHay = JSON.stringify(hay), { capas, disponibles, mio } = fuente, claveCapas = JSON.stringify([capas, disponibles])
+/** Lo que la oficina puede ponerle a un cliente: lo libre y lo técnico, menos lo que ella misma ocultó. */
+const paraOficina = (vista: Vista, capas: Capas) => { const D = disponiblesDe(vista, 'cliente', [capas.plantilla, capas.sistema]), no = new Set([...(capas.plantilla?.ocultas ?? []), ...(capas.sistema?.ocultas ?? [])]); return [...D, ...CATALOGO.filter((x) => x.nivel === 'oficina' && x.vistas.includes(vista) && !no.has(x.id)).map((x) => x.id)] }
+export function useEditor({ vista, forma, hay, fuente, tiene, editando: suya, alEditar }: Pide) {
+  const [galeria, abreGaleria] = useState(false), [propia, abrir] = useState(() => new URLSearchParams(location.search).get('personalizar') === '1'), editando = suya ?? propia, atras = useRef<Paso[]>([]), alante = useRef<Paso[]>([]), [, latir] = useState(0)
+  const fuera = apagadas(), claveHay = JSON.stringify(hay), { capas, mio } = fuente, oficina = !!fuente.oficina, disponibles = oficina && editando ? paraOficina(vista, capas) : fuente.disponibles, claveCapas = JSON.stringify([capas, disponibles])
   const todo = useMemo(() => compone({ vista, forma, papel: PAPEL[vista], hay, capas, disponibles, apagadas: fuera }), [vista, forma, claveHay, claveCapas, fuera.join()]) // eslint-disable-line -- por lo que dicen, no por qué objeto son
-  const cartas = todo.cartas.filter((q) => tiene(q.tarjeta)), libres = todo.libres.filter(tiene)
+  const cartas = todo.cartas.filter((q) => tiene(q.tarjeta)).map((q) => (oficina ? { ...q, quitable: !tarjetaDe(q.id)?.imprescindible, nueva: false } : q)), libres = todo.libres.filter(tiene)
   const vivo = useRef({ fuente, todo, cartas }); vivo.current = { fuente, todo, cartas }
   const nombre = (id: string) => { const x = tarjetaDe(id) ?? CATALOGO.find((q) => q.id === id); return x ? nombreEn(x, vista) : id }
   /** Todo lo que se guarda pasa por aquí: lo que hoy se ve queda por visto, y lo que no sale no pierde su sitio (`ordena`). */
@@ -37,14 +39,18 @@ export function useEditor({ vista, forma, hay, fuente, tiene }: Pide) {
   const estrena = (tipo: string) => (tarjetaDe(tipo) ? tipo : `${tipo}:${Math.random().toString(36).slice(2, 8)}`)
   const E = {
     /** Cambia cuando cambia lo que se pinta: para no redibujar una ficha entera por lo demás. */ clave: `${claveCapas}|${claveHay}|${forma}|${editando}|${galeria}|${atras.current.length}|${alante.current.length}|${fuente.rechazo}|${fuera.join()}`,
-    vista, forma, cartas, libres, nombre, editando, rechazo: fuente.rechazo, hay,
+    vista, forma, cartas, libres, nombre, editando, rechazo: fuente.rechazo, hay, /** Se está ajustando lo de un cliente. */ oficina,
     deFabrica: !tocada(mio) && (!!fuente.oficina || (!tocada(capas.todos) && !tocada(capas.mio))), puedeAtras: atras.current.length > 0, puedeAlante: alante.current.length > 0,
     galeria, abreGaleria,
-    editar: (v: boolean) => { abreGaleria(false); if (v) { atras.current = []; alante.current = [] } abrir(v) },
+    editar: (v: boolean) => { abreGaleria(false); if (v) { atras.current = []; alante.current = [] } alEditar ? alEditar(v) : abrir(v) },
     /** El orden entero, con sus tallas: lo que hace el tablero al soltar una tarjeta. */
     ponOrden: (V: { id: string; t?: number }[]) => cambia((c) => enOrden(c, V)),
     mueve: (id: string, i: number) => { const V = vivo.current.cartas.filter((q) => q.id !== id), x = vivo.current.cartas.find((q) => q.id === id); if (!x || vivo.current.cartas[i]?.id === id) return; V.splice(i, 0, x); cambia((c) => enOrden(c, V)) },
-    quitar: (id: string) => cambia((c) => quita(c, id)),
+    quitar: (id: string) => cambia((c) => quita(oficina ? marca(c, id, 'fijas', false) : c, id)),
+    /** De la oficina: que el cliente no la quite; que no la vea ni en su galería. Lo fijado se queda puesto. */
+    fijar: (id: string, si: boolean) => cambia((c) => marca(si ? pon(c, id, vivo.current.cartas.find((q) => q.id === id)?.config) : c, id, 'fijas', si)),
+    ocultar: (tipo: string, si: boolean) => cambia((c) => marca(c, tipo, 'ocultas', si)),
+    ofrecer: (tipo: string, si: boolean) => cambia((c) => marca(c, tipo, 'ofrecidas', si)),
     recoger: (id: string, si: boolean) => cambia((c) => recoge(c, id, si)),
     /** Justo debajo de lo que no se mueve, y abierta. */
     arriba: (id: string) => { const V = vivo.current.cartas, x = V.find((q) => q.id === id); if (!x) return; const n = V.filter((q) => tarjetaDe(q.id)?.imprescindible && q.id !== id).length, R = V.filter((q) => q.id !== id); R.splice(n, 0, x); cambia((c) => enOrden(x.recogida ? recoge(c, id, false) : c, R)) },

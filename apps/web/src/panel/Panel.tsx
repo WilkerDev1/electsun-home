@@ -8,6 +8,7 @@ import { Galeria } from './Galeria'
 import { acomoda, altoDe, cierra, COLS, mete, puestoHacia, puestoPara, recoge, tallaCerca, type Pieza, type Rumbo, type Talla } from './rejilla.ts'
 import type { PanelVivo, Tarjeta } from './usePanel'
 import { AjustaGrafica } from './Ajusta'
+import { OpcionesCarta } from './DeOficina'
 import { createPortal } from 'react-dom'
 
 export const JUNTA = 12
@@ -20,9 +21,9 @@ const nombreTalla = (i: number, n: number) => (n === 1 ? 'única' : n === 2 ? ['
 
 const Cuerpo = memo(({ q, w, h, t }: { q: Tarjeta; w: number; h: number; t: number }) => <>{q.pinta({ w, h, t })}</>)
 interface Mando { x: MotionValue<number>; y: MotionValue<number>; w: MotionValue<number>; h: MotionValue<number> }
-interface CajaP { q: Tarjeta; t: number; x: number; y: number; w: number; h: number; suave: boolean; editando: boolean; lleva: 'mueve' | 'estira' | null; orden: number; total: number; nace?: { x: number; y: number } | null; apunta: (id: string, m: Mando | null) => void; coge: (id: string, e: Puntero, que: 'mueve' | 'estira') => void; tecla: (id: string, e: KeyboardEvent) => void; quitar: (id: string) => void; talla: (id: string, t: number) => void; ajustar: (id: string) => void }
+interface CajaP { q: Tarjeta; t: number; x: number; y: number; w: number; h: number; suave: boolean; editando: boolean; lleva: 'mueve' | 'estira' | null; orden: number; total: number; nace?: { x: number; y: number } | null; apunta: (id: string, m: Mando | null) => void; coge: (id: string, e: Puntero, que: 'mueve' | 'estira') => void; tecla: (id: string, e: KeyboardEvent) => void; quitar: (id: string) => void; talla: (id: string, t: number) => void; ajustar: (id: string) => void; /** De la oficina: qué puede hacer el cliente con ella. */ opinar?: ((id: string) => void) | undefined; fija?: boolean }
 /** Una tarjeta en su sitio. El marco se mueve con muelles; el contenido solo se vuelve a dibujar si cambia de talla. */
-const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orden, total, nace, apunta, coge, tecla, quitar, talla, ajustar }: CajaP) {
+const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orden, total, nace, apunta, coge, tecla, quitar, talla, ajustar, opinar, fija }: CajaP) {
   const X = useMotionValue(nace?.x ?? x), Y = useMotionValue(nace?.y ?? y), W = useMotionValue(w), H = useMotionValue(h), vez = useRef(!nace), n = q.tallas.length
   useLayoutEffect(() => { apunta(q.id, { x: X, y: Y, w: W, h: H }); return () => apunta(q.id, null) }, [q.id]) // eslint-disable-line
   useLayoutEffect(() => {
@@ -36,6 +37,7 @@ const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orde
       <span className="tj-n"><Icono n={q.n} t={18} />{q.nombre}</span>
       <button type="button" className="tj-x" tabIndex={-1} aria-label={`Quitar ${q.nombre}`} title="Quitar (Supr)" onClick={() => quitar(q.id)}><Icono n="cerrar" t={18} /></button>
       {q.config && <button type="button" className="tj-g" aria-label={`Cambiar ${q.nombre}`} title="Qué mide" onClick={() => ajustar(q.id)}><Icono n="ajustes" t={18} /></button>}
+      {opinar && <button type="button" className="tj-g tj-o" data-fija={fija} aria-label={`Opciones de ${q.nombre}${fija ? ', fija' : ''}`} title="Fijar, ocultar" onClick={() => opinar(q.id)}><Icono n={fija ? 'candado' : 'puntos'} t={18} /></button>}
       {n > 1 && <span className="tj-t" role="group" aria-label={`Talla de ${q.nombre}`}>{q.tallas.map((z, i) => <button type="button" key={i} tabIndex={-1} aria-pressed={i === t} aria-label={`Talla ${nombreTalla(i, n)}`} title={`${nombreTalla(i, n)[0]!.toUpperCase()}${nombreTalla(i, n).slice(1)}`} onClick={() => talla(q.id, i)}><Tallita t={z} /></button>)}</span>}
       {n > 1 && <span className="tj-e" aria-hidden onPointerDown={(e) => coge(q.id, e, 'estira')}><svg viewBox="0 0 30 30"><path d="M26 6v8A12 12 0 0 1 14 26H6" fill="none" stroke="currentColor" strokeWidth="4.500" strokeLinecap="round" /></svg></span>}</>}
   </motion.section>
@@ -45,7 +47,7 @@ interface Gesto { id: string; que: 'mueve' | 'estira'; nueva: boolean; ox: numbe
 /** El tablero de un papel. Fuera de «Personalizar» es un tablero corriente; dentro, cada tarjeta se arrastra, se estira, se quita y se añade. */
 export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un riel; las de al lado se quedan con su sitio. */ dobla?: string }) {
   const [ref, { w: ancho }] = useAncho<HTMLDivElement>(typeof innerWidth === 'undefined' ? 1200 : innerWidth - (innerWidth >= 1360 ? 288 : 112)), fila = useFila(), col = (ancho - (COLS - 1) * JUNTA) / COLS, pasoX = col + JUNTA, pasoY = fila + JUNTA, { T, editando } = p
-  const [tira, tirar] = useState<{ id: string; i: number; t: number; que: 'mueve' | 'estira'; nueva: boolean; fuera: boolean } | null>(null), gesto = useRef<Gesto | null>(null), mandos = useRef(new Map<string, Mando>()), [dicho, decir] = useState(''), raf = useRef(0)
+  const [tira, tirar] = useState<{ id: string; i: number; t: number; que: 'mueve' | 'estira'; nueva: boolean; fuera: boolean } | null>(null), gesto = useRef<Gesto | null>(null), mandos = useRef(new Map<string, Mando>()), [dicho, decir] = useState(''), [opina, opinar] = useState<string | null>(null), raf = useRef(0)
   const pieza = useCallback((id: string, t: number): Pieza => ({ id, ...T.get(id)!.tallas[t]! }), [T])
   const L = useMemo(() => { if (!tira) return p.L; const r = p.L.filter((q) => q.id !== tira.id); return tira.fuera ? r : mete(r, tira.i, { id: tira.id, t: tira.t }) }, [p.L, tira]), S = useMemo(() => { const A = acomoda(L.map((q) => pieza(q.id, q.t))); if (editando) return A; const C = cierra(A); return dobla ? recoge(C, dobla) : C }, [L, pieza, dobla, editando]), sitio = new Map(S.map((s) => [s.id, s]))
   const px = (s: { x: number; y: number; w: number; h: number }) => { const x = Math.round(s.x * pasoX), y = Math.round(s.y * pasoY); return { x, y, w: Math.round((s.x + s.w) * pasoX - JUNTA) - x, h: Math.round((s.y + s.h) * pasoY - JUNTA) - y } }
@@ -102,9 +104,10 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
     {editando && <svg className="panel-r" width={ancho} height={Math.max(alto, (altoDe(S) + 3) * pasoY)} aria-hidden><defs><pattern id="celdas" width={pasoX} height={pasoY} patternUnits="userSpaceOnUse"><rect width={Math.max(1, col)} height={fila} rx="8" fill="currentColor" /></pattern></defs><rect width="100%" height="100%" fill="url(#celdas)" /></svg>}
     {hueco && <span className="tj-h" style={{ transform: `translate(${hueco.x}px, ${hueco.y}px)`, width: hueco.w, height: hueco.h }} />}
     {orden.map((q, i) => { const s = sitio.get(q.id), t = tira?.id === q.id ? tira.t : q.t, mia = tira?.id === q.id, g = gesto.current, z = s ? px(s) : px({ x: 0, y: 0, ...T.get(q.id)!.tallas[t]! }), r = ref.current?.getBoundingClientRect()
-      return <Caja key={q.id} q={T.get(q.id)!} t={t} {...z} suave={suave} editando={editando} lleva={mia ? tira!.que : null} orden={i + 1} total={orden.length} nace={mia && tira!.nueva && g && r ? { x: g.cx - r.left - g.ox, y: g.cy - r.top - g.oy } : null} apunta={apunta} coge={coge} tecla={tecla} quitar={quitar} talla={talla} ajustar={p.ajustar} /> })}
+      return <Caja key={q.id} q={T.get(q.id)!} t={t} {...z} suave={suave} editando={editando} lleva={mia ? tira!.que : null} orden={i + 1} total={orden.length} nace={mia && tira!.nueva && g && r ? { x: g.cx - r.left - g.ox, y: g.cy - r.top - g.oy } : null} apunta={apunta} coge={coge} tecla={tecla} quitar={quitar} talla={talla} ajustar={p.ajustar} opinar={p.E.oficina ? opinar : undefined} fija={p.E.oficina && !!p.E.cartas.find((k) => k.id === q.id)?.fija} /> })}
   </div>
     {createPortal(<AjustaGrafica config={(p.ajusta && T.get(p.ajusta)?.config) || null} cerrar={(c) => { if (c && p.ajusta) p.configurar(p.ajusta, c); p.ajustar(null) }} ancha pinta={(c) => <div className="tj cr-tj" style={{ height: 300 }}><div className="tj-c" style={{ width: '100%', height: 300 }}>{T.get('grafica')?.pinta({ w: 420, h: 300, t: 0, config: c })}</div></div>} />, document.body)}
+    {p.E.oficina && <OpcionesCarta E={p.E} id={opina} cerrar={() => opinar(null)} ancha />}
     {editando && <><p id="tj-ayuda" className="oculto">Flechas para moverla, más y menos para cambiar la talla, suprimir para quitarla, control Z para deshacer.</p><span className="oculto" role="status">{dicho}</span><Galeria p={p} saca={saca} anadir={anadir} soltar={!!tira && !tira.nueva && tira.que === 'mueve'} encima={!!tira?.fuera} pasoX={pasoX} pasoY={pasoY} /></>}</>
 }
 /** Lo que la barra de arriba necesita saber para mandar, sea un tablero o una página. */
