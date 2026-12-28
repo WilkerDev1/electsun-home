@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CATALOGO, conInicio, conoce, conserva, deBloques, deInicio, dePrimero, disponiblesDe, excede, fabricaVista, FICHA, funde, limpia, marca, ordena, pon, quita, recoge, recorta, tarjetaDe,
+  abre, CATALOGO, conInicio, conoce, conserva, deBloques, deInicio, dePrimero, disponiblesDe, excede, fabricaVista, FICHA, funde, limpia, marca, ordena, pon, quita, recoge, recorta, tarjetaDe,
   VISTAS_CLIENTE, type Cambios, type ConfigGrafica, type Vista,
 } from '../src/index.ts'
 import { HAY, ids, pide } from './ayuda.ts'
@@ -26,7 +26,7 @@ describe('el catálogo y lo de fábrica', () => {
     expect(pide('inicio-cliente').cartas.map((q) => [q.id, q.t])).toEqual([['ahora', 0], ['casa', 0], ['bateria', 2], ['dia', 3], ['mes', 0], ['semana', 3], ['balance', 2], ['pendiente', 1]])
     expect(ids('inicio-cliente', { forma: 'movil' })).toEqual(['dia', 'pendiente', 'bateria', 'mes', 'semana'])
     expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, bateria: false } })).toEqual(['dia', 'pendiente', 'mes', 'semana', 'balance'])
-    expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, dias: 0 } })).toEqual(['pendiente', 'semana', 'equipos', 'clima'])
+    expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, dias: 0 } })).toEqual(['pendiente', 'equipos', 'clima'])
   })
 
   it('la galería del inicio del cliente es la de antes, más las nuevas', () => {
@@ -41,11 +41,30 @@ describe('el catálogo y lo de fábrica', () => {
     }
   })
 
-  it('la ficha trae sus secciones partidas, con el diagrama arriba', () => {
-    expect(ids('sistema-admin')).toEqual([...FICHA])
-    expect(ids('sistema-tecnico', { forma: 'movil' })).toEqual([...FICHA])
-    // Sin Link y sin lecturas las secciones siguen, con su vacío.
-    expect(ids('sistema-tecnico', { hay: { ...HAY, dias: 0, link: false, bateria: false } })).toEqual([...FICHA])
+  it('el cliente ve lo que le sirve según lo que tiene', () => {
+    const movil = (hay: object) => ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, ...hay } }), energia = (hay: object) => ids('energia-cliente', { hay: { ...HAY, ...hay } })
+    // Un local mira cómo va el mes contra el otro; una casa, lo que viene.
+    expect(movil({ negocio: true, bateria: false })).toEqual(['dia', 'pendiente', 'mes', 'comparar', 'balance'])
+    expect(ids('inicio-cliente', { hay: { ...HAY, negocio: true } })).toContain('comparar')
+    // Sin nada que contestar, pedir servicio va al final.
+    expect(movil({ espera: false }).at(-1)).toBe('pendiente')
+    expect(energia({})).toEqual(['energia', 'balance', 'historico', 'picos', 'propia'])
+    expect(energia({ calle: false })).toEqual(['energia', 'balance', 'historico', 'picos', 'autonomia'])
+    expect(energia({ negocio: true })).toEqual(['energia', 'balance', 'historico', 'picos', 'comparar'])
+    // Recién puesto, un histórico de tres días es un marco vacío.
+    expect(energia({ dias: 3 })).toEqual(['energia', 'balance', 'picos'])
+  })
+
+  it('la ficha abre lo de cada quien y recoge lo demás, con el diagrama arriba', () => {
+    const abiertas = (vista: Vista, hay: object = {}) => pide(vista, { hay: { ...HAY, ...hay } }).cartas.filter((q) => !q.recogida).map((q) => q.id)
+    expect(abiertas('sistema-admin')).toEqual(['diagrama', 'diagnostico', 'cliente', 'hallazgos', 'cotizaciones', 'historico'])
+    expect(abiertas('sistema-tecnico')).toEqual(['diagrama', 'diagnostico', 'analisis', 'strings', 'vatios', 'hallazgos'])
+    // Nada se ha perdido: lo que no está abierto está recogido.
+    for (const v of ['sistema-admin', 'sistema-tecnico'] as const) expect(ids(v).sort()).toEqual([...FICHA].sort())
+    // Sin Link y sin lecturas, lo primero es que lleguen; lo que se lee va a la galería.
+    const sin = pide('sistema-tecnico', { hay: { ...HAY, dias: 0, link: false, bateria: false } })
+    expect(sin.cartas.slice(0, 3).map((q) => q.id)).toEqual(['diagrama', 'diagnostico', 'link'])
+    expect(sin.libres).toEqual(expect.arrayContaining(['analisis', 'historico', 'llegada']))
   })
 })
 
@@ -159,8 +178,8 @@ describe('lo que se acepta guardar', () => {
     expect(limpia({ puestas: [{ id: 'grafica:a' }] }, { vista: 'energia-cliente', papel: 'cliente' }).medidas).toEqual(['grafica:a'])
   })
 
-  it('la de oficina ofrece solo lo que es de oficina y no oculta lo imprescindible', () => {
-    const r = limpia({ ofrecidas: ['analisis', 'mes'], ocultas: ['mes'], fijas: ['balance'], conocidas: ['mes'] }, { vista: 'energia-cliente', papel: 'admin', oficina: true })
+  it('la de oficina no ofrece lo interno ni oculta lo imprescindible', () => {
+    const r = limpia({ ofrecidas: ['analisis', 'diagnostico'], ocultas: ['mes'], fijas: ['balance'], conocidas: ['mes'] }, { vista: 'energia-cliente', papel: 'admin', oficina: true })
     expect(r.cambios).toEqual({ ofrecidas: ['analisis'], ocultas: ['mes'], fijas: ['balance'] })
   })
 
@@ -181,6 +200,26 @@ describe('lo que se acepta guardar', () => {
     expect(recorta(habia, D)).toEqual({ orden: { movil: ['mes', 'balance'] } })
     expect(conserva({ orden: { movil: ['balance', 'mes'] } }, habia, D)).toEqual({ orden: { movil: ['balance', 'mes', 'analisis'] }, recogidas: ['analisis'] })
     expect(conserva({}, habia, D)).toEqual({})
+  })
+
+  it('en un sistema se le retira lo que su plantilla ofrece y se le devuelve lo que oculta', () => {
+    const plantilla: Cambios = { ofrecidas: ['strings'], ocultas: ['huella'] }, V = 'energia-cliente' as const
+    const puede = (c: Cambios) => { const D = disponiblesDe(V, 'cliente', [plantilla, limpia(c, { vista: V, papel: 'admin', oficina: true }).cambios]); return [D.has('strings'), D.has('huella')] }
+    expect(puede({})).toEqual([true, false])
+    const c = abre(abre({}, plantilla, V, 'strings', false), plantilla, V, 'huella', true)
+    expect(puede(c)).toEqual([false, true])
+    // Y de vuelta no queda nada apuntado: es lo de la plantilla.
+    expect(abre(abre(c, plantilla, V, 'strings', true), plantilla, V, 'huella', false)).toEqual({})
+    // Sin plantilla, lo de siempre.
+    expect([abre({}, null, V, 'strings', true), abre({}, null, V, 'huella', false)]).toEqual([{ ofrecidas: ['strings'] }, { ocultas: ['huella'] }])
+  })
+
+  it('una fija que se quitó en un sistema no vuelve al pasar lo suyo a la plantilla', () => {
+    const c = funde({}, quita({}, 'balance'), { fijas: ['balance', 'energia'] })
+    expect(c).toEqual({ quitadas: ['balance'], fijas: ['energia'] })
+    expect(ids('energia-cliente', { capas: { plantilla: c } })).not.toContain('balance')
+    // Y al revés, fijarla la devuelve.
+    expect(funde({}, marca(pon({}, 'balance'), 'balance', 'fijas', true), { quitadas: ['balance'] })).toEqual({ puestas: [{ id: 'balance' }], fijas: ['balance'] })
   })
 
   it('dos aparatos a la vez: cada gesto se conserva', () => {
@@ -232,6 +271,7 @@ describe('lo que ya se había ordenado', () => {
   it('las secciones primero siguen primero, en los dos', () => {
     const todos = dePrimero(['servicio', 'energia'])
     for (const forma of ['movil', 'ancho'] as const) expect(ids('sistema-admin', { capas: { todos }, forma }).slice(0, 9)).toEqual(['diagrama', 'diagnostico', 'contrato', 'cliente', 'cotizaciones', 'hallazgos', 'documentos', 'historico', 'analisis'])
+    expect(pide('sistema-admin', { capas: { todos } }).cartas.slice(0, 8).some((q) => q.recogida)).toBe(false)
     expect(dePrimero(null)).toEqual({})
   })
 })

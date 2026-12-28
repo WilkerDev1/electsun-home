@@ -6,7 +6,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArra
 import { z } from 'zod'
 import { Api } from '@electsun/contratos'
 import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas, type Oculta } from '../bd/esquema.ts'
-import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, type Alerta } from '../alertas.ts'
+import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, sinSello, type Alerta } from '../alertas.ts'
 import { noExiste, type Ctx } from '../contexto.ts'
 import { enElBreaker, propuesta } from '../dominio/acometida.ts'
 import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
@@ -317,7 +317,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
     sistema: { id: s.id, nombre: s.nombre, zona }, alerta, carril, veces: a.veces,
     episodios: episodiosDe(a).map((e) => ({ desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null })),
     significa, hacer: dice.hacer, prueba,
-    tecnico: cliente ? null : { regla: llenar(x.regla, { umbral: String(ctx.config.socBajo), ...h }) ?? x.regla, codigo: a.codigo, fabricante: a.tecnico, valores },
+    tecnico: cliente ? null : { regla: llenar(x.regla, { umbral: String(ctx.config.socBajo), ...h }) ?? x.regla, codigo: a.codigo, fabricante: sinSello(a.tecnico), valores },
     otras: { cuantas: Number(total!.n), lista: lista.map((r) => ({ id: r.id, desde: r.desde.toISOString(), hasta: r.hasta?.toISOString() ?? null, gravedad: r.gravedad })) },
   }
 }
@@ -369,7 +369,7 @@ async function datosCortos(ctx: Ctx, s: Sistema, rol: Api.Rol, veces: Vez[]): Pr
     const entera = (hasta ?? ahora).getTime() - desde.getTime() <= 2 * RATOS.dentroMs || ahora.getTime() - desde.getTime() < ctx.config.retencionCrudoDias * DIA
     const regla = REGLAS.find((q) => q.codigo === a.asunto)
     // Los saltos y lo que pierde un string se guardan una sola vez por alerta: son los de la última.
-    if (a.golpe) di(!ultima ? null : a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, hasta ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
+    if (a.golpe) di(!ultima ? null : a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
     else if (a.asunto === 'voltaje_calle' && x && entera) {
       const Q = ([[x.v1, x.V1], [x.v2, x.V2], [x.v3, x.V3]] as const).flatMap(([bajo, alto]) => (bajo === null || alto === null ? [] : [{ bajo, alto, b: bandaDe(s, [{ t: 0, v: bajo }, { t: 0, v: alto }]) }]))
       const q = Q.find(({ bajo, alto, b }) => b && (bajo < b.min || alto > b.max)) ?? Q[0]

@@ -3,7 +3,7 @@ import { usar } from '../contexto'
 import { tituloDia } from '../datos/app.ts'
 import { FLOTA } from '../datos/flota.ts'
 import { Panel } from '../panel/Panel'
-import type { Puesta } from '../panel/rejilla.ts'
+import { useVistaFlota } from '../panel/vivas'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { Escritorio } from '../ui/Escritorio'
 import { CeldaCargaEquipo, CeldaCobros, CeldaContratos, CeldaCotizado, CeldaDinero, CeldaRinde, CeldaSolicitudes, EquipoHoy } from './admin/piezas'
@@ -14,7 +14,7 @@ import { PrimerPaso } from './PrimerPaso'
 
 const B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, N = 'Negocio', E = 'Equipo', F = 'Flota'
 /** Lo propio de la oficina. Lo demás —mapa, tabla, ficha, avisos— es lo mismo que usa el técnico. */
-function useTarjetas() {
+export function useTarjetas() {
   const c = usar(), { ir, tocarSistema, panel } = c, { tarjetas: O, doblada } = useOperacion(false), va = (id: string) => (de?: string) => ir({ id, de })
   const mias = useMemo<Tarjeta[]>(() => [
     { id: 'equipo', nombre: 'El equipo', n: 'personas', grupo: E, tallas: [{ w: 13, h: 6 }, { w: 16, h: 6 }, { w: 24, h: 6 }], pinta: () => B(<EquipoHoy abrir={(id) => verVisita(c, id)} />) },
@@ -29,8 +29,7 @@ function useTarjetas() {
   ], [ir, tocarSistema, panel?.id]) // eslint-disable-line
   return { tarjetas: [...mias, ...O.filter((t) => !['agenda', 'ruta', 'carga', 'atajos'].includes(t.id))], doblada }
 }
-const FABRICA: Puesta[] = [['equipo', 1], ['dinero', 0], ['mapa', 0], ['solicitudes', 0], ['cotizado', 0], ['necesitan', 1], ['rinde', 1], ['contratos', 0], ['hitos', 0], ['tabla', 1], ['cobros', 0], ['links', 0], ['cargaeq', 1], ['flota', 1], ['actividad', 1], ['vence', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 export function AdminEscritorio() {
-  const { tarjetas, doblada } = useTarjetas(), P = usePanel(tarjetas, FABRICA)
+  const { tarjetas, doblada } = useTarjetas(), P = usePanel(tarjetas, useVistaFlota('inicio-admin', true))
   return <Escritorio titulo={tituloDia(true)} panel={P}>{!FLOTA.length && <PrimerPaso corta />}<div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
 }

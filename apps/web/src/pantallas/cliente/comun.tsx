@@ -5,6 +5,7 @@ import { num, reloj, type Van } from '../../datos/modelo.ts'
 import type { Falta } from '../../datos/secciones.ts'
 import { Icono, type NombreIcono } from '../../iconos'
 import { BotonIcono, Carga, Cifra, Insignia } from '../../ui/base'
+import type { Mandos } from '../../panel/Panel'
 import { Escritorio } from '../../ui/Escritorio'
 import { navega } from '../../ui/Navegacion'
 import { useSenal } from '../visita/almacen.ts'
@@ -19,9 +20,9 @@ export function BarraCliente() {
     <button type="button" className="flota-f" onClick={() => navega(c, 'pedir', 'Pedir servicio')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
 }
 /** El armazón de una sección del cliente. `barra`: lo que manda en toda la pantalla (el periodo); en el teléfono se queda arriba al bajar. */
-export function Seccion({ titulo, barra, clase = '', children }: { titulo: string; barra?: ReactNode; clase?: string; children: ReactNode }) {
+export function Seccion({ titulo, barra, clase = '', panel, children }: { titulo: string; barra?: ReactNode; clase?: string; /** Se puede personalizar. */ panel?: Mandos; children: ReactNode }) {
   const { ancha, ir, ponerMenu, ahora } = usar(), { senal } = useSenal()
-  if (ancha) return <Escritorio titulo={titulo} barra={barra}><div className={`sc ${clase}`}>{children}</div><Capas /></Escritorio>
+  if (ancha) return <Escritorio titulo={titulo} barra={barra} panel={panel}><div className={`sc ${clase}`}>{children}</div><Capas /></Escritorio>
   return <div className="adm-m con-barra sc-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} /><h1 className="titular">{titulo}{!senal && <small className="sc-sinred"><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
     {barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{children}</main><BarraCliente /><Capas /></div>
 }

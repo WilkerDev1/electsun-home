@@ -13,7 +13,10 @@ import { historiaDe, HOY, mesesDe, type Sistema } from './sistemas.ts'
 // La composición de fábrica vive en `packages/vistas`, con la de las demás vistas.
 export { fabricaDe, SEMANA_LEIDA, type Hay }
 
-export const hayDe = (s: Sistema): Hay => { const nada = CASO === 'nuevo' || CASO === 'sinpapeles'; return { dias: CASO === 'nuevo' ? 1 : 345, clima: true, bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !!mirando?.sinDinero || anotadoDe(s).tarifa !== null, plan: !nada && !mirando?.sinDinero, visita: !nada, papeles: nada ? 0 : 5 } }
+export const esNegocio = (s: Sistema) => ['edificio', 'comercio', 'fabrica'].includes(s.escena)
+export const diasLeidos = (_s: Sistema) => (CASO === 'nuevo' ? 1 : 345)
+export const hayDe = (s: Sistema): Hay => { const h = hayBase(s); return { ...h, espera: pendientesDe(s, h).some((p) => p.que !== 'servicio') } }
+const hayBase = (s: Sistema): Hay => { const nada = CASO === 'nuevo' || CASO === 'sinpapeles'; return { negocio: esNegocio(s), dias: CASO === 'nuevo' ? 1 : 345, clima: true, bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !!mirando?.sinDinero || anotadoDe(s).tarifa !== null, plan: !nada && !mirando?.sinDinero, visita: !nada, papeles: nada ? 0 : 5 } }
 
 export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; de?: string; nombre: string }
 /** Este mes, día a día. `v` nulo: ese día no se leyó, o aún no llega. */

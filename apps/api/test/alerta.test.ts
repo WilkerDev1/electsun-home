@@ -217,7 +217,7 @@ describe('los eventos de un rato', () => {
     // Sin lecturas de ese rato no se dice nada: ni cero ni inventado.
     await pon({ desde: d(30 * 24 * 60), hasta: d(30 * 24 * 60 - 5), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
     const de = async (token: string) => (await eventos(hace(40 * DIA), hace(0), token)).eventos.filter((x) => x.alertaId).map((x) => x.dato)
-    expect(await de(tecnico)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', '3 saltos, hasta 6.2 V', 'llegó a 51.4 °C', 'F12 Texto del fabricante'])
+    expect(await de(tecnico)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', '3 saltos, 6.2 V', 'llegó a 51.4 °C', 'F12 Texto del fabricante'])
     expect(await de(cliente)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', 'llegó a 51.4 °C', null])
   })
   it('la que volvió a pasar lleva en cada vez lo suyo, y lo que sale de medias va con ≈', async () => {
@@ -231,7 +231,7 @@ describe('los eventos de un rato', () => {
     await e.ctx.bd.insert(t.cubos).values({ ...(await e.ctx.bd.select().from(t.cubos).where(eq(t.cubos.sistemaId, casa)).limit(1))[0]!, ts: viejo, soc: 15, origen: 'emulado' })
     await pon({ desde: viejo, hasta: new Date(viejo.getTime() + 10 * MIN), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
     const datos = async (a: Date, b: Date) => (await eventos(a, b)).eventos.filter((x) => x.alertaId).map((x) => x.dato)
-    expect(await datos(hace(40 * DIA), hace(0))).toEqual(['bajó a ≈ 15 %', 'bajó a 10 %', 'bajó a 18 %', null, '3 saltos, hasta 6.2 V'])
+    expect(await datos(hace(40 * DIA), hace(0))).toEqual(['bajó a ≈ 15 %', 'bajó a 10 %', 'bajó a 18 %', null, '3 saltos, 6.2 V'])
     // Pidiendo solo la segunda, lo suyo.
     expect(await datos(d(210), d(190))).toEqual(['bajó a 18 %'])
   })

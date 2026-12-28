@@ -71,10 +71,10 @@ export function deBloques(papel: Papel, g: unknown): Cambios {
   const puestas = orden.filter((q) => !fuera.includes(q)), serie = deSerie(papel, 'movil')
   return poda({ orden: { movil: orden }, en: { movil: { puestas: puestas.map((id) => ({ id })), quitadas: fuera.filter((id) => !puestas.includes(id)) } }, conocidas: unicas([...orden, ...serie]) })
 }
-/** `primero-<papel>`: las secciones que iban justo debajo del diagrama, en los dos aparatos. */
+/** `primero-<papel>`: las secciones que iban justo debajo del diagrama, en los dos aparatos. Abiertas, que por eso se pusieron arriba. */
 export function dePrimero(primero: unknown): Cambios {
   const L = unicas(textos(primero)).filter((q) => q in SECCIONES)
   if (!L.length) return {}
   const orden = unicas(['diagrama', 'diagnostico', ...L.flatMap((q) => SECCIONES[q]!), ...FICHA])
-  return { orden: { movil: orden, ancho: orden.map((id) => ({ id, t: 0 })) }, conocidas: [...FICHA] }
+  return { orden: { movil: orden, ancho: orden.map((id) => ({ id, t: 0 })) }, abiertas: L.flatMap((q) => [...SECCIONES[q]!]), conocidas: [...FICHA] }
 }

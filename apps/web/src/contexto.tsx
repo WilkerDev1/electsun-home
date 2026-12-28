@@ -6,6 +6,7 @@ import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, typ
 import { balance, fraccionDia, sol, sumaEntera, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
 import { estadoPropio } from './datos/hogar.ts'
+import { mirando } from './ui/mirar.ts'
 import { alFallar, dirDe, ponerAhora, ponerEstado, ponerPapel, seguir, useMotor, verDe, type Papel, type Ver } from './fuentes/motor.ts'
 import { afina, useDetalle } from './graficas/detalle.ts'
 import { quieto, regreso } from './movimiento'
@@ -91,6 +92,9 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   /** En la app, cambiar de pantalla se ve: la de antes se aparta y la nueva entra. Lo que ya venía dentro de otra transición (una casa que crece) no la repite. */
   const ir = (pedida: Ver, cambia?: boolean) => { const v = encierra(pedida); if (!v) return ponerAviso({ t: 'Solo estás viendo esta planta' }); if (!esApp || cambia || ancha) return va(v, cambia); recuerda(hondura()); if (enMedio) return va(v); document.documentElement.dataset.va = enBarra(v.id) && enBarra(ver.id) ? 'lado' : 'entra'; transita(() => va(v)) }
   const va = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
+  // La oficina, ajustando lo que ve un cliente, cambia de pantalla desde la franja.
+  const irAhora = useRef(ir); irAhora.current = ir
+  useEffect(() => { if (!mirando) return; const f = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (verAhora.current.id !== id) irAhora.current({ id }) }; addEventListener('pantalla', f); return () => removeEventListener('pantalla', f) }, [])
   // Un enlace viejo a algo que está apagado lleva al inicio, y se dice.
   const fuera = conocidas() && paginaApagada(ver.id)
   useEffect(() => { if (!fuera) return; va({ id: 'inicio' }, true); ponerAviso({ t: 'Eso no está disponible ahora.' }) }, [fuera]) // eslint-disable-line

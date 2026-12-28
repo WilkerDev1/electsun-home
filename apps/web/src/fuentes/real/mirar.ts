@@ -7,10 +7,15 @@ import { mirando, ponMirando, type Como } from '../../ui/mirar.ts'
 const RUTA = /^\/como\/(cliente|tecnico)\/([0-9a-fA-F-]{36})(?=\/|$)/
 /** Lo apuntado en la pestaña al entrar: detrás en el historial está la ficha de donde se vino. */
 const DE_AQUI = 'electsun.mira'
+/** Y cuál de las entradas del historial es, si el navegador las nombra. */
+const ENTRADA = 'electsun.mira.entrada'
 
 export const prefijo = () => (mirando ? `/como/${mirando.como}/${mirando.sistema}` : '')
 export const sinPrefijo = (ruta: string) => (mirando ? ruta.replace(RUTA, '') || '/' : ruta)
 
+interface Navegacion { currentEntry: { key: string } | null; entries(): { key: string }[]; traverseTo(k: string): { committed: Promise<unknown>; finished: Promise<unknown> } }
+
+const navegacion = () => (globalThis as { navigation?: Navegacion }).navigation
 const marca = () => (history.state as { mira?: number; encima?: number } | null) ?? {}
 
 /** Al cargar: si la dirección es de mirar, se apunta. */
@@ -28,11 +33,11 @@ export function cuentaPasos() {
 }
 
 /** Se entra desde una hoja o un menú: primero que se cierre y deje su sitio en el historial. */
-export const verComo = (como: Como, sistema: string) => entra(`/como/${como}/${sistema}`, sistema)
+export const verComo = (como: Como, sistema: string, ajusta = false) => entra(`/como/${como}/${sistema}${ajusta ? '?ajusta=1' : ''}`, sistema)
 export function entra(a: string, sistema: string) {
   const va = (vueltas: number) => {
     if (marca().encima && vueltas) return void setTimeout(() => va(vueltas - 1), 30)
-    try { sessionStorage.setItem(DE_AQUI, sistema) } catch { /* sin almacén: al salir se va a la ficha */ }
+    try { sessionStorage.setItem(DE_AQUI, sistema); sessionStorage.setItem(ENTRADA, navegacion()?.currentEntry?.key ?? '') } catch { /* sin almacén: al salir se va a la ficha */ }
     location.assign(a)
   }
   setTimeout(() => va(30), 30)
@@ -47,5 +52,8 @@ export function vuelve(ficha: string) {
   if (!detras) return location.replace(ficha)
   const reloj = setTimeout(() => location.replace(ficha), 1500)
   addEventListener('pagehide', () => clearTimeout(reloj), { once: true })
+  // Se va derecho a la ficha: lo que se anduvo en el teléfono del marco también está en el historial y no lleva cuenta.
+  const N = navegacion(), k = N && sessionStorage.getItem(ENTRADA)
+  if (k && N.entries().some((e) => e.key === k)) { const r = N.traverseTo(k); for (const p of [r.committed, r.finished]) p.catch(() => {}); return }
   history.go(-((marca().mira ?? 0) + 1))
 }

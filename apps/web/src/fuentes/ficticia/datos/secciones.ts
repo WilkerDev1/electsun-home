@@ -26,7 +26,7 @@ export interface TramoE {
   /** `/ahorro` → `puntos[].compradoKwh` y `entregadoKwh`. */ comprado: number | null; vendido: number | null
 }
 /** Una rejilla de día por hora: `/calor?dato=pv` y `?dato=carga`. */
-export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number }
+export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number; leyendo?: boolean }
 export interface VistaEnergia {
   periodo: Periodo; paso: number; titulo: string; hayAntes: boolean; bateria: boolean; calle: boolean
   /** `/historia` → `totales`: `pv`, `carga`, `importada`, `exportada`. */
@@ -41,7 +41,7 @@ export interface VistaEnergia {
   /** `/rendimiento` → `pico`, `kwhPorKwp` y `record`. */
   pico: { kw: number; cuando: string } | null; pleno: number | null; record: { kwh: number; cuando: string } | null
   /** `/ahorro` → `propia`. */ propia: Parte[]; /** Lo dice el propio inversor; si no, lleva «≈». */ dicho: boolean
-  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[] }
+  /** `/reloj?dias=14`. `dias`: los que entran en la cuenta. */ reloj: { dias: number; horas: (HoraCasa | null)[]; leyendo?: boolean }
   calor: { pv: Rejilla; casa: Rejilla }
 }
 const records = new Map<string, VistaEnergia['record']>()
@@ -49,6 +49,7 @@ const records = new Map<string, VistaEnergia['record']>()
 const picoDe = (s: Sistema, edad: number, hoy: Dia, i: number) => { let r: VistaEnergia['pico'] = null; for (let k = Math.min(edad, 344); k >= 0; k--) (k ? diaPasado(s, k).pv : hoy.pv.slice(0, i)).forEach((v) => { if (v !== null && v > (r?.kw ?? 0.2)) r = { kw: v, cuando: k ? diaCorto(k) : 'hoy' } }); return r as VistaEnergia['pico'] }
 const recordDe = (s: Sistema, edad: number) => { const c = `${s.id}${edad}`; if (!records.has(c)) { let r: VistaEnergia['record'] = null; for (let k = 1; k <= Math.min(edad, 344); k++) { const v = suma(diaPasado(s, k).pv); if (v > (r?.kwh ?? 0.5)) r = { kwh: v, cuando: diaCorto(k) } } records.set(c, r) } return records.get(c)! }
 const FILAS = 14
+export const relojDeCasa = (s: Sistema): VistaEnergia['reloj'] => { const edad = edadDe(s); return { dias: Math.min(14, edad), horas: edad ? relojCasa(s, Math.min(14, edad)) : Array<null>(24).fill(null) } }
 /** Los ratos de un día con lecturas. Solo el caso `huecos` tiene días a medias. */
 const leidoDe = (k: number, fin: number) => (CASO === 'huecos' && k === 9 ? [{ desde: 0, hasta: 9.5 }, { desde: 15, hasta: 24 }] : CASO === 'huecos' && (k === 2 || k === 5) ? [{ desde: 6.5, hasta: 19 }] : [{ desde: 0, hasta: k ? 24 : fin }])
 export function vistaEnergia(s: Sistema, hoy: Dia, ahora: number, estado: Estado, periodo: Periodo, paso: number): VistaEnergia {

@@ -3,6 +3,7 @@ import type { Api } from '@electsun/contratos'
 import { mirando, negar, ponMirando } from '../../ui/mirar.ts'
 import { tomaCodigo } from './acceso.ts'
 import { fuenteApi } from './api.ts'
+import { ponVozPropia } from './voz.ts'
 import { purgarCopias } from './copias.ts'
 import type { Corte } from '../../ui/reintento.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
@@ -21,6 +22,7 @@ import { quedaPorSubir, subeCerrada } from '../../nativo/puente.ts'
 alCargar()
 /** En el navegador, la API está donde la app; dentro de la de Android, en la dirección con la que se construyó. */
 export const fuente = conArchivos(fuenteApi(import.meta.env.VITE_API ?? '/api'))
+ponVozPropia(fuente.propia)
 /** Lo hecho sin señal: visitas, fotos y borradores salen de aquí en cuanto se puede. */
 export const subidas = crearSubidas(fuente)
 /** Lo que se cuenta de la app sale por su lado: un aviso que no entra no frena una visita. */

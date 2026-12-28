@@ -55,10 +55,10 @@ export const dirDe = (v: Ver) => { const r = (v.id === 'inicio' ? [] : v.id === 
 export { alFallar, decir } from '../datos/negocio.ts'
 export { dejarDeMirar } from './real/mirar.ts'
 alNegar((t) => decir(t))
-/** Ver esta planta como la ve otro. Devuelve por qué no, si no se puede. */
-export function verComo(como: Como, sistema: string): string | null {
+/** Ver esta planta como la ve otro. `ajusta`: con lo del cliente ya abierto para colocarlo. Devuelve por qué no, si no se puede. */
+export function verComo(como: Como, sistema: string, ajusta = false): string | null {
   if (!navigator.onLine || red.sinDesde !== null) return 'Hace falta señal para ver como otro'
-  entraAVer(como, sistema)
+  entraAVer(como, sistema, ajusta)
   return null
 }
 /** Hay barra de demostración con hora y estado a elegir. */

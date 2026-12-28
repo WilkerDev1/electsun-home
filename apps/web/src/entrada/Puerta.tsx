@@ -19,7 +19,8 @@ import { anotaError } from '../ui/errores.ts'
 import { yaSirve } from '../nativo/listo.ts'
 import { tacto } from '../nativo/tacto.ts'
 import { cieloArriba, useBarra } from '../nativo/barras.ts'
-import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
+import { Franja } from '../panel/DeOficina'
+import { mirando } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
 import { Capa } from '../ui/Navegacion'
 import { malEnlace } from './llegada.ts'
@@ -128,8 +129,6 @@ function Rotulo() {
 }
 /** Para la gente de Electsun, mientras atienda el servidor de respaldo. */
 const Respaldo = () => { const t = respaldo(); return t ? <aside className="pu-resp" aria-label="Servidor de respaldo"><Icono n="escudo" t={16} /><b>Servidor de respaldo</b><span>{t}</span></aside> : null }
-/** «Ver como»: qué planta se está mirando, como quién, y la salida. */
-const Franja = () => mirando ? <aside className="pu-como" aria-label="Ver como"><Icono n="ojo" t={16} /><span><b>{FLOTA.find((x) => x.id === mirando!.sistema)?.nombre ?? 'Mirando'}</b>, como {NOMBRE_COMO[mirando.como]}</span><button type="button" onClick={dejarDeMirar}>Salir</button></aside> : null
 /**
  * Las franjas fijas de arriba: la de «Ver como» y la del respaldo, una, las dos o ninguna. Su alto de verdad va en
  * `--franja`, y todo lo que va pegado arriba baja eso.

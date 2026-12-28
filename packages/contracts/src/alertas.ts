@@ -25,7 +25,7 @@ export const Evento = z.strictObject({
   /** La ficha que se abre al tocarlo. */
   alertaId: id.nullable(),
   visitaId: id.nullable(),
-  /** Lo que lo explica en pocas letras, según quién pregunta: «bajó a 10 %», «3 saltos, hasta 6.2 V». Nulo: no hay nada corto que decir. */
+  /** Lo que lo explica en pocas letras, según quién pregunta: «bajó a 10 %», «3 saltos, 6.2 V». Nulo: no hay nada corto que decir. */
   dato: z.string().nullable(),
 })
 export const ConsultaEventos = z.strictObject({ desde: ts, hasta: ts, papeles: z.stringbool().optional() })

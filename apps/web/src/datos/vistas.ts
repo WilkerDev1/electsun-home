@@ -11,6 +11,7 @@ import type { Api } from '@electsun/contratos'
 import { esDeCliente, esDeSistema, papelDe, sumaAntes, type Cambios, type Capas, type Vista } from '@electsun/vistas'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, leer, mandar, oir, quien, retocar, visto } from '../fuentes/real/tienda.ts'
+import { conVozPropia } from '../fuentes/real/voz.ts'
 import { capaDe, clave, deAqui, guardaCapa, mismaSesion, oye, rechazoDe, recuerda, subeInicio, subePendientes } from '../fuentes/real/vistas.ts'
 import { escribe, lee } from '../ui/copiaOrden.ts'
 import { mirando, negar } from '../ui/mirar.ts'
@@ -18,6 +19,7 @@ import { mirando, negar } from '../ui/mirar.ts'
 export type PlantillaVista = Api.PlantillaVista
 export type PlantillasVista = Api.PlantillasVista
 export type VistasDePlantilla = Api.VistasDePlantilla
+export type DelCliente = Api.DelCliente
 /** Qué capa mía se cambia: la de este sistema, o la que vale para todos. */
 export type Alcance = 'este' | 'todos'
 export interface LaVista {
@@ -37,7 +39,7 @@ export interface LaVista {
   /** La oficina, en una vista de cliente: la plantilla del sistema, lo ajustado y lo que el cliente cambió. */
   plantilla: { id: string | null; nombre: string | null } | null
   ajuste: { cambios: Cambios; version: number; quien: string | null; cuando: string | null } | null
-  delCliente: Cambios[] | null
+  delCliente: DelCliente[] | null
 }
 
 /**
@@ -92,10 +94,14 @@ export function useVista(vista: Vista, sistema: string | null, alcance: Alcance 
 }
 
 // ── La oficina. Necesita señal: lo que ve otro no se cambia a ciegas. ──
+/** Puede ajustar lo que ve un cliente desde la pantalla de ese cliente. Un técnico que mira, no. */
+export const puedeAjustar = () => mirando?.como === 'cliente' && !mirando.sinDinero
+/** Mirando como cliente todo se pide como él; lo de la oficina, con la voz de quien está dentro. Fuera de ahí, como siempre. */
+const conLaSuya: typeof conVozPropia = (n, p) => (mirando ? conVozPropia(n, p) : mandar(n, p as never))
 /** Hecho, o por qué no. `cambiada`: alguien lo tocó antes; ya se volvió a pedir, para enseñar lo suyo. */
 export type Hecho<T = void> = { ok: T } | { mal: string; cambiada: boolean }
 async function intenta<T>(f: () => Promise<T>, despues: () => void): Promise<Hecho<T>> {
-  if (mirando) { negar(); return { mal: 'Solo estás mirando', cambiada: false } }
+  if (mirando && !puedeAjustar()) { negar(); return { mal: 'Solo estás mirando', cambiada: false } }
   const sigue = mismaSesion()
   try { const ok = await f(); if (sigue()) despues(); return { ok } } catch (e) {
     const x = e instanceof ErrorDatos ? e : null, cambiada = x?.codigo === 'version_vieja'
@@ -106,15 +112,27 @@ async function intenta<T>(f: () => Promise<T>, despues: () => void): Promise<Hec
 const otraVez = () => { caduca('vistaSistema'); caduca('plantillasVista') }
 /** Lo que ve el cliente de ese sistema. `version`: la de `ajuste` sobre la que se trabajó. */
 export const guardaAjuste = (sistema: string, vista: Vista, cambios: Cambios, version: number) => intenta(async () => {
-  const sigue = mismaSesion(), r = await mandar('guardarVistaSistema', { id: `${sistema}/${vista}`, entrada: { cambios, version } })
-  if (sigue()) retocar('vistaSistema', { id: `${sistema}/${vista}` }, (v) => ({ ...v, sistema: r }))
+  const sigue = mismaSesion(), r = await conLaSuya('guardarVistaSistema', { id: `${sistema}/${vista}`, entrada: { cambios, version } })
+  // Mirando, lo que hay en memoria es lo que ve el cliente: no se le mezcla lo de la oficina.
+  if (sigue() && !mirando) retocar('vistaSistema', { id: `${sistema}/${vista}` }, (v) => ({ ...v, sistema: r }))
+  return r.version
 }, otraVez)
 export function usePlantillas(): PlantillasVista | undefined {
   leer('plantillasVista')
   return useSyncExternalStore(oir, () => visto('plantillasVista', {}))
 }
-export const crearPlantilla = (nombre: string, vistas: VistasDePlantilla) => intenta(() => mandar('crearPlantillaVista', { entrada: { nombre, vistas } }), otraVez)
-export const cambiarPlantilla = (id: string, cambio: { nombre?: string; vistas?: VistasDePlantilla }, version: number) => intenta(() => mandar('editarPlantillaVista', { id, entrada: { ...cambio, version } }), otraVez)
+export const crearPlantilla = (nombre: string, vistas: VistasDePlantilla) => intenta(() => conLaSuya('crearPlantillaVista', { entrada: { nombre, vistas } }), otraVez)
+export const cambiarPlantilla = (id: string, cambio: { nombre?: string; vistas?: VistasDePlantilla }, version: number) => intenta(() => conLaSuya('editarPlantillaVista', { id, entrada: { ...cambio, version } }), otraVez)
 /** Dice cuántos sistemas la usaban. */
-export const borrarPlantilla = (id: string) => intenta(async () => (await mandar('borrarPlantillaVista', { id })).sistemas, otraVez)
-export const aplicarPlantilla = (plantillaId: string | null, sistemas: string[]) => intenta(async () => (await mandar('asignarPlantillaVista', { entrada: { plantillaId, sistemas } })).sistemas, otraVez)
+export const borrarPlantilla = (id: string) => intenta(async () => (await conLaSuya('borrarPlantillaVista', { id })).sistemas, otraVez)
+export const aplicarPlantilla = (plantillaId: string | null, sistemas: string[]) => intenta(async () => (await conLaSuya('asignarPlantillaVista', { entrada: { plantillaId, sistemas } })).sistemas, otraVez)
+
+/** Lo que la oficina necesita para ajustar una vista de un cliente: la plantilla que usa, lo ajustado y lo que él cambió. */
+export interface ParaAjustar { plantilla: { id: string; nombre: string; cambios: Cambios } | null; ajuste: { cambios: Cambios; version: number }; delCliente: DelCliente[] }
+export const traeParaAjustar = (sistema: string, vista: Vista) => intenta(async (): Promise<ParaAjustar> => {
+  const v = await conLaSuya('vistaSistema', { id: `${sistema}/${vista}` }), p = v.plantilla
+  return { plantilla: p?.id ? { id: p.id, nombre: p.nombre ?? '', cambios: p.cambios } : null, ajuste: { cambios: v.sistema?.cambios ?? {}, version: v.sistema?.version ?? 0 }, delCliente: v.delCliente ?? [] }
+}, () => {})
+export const traePlantillas = () => intenta(() => conLaSuya('plantillasVista'), () => {})
+/** A cuáles se les puede poner una plantilla. */
+export const sistemasDePlantilla = () => intenta(async () => (await conLaSuya('sistemas')).map((s) => ({ id: s.id, nombre: s.nombre })), () => {})

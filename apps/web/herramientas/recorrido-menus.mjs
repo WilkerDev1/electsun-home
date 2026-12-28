@@ -21,7 +21,7 @@ async function papel(cuenta, donde, width, height) {
   /** Hay pantalla: contenido propio, sin desborde ni valores rotos, y sin el aviso de que falta. */
   const sana = async () => { await p.waitForFunction(() => document.body.innerText.trim().length > 25 && !document.querySelector('.ca-nada .carga')); await quieta(200); const m = await p.evaluate(() => ({ sobra: document.documentElement.scrollWidth - innerWidth, roto: document.body.innerText.match(/NaN|undefined|Infinity|próxima entrega|Nos vemos/)?.[0], largo: document.body.innerText.trim().length })); que(m.sobra <= 0, `se sale ${m.sobra} px`); que(!m.roto, `dice «${m.roto}»`); que(m.largo > 25, 'está vacía') }
   await p.goto(APP); await p.getByRole('button', { name: cuenta, exact: true }).first().click(); await quieta(2000)
-  await abre(); const entradas = (await menu().allInnerTexts()).map((t) => llano(t).replace(/ ?\d+$/, '')).filter((t) => !/^(Inicio|Ordenar el inicio|Reportar problema)$/.test(t)); que(entradas.length > 5, `${quien}: el menú no se abre`)
+  await abre(); const entradas = (await menu().allInnerTexts()).map((t) => llano(t).replace(/ ?\d+$/, '')).filter((t) => !/^(Inicio|Personalizar|Reportar problema)$/.test(t)); que(entradas.length > 5, `${quien}: el menú no se abre`)
   const rutas = new Set()
   for (const t of entradas) await paso(`«${t}» del menú`, async () => {
     await abre(); const antes = dir(); await menu().filter({ hasText: t }).filter({ hasText: new RegExp(`^\\s*${t}\\s*\\d*\\s*$`) }).first().click(); await quieta(500)

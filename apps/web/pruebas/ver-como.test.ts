@@ -56,6 +56,30 @@ describe('lo que se pide mirando', () => {
     expect(http.pedidos).toEqual([])
     expect(negar).toHaveBeenCalledTimes(intentos.length)
   })
+
+  it('la oficina ajusta lo que ve el cliente con su propia voz, y con nada más', async () => {
+    const f = fuenteApi('/api'), negar = vi.fn(), capa = { cambios: {}, version: 1, quien: null, cuando: null }
+    http.contesta = (url) => (url.endsWith('energia-cliente') ? capa : {}); f.mirar(PEDIDO, negar)
+    await f.propia('guardarVistaSistema', { id: `${SISTEMA}/energia-cliente`, entrada: { cambios: {}, version: 0 } })
+    expect(http.pedidos[0]).toMatchObject({ metodo: 'PUT', url: `/api/sistemas/${SISTEMA}/vistas/energia-cliente` })
+    expect(http.pedidos[0]!.cabeceras['ver-como']).toBeUndefined()
+    // Después, lo demás sigue yendo como el cliente.
+    http.contesta = () => ({ vista: 'energia-cliente', sistemaId: SISTEMA, disponibles: [], plantilla: null, sistema: null, todos: capa, mio: capa, delCliente: null })
+    await f.pedir('vistaSistema', { id: `${SISTEMA}/energia-cliente` })
+    expect(http.pedidos[1]!.cabeceras['ver-como']).toBe(PEDIDO)
+    http.pedidos.length = 0
+    for (const n of ['guardarMiVistaSistema', 'avisosLeidos', 'yo', 'salir']) await expect((f.propia as (n: string, p?: object) => Promise<unknown>)(n, { id: SISTEMA })).rejects.toThrow(/voz de la oficina/)
+    await expect(f.pedir('guardarVistaSistema', { id: `${SISTEMA}/energia-cliente`, entrada: { cambios: {}, version: 0 } })).rejects.toMatchObject({ codigo: 'solo_mirar' })
+    expect(http.pedidos).toEqual([])
+  })
+  it('un técnico que mira como cliente no ajusta nada', async () => {
+    const { guardaAjuste, puedeAjustar } = await import('../src/datos/vistas.ts')
+    ponMirando({ como: 'cliente', sistema: SISTEMA, sinDinero: true }); expect(puedeAjustar()).toBe(false)
+    expect(await guardaAjuste(SISTEMA, 'energia-cliente', {}, 0)).toMatchObject({ mal: 'Solo estás mirando' })
+    ponMirando({ como: 'tecnico', sistema: SISTEMA, sinDinero: false }); expect(puedeAjustar()).toBe(false)
+    mira(); expect(puedeAjustar()).toBe(true)
+    expect(http.pedidos).toEqual([])
+  })
 })
 
 describe('lo guardado no se mezcla', () => {

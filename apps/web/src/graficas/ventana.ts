@@ -53,6 +53,11 @@ export const pasoFino = ([a, b]: Ventana) => { const t = b - a; return t > 7 ? n
 /** El trozo que se pide: algo más de lo que se ve, en cortes fijos, para que moverse un poco no pida nada y dos personas pidan lo mismo. */
 export const trozo = ([a, b]: Ventana): Ventana => { const c = b - a > 2.5 ? 2 : b - a > 0.8 ? 1 : 0.5; return [Math.max(0, Math.floor((a - c * 0.2) / c) * c), Math.min(24, Math.ceil((b + c * 0.2) / c) * c)] }
 /** El valor a una hora de una curva que lleva la hora de cada punto. Entre dos lecturas, la recta que las une; donde empieza un hueco, y fuera de lo leído, nada. */
+/** Lo último que se leyó, si es de ahora: la media del rato en curso aún no ha llegado. De más atrás no se dice, que parecería de este momento. */
+export function valorFinal(f: Fina, h: number): number | null {
+  const v = valorSuelto(f, h); if (v !== null) return v
+  const i = f.v.findLastIndex((x) => x !== null); return i >= 0 && h - horaFina(f, i) <= Math.max(3, 2 * f.paso) ? f.v[i]! : null
+}
 export function valorSuelto(f: Fina, h: number): number | null {
   const T = f.t ?? f.v.map((_, i) => horaFina(f, i)); let i = 0, z = T.length; while (i < z) { const m = (i + z) >> 1; if (T[m]! <= h + 1e-6) i = m + 1; else z = m } i--
   if (h < f.desde - 1e-6 || h > hastaFina(f) + 1e-6) return null

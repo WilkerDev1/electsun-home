@@ -42,6 +42,9 @@ const ts = z.iso.datetime()
 /** Una capa guardada. `version`: la que hay que mandar para sustituirla; 0 si no hay nada. */
 export const CapaGuardada = z.strictObject({ cambios: Cambios, version, quien: z.string().nullable(), cuando: ts.nullable() })
 
+/** Lo que una cuenta del cliente cambió: para todas sus casas y para esta. */
+export const DelCliente = z.strictObject({ quien: z.string(), todos: Cambios, mio: Cambios })
+
 export const VistaGuardada = z.strictObject({
   vista: NombreVista,
   sistemaId: z.uuid().nullable(),
@@ -55,8 +58,8 @@ export const VistaGuardada = z.strictObject({
   mio: CapaGuardada.nullable(),
   /** Los tipos de tarjeta que se pueden ver y añadir aquí. A un cliente no le llega lo que no está. */
   disponibles: z.array(z.string()),
-  /** A la oficina, lo que su cliente cambió en esta vista, para decirlo y no pisarlo. A los demás, nulo. */
-  delCliente: z.array(Cambios).nullable(),
+  /** A la oficina, lo que cambió en esta vista cada cuenta de ese cliente, para decirlo y no pisarlo. Solo las que cambiaron algo. A los demás, nulo. */
+  delCliente: z.array(DelCliente).nullable(),
 })
 
 export const EntradaCapa = z.strictObject({ cambios: Cambios, version })
@@ -78,6 +81,7 @@ export type NombreVista = z.output<typeof NombreVista>
 export type ConfigGrafica = z.output<typeof ConfigGrafica>
 export type Cambios = z.output<typeof Cambios>
 export type CapaGuardada = z.output<typeof CapaGuardada>
+export type DelCliente = z.output<typeof DelCliente>
 export type VistaGuardada = z.output<typeof VistaGuardada>
 export type PlantillaVista = z.output<typeof PlantillaVista>
 export type PlantillasVista = z.output<typeof PlantillasVista>

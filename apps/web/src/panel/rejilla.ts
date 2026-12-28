@@ -72,33 +72,9 @@ export function puestoHacia(L: Pieza[], id: string, d: Rumbo): number | null {
 }
 /** La talla admitida más parecida a la que se está dibujando con la esquina. */
 export const tallaCerca = (T: Talla[], w: number, h: number) => T.reduce((m, t, i) => { const c = (q: Talla) => Math.abs(q.w - w) + Math.abs(q.h - h) * 1.2; return c(t) < c(T[m]!) ? i : m }, 0)
-/** Lo guardado contra lo que hoy existe: fuera lo que ya no está y las tallas que ya no se admiten. */
-export function sanea(L: unknown, tallas: Map<string, Talla[]>): Puesta[] | null {
-  if (!Array.isArray(L)) return null; const visto = new Set<string>()
-  return L.flatMap((q) => { const id = (q as Puesta)?.id, T = tallas.get(id), t = (q as Puesta)?.t; if (!T || visto.has(id)) return []; visto.add(id); return [{ id, t: Number.isInteger(t) && t >= 0 && t < T.length ? t : 0 }] })
-}
-/**
- * Al guardar `L`, que es lo que se ve, se le devuelve lo que `entero` tenía y hoy no sale, detrás de su vecina de antes: una tarjeta de una
- * función apagada no pierde el sitio porque se mueva otra.
- */
-export function conserva<T>(L: readonly T[], entero: readonly T[], id: (x: T) => string, sale: (id: string) => boolean): T[] {
-  const R = [...L]
-  entero.forEach((x, i) => {
-    if (sale(id(x))) return
-    let k = -1; for (let j = i - 1; j >= 0 && k < 0; j--) k = R.findIndex((q) => id(q) === id(entero[j]!))
-    R.splice(k + 1, 0, x)
-  })
-  return R
-}
 /** Una tarjeta recogida a un riel de dos columnas: las que la tocan por el costado se ensanchan hasta ella. */
 export function recoge(S: Sitio[], id: string, riel = 2): Sitio[] {
   const r = S.find((s) => s.id === id); if (!r || r.w <= riel) return S
   const d = r.w - riel, junto = (s: Sitio) => s.id !== id && s.y < r.y + r.h && r.y < s.y + s.h, izq = S.filter((s) => junto(s) && s.x + s.w === r.x), der = S.filter((s) => junto(s) && s.x === r.x + r.w), cabe = (L: Sitio[]) => L.length > 0 && L.every((s) => s.y >= r.y && s.y + s.h <= r.y + r.h)
   return cabe(izq) ? S.map((s) => (s === r ? { ...s, x: s.x + d, w: riel } : izq.includes(s) ? { ...s, w: s.w + d } : s)) : cabe(der) ? S.map((s) => (s === r ? { ...s, w: riel } : der.includes(s) ? { ...s, x: s.x - d, w: s.w + d } : s)) : S.map((s) => (s === r ? { ...s, w: riel } : s))
-}
-/** El orden guardado contra lo que hoy existe: fuera lo que ya no está, y lo nuevo entra detrás de su vecino de fábrica. */
-export function ordenDe(fabrica: readonly string[], guardado: unknown): string[] {
-  const L = Array.isArray(guardado) ? [...new Set(guardado)].filter((q): q is string => fabrica.includes(q as string)) : []
-  fabrica.forEach((q, i) => { if (!L.includes(q)) L.splice(i ? L.indexOf(fabrica[i - 1]!) + 1 : 0, 0, q) })
-  return L
 }

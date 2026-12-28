@@ -13,8 +13,8 @@ const con = (cambia: Record<string, string | null>) => {
   for (const [k, v] of Object.entries(cambia)) v === null ? p.delete(k) : p.set(k, v)
   return `?${p}`
 }
-export function verComo(c: Como, sistema: string): string | null {
-  entra(con({ como: c, planta: sistema, ver: null, de: null, eq: null }), sistema)
+export function verComo(c: Como, sistema: string, ajusta = false): string | null {
+  entra(con({ como: c, planta: sistema, ver: null, de: null, eq: null, ajusta: ajusta ? '1' : null }), sistema)
   return null
 }
 export const dejarDeMirar = () => { if (mirando) vuelve(con({ como: null, planta: null, ver: 'sistema', de: mirando.sistema, eq: null })) }

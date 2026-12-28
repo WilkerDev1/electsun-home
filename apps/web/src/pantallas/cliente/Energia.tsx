@@ -8,22 +8,24 @@ import { nombreDe } from '../../datos/periodos.ts'
 import { Balance } from '../../graficas/Balance'
 import { nuevoPeriodo, rotulos } from '../../graficas/Columnas'
 import { Composicion } from '../../graficas/Composicion'
-import { Hace, horaEje } from '../../graficas/comun'
+import { Hace } from '../../graficas/comun'
 import { FichasDia, GraficaDia, type Serie } from '../../graficas/Dia'
 import { DiasSeguidos, FichasSeguidas, useDiasSeguidos } from '../../graficas/DiasCliente'
 import { Doble } from '../../graficas/Doble'
-import { RelojCasa } from '../../graficas/RelojCasa'
 import { Calor } from '../../graficas/Varias'
 import { BotonGrande } from '../../graficas/Zoom'
 import { BotonIcono, Grupo, Llena, ModoGrafica } from '../../ui/base'
 import { useForma } from '../../ui/forma.ts'
+import { Corrida } from '../../panel/Corrida'
+import type { Piezas } from '../../panel/piezas'
+import { useVistaCliente } from '../../panel/vivas'
 import { Frente, Grande, Hueco, Lee, Seccion } from './comun'
+import { Demas, Horas } from './Horas'
+import { piezasDe } from './piezas'
 
 const PERIODOS = [['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes'], ['anio', 'Año']] as const
 const kwh = (v: number | null) => (v !== null && v >= 100 ? 0 : 1)
 
-/** La planta eléctrica y lo que nadie midió, solo si cuentan. */
-const Demas = ({ planta, sin }: { planta: number | null; sin: number | null }) => <>{(planta ?? 0) >= 0.5 && <Lee c="var(--casa)" t="De la planta" v={planta} u="%" />}{(sin ?? 0) >= 0.5 && <Lee c="var(--tinta2)" forma="trama" t="Sin saber" v={sin} u="%" />}</>
 /** La gráfica que manda: las curvas de un día, o barras de lo producido contra lo gastado. */
 function Principal({ d, sistema, pasar, ancha, sel, elegir, seguidos, debajo }: { d: VistaEnergia; sistema: Sistema; pasar: (n: number) => void; ancha: boolean; /** La barra abierta. */ sel: number | null; elegir: (i: number | null) => void; /** Los días en línea, no en barras. */ seguidos: boolean; /** De qué está hecha la barra abierta, justo debajo. */ debajo?: ReactNode }) {
   const { ahora, estado } = usar(), [vistas, ver] = useState<Serie[]>(['pv', 'casa']), [sobre, mirar] = useState<number | null>(null), cual = seguidos ? null : sobre ?? sel, q = cual === null ? null : d.tramos[cual] ?? null, unDia = !!d.curvas, n = d.tramos.length, tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [d.periodo, d.paso, n]), que = d.periodo === 'anio' ? 'mes' : 'dia'
@@ -50,12 +52,6 @@ function DeDonde({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
     {sola && <div className="dos apretada"><Grande t="Sin la red" aprox={!d.dicho} v={sola.casa === null ? null : sola.casa * 100} dec={0} u="%" /><Grande t="Sol que se queda" aprox={!d.dicho} v={sola.sol === null ? null : sola.sol * 100} dec={0} u="%" /></div>}
     <div className={`${d.record ? 'tres' : 'dos'} apretada`}><Grande t={d.pico ? `Pico, ${d.pico.cuando}` : 'Pico'} v={d.pico?.kw ?? null} u="kW" /><Grande t="Sol pleno" v={d.pleno} dec={d.pleno !== null && d.pleno >= 100 ? 0 : 1} u="h" />{d.record && <Grande t={`Récord, ${d.record.cuando}`} v={d.record.kwh} dec={0} u="kWh" />}</div></div>
 }
-/** A qué hora gasta la casa, y quién se lo da. */
-function Horas({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
-  const { ahora } = usar(), [sel, elegir] = useState<number | null>(null), H = d.reloj.horas, kw = H.map((q) => q?.kw ?? null), nums = kw.filter((v): v is number => v !== null), menos = kw.indexOf(Math.min(...nums)), mas = kw.indexOf(Math.max(...nums)), q = sel === null ? null : H[sel], T = H.reduce((a, x) => ({ kw: a.kw + (x?.kw ?? 0), sol: a.sol + (x?.sol ?? 0), bateria: a.bateria + (x?.bateria ?? 0), calle: a.calle + (x?.calle ?? 0), planta: a.planta + (x?.planta ?? 0), sin: a.sin + (x?.sin ?? 0) }), { kw: 0, sol: 0, bateria: 0, calle: 0, planta: 0, sin: 0 }), b = q ?? T, p = (v: number) => (b.kw ? (v / b.kw) * 100 : null)
-  return <div className="celda sc-reloj"><div className="cabeza"><h2>Consumo por hora</h2>{d.reloj.dias > 0 && <span className="etiqueta tinta2">{d.reloj.dias === 1 ? '1 día' : `media de ${d.reloj.dias} días`}</span>}</div><div className="sc-reloj-c"><RelojCasa d={H} ahora={ahora} sel={sel} elegir={elegir} calle={d.calle} bateria={d.bateria} t={ancha ? 218 : 272} />
-    <div className="sc-reloj-d"><button type="button" className="sc-pt" aria-pressed={sel === mas} onClick={() => elegir(sel === mas ? null : mas)}><b>{horaEje(mas)}</b><span>máximo</span></button><button type="button" className="sc-pt" aria-pressed={sel === menos} onClick={() => elegir(sel === menos ? null : menos)}><b>{horaEje(menos)}</b><span>mínimo</span></button><div className="sc-lees v"><Lee c="var(--sol)" t="Del sol" v={p(b.sol)} u="%" />{d.bateria && <Lee c="var(--bateria)" t="De la batería" v={p(b.bateria)} u="%" />}{d.calle && <Lee c="var(--calle)" forma="trama" t="De la red" v={p(b.calle)} u="%" />}<Demas planta={p(b.planta ?? 0)} sin={p(b.sin ?? 0)} /></div></div></div></div>
-}
 /** Cada hora de los últimos días. */
 function Rejilla({ d, ancha }: { d: VistaEnergia; ancha: boolean }) {
   const [que, poner] = useState<'casa' | 'pv'>('casa'), R = d.calor[que], alto = Math.min(R.filas.length * 26 + 22, 360), dias = R.filas.map((f) => f.t), pinta = (h: number) => <Calor key={que} d={R.filas.map((f) => f.horas)} dias={dias} alto={R.filas.length < 5 ? alto : h} top={R.max} desde={0} n={24} color={que === 'pv' ? 'var(--sol)' : 'var(--casa)'} />
@@ -68,13 +64,20 @@ function Propia({ d }: { d: VistaEnergia }) {
 /** Lo que tiene algo que contar. Con uno o dos días, el mapa de horas repite la gráfica de arriba; el reloj espera a un día entero. */
 const abajoDe = (d: VistaEnergia) => { const dias = (['casa', 'pv'] as const).map((k) => d.calor[k].filas.filter((f) => f.horas.some((v) => v !== null)).length); return { horas: d.reloj.horas.some((q) => q && q.kw > 0), rejilla: Math.max(...dias) > 2, propia: d.calle && d.propia.length > 1 } }
 export interface EnergiaP { d: VistaEnergia | null; falta: Falta; periodo: Periodo; sistema: Sistema; ponerPeriodo: (p: Periodo) => void; pasar: (n: number) => void; /** Abre el día o el mes de esa barra. */ entrar: (k: number) => void; ancha: boolean }
+/** Una página de tarjetas: arriba, la del periodo elegido; debajo, las que no dependen de él. */
 export function EnergiaVista({ d, falta, periodo, sistema, ponerPeriodo, pasar, entrar, ancha }: EnergiaP) {
-  const q = d && abajoDe(d), hay = q ? +q.horas + +q.rejilla + +q.propia : 0, [forma] = useForma(), seguidos = forma === 'lineas' && (periodo === 'semana' || periodo === 'mes'), clave = `${periodo}${d?.paso}${sistema.id}`, [abierta, abrir] = useState<{ de: string; k: number } | null>(null), T = d?.tramos ?? [], i = abierta?.de === clave && !seguidos ? T.findIndex((x) => x.k === abierta.k) : -1, sel = i < 0 ? null : i, elegir = (j: number | null) => abrir(j === null ? null : { de: clave, k: T[j]!.k })
+  const q = d && abajoDe(d), [forma] = useForma(), seguidos = forma === 'lineas' && (periodo === 'semana' || periodo === 'mes'), clave = `${periodo}${d?.paso}${sistema.id}`, [abierta, abrir] = useState<{ de: string; k: number } | null>(null), T = d?.tramos ?? [], i = abierta?.de === clave && !seguidos ? T.findIndex((x) => x.k === abierta.k) : -1, sel = i < 0 ? null : i, elegir = (j: number | null) => abrir(j === null ? null : { de: clave, k: T[j]!.k })
   useEffect(() => { if (seguidos) abrir(null) }, [seguidos])
   const de = sel === null ? null : <Composicion que={periodo === 'anio' ? 'mes' : 'dia'} k={T[sel]!.k} esperado={T[sel]!.esperado} lado={ancha} cerrar={() => elegir(null)} antes={sel ? () => elegir(sel - 1) : undefined} despues={sel < T.length - 1 ? () => elegir(sel + 1) : undefined} entrar={() => entrar(T[sel]!.k)} />
-  return <Seccion titulo="Energía" clase={`sc-energia ${d && !hay ? 'sc-una' : ''}`} barra={<div className="per-b"><Grupo bajo={ancha} nombre="Periodo" v={periodo} poner={ponerPeriodo} de={PERIODOS} />{(periodo === 'semana' || periodo === 'mes') && <ModoGrafica bajo={ancha} />}</div>}>
-    {!d ? <Hueco f={falta ?? 'cargando'} alto={420} /> : <><Principal key={periodo} d={d} sistema={sistema} pasar={pasar} ancha={ancha} sel={sel} elegir={elegir} seguidos={seguidos} debajo={ancha ? null : de} />{ancha && de ? <div className="bloque sc-b con-cmp">{de}</div> : <DeDonde d={d} ancha={ancha} />}
-      {hay > 0 && <div className={`bloque sc-c n${hay} ${q!.horas ? '' : 'sin-r'}`}>{q!.horas && <Horas d={d} ancha={ancha} />}{q!.rejilla && <Rejilla d={d} ancha={ancha} />}{q!.propia && <Propia d={d} />}</div>}</>}
+  const E = useVistaCliente('energia-cliente', ancha), B = (x: ReactNode) => <div className="bloque llena">{x}</div>, espera = <Hueco f={falta ?? 'cargando'} alto={420} />
+  const P: Piezas = { ...piezasDe(sistema, ancha),
+    energia: { w: 8, alto: 560, ve: () => (d ? <Principal key={periodo} d={d} sistema={sistema} pasar={pasar} ancha={ancha} sel={sel} elegir={elegir} seguidos={seguidos} debajo={ancha ? null : de} /> : espera) },
+    balance: { w: 4, alto: 420, ve: () => (!d ? espera : ancha && de ? <div className="bloque sc-b con-cmp">{de}</div> : <DeDonde d={d} ancha={ancha} />) },
+    picos: { w: 6, alto: 420, sin: q && !q.horas && !d.reloj.leyendo ? 'Falta un día entero de lecturas' : null, ve: () => (d && !d.reloj.leyendo ? B(<Horas d={d} ancha={ancha} />) : espera) },
+    calor: { w: 6, alto: 320, sin: q && !q.rejilla && !d.calor.casa.leyendo && !d.calor.pv.leyendo ? 'Faltan días de lecturas' : null, ve: () => (d ? B(<Rejilla d={d} ancha={ancha} />) : espera) },
+    propia: { w: 6, alto: 260, sin: !sistema.id || sistema.tipo === 'aislado' ? 'No está conectado a la red' : q && !q.propia ? 'Faltan días de lecturas' : null, ve: () => (d ? B(<Propia d={d} />) : espera) } }
+  return <Seccion titulo="Energía" clase="sc-energia sc-corre" panel={E} barra={<div className="per-b"><Grupo bajo={ancha} nombre="Periodo" v={periodo} poner={ponerPeriodo} de={PERIODOS} />{(periodo === 'semana' || periodo === 'mes') && <ModoGrafica bajo={ancha} />}</div>}>
+    {!d && falta === 'nada' ? <Hueco f="nada" alto={420} /> : <Corrida E={E} piezas={P} donde={sistema.nombre} />}
   </Seccion>
 }
 /** El periodo y cuántos hacia atrás van en la dirección: `?ver=energia&de=mes&eq=1`. */

@@ -412,7 +412,7 @@ Las reglas y sus fuentes están en `docs/investigacion/corte-seguro.md`. Todo lo
 - **Sin huecos.** Fuera de «Personalizar», `cierra()` estira las tarjetas vecinas hasta cerrar el hueco que quede, con cualquier composición guardada. Es solo cómo se ve: el orden y la talla guardados no cambian.
 - Una tarjeta nueva del producto aparece en la galería, no en medio del tablero de nadie.
 
-**Móvil.** «Ordenar el inicio», al final de la página y en el menú: arrastrar por el asa, interruptor para esconder y «Original». Sin tallas.
+**Móvil, y las páginas de tarjetas** (la ficha, Energía y Equipos, también en la computadora). Mantener pulsada una tarjeta o «Personalizar», al final de la página y en el menú: las tarjetas se encogen con sus datos, se llevan por el asa, se recogen, se quitan y se añaden desde la galería. Abajo, «Deshacer», «Original», «Añadir» y «Listo». Sin tallas. Detalle en `docs/personalizar.md`.
 
 ## La oficina
 
