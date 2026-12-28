@@ -1,5 +1,6 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl'
 import { color } from '../../../tokens'
+import { DENTRO } from './pais.ts'
 import letra500 from '../../../fuentes/ElectsunTexto-500.woff2?url'
 import letra600 from '../../../fuentes/ElectsunTexto-600.woff2?url'
 import letra700 from '../../../fuentes/ElectsunTexto-700.woff2?url'
@@ -25,6 +26,8 @@ export function colores(tema: 'dia' | 'noche') {
 const NOMBRE = ['coalesce', ['get', 'name:es'], ['get', 'name']] as never, UNA = ['Electsun 500'], DOS = ['Electsun 600']
 /** Dónde cabe el nombre de una ciudad: pegado a su punto y, si ahí hay un grupo de sistemas, un poco más lejos. */
 const LADOS = [1.85, 2.9].flatMap((d) => { const e = d * 0.72; return ['top', [0, d], 'bottom', [0, -d], 'left', [d, 0], 'right', [-d, 0], 'top-left', [e, e], 'top-right', [-e, e], 'bottom-left', [e, -e], 'bottom-right', [-e, -e]] })
+/** Lo de fuera del país no se rotula: el borde lo cortaba por la mitad. */
+const AQUI = ['within', { type: 'Polygon', coordinates: [DENTRO] }]
 const RANGO = ['coalesce', ['get', 'population_rank'], 0], LUGAR = { 'text-font': DOS, 'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 1.85, 'text-justify': 'auto', 'text-max-width': 8, 'symbol-sort-key': ['coalesce', ['get', 'sort_key'], 0], 'text-padding': 2 }
 /** Ancho de una vía: dobla de tamaño con el acercamiento. */
 const ancho = (...p: number[]) => ['interpolate', ['exponential', 1.6], ['zoom'], ...p] as never
@@ -56,10 +59,10 @@ export function estilo(tema: 'dia' | 'noche'): StyleSpecification {
       letra('n-rio', 'water', es('river'), 12, { 'symbol-placement': 'line', 'text-size': 11.5 }, c.letraAgua),
       letra('n-menor', 'roads', menor, 14.5, { 'symbol-placement': 'line', 'text-size': 11.5 }, c.letra2),
       letra('n-mayor', 'roads', es('major_road', 'highway'), 11.5, { 'symbol-placement': 'line', 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11, 16, 13] }, c.letra2),
-      letra('n-barrio', 'places', es('neighbourhood', 'macrohood'), 12, { 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11.5, 15, 13.5], 'text-max-width': 7, 'symbol-sort-key': ['coalesce', ['get', 'sort_key'], 0] }, c.letra2),
+      letra('n-barrio', 'places', ['all', es('neighbourhood', 'macrohood'), AQUI], 12, { 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 11.5, 15, 13.5], 'text-max-width': 7, 'symbol-sort-key': ['coalesce', ['get', 'sort_key'], 0] }, c.letra2),
       // Las ciudades van en su capa: así se colocan antes que cualquier pueblo, también si el pueblo cae en otra tesela.
-      letra('n-lugar', 'places', ['all', es('locality'), ['<', RANGO, 11]], 5, { ...LUGAR, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, ['step', RANGO, 11, 9, 12], 12, ['step', RANGO, 13, 9, 15.5]] }, c.letra),
-      letra('n-ciudad', 'places', ['all', es('locality'), ['>=', RANGO, 11]], 4, { ...LUGAR, 'text-variable-anchor-offset': LADOS, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 13.5, 12, 19] }, c.letra),
+      letra('n-lugar', 'places', ['all', es('locality'), ['<', RANGO, 11], AQUI], 5, { ...LUGAR, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, ['step', RANGO, 11, 9, 12], 12, ['step', RANGO, 13, 9, 15.5]] }, c.letra),
+      letra('n-ciudad', 'places', ['all', es('locality'), ['>=', RANGO, 11], AQUI], 4, { ...LUGAR, 'text-variable-anchor-offset': LADOS, 'text-size': ['interpolate', ['linear'], ['zoom'], 6, 13.5, 12, 19] }, c.letra),
     ],
   }
 }

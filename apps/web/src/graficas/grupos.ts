@@ -35,3 +35,5 @@ export const encuadra = ([a, b, c, d]: Caja, w: number, h: number, tope = Infini
 const ESTADOS = { falla: 'con falla', sinluz: 'sin red', aviso: 'con aviso', sindatos: 'sin datos' }
 /** Un grupo, dicho: «8 sistemas, 1 con falla, 2 sin datos». */
 export const diceGrupo = (E: Item['estado'][]) => [`${E.length} sistemas`, ...Object.entries(ESTADOS).map(([e, t]) => [E.filter((q) => q === e).length, t] as const).filter(([n]) => n).map((q) => q.join(' '))].join(', ')
+/** Los puntos que hay en el mapa: todos o, con los sistemas apagados, donde quede algo de otra capa y el elegido. Son los que se pintan y los que recorre el teclado. */
+export const alcance = (G: Grupo[], ve: boolean, dice: ReadonlyMap<Grupo, string>, elegido: Grupo | undefined): Grupo[] => (ve ? G : G.filter((g) => dice.has(g) || g === elegido))

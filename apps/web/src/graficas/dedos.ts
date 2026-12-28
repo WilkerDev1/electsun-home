@@ -1,7 +1,7 @@
 import { quieto } from '../movimiento'
 import { abre, acerca, rotula, vecino } from './andar.ts'
-import { numeros } from './numeros.tsx'
-import { traza } from './ruta.ts'
+import { arma, cajaDeRotulo } from './encima.ts'
+import { etiqueta } from './etiquetas.tsx'
 import { JUNTOS, TOPE, type Grupo, type Vista } from './grupos.ts'
 import type { Avisos, Lienzo, Mando } from './mando.ts'
 
@@ -56,7 +56,7 @@ export function dedos(n: HTMLElement, m: Mando, marco: () => Lienzo, { mio, dobl
   const rueda = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey && !marco().grande) return; e.preventDefault(); const d = e.deltaY * (e.deltaMode ? 16 : 1); salta(Math.exp(-Math.max(-60, Math.min(60, d)) * 0.01), e.clientX, e.clientY, true) }
 
   // ── Nombres, grupos y teclado ──
-  m.traza = traza; m.numeros = numeros; m.rotula = (R, q) => rotula(R, q, m.v)
+  m.arma = arma; m.etiqueta = etiqueta; m.caja = cajaDeRotulo; m.rotula = (R, q) => rotula(R, q, m.v)
   const enfoca = (id: string) => n.querySelector<SVGGElement>(`.pin[data-id="${id}"]`)?.focus()
   m.abre = (g: Grupo) => {
     const q = marco(), id = q.S[g.de[0]!]!.id, suyo = document.activeElement?.closest('.pin') && document.activeElement.matches(':focus-visible'); q.alVacio?.()

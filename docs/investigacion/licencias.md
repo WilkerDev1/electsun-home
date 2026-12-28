@@ -26,7 +26,7 @@ Revisado el 27 de diciembre de 2026.
 | [PMTiles](https://github.com/protomaps/PMTiles) 4.5.0, con `fflate` | BSD-3-Clause y MIT | Lee el archivo por trozos |
 | El estilo | Propio | `calles/estilo.ts`: colores de nuestros tokens sobre los nombres de capa del esquema de [Protomaps](https://docs.protomaps.com/basemaps/layers). No se copió ninguno de sus estilos ni se usan sus iconos |
 | Las letras | OFL 1.1 | Las mismas de la app, de `apps/web/fuentes` |
-| Los datos: OpenStreetMap, en teselas de Protomaps | ODbL 1.0 | Un archivo aparte en el servidor (`docs/mapa.md`), fuera del repo |
+| Los datos: OpenStreetMap, en teselas de Protomaps | ODbL 1.0 | Un archivo aparte en el servidor (`docs/mapa.md`), fuera del repo. En el repo solo va la frontera con Haití, simplificada (`calles/pais.ts`) |
 
 Lo que pide la ODbL: el crédito «© OpenStreetMap» a la vista y enlazado a `openstreetmap.org/copyright`, y está sobre el mapa. Obliga a compartir una base de datos que mezcle la suya con otra: por eso los sistemas de los clientes se pintan encima en el momento y no se guardan con sus datos.
 

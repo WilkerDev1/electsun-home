@@ -25,7 +25,10 @@ describe('la ruta del día', () => {
     entra(B, 'tecnico', F); expect(vista(rutaDelDia('tecnico', 7))).toEqual(casas(1, 3)); parar()
     entra('00000000-0000-4000-8000-00000000000c', 'administrador', F); expect(rutaDelDia('admin', 7)).toBeNull()
   })
-  it('con una sola parada no hay', () => { entra(A, 'tecnico', con([A, B, B])); expect(rutaDelDia('tecnico', 7)).toBeNull() })
+  it('con una sola parada sale su número, sin línea; sin ninguna, nada', () => {
+    entra(A, 'tecnico', con([A, B, B])); const r = rutaDelDia('tecnico', 7)!; expect(vista(r)).toEqual(casas(0)); const g = { x: 0, y: 0 } as unknown as Grupo, z = traza(r.pasos, () => g); expect([z.T, z.N.map((q) => q.t)]).toEqual([[], ['1']]); parar()
+    entra(A, 'tecnico', con([B, B])); expect(rutaDelDia('tecnico', 7)).toBeNull()
+  })
   it('sabe qué queda atrás, y qué día es si no es hoy', () => {
     entra(A, 'tecnico', con([A, A, A], ['cerrada', 'en_curso'])); expect(rutaDelDia('tecnico', 11)!.pasos.map((p) => [p.hecha, p.pasada])).toEqual([[true, true], [false, true], [false, false]]); parar()
     entra(A, 'tecnico', con([A, A], [], '2026-12-29')); expect(rutaDelDia('tecnico', 7)!.cuando).toBe('de mañana'); parar()
