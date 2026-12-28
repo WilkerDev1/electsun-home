@@ -21,7 +21,7 @@ export type Quien = {
 /** Para lo que se calcula según el rol: el dinero, con el papel del que menos ve de los dos. */
 export const rolDelDinero = (u: Pick<Quien, 'rol' | 'sinDinero'>): Api.Rol => (u.sinDinero ? 'tecnico' : u.rol)
 /** Se le quita al leerlo, antes de que nada lo use: así no hay respuesta que se acuerde de taparlo. */
-const comoLoVe = (u: Quien, s: Sistema): Sistema => (u.sinDinero ? { ...s, tarifaKwh: null, tarifaFuente: null, costoInstalacion: null, contrato: null } : s)
+const comoLoVe = (u: Quien, s: Sistema): Sistema => (u.sinDinero ? { ...s, tarifaKwh: null, tarifaFuente: null, facturaLuz: null, costoInstalacion: null, contrato: null } : s)
 
 /** Una cotización puede ser de quien aún no tiene sistema: esas no cuelgan de ninguno. */
 export const conSistema = <T extends { sistemaId: string | null }>(filas: T[]) => filas.filter((f): f is T & { sistemaId: string } => f.sistemaId !== null)

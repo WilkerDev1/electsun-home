@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
@@ -148,8 +148,14 @@ describe('Menores', () => {
     // Cuarenta días enteros de 10 kWh, cinco a medias y el de hoy, que apenas empieza.
     await e.ctx.bd.insert(t.diarios).values([...Array.from({ length: 40 }, (_, i) => fila(dia(i), 10, 1)), ...Array.from({ length: 5 }, (_, i) => fila(dia(40 + i), 2, 0.3)), fila('2026-12-30', 0.5, 0.3)])
     const r = await e.ok<Api.Ahorro>('GET', `/sistemas/${casa}/ahorro?periodo=mes`, { token: admin })
-    expect(r.dinero!.ahorroAnual).toMatchObject({ valor: 36_500 })
+    // Noviembre y diciembre son de los meses con menos sol: el año entero da algo más que 365 días como estos.
+    const anual = r.dinero!.ahorroAnual.valor!
+    expect(anual / 36_500).toBeGreaterThan(1.05)
+    expect(anual / 36_500).toBeLessThan(1.3)
     // Lo acumulado sí lo cuenta todo.
     expect(r.dinero!.ahorroAcumulado).toMatchObject({ valor: 4105 })
+    // Sin los días a medias sale lo mismo: no contaban.
+    await e.ctx.bd.delete(t.diarios).where(and(eq(t.diarios.sistemaId, casa), lt(t.diarios.cobertura, 0.5)))
+    expect((await e.ok<Api.Ahorro>('GET', `/sistemas/${casa}/ahorro?periodo=mes`, { token: admin })).dinero!.ahorroAnual.valor).toBeCloseTo(anual, 0)
   })
 })

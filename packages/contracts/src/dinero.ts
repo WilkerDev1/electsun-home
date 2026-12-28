@@ -9,3 +9,6 @@ export function importesDe(lineas: readonly { cantidad: number; precio: number }
   const impuesto = cubierto ? 0 : centavos(subtotal * ITBIS)
   return { subtotal, impuesto, total: cubierto ? 0 : centavos(subtotal + impuesto) }
 }
+
+/** Las que le cobran la luz a la gente. */
+export const DISTRIBUIDORAS = ['EDESUR', 'EDENORTE', 'EDEESTE', 'CEPM'] as const

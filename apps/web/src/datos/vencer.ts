@@ -28,3 +28,5 @@ export function porVencer(): Vence[] | null {
 }
 /** La misma cuenta que enseña el menú. */
 export const cuantoVence = (que?: QueVence) => (porVencer() ?? []).filter((v) => v.pide && (!que || v.que === que)).length
+/** Los cuadros de precios de la luz que se acaban sin otro detrás. Solo le llega a la oficina. */
+export const preciosPorVencer = (): { t: string; dias: number; fecha: string }[] => { const D = (DATOS?.vencimientos.tarifas ?? []); return [...new Set(D.map((q) => q.hasta))].sort().map((f) => ({ t: D.filter((q) => q.hasta === f).map((q) => ({ EDESUR: 'Edesur', EDENORTE: 'Edenorte', EDEESTE: 'Edeeste', CEPM: 'CEPM' })[q.distribuidora]).join(', '), dias: diaDe(f) - hora.dia, fecha: corta(diaDe(f), false) })) }

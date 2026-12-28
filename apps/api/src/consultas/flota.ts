@@ -16,6 +16,7 @@ import { CUBO_MS } from '../dominio/energia.ts'
 import { kwNormal } from '../dominio/modelo.ts'
 import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { solReal } from '../clima/nasa.ts'
+import { porRenovar, TARIFAS } from '../dominio/tarifas.ts'
 import { diaLocal, diasHasta, inicioDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { porAgendar } from '@electsun/agenda'
 import { cargar, conHora } from './agenda.ts'
@@ -403,6 +404,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       garantias: garantias.sort((a, b) => a.dias - b.dias),
       mantenimientos: mantenimientos.sort((a, b) => a.dias - b.dias),
       contratos: contratos.sort((a, b) => a.dias - b.dias),
+      ...(u.rol === 'administrador' && { tarifas: porRenovar(TARIFAS, diaLocal(ctx.ahora(), ZONA)) }),
     },
     cotizaciones: cobros,
     facturas: porCobrar,

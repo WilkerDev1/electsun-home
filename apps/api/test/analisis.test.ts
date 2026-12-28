@@ -11,6 +11,9 @@ import * as t from '../src/bd/esquema.ts'
 import { fijarUltimo, importarHistoria } from '../src/datos/historico.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { rangoDias } from '../src/dominio/tiempo.ts'
+import { facturaLuzDe } from '../src/consultas/factura.ts'
+import type { Sistema } from '../src/consultas/sistemas.ts'
+import type { DiaGuardado } from '../src/dominio/energia.ts'
 import { crearEntorno, local, vaciar, type Entorno } from './ayuda.ts'
 
 let e: Entorno
@@ -127,6 +130,96 @@ describe('ahorro', () => {
     expect(b.actual.ahorro).toEqual({ valor: null, motivo: 'sin_tarifa' })
     expect(b.dinero).toMatchObject({ tarifaKwh: { motivo: 'sin_tarifa' }, ahorroAcumulado: { motivo: 'sin_tarifa' }, costo: { motivo: 'sin_costo' }, retorno: { motivo: 'sin_costo' } })
     await e.ctx.bd.update(t.sistemas).set({ tarifaKwh: 11.5, costoInstalacion: 1_180_000 }).where(eq(t.sistemas.id, casa))
+  })
+})
+
+describe('el ahorro con los tramos de la distribuidora', () => {
+  // Un segundo entre una y otra: lo último que se anota es lo que vale.
+  const pon = (cuerpo: unknown, token = cliente) => { e.reloj.t += 1000; return e.ok<Api.Dinero>('PUT', `/sistemas/${casa}/dinero`, { token, cuerpo }) }
+  it('quien tiene un precio lo conserva, y ve lo que daría con cada distribuidora', async () => {
+    const f = (await pedir<Api.Ahorro>('ahorro')).dinero!.factura!
+    expect(f).toMatchObject({ tarifa: null, medicionNeta: true, propuesta: 'EDESUR', meses: [], credito: null, cargo: null, prueba: { mes: '2026-12', entero: false, mandaKwh: 140 } })
+    expect(f.prueba!.opciones).toHaveLength(23)
+    const sur = f.prueba!.opciones.find((o) => o.distribuidora === 'EDESUR' && o.codigo === 'BTS1')!
+    expect(sur.con).toBeGreaterThan(sur.sin)
+    expect(f.prueba!.precio).toBeGreaterThan(0)
+  })
+  it('sin saber cuánto mandó a la red, la medición neta no sale como un ahorro de cero', () => {
+    const dias = Array.from({ length: 10 }, (_, i) => ({ dia: `2026-12-${String(i + 1).padStart(2, '0')}`, carga: 12, importada: 4, exportada: null as number | null, origenSolar: 6, origenBateria: 2, origenRed: 4, origenGenerador: 0, generador: 0, bateriaAjena: 0, bateriaSinSaber: 0 })) as unknown as DiaGuardado[]
+    const s = { tipo: 'hibrido', provincia: 'Distrito Nacional', sector: 'Naco', longitud: -69.93, instalado: '2024-01-01', zonaHoraria: 'America/Santo_Domingo', tarifaKwh: null, tarifaFuente: null, facturaLuz: null } as unknown as Sistema
+    const v = { modo: null, precio: null, neta: true, meses: [], comoHoy: [], cargo: null, de: () => ({ ahorro: null, pagado: null }) }
+    const p = (h: DiaGuardado[]) => facturaLuzDe(e.ctx, s, v, h).prueba!, sur = (x: ReturnType<typeof p>) => x.opciones.find((o) => o.distribuidora === 'EDESUR' && o.codigo === 'BTS1')!
+    expect(p(dias).mandaKwh).toBeNull(); expect(sur(p(dias)).con).toBeNull(); expect(sur(p(dias)).sin).toBeGreaterThan(0)
+    // Leído de un par de días tampoco alcanza; leído de verdad y en cero, sí.
+    expect(sur(p(dias.map((d, i) => ({ ...d, exportada: i < 2 ? 1 : null })))).con).toBeNull()
+    const cero = p(dias.map((d) => ({ ...d, exportada: 0 }))); expect([cero.mandaKwh, sur(cero).con]).toEqual([0, sur(cero).sin])
+  })
+  it('al elegirla, el ahorro es la diferencia entre las dos facturas, y todos los sitios dicen lo mismo', async () => {
+    const d = await pon({ factura: { distribuidora: 'EDESUR', codigo: 'BTS1' } }), a = await pedir<Api.Ahorro>('ahorro'), [m] = d.factura!.meses
+    expect(d.factura!.tarifa).toEqual({ distribuidora: 'EDESUR', codigo: 'BTS1', potencia: false })
+    // Diez días de doce kWh: al paso del mes, 372. Lo mandado pasa de lo comprado, así que solo queda el cargo fijo.
+    expect(m).toMatchObject({ mes: '2026-12', leidos: 10, de: 31, netoKwh: 0, cuadro: { resolucion: 'SIE-121-2026-TF', estado: 'vigente' }, con: { energia: [], fijo: 128.59 } })
+    expect(m!.sin.total).toBeCloseTo(m!.sin.energia.reduce((x, l) => x + l.rd, 0) + 128.59, 2)
+    expect(m!.ahorro).toBeCloseTo(m!.sin.total - m!.con.total, 2)
+    expect(a.actual.ahorro!.valor).toBeCloseTo((m!.ahorro * 10) / 31, -1)
+    // El día del corte largo no se dice solo, porque de una parte no se sabe de dónde salió; en la suma sí está lo que se sabe.
+    const dias = a.puntos.flatMap((p) => p.ahorro!.valor ?? [])
+    expect(dias).toHaveLength(9)
+    expect(a.actual.ahorro!.valor! / dias.reduce((x, y) => x + y, 0)).toBeCloseTo(10 / 9, 1)
+    expect(a.dinero!.ahorroAcumulado.valor).toBeCloseTo(a.actual.ahorro!.valor!, 1)
+    expect(a.dinero!.porMes).toHaveLength(1)
+    // Lo que lee una app anterior: un precio medio y quién lo puso.
+    expect(a.dinero!.tarifaKwh).toMatchObject({ tipo: 'estimado' })
+    expect(a.dinero!.fuenteTarifa).toMatchObject({ quien: 'cliente', nota: 'Tramos de EDESUR, BTS1' })
+    const uno = await pedir<Api.Ahorro>('ahorro?periodo=dia&fecha=2026-12-25')
+    expect(uno.actual.ahorro!.valor).toBeCloseTo(a.puntos.find((p) => p.fecha === '2026-12-25')!.ahorro!.valor!, 1)
+  })
+  it('ayer hasta esta hora lleva lo fijo de esas horas, no el del día entero', async () => {
+    // Una casa cerrada: no gasta nada, así que todo lo que paga es el cargo fijo.
+    const ahora = e.reloj.t, nada = { 'pv.potencia': 0, 'carga.potencia': 0, 'red.potencia': 0, 'red.tension': 121, 'red.frecuencia': 60 }
+    await vaciar(e, inyeccion)
+    await importarHistoria(e.ctx, inyeccion, ['2026-12-23', '2026-12-24', '2026-12-25'].flatMap((d) => Array.from({ length: 288 }, (_, i) => ({ ts: new Date(local(d, '00:00').getTime() + i * 300_000).toISOString(), valores: nada }))))
+    e.reloj.t = local('2026-12-25', '12:00').getTime()
+    try {
+      const token = await e.entrar('administrador'), dia = (q: string) => e.ok<Api.Ahorro>('GET', `/sistemas/${inyeccion}/ahorro?periodo=dia${q}`, { token })
+      await e.ok('PUT', `/sistemas/${inyeccion}/dinero`, { token, cuerpo: { factura: { distribuidora: 'EDESUR', codigo: 'BTS1' }, medicionNeta: true } })
+      const { anterior } = await dia(''), { actual: entero } = await dia('&fecha=2026-12-24')
+      expect(anterior.hastaHora).toBe(local('2026-12-24', '12:00').toISOString())
+      expect(entero.costoCalle!.valor).toBeCloseTo(42.1 / 31, 1)
+      expect(anterior.costoCalle!.valor).toBeCloseTo(entero.costoCalle!.valor! / 2, 2)
+    } finally { e.reloj.t = ahora }
+  })
+  it('sin medición neta baja; sin saberlo se pregunta, y se guarda en la instalación', async () => {
+    const con = (await pedir<Api.Ahorro>('ahorro')).dinero!.ahorroAcumulado.valor!, no = await pon({ medicionNeta: false })
+    expect(no.factura).toMatchObject({ medicionNeta: false, credito: null, cargo: null })
+    expect(no.ahorroAcumulado.valor!).toBeLessThan(con)
+    expect(no.factura!.meses[0]).toMatchObject({ mandaKwh: 0, con: { usoDeRed: null } })
+    expect((await e.ok<Api.InstalacionSistema>('GET', `/sistemas/${casa}/instalacion`, { token: admin })).servicio!.medicionNeta).toBe(false)
+    expect((await pon({ medicionNeta: null })).factura!.medicionNeta).toBeNull()
+    expect((await pon({ medicionNeta: true })).ahorroAcumulado.valor).toBeCloseTo(con, 1)
+  })
+  it('en CEPM, el cuadro caducado se usa y se dice, y el cargo fijo falta', async () => {
+    const d = await pon({ factura: { distribuidora: 'CEPM', codigo: 'RBT-1' } })
+    expect(d.factura!.meses[0]).toMatchObject({ cuadro: { estado: 'caducado', resolucion: 'SIE-147-2026-TF' }, sin: { fijo: null } })
+  })
+  it('una que no se conoce o en dólares no entra, ni las dos cosas a la vez', async () => {
+    for (const cuerpo of [{ factura: { distribuidora: 'EDESUR', codigo: 'XX' } }, { factura: { distribuidora: 'CEPM', codigo: 'RMT-1' } }]) expect((await e.pedir('PUT', `/sistemas/${casa}/dinero`, { token: cliente, cuerpo })).estado).toBe(422)
+    expect((await e.pedir('PUT', `/sistemas/${casa}/dinero`, { token: cliente, cuerpo: { factura: { distribuidora: 'EDESUR', codigo: 'BTS1' }, tarifaKwh: 10 } })).estado).toBe(400)
+    expect((await e.pedir('PUT', `/sistemas/${casa}/dinero`, { token: tecnico, cuerpo: { medicionNeta: true } })).estado).toBe(403)
+  })
+  it('al técnico no le llega nada de esto', async () => {
+    const a = await pedir<Api.Ahorro>('ahorro', tecnico)
+    expect([a.dinero, a.actual.ahorro, a.actual.costoCalle, ...a.puntos.map((p) => p.ahorro)].every((x) => x === null)).toBe(true)
+    expect(JSON.stringify(await e.ok('GET', `/sistemas/${casa}`, { token: tecnico }))).not.toMatch(/RBT-1|facturaLuz/)
+  })
+  it('volver al precio lo deja como estaba, también desde una app anterior', async () => {
+    expect(await pon({ factura: null })).toMatchObject({ tarifaKwh: { valor: 11.5, tipo: 'medido' }, factura: { tarifa: null } })
+    await pon({ factura: { distribuidora: 'EDESUR', codigo: 'BTS1' } })
+    expect(await pon({ tarifaKwh: 11.5 })).toMatchObject({ tarifaKwh: { valor: 11.5, tipo: 'medido' }, factura: { tarifa: null } })
+  })
+  it('la oficina sabe qué cuadros se acaban, y nadie más', async () => {
+    expect((await e.ok<Api.Flota>('GET', '/flota', { token: admin })).vencimientos.tarifas).toEqual(expect.arrayContaining([{ distribuidora: 'EDESUR', hasta: '2026-12-31' }]))
+    for (const token of [cliente, tecnico]) expect((await e.ok<Api.Flota>('GET', '/flota', { token })).vencimientos.tarifas).toBeUndefined()
   })
 })
 

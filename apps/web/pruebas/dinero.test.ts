@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { anota, caminoDe, deLaFactura, fechaEn, leePesos, origenDe, verDinero, type VistaDinero } from '../src/datos/dinero.ts'
+import { anota, caminoDe, fechaEn, leePesos, origenDe, verDinero, type VistaDinero } from '../src/datos/dinero.ts'
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
@@ -23,7 +23,6 @@ afterEach(parar)
 
 describe('lo que se escribe', () => {
   it('lee pesos como los escribe la gente', () => { for (const [t, v] of [['11.50', 11.5], ['11,50', 11.5], ['RD$ 11.5', 11.5], ['1,250,000', 1250000], ['792,000', 792000], ['', null], ['0', null], ['1.2.3', null]] as const) expect(leePesos(t), t).toBe(v) })
-  it('el precio sale de la factura, y sin sus dos datos no sale', () => { expect(deLaFactura(4600, 400)).toBe(11.5); expect(deLaFactura(4600, null)).toBeNull() })
 })
 describe('lo que se enseña', () => {
   it('mientras no llega se dice que viene', () => expect(ve()).toEqual({ d: null, falta: 'cargando' }))
@@ -48,6 +47,28 @@ describe('lo que se enseña', () => {
     monta(); poner('ahorro', { id: ID, consulta: { periodo: 'mes' } }, { ...AH, dinero: DIN, propia: { hoy: una, mes: una, anio: una, siempre: una } }); publicar(); expect(d().total.kwh).toBeNull()
   })
   it('en el primer mes van los días, desde el que se encendió', () => { const P = PUNTOS.map((p, i) => (i < 11 ? { ...p, propioKwh: no('sin_datos'), compradoKwh: no('sin_datos') } : p)); monta({ desde: '2026-12-20', porMes: [{ mes: '2026-12', ahorro: 900, acumulado: 900 }] }, P); const q = d(); expect(q.meses).toHaveLength(1); expect(q.porDia!.length).toBeGreaterThan(0); expect(q.porDia!.at(-1)!.largo).toBe('Hoy') })
+})
+describe('con los tramos de su distribuidora', () => {
+  const linea = { kwh: 800, precio: 13.09, rd: 10_472 }, cuenta = (mes: string, leidos = 30): Api.CuentaMes => ({ mes, leidos, de: 30, gastoKwh: 800, compraKwh: 450, mandaKwh: 250, creditoAntesKwh: 0, netoKwh: 200, creditoDespuesKwh: 0, sin: { energia: [linea], fijo: 128.59, total: 10_600.59 }, con: { energia: [{ kwh: 200, precio: 6.05, rd: 1210 }], fijo: 128.59, total: 2283.59, usoDeRed: { precio: 3.78, rd: 945 } }, ahorro: 8317, casaKwh: 15.44, redKwh: 11.66, cuadro: { desde: '2026-10-01', hasta: '2026-12-31', resolucion: 'SIE-121-2026-TF', estado: 'vigente' } })
+  const F: Api.FacturaLuz = { tarifa: { distribuidora: 'EDESUR', codigo: 'BTS1', potencia: false }, medicionNeta: true, propuesta: 'EDESUR', prueba: null, meses: [cuenta('2026-10', 12), cuenta('2026-11'), cuenta('2026-12', 26)], credito: { ahoraKwh: 0, alCierreKwh: si(0), pago: si(0) }, cargo: { precio: 3.78, desde: '2026-11-01', yaLoPaga: true } }
+  it('los pesos son los del servidor: no se vuelve a multiplicar', () => {
+    monta({ factura: F, tarifaKwh: si(13.09) }); const q = d(); expect(q.luz).toMatchObject({ neta: true, tarifa: { distribuidora: 'EDESUR' }, cargo: { ya: true } })
+    expect(q.meses.at(-2)).toMatchObject({ ahorro: 8214, pago: 2283.59, cuenta: '2026-11' }); expect(q.meses.at(-3)).toMatchObject({ pago: null, cuenta: '2026-10' }); expect(q.meses[0]!.cuenta).toBeNull(); expect(q.mes.calle).toBe(AH.actual.costoCalle?.valor ?? null)
+  })
+  it('un mes sin gastar no tiene precio medio, pero la tarifa sigue puesta', () => {
+    monta({ factura: F, tarifaKwh: no('sin_datos') }); const q = d(); expect(q.tarifa).toMatchObject({ v: null, quien: 'cliente' }); expect(q.total.v).toBe(115_000); expect(q.meses.at(-2)).toMatchObject({ ahorro: 8214, cuenta: '2026-11' }); expect(q.recupera).toMatchObject({ parte: 0.23 })
+    // Un precio escrito que no llega no es una tarifa.
+    monta({ tarifaKwh: no('sin_datos') }); expect(d().tarifa).toBeNull()
+  })
+  it('con poca historia, la fecha va entre dos', () => { monta({ factura: F, recuperacionEntre: { desde: '2029-08-01', hasta: '2030-06-01' } }); expect(d().recupera).toMatchObject({ entre: 'entre 2029 y 2030' }); monta({ factura: F, recuperacionEntre: { desde: '2029-03-01', hasta: '2029-10-01' } }); expect(d().recupera).toMatchObject({ entre: 'entre mar y oct 2029' }) })
+  it('elegir distribuidora se manda junto con la medición neta, y se deshace', async () => {
+    monta({ factura: { ...F, tarifa: null, medicionNeta: null, meses: [] } }); const r = await anota(SISTEMAS[0]!, { luz: { distribuidora: 'EDESUR', codigo: 'BTS1' }, neta: true }); if ('deshace' in r) await r.deshace!()
+    expect(mandado).toEqual([{ factura: { distribuidora: 'EDESUR', codigo: 'BTS1' }, medicionNeta: true }, { factura: null, medicionNeta: null }])
+  })
+  it('un precio escrito quita los tramos y deshacer los devuelve; si los puso la oficina, no', async () => {
+    monta({ factura: F }); const r = await anota(SISTEMAS[0]!, { tarifa: { v: 12, nota: null } }); if ('deshace' in r) await r.deshace!(); expect(mandado).toEqual([{ tarifaKwh: 12 }, { factura: { distribuidora: 'EDESUR', codigo: 'BTS1' } }])
+    monta({ factura: F, fuenteTarifa: { quien: 'oficina', nota: null, anotada: '2026-12-01' } }); expect(await anota(SISTEMAS[0]!, { tarifa: { v: 12, nota: null } })).toEqual({ deshace: null }); expect(await anota(SISTEMAS[0]!, { luz: { distribuidora: 'CEPM', codigo: 'RBT-1' } })).toEqual({ deshace: null })
+  })
 })
 describe('anotar', () => {
   const s = () => SISTEMAS[0]!

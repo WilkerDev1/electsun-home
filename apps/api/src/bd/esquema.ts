@@ -82,6 +82,8 @@ export const accesosUsados = pgTable('accesos_usados', {
   usado: ts().notNull(),
 }, (t) => [index().on(t.usuarioId)])
 
+export interface FacturaGuardada { distribuidora: Api.Distribuidora; codigo: string; quien: Api.FuenteTarifa['quien']; anotada: string }
+
 export const sistemas = pgTable('sistemas', {
   id: id(),
   clienteId: uuid().notNull().references(() => clientes.id),
@@ -96,6 +98,8 @@ export const sistemas = pgTable('sistemas', {
   tarifaKwh: doublePrecision(),
   /** Quién dijo la tarifa, cuándo y de dónde la sacó. Sin esto, la tarifa no se usa para calcular nada. */
   tarifaFuente: jsonb().$type<Api.FuenteTarifa>(),
+  /** Quién le cobra la luz y con qué tarifa. Con esto manda el cuadro de cada periodo; `tarifaKwh` se guarda por si se vuelve a él. */
+  facturaLuz: jsonb().$type<FacturaGuardada>(),
   contrato: jsonb().$type<NonNullable<Api.Sistema['contrato']>>(),
   /** Nombre de la planta en el emulador; nulo si no es emulada. */
   plantaEmulada: text(),

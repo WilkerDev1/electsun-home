@@ -9,3 +9,4 @@ export function porVencer(): Vence[] | null {
   return [...FLOTA.filter((x) => x.garantia <= 90).map((x) => una('garantia', x, x.garantia, 'Inversor, fabricante')), ...FLOTA.filter((x) => x.proxima <= 30).map((x) => una('mantenimiento', x, x.proxima, 'Preventivo'))].sort((a, b) => a.dias - b.dias)
 }
 export const cuantoVence = (que?: QueVence) => porVencer()!.filter((v) => v.pide && (!que || v.que === que)).length
+export const preciosPorVencer = (): { t: string; dias: number; fecha: string }[] => []

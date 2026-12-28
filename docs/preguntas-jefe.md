@@ -19,5 +19,8 @@ Lo que solo puede contestar la empresa. Mientras no haya respuesta, la app se co
 | 13 | Cuando Odoo funcione, ¿qué se hará allí y qué aquí: cotizaciones de reparaciones, cobros, facturas? | Mientras tanto, cotizaciones y cobros viven en la app; la factura fiscal, fuera, y aquí se anota su número |
 | 14 | Para un técnico: ¿qué temperatura mínima usan al calcular los strings, y es otra en Constanza o Jarabacoa? | 10 °C en todas partes. Con más frío, los paneles dan más voltaje. La app no recomienda un reparto: enseña los que caben según las fichas para anotar lo que ya hay |
 | 15 | Al cliente sin plan de mantenimiento, ¿se le cobra la visita? ¿Cuánto? | La app no la cobra sola: el cobro lo apunta la oficina |
+| 16 | ¿Cuántos clientes tienen medición neta, y desde cuándo cada uno? | Que no se sabe: la app se lo pregunta al cliente y, hasta entonces, no cuenta lo que manda a la red. El contrato se toma de la fecha de instalación |
+| 17 | ¿Pueden prestarnos una factura con energía inyectada posterior al 1 de noviembre, y otra de antes, del mismo cliente si se puede? | Que antes no quitaban nada a lo mandado y que desde entonces Edesur cobra RD$ 3.78 por kWh a los contratos de más de cinco años |
+| 18 | ¿Edenorte y Edeeste ya cobran el uso de la red a contratos viejos? | Que no, porque no han dado fecha. La app lo dice en la cuenta |
 
 La seguridad no se supone. Los pasos para cortar la corriente no saldrán como procedimiento de la empresa hasta que los revise un técnico de Electsun; esa revisión va aparte.

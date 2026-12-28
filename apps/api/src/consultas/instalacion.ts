@@ -51,6 +51,14 @@ export async function leerInstalacion(ctx: Ctx, s: Sistema): Promise<Leida> {
 /** Una huella de lo que se dibuja: si algo cambió, por aquí o por la ficha, es otra. */
 export const versionDe = (r: Pick<Rehecha, 'inst' | 'como'>): string => createHash('sha256').update(JSON.stringify([r.como, r.inst])).digest('hex').slice(0, 16)
 
+/** Si tiene medición neta: lo último que alguien anotó. Nulo: nadie lo ha dicho. */
+export async function medicionNetaDe(ctx: Ctx, s: Sistema): Promise<boolean | null> {
+  // Sin anotaciones del servicio no hace falta rehacerla entera.
+  const [hay] = await ctx.bd.select({ id: cambiosInstalacion.id }).from(cambiosInstalacion)
+    .where(and(eq(cambiosInstalacion.sistemaId, s.id), sql`${cambiosInstalacion.cambio}::text like '%medicionNeta%'`)).limit(1)
+  return hay ? (await leerInstalacion(ctx, s)).inst.servicio?.medicionNeta ?? null : null
+}
+
 // ── El circuito de siempre, con lo que dice la instalación ──
 
 const TRAMOS: readonly Api.TramoCircuito[] = ['bateria', 'calle', 'salida', 'casa', 'generador', 'datos']

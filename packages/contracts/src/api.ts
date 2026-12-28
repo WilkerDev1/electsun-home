@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DISTRIBUIDORAS } from './dinero.ts'
 import { CambioInstalacion } from './instalacion.ts'
 import { LinkId, Origen, SalidaInternet, Valor, ViaInversor } from './mensajes.ts'
 
@@ -1113,7 +1114,12 @@ export const EntradaDinero = z.strictObject({
   costoInstalacion: z.number().positive().max(1_000_000_000).nullable().optional(),
   /** «Factura de noviembre». Va con la tarifa; mandar otra vez la misma sin nota conserva la que tenía. */
   notaTarifa: NotaTarifa.optional(),
-}).refine((x) => x.tarifaKwh !== undefined || x.costoInstalacion !== undefined, 'No hay nada que cambiar.')
+  /** Quién le cobra y con qué tarifa: el ahorro sale de sus tramos. `null` vuelve al precio escrito, que se conserva. Escribir un precio también la quita. */
+  factura: z.strictObject({ distribuidora: z.enum(DISTRIBUIDORAS), codigo: z.string().trim().min(1).max(20) }).nullable().optional(),
+  /** Es la misma de la instalación (`servicio.medicionNeta`). `null`: no se sabe. */
+  medicionNeta: z.boolean().nullable().optional(),
+}).refine((x) => Object.values(x).some((v) => v !== undefined), 'No hay nada que cambiar.')
+  .refine((x) => !(x.factura && x.tarifaKwh != null), 'O los tramos o un precio, no los dos.')
   .refine((x) => x.notaTarifa === undefined || typeof x.tarifaKwh === 'number', 'La nota va con su tarifa.')
 export const EditarSistema = z.strictObject({
   nombre: z.string().trim().min(2).max(120).optional(),
