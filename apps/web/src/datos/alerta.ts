@@ -114,18 +114,18 @@ const BLOQUE = 28
 /** `falta`: los ratos que aún no han llegado, en ms. Ahí no se sabe qué pasó. `mal`: por qué no se pudieron pedir. */
 export interface TramoL { L: EventoL[]; falta: [number, number][]; mal: string | null }
 type Bloque = { r: Api.EventosSistema } | { de: number; a: number; mal: string | null }
-/** Uno con más de lo que cabe en una respuesta se pide por mitades: no se pierde nada. */
-function bloque(sistema: string, dia: number, dias: number, z: string, papeles: boolean): Bloque[] {
-  const de = msDe(dia, 0, z), a = msDe(dia + dias, 0, z), p = { id: sistema, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString(), ...(papeles && { papeles: 'true' as const }) } }, r = leer('eventos', p, a > hora.ms ? RATO : 6 * RATO)
+/** Uno con más de lo que cabe en una respuesta se pide por mitades, primero de días enteros y luego del día: no se pierde nada. En un minuto cabe todo. */
+function bloque(sistema: string, de: number, a: number, z: string, papeles: boolean): Bloque[] {
+  const p = { id: sistema, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString(), ...(papeles && { papeles: 'true' as const }) } }, r = leer('eventos', p, a > hora.ms ? RATO : 6 * RATO)
   if (!r) return [{ de, a, mal: falloDe('eventos', p)?.message ?? null }]
-  if (r.faltan > 0 && dias > 1) { const m = dias >> 1; return [...bloque(sistema, dia, m, z, papeles), ...bloque(sistema, dia + m, dias - m, z, papeles)] }
+  if (r.faltan > 0 && a - de > M) { const dias = Math.round((a - de) / D), m = dias > 1 ? msDe(local(de, z).dia + (dias >> 1), 0, z) : Math.floor((de + a) / 2); return [...bloque(sistema, de, m, z, papeles), ...bloque(sistema, m, a, z, papeles)] }
   return [{ r }]
 }
 const hechos = new Map<string, { R: unknown[]; de: string; v: TramoL }>()
 /** Lo que pasó en ese rato, del más antiguo al más reciente, con lo que haya llegado. `papeles`: también las cotizaciones y lo que está por vencer. */
 export function tramoDe(sistema: string, desde: number, hasta: number, papeles = false): TramoL {
   const z = zonaDe(sistema), i0 = Math.floor(local(desde, z).dia / BLOQUE), i1 = Math.floor(local(Math.min(hasta, hora.ms), z).dia / BLOQUE), B: Bloque[] = []
-  for (let i = i0; i <= i1; i++) B.push(...bloque(sistema, i * BLOQUE, BLOQUE, z, papeles))
+  for (let i = i0; i <= i1; i++) B.push(...bloque(sistema, msDe(i * BLOQUE, 0, z), msDe((i + 1) * BLOQUE, 0, z), z, papeles))
   // Mientras no llegue nada nuevo es la misma lista: quien la pinta no repite el trabajo. Lo que sigue crece de minuto en minuto.
   const k = `${sistema}|${papeles}|${i0}|${i1}`, R = B.map((b) => ('r' in b ? b.r : b.mal ?? '')), ya = hechos.get(k), abierto = B.some((b) => 'r' in b && b.r.eventos.some((e) => e.abierto)), de = `${hora.dia}|${z}|${abierto ? Math.floor(hora.ms / 60_000) : ''}`
   if (ya && ya.de === de && ya.R.length === R.length && ya.R.every((q, i) => q === R[i])) return ya.v

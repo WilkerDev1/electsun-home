@@ -12,7 +12,7 @@ import { Elige } from '../../ui/Elige'
 import { mirando } from '../../ui/mirar.ts'
 import { ICONO_CARRIL } from './abre.ts'
 import { Calendario } from './Calendario'
-import { cuentaDe, filasDe, hayFiltro, pasa, SIN_FILTRO, type Filtro } from './historia.ts'
+import { cuentaDe, diasPara, filasDe, hayFiltro, pasa, SIN_FILTRO, type Filtro } from './historia.ts'
 import { Linea, type Elegida, type MandoLinea } from './Linea'
 import { Lista, TROZO } from './Lista'
 import { Tarjeta, type Propio } from './Tarjeta'
@@ -30,10 +30,10 @@ export function Historia({ sistema, papeles = false, pide, propio }: { sistema: 
   const Q = useMemo(() => cuentaDe(dias?.dias ?? [], f), [dias, f]), S = useMemo(() => (dias?.dias ?? []).filter((d) => pasa(f, d.c, d.g)), [dias, f]), hay = useMemo(() => new Set(dias?.dias.map((d) => d.c)), [dias])
   /** Empieza de nuevo por ese día. */
   const salta = (k: number) => { recordar(`historia-n-${sistema}`, TROZO); recordar(`historia-solas-${sistema}`, 0); saltar(k); otro((n) => n + 1) }
-  /** La lista, con esa a la vista. Si queda más atrás de lo que se enseña, empieza por su día. */
-  const enLista = (e: Elegida) => { const k = haceDias(e.ms, sistema); busca.current = e.id; if (k !== 0 && (tope > k || S.filter((d) => d.k >= tope && d.k <= k).reduce((n, d) => n + d.n, 0) > recordado(`historia-n-${sistema}`, TROZO))) salta(k) }
+  /** La lista, con esa a la vista. Si su día no está entre los que se enseñan, empieza por él. */
+  const enLista = (e: Elegida, entre = S) => { const k = haceDias(e.ms, sistema); busca.current = e.id; if (!diasPara(entre, tope, recordado(`historia-n-${sistema}`, TROZO)).K.some((d) => d.k === k)) salta(k) }
   // Lo que se pide desde otra parte se busca en la lista, sin filtros que lo tapen.
-  useEffect(() => { if (!pide) return; ponVista('lista'); filtrar(SIN_FILTRO); elegir(pide); enLista(pide) }, [pide?.id]) // eslint-disable-line
+  useEffect(() => { if (!pide) return; ponVista('lista'); filtrar(SIN_FILTRO); elegir(pide); enLista(pide, dias?.dias ?? []) }, [pide?.id]) // eslint-disable-line
   const cambia = (x: Vista) => {
     ponVista(x); if (!mirando) try { localStorage.setItem(VISTA, x) } catch { /* sin almacén */ }
     // Al pasar de una a otra se sigue en el mismo momento.

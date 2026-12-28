@@ -63,12 +63,12 @@ export function junta(P: Pieza[], tam: number, cero: number): Junto[] {
 }
 /**
  * Lo que hay para pintar: lo que ya llegó, con su hora; de lo demás, la cuenta de cada día, para que nunca parezca que no pasó nada.
- * `sabido`: los ratos de los que ya llegó todo. `medianoche`: la de hace `k` días. Lo largo que asoma desde un día sin llegar no se cuenta dos veces.
+ * `sabido`: los ratos de los que ya llegó todo; de un día del que solo llegó una parte, lo que falta para su cuenta. `medianoche`: la de hace `k` días. Lo largo que asoma desde un día sin llegar no se cuenta dos veces.
  */
 export function piezas(L: EventoL[], dias: DiaL[], sabido: Tramo[], medianoche: (k: number) => number): Pieza[] {
-  const P: Pieza[] = L.map((e) => ({ c: e.carril, g: e.g, a: e.desde, b: e.hasta, n: 1, e })), ya = (ms: number) => sabido.some(([a, b]) => ms >= a && ms < b), sueltos = new Map<string, number>()
-  for (const e of L) if (!ya(e.desde)) { const k = `${e.k}|${e.carril}|${e.g}`; sueltos.set(k, (sueltos.get(k) ?? 0) + 1) }
-  for (const d of dias) { const a = medianoche(d.k); if (ya(a)) continue; const n = d.n - (sueltos.get(`${d.k}|${d.c}|${d.g}`) ?? 0); if (n > 0) P.push({ c: d.c, g: d.g, a: a + D / 2, b: d.fin === null ? a + D / 2 : medianoche(d.fin) + D / 2, n }) }
+  const P: Pieza[] = L.map((e) => ({ c: e.carril, g: e.g, a: e.desde, b: e.hasta, n: 1, e })), enteros = new Map<number, boolean>(), ya = (k: number) => { let r = enteros.get(k); if (r === undefined) { const x = medianoche(k), z = medianoche(k - 1); enteros.set(k, r = sabido.some(([a, b]) => a <= x && b >= z)) } return r }, sueltos = new Map<string, number>()
+  for (const e of L) if (!ya(e.k)) { const k = `${e.k}|${e.carril}|${e.g}`; sueltos.set(k, (sueltos.get(k) ?? 0) + 1) }
+  for (const d of dias) { if (ya(d.k)) continue; const a = medianoche(d.k), n = d.n - (sueltos.get(`${d.k}|${d.c}|${d.g}`) ?? 0); if (n > 0) P.push({ c: d.c, g: d.g, a: a + D / 2, b: d.fin === null ? a + D / 2 : medianoche(d.fin) + D / 2, n }) }
   return P
 }
 /** Lo que se ve al abrir un grupo: lo justo para que se separen. Nulo: pasaron tan seguidas que ya no se separan más. */

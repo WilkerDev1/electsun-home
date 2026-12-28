@@ -11,7 +11,7 @@ import { useAncho, useMedia } from '../../movimiento'
 import { BotonIcono, Grupo } from '../../ui/base'
 import { ICONO_CARRIL } from './abre.ts'
 import { pasa, type Filtro } from './historia.ts'
-import { abreEn, AIRE, ALCANCES, alcanceDe, casilla, D, dentro, entero, junta, piezas, sitios, topes, type Alcance, type Junto, type Sitio, type Tramo } from './tira.ts'
+import { abreEn, acercaEn, AIRE, ALCANCES, alcanceDe, casilla, D, dentro, entero, junta, piezas, sitios, topes, type Alcance, type Junto, type Sitio, type Tramo } from './tira.ts'
 import { useTira, type Tira } from './useTira.ts'
 
 /** La que se eligió: su nombre y cuándo fue. */
@@ -84,8 +84,8 @@ export function Linea({ sistema, papeles, f, dias: DI, elegida, elegir, guarda, 
   const lleva = (ms: number) => { const v = s.current.v, t = v[1] - v[0]; if (ms < v[0] + t * 0.08 || ms > v[1] - t * 0.08) s.current.va([ms - t / 2, ms + t / 2]) }
   mando.current = { a: (ms) => { const t = s.current.v[1] - s.current.v[0]; s.current.va([ms - t / 2, ms + t / 2]) } }
   const tecla = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const v = s.current.v, t = v[1] - v[0], c = (v[0] + v[1]) / 2, mueve = (d: number) => s.current.va([v[0] + d * t, v[1] + d * t], 160), por = (f: number) => s.current.va([c - (t * f) / 2, c + (t * f) / 2], 200)
-    const H: Record<string, () => void> = { ArrowLeft: () => mueve(-0.15), ArrowRight: () => mueve(0.15), PageUp: () => mueve(-0.9), PageDown: () => mueve(0.9), '+': () => por(0.6), '=': () => por(0.6), '-': () => por(1 / 0.6), Home: () => s.current.va([primero, primero + t]), End: () => s.current.va([ahora, ahora + t]), '0': () => cambia('mes'), Enter: () => { const j = cerca((c - m.current.o) / m.current.k, undefined) ?? [...m.current.S.values()].filter((p) => p.j.a >= v[0] && p.j.a <= v[1]).sort((p, r) => Math.abs(p.j.a - c) - Math.abs(r.j.a - c))[0]?.j; if (j) abre(j) }, ...(elegida && { Escape: () => elegir(null) }) }
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const v = s.current.v, t = v[1] - v[0], c = (v[0] + v[1]) / 2, mueve = (d: number) => s.current.va([v[0] + d * t, v[1] + d * t], 160), por = (f: number) => s.current.va(acercaEn(v, f, c), 200)
+    const H: Record<string, () => void> = { ArrowLeft: () => mueve(-0.15), ArrowRight: () => mueve(0.15), PageUp: () => mueve(-0.9), PageDown: () => mueve(0.9), '+': () => por(1 / 0.6), '=': () => por(1 / 0.6), '-': () => por(0.6), Home: () => s.current.va([primero, primero + t]), End: () => s.current.va([ahora, ahora + t]), '0': () => cambia('mes'), Enter: () => { const j = cerca((c - m.current.o) / m.current.k, undefined) ?? [...m.current.S.values()].filter((p) => p.j.a >= v[0] && p.j.a <= v[1]).sort((p, r) => Math.abs(p.j.a - c) - Math.abs(r.j.a - c))[0]?.j; if (j) abre(j) }, ...(elegida && { Escape: () => elegir(null) }) }
     const h = H[e.key]; if (h) { e.preventDefault(); e.stopPropagation(); h() }
   }
 

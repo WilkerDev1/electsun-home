@@ -5,7 +5,7 @@ import { ahoraL, inicioHace, nombreDia, reintentarTramo, tramoDe, type DiasL, ty
 import { Icono } from '../../iconos'
 import { useAncho } from '../../movimiento'
 import { correDe, fija } from './fija.ts'
-import { diasPara, filasDe, pasa, porDia, tandas, type Fila, type Filtro } from './historia.ts'
+import { diasPara, filasDe, pasa, reparte, tandas, type Fila, type Filtro } from './historia.ts'
 import type { Elegida } from './Linea'
 import { Dentro, Tarjeta, type Propio } from './Tarjeta'
 
@@ -15,8 +15,7 @@ const D = 864e5
 export function Lista({ sistema, papeles, f, dias: DI, tope, saltar, elegida, elegir, busca, propio, ancha }: { sistema: string; papeles: boolean; f: Filtro; dias: DiasL; /** El día por el que empieza: hace cuántos. Cero, por hoy. */ tope: number; saltar: (k: number) => void; elegida: Elegida | null; elegir: (e: EventoL | null) => void; /** La que hay que dejar a la vista en cuanto salga. */ busca: { current: string | null }; propio?: Propio; ancha: boolean }) {
   const [caben, pon] = useRecuerdo(`historia-n-${sistema}`, TROZO), caja = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null), [lado, { w }] = useAncho<HTMLDivElement>(700)
   const S = DI.dias.filter((d) => pasa(f, d.c, d.g)), { K, mas } = diasPara(S, tope, caben), T = tandas(K).map(([a, b]) => tramoDe(sistema, inicioHace(b, sistema), Math.min(ahoraL(), inicioHace(a, sistema) + D - 1), papeles)), ahora: TramoL | null = tope ? null : tramoDe(sistema, ahoraL() - 1, ahoraL(), papeles)
-  const M = porDia(T, K, (e) => pasa(f, e.carril, e.g) && !(ahora && e.abierto))
-  const A = (ahora?.L ?? []).filter((e) => e.abierto && pasa(f, e.carril, e.g)), falta = (k: number) => { const x = inicioHace(k, sistema); return T.some((t) => t.falta.some(([a, b]) => x >= a && x < b)) }, mal = T.find((t) => t.mal)?.mal
+  const { arriba: A, M } = reparte(T, ahora, K, (e) => pasa(f, e.carril, e.g)), falta = (k: number) => { const x = inicioHace(k, sistema); return T.some((t) => t.falta.some(([a, b]) => a < x + D && b > x)) }, mal = T.find((t) => t.mal)?.mal ?? ahora?.mal
   const G: { id: string; t: string; R: Fila[]; huecos: number }[] = [...(A.length ? [{ id: 'ahora', t: 'Ahora', R: filasDe(A), huecos: 0 }] : []), ...K.map(({ k, n }) => ({ id: `k${k}`, t: nombreDia(k), R: filasDe(M.get(k) ?? []), huecos: falta(k) && !mal ? Math.min(5, n) : 0 })).filter((q) => q.R.length || q.huecos)]
   const filas = G.flatMap((q) => q.R), suya = (q: Fila) => !!elegida && q.E.some((e) => e.id === elegida.id), abierta = filas.find(suya) ?? (ancha ? filas[0] : undefined)
 
@@ -38,7 +37,7 @@ export function Lista({ sistema, papeles, f, dias: DI, tope, saltar, elegida, el
   const lista: ReactNode = <div ref={caja} className="hl">
     {tope > 0 && <div className="hl-a"><button type="button" className="bt chico tono" onClick={recientes}><Icono n="arriba" t={18} />Más recientes</button><button type="button" className="bt chico tono" onClick={() => { recordar(clave, 0); pon(TROZO); saltar(0) }}>Hoy</button></div>}
     {G.map((g) => <section key={g.id} aria-label={g.t}><h3 className="hl-d">{g.t}</h3><div className="bloque">{g.R.map((q) => <Tarjeta key={q.id} sistema={sistema} q={q} on={q === abierta} toca={(n) => toca(q, n)} propio={propio} panel={ancha} />)}{Array.from({ length: g.huecos }, (_, i) => <div key={i} className="celda ht-h ht-0" aria-hidden><span className="ht-i" /><span className="crece"><b /><small /></span></div>)}</div></section>)}
-    {!G.length && !mal && <p className="hl-n">Nada {tope ? 'de ahí hacia atrás' : 'todavía'}</p>}
+    {!G.length && !mal && !ahora?.falta.length && <p className="hl-n">Nada {tope ? 'de ahí hacia atrás' : 'todavía'}</p>}
     {mal && <p className="hl-n" role="alert">{mal}<button type="button" className="bt chico tono" onClick={() => reintentarTramo(sistema)}>Reintentar</button></p>}
     <div ref={fin}>{mas && !mal && <button type="button" className="ver-mas" onClick={() => { recordar(clave, 0); pon(caben + TROZO) }}>Ver más<Icono n="abajo" t={18} /></button>}</div></div>
   if (!ancha) return lista
