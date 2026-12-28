@@ -187,6 +187,8 @@ export const sistemasRutas: Manejadores<
         await tx.update(sistemas).set({
           ...propios, direccion: propios.direccion === undefined ? undefined : propios.direccion || null,
           ...(propios.tarifaKwh === undefined ? {} : anotarTarifa(s, u.rol, diaLocal(ctx.ahora(), s.zonaHoraria), propios.tarifaKwh)),
+          // Un precio escrito manda sobre los tramos.
+          ...(typeof propios.tarifaKwh === 'number' && { facturaLuz: null }),
           ...(red !== undefined && { red: red && anotada(red, u, diaLocal(ctx.ahora(), s.zonaHoraria), s.red), redPuesta: ctx.ahora() }),
         }).where(eq(sistemas.id, s.id))
       }

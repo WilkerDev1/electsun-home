@@ -7,6 +7,7 @@
  */
 import { z } from 'zod'
 import { Alerta, Asunto, CobroDelPlan, Cuota, DeCuantos, Escena, EquipoInstalado, ItemLlevar, Monitoreo, OrigenConsumo, Periodo, Punto, Situacion, Solicitud, TipoSistema, Van, VisitaResumen } from './api.ts'
+import { DISTRIBUIDORAS } from './dinero.ts'
 import { FaseLink, Origen, ViaInversor } from './mensajes.ts'
 
 const id = z.uuid()
@@ -251,8 +252,55 @@ export const Propia = z.strictObject({
   propioKwh: Dato.optional(),
   sinSaberKwh: Dato.optional(),
 })
+/** Quién cobra la luz. */
+export const Distribuidora = z.enum(DISTRIBUIDORAS)
+/** `caducado`: es el último cuadro conocido y ya pasó. `supuesto`: el primero conocido, usado para antes de él. */
+export const EstadoCuadro = z.enum(['vigente', 'caducado', 'supuesto'])
+export const LineaTramo = z.strictObject({ kwh: z.number(), precio: z.number(), rd: z.number() })
+/** Una factura calculada, línea a línea, en RD$. `fijo` nulo: la resolución no lo publica, y no va en el total. */
+const FacturaCalculada = z.strictObject({ energia: z.array(LineaTramo), fijo: numero, total: z.number() })
+/** La cuenta de un mes entero. Con días sin leer o por venir (`leidos` < `de`), los kWh van al paso de los leídos. */
+export const CuentaMes = z.strictObject({
+  mes: z.string().regex(/^\d{4}-\d{2}$/),
+  leidos: z.number(), de: z.int(),
+  gastoKwh: z.number(), compraKwh: z.number(),
+  /** Cero sin medición neta: entonces no descuenta. */
+  mandaKwh: z.number(), creditoAntesKwh: z.number(), netoKwh: z.number(), creditoDespuesKwh: z.number(),
+  sin: FacturaCalculada,
+  con: FacturaCalculada.extend({ /** RD$ por cada kWh mandado, y lo que suma. Nulo: no se lo cobran. */ usoDeRed: z.strictObject({ precio: z.number(), rd: z.number() }).nullable() }),
+  ahorro: z.number(),
+  /** Lo que vale un kWh usado en casa y uno mandado a la red ese mes, ya quitado el cargo. Nulo: no hubo. */
+  casaKwh: numero, redKwh: numero,
+  cuadro: z.strictObject({ desde: dia, hasta: dia, resolucion: z.string(), estado: EstadoCuadro }),
+})
+/** Lo que se sabe de la factura de la luz y lo que sale de compararla con la que llegaría sin paneles. Falta en un aislado. */
+export const FacturaLuz = z.strictObject({
+  /** Con qué se calcula. Nulo: con el precio por kWh que alguien escribió, o con nada. */
+  tarifa: z.strictObject({
+    distribuidora: Distribuidora, codigo: z.string(),
+    /** También le cobran por la potencia, y aquí no se cuenta. */
+    potencia: z.boolean(),
+  }).nullable(),
+  /** Nulo: nadie lo ha dicho; lo que se manda a la red no cuenta y se pregunta. */
+  medicionNeta: z.boolean().nullable(),
+  /** La que le toca por donde está. Es una propuesta. */
+  propuesta: Distribuidora.nullable(),
+  /** Lo que habría ahorrado en `mes` con cada una, sin medición neta y con ella, y con el precio que tiene escrito. */
+  prueba: z.strictObject({
+    mes: z.string().regex(/^\d{4}-\d{2}$/), entero: z.boolean(), precio: numero,
+    /** Lo que mandó a la red ese mes: sin nada, la medición neta no cambia la cuenta. */
+    mandaKwh: z.number(),
+    opciones: z.array(z.strictObject({ distribuidora: Distribuidora, codigo: z.string(), clase: z.enum(['casa', 'negocio', 'potencia']), sin: z.number(), con: z.number() })),
+  }).nullable(),
+  /** Los últimos trece meses con datos. Vacío sin `tarifa`. */
+  meses: z.array(CuentaMes),
+  /** Solo con medición neta. `ahora`: el crédito que lleva; `alCierre`: el que quedaría en diciembre, y lo que pagan por él. */
+  credito: z.strictObject({ ahoraKwh: z.number(), alCierreKwh: Dato, pago: Dato }).nullable(),
+  /** El cargo por lo que manda a la red. `desde` nulo: su distribuidora no ha dicho cuándo. */
+  cargo: z.strictObject({ precio: z.number(), desde: dia.nullable(), yaLoPaga: z.boolean() }).nullable(),
+})
 export const Dinero = z.strictObject({
-  /** Una tarifa guardada sin saber quién la dijo no cuenta: `sin_tarifa`, y con ella todo lo que se calcula. */
+  /** Una tarifa guardada sin saber quién la dijo no cuenta: `sin_tarifa`, y con ella todo lo que se calcula. Con tramos, lo que sale de media el kWh sin paneles. */
   tarifaKwh: Dato,
   fuenteTarifa: FuenteTarifa.nullable().optional(),
   ahorroAcumulado: Dato,
@@ -271,7 +319,10 @@ export const Dinero = z.strictObject({
     z.strictObject({ fecha: dia, yaRecuperado: z.boolean() }),
     z.strictObject({ fecha: z.null(), motivo: Motivo }),
   ]),
-  /** Todos los meses con datos, del primero a hoy, con la tarifa de ahora. Vacío sin tarifa. */
+  /** Entre qué días se recupera, mientras haya menos de un año de historia. Va aparte de `recuperacion`: una app anterior no la entendería dentro. */
+  recuperacionEntre: z.strictObject({ desde: dia, hasta: dia }).optional(),
+  factura: FacturaLuz.optional(),
+  /** Todos los meses con datos, del primero a hoy: cada uno con los tramos de entonces o, con un precio escrito, con el de ahora. Vacío sin tarifa. */
   porMes: z.array(z.strictObject({ mes: z.string().regex(/^\d{4}-\d{2}$/), ahorro: z.number(), acumulado: z.number() })),
 })
 export const Ahorro = z.strictObject({
@@ -750,6 +801,8 @@ export const Flota = z.strictObject({
     garantias: z.array(z.strictObject({ ...Vence, equipoId: id, equipo: z.string(), concepto: z.string() })),
     mantenimientos: z.array(z.strictObject(Vence)),
     contratos: z.array(z.strictObject({ ...Vence, nombre: z.string() })),
+    /** Solo a la oficina: los cuadros de tarifas de la luz que se acaban sin otro detrás. */
+    tarifas: z.array(z.strictObject({ distribuidora: Distribuidora, hasta: dia })).optional(),
   }),
   /**
    * Enviadas sin respuesta y aceptadas sin cobrar; a la oficina, también los borradores. Al técnico le llegan con `moneda`
@@ -785,6 +838,11 @@ export type Rendimiento = S<typeof Rendimiento>
 export type Balance = S<typeof Balance>
 export type FuenteTarifa = S<typeof FuenteTarifa>
 export type Propia = S<typeof Propia>
+export type Distribuidora = S<typeof Distribuidora>
+export type EstadoCuadro = S<typeof EstadoCuadro>
+export type LineaTramo = S<typeof LineaTramo>
+export type CuentaMes = S<typeof CuentaMes>
+export type FacturaLuz = S<typeof FacturaLuz>
 export type RelojCasa = S<typeof RelojCasa>
 export type DiaPasado = S<typeof DiaPasado>
 export type AjusteMonitoreo = S<typeof AjusteMonitoreo>

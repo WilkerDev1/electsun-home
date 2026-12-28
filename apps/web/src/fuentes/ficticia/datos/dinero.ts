@@ -55,8 +55,13 @@ export function leePesos(t: string): number | null {
   if (/^\d+,\d{1,2}$/.test(q)) q = q.replace(',', '.'); q = q.replace(/,/g, '')
   const v = Number(q); return Number.isFinite(v) && v > 0 ? v : null
 }
-/** De la factura de la luz: lo que se pagó entre lo que se gastó. Lleva dentro los cargos fijos, y por eso «≈». */
-export const deLaFactura = (total: number | null, kwh: number | null) => (total && kwh ? Math.round((total / kwh) * 100) / 100 : null)
+const NOMBRES: Record<Real.Distribuidora, string> = { EDESUR: 'Edesur', EDENORTE: 'Edenorte', EDEESTE: 'Edeeste', CEPM: 'CEPM' }
+export const DISTRIBUIDORAS = Object.keys(NOMBRES) as Real.Distribuidora[]
+export const nombreD = (d: Real.Distribuidora) => NOMBRES[d]
+export const codigoD = (c: string) => c.replace(/^([A-Z]+)(\d)$/, '$1-$2')
+export const mesLargo = (mes: string) => { const t = MES[+mes.slice(5) - 1]!; return t[0]!.toUpperCase() + t.slice(1) }
+export const mesCorto = (dia: string) => `${MES[+dia.slice(5, 7) - 1]} ${dia.slice(0, 4)}`
+export const esEsteMes = (mes: string) => mes === '2027-01'
 
 export function vistaDineroD(s: Sistema, hoy: Dia, ahora: number, a: Anotado): VistaDinero {
   const edad = edadDe(s), t = a.tarifa?.v ?? null, q = ahorroDe(s, Math.max(1, edad), t, a.costo), b = balance(hoy, Math.round(ahora * 6)), hoyKwh = b.solCasa + b.bateriaCasa, poca = edad < HISTORIA
@@ -81,9 +86,11 @@ export function caminoDe(d: VistaDinero): { medido: { a: number; v: number }[]; 
 // ── La forma que piden las vistas, la misma que da la real. No llega por parche: es nuestra. ──
 export function verDinero(s: Sistema, hoy: Dia, ahora: number): ReturnType<typeof Real.verDinero> {
   const d = vistaDineroD(s, hoy, Math.floor(ahora * 6) / 6, anotadoDe(s)), M = d.meses, m0 = d.dias / 365
-  return { falta: null, d: { ...d, mes: { ...d.mes, enBateria: null, sinSaber: null }, meses: M.map((m) => ({ ...m, t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, huella: huellaDe(s as unknown as Parameters<typeof huellaDe>[0]), medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
+  const t = d.tarifa?.v ?? null, rd = (k: number) => (t === null ? null : k * t), q = d.recupera
+  // El modo ficticio va con el precio escrito: los tramos los pone el servidor.
+  return { falta: null, d: { ...d, luz: null, porDia: d.porDia?.map((x) => ({ ...x, ahorro: rd(x.propio), pago: rd(x.calle) })) ?? null, recupera: q && 'fecha' in q ? { ...q, entre: null } : q, mes: { ...d.mes, enBateria: null, sinSaber: null }, meses: M.map((m) => ({ ...m, cuenta: null, pago: rd(m.calle), t: MES[(12 - m.k) % 12]! })), total: { v: d.total.v, kwh: d.total.kwh, t: `Desde el ${d.total.desde}` }, huella: huellaDe(s as unknown as Parameters<typeof huellaDe>[0]), medido: M.flatMap((m) => (m.k && m.acumulado !== null ? [{ a: m0 - m.k / 12 + 0.04, v: m.acumulado }] : [])) } }
 }
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 export const origenDe = (_s: Sistema): Real.Origen | null => null
 export const fechaEn = (d: { dias: number }, a: number) => { const f = new Date(Date.UTC(2027, 0, 12) + (a - d.dias / 365) * 365.25 * 864e5); return `${MES[f.getUTCMonth()]} ${f.getUTCFullYear()}` }
-export async function anota(s: Sistema, c: Parameters<typeof Real.anota>[1]): ReturnType<typeof Real.anota> { const atras = anotaD(s, c); return { deshace: async () => { atras(); return null } } }
+export async function anota(s: Sistema, c: Parameters<typeof Real.anota>[1]): ReturnType<typeof Real.anota> { if ('luz' in c || 'neta' in c) return { mal: 'En el modo ficticio solo se anota el precio.' }; const atras = anotaD(s, c); return { deshace: async () => { atras(); return null } } }

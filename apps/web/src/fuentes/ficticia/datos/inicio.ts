@@ -24,7 +24,7 @@ export function pendientesDe(s: Sistema, h: Hay): Pendiente[] {
   const L: Pendiente[] = [], c = s.contrato, q = cotizacionesDe(s, 11.6).L!.find((x) => x.pide), D = facturasDe(s).L!.filter((f) => f.estado === 'pendiente'), v = visitasDe(s, 11.6).L!.proximas[0]
   if (q) L.push({ id: 'c', que: 'cotizacion', t: q.motivo, d: 'Cotización', v: dinero(q.total, q.moneda), pide: true, ve: 'cotizaciones', de: q.id, nombre: 'Cotizaciones' })
   if (D.length) L.push({ id: 'f', que: 'factura', t: D[0]!.concepto, d: 'Por pagar', v: dinero(D[0]!.total, D[0]!.moneda), pide: true, ve: 'facturas', de: D[0]!.id, nombre: 'Facturas' })
-  if (!h.tarifa) L.push({ id: 't', que: 'tarifa', t: '¿A cuánto te sale el kWh?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
+  if (!h.tarifa) L.push({ id: 't', que: 'tarifa', t: s.tipo === 'aislado' ? '¿A cuánto te sale el kWh?' : '¿Quién te cobra la luz?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
   if (v) L.push({ id: 'v', que: 'visita', t: `${v.largo}${v.dicho ? `, ${v.dicho}` : ''}`, d: v.estado === 'confirmar' ? '¿Te viene bien ese día?' : `${v.que} con ${v.tecnico}`, pide: v.estado === 'confirmar', ve: 'visitas', nombre: 'Visitas e informes' })
   if (h.plan && c.queda < 45 && L.length < 4) L.push({ id: 'p', que: 'plan', t: c.nombre, d: `Vence el ${c.vence}`, v: `${c.queda} días`, ve: 'visitas', nombre: 'Visitas e informes' })
   if (!v && L.length < 4) L.push({ id: 's', que: 'servicio', t: 'Pedir servicio', d: h.papeles ? 'Sin visitas agendadas' : 'Sin visitas ni papeles', ve: 'pedir', nombre: 'Pedir servicio' })

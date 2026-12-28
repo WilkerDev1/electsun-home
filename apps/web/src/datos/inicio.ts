@@ -29,7 +29,7 @@ export function mesDe(s: Sistema, hoy: { v: number | null; van?: Van | null }): 
 /** Lo que espera algo del cliente o le viene encima, en ese orden. Sin nada, la puerta para pedir servicio. */
 export function pendientesDe(s: Sistema, h: Hay): Pendiente[] {
   const L: Pendiente[] = (papelesDe(s) ?? []).filter((p) => p.tono === 'aviso').slice(0, 2).map((p) => { const cot = p.t === 'Cotización'; return { id: p.id, que: cot ? 'cotizacion' : 'factura', t: p.d, d: cot ? 'Cotización' : `${p.e}, ${p.f}`, ...(p.i && { v: p.i }), pide: true, ve: cot ? 'cotizaciones' : 'facturas', de: p.id, nombre: cot ? 'Cotizaciones' : 'Facturas' } }), v = citaDe(s), c = s.contrato
-  if (h.dias && !h.tarifa) L.push({ id: 't', que: 'tarifa', t: '¿A cuánto te sale el kWh?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
+  if (h.dias && !h.tarifa) L.push({ id: 't', que: 'tarifa', t: s.tipo === 'aislado' ? '¿A cuánto te sale el kWh?' : '¿Quién te cobra la luz?', d: 'Con eso sale tu ahorro', pide: !L.length, ve: 'dinero', nombre: 'Ahorro' })
   if (v) L.push({ id: 'v', que: 'visita', t: v.titulo, d: v.confirma ? '¿Te viene bien ese día?' : `${v.dia} ${v.mes}. ${v.detalle}`, pide: v.confirma, ve: 'visitas', nombre: 'Visitas e informes' })
   if (h.plan && c.queda < 45) L.push({ id: 'p', que: 'plan', t: c.nombre, d: `${c.queda < 0 ? 'Venció' : 'Vence'} el ${c.vence}`, ...(c.queda >= 0 && { v: c.queda === 1 ? '1 día' : `${c.queda} días` }), ve: 'visitas', nombre: 'Visitas e informes' })
   // Lo que acaba de pedir y aún no tiene día: sin esto, el inicio le dice que no hay nada y lo pide otra vez.

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { usar } from '../../contexto'
 import { mesesPorVenir } from '../../datos/app.ts'
-import { cuantoVence, nombreVence, porVencer, type QueVence, type Vence } from '../../datos/vencer.ts'
+import { cuantoVence, nombreVence, porVencer, preciosPorVencer, type QueVence, type Vence } from '../../datos/vencer.ts'
 import { Enjambre, type Grano } from '../../graficas/Enjambre'
 import type { NombreIcono } from '../../iconos'
 import { enDias, Fichas, TablaA, type ColA } from '../admin/comun'
@@ -26,7 +26,8 @@ export function PorVencer() {
     { id: 'dias', t: 'Vence', w: 112, der: true, val: (x) => x.dias, pinta: plazo },
   ]
   const n = (k?: QueVence) => (T ? cuantoVence(k) : undefined), fichas = <Fichas nombre="Qué vence" v={f} poner={(k) => { filtrar(k); cerrar() }} de={[['todo', 'Todo', n()], ['garantia', 'Garantías', n('garantia')], ['plan', 'Planes', n('plan')], ['mantenimiento', ancha ? 'Mantenimientos' : 'Mantenim.', n('mantenimiento')]]} />
-  const lista = !T ? <Espera /> : <><div className="bloque ca-eje"><div className="celda"><Enjambre d={G} a={A} b={B} pos={eje} alto={ancha ? 108 : 92} marcas={[{ v: -365, t: 'Vencido' }, { v: 0, t: 'Hoy' }, { v: 7, t: '1 sem.' }, ...mesesPorVenir()]} nombre="Lo que vence, por fecha" sel={sobre ?? (ancha ? id : null)} elegir={pasar} leer={(g) => { const x = L.find((y) => y.id === g.id); return x ? <>{x.nombre}<b>{enDias(x.dias)}</b></> : null }} /></div></div>
+  const precios = preciosPorVencer()
+  const lista = !T ? <Espera /> : <>{precios.length > 0 && <div className="bloque"><div className="celda"><h2 className="subtitulo">Precios de la luz</h2><Datos d={precios.map((p) => [p.t, `${p.dias < 0 ? 'Vencidos' : 'Vencen'} el ${p.fecha}, ${enDias(p.dias)}`])} /><p className="etiqueta tinta2">Falta el cuadro siguiente de la SIE. Mientras, el ahorro sale con estos.</p></div></div>}<div className="bloque ca-eje"><div className="celda"><Enjambre d={G} a={A} b={B} pos={eje} alto={ancha ? 108 : 92} marcas={[{ v: -365, t: 'Vencido' }, { v: 0, t: 'Hoy' }, { v: 7, t: '1 sem.' }, ...mesesPorVenir()]} nombre="Lo que vence, por fecha" sel={sobre ?? (ancha ? id : null)} elegir={pasar} leer={(g) => { const x = L.find((y) => y.id === g.id); return x ? <>{x.nombre}<b>{enDias(x.dias)}</b></> : null }} /></div></div>
     <div className="bloque ad-crece"><TablaA key={f} L={L} cols={cols} orden={['dias', 1]} sel={ancha ? id : null} elegir={elegir} nombre="Por vencer" archivo="por-vencer" vacio={q ? 'Nada con ese nombre' : 'Nada por vencer'} hoy={{ t: 'Vencido', es: (x) => x.dias < 0, resto: 'Por vencer' }} cabeza={<>{ancha && fichas}<Busca v={q} poner={escribir} que="Sistema, cliente o equipo" /></>}
       fila={(x) => ({ vista: <Cara v={x} t={46} />, nombre: x.nombre, sub: x.que === 'mantenimiento' ? nombreVence(x.que) : `${nombreVence(x.que)}, ${x.t}`, der: plazo(x), bajo: <span className="tinta2">{x.visita ? `visita ${x.visita.cuando.split(',')[0]}` : x.fecha}</span> })} /></div></>
   return <Marco titulo="Por vencer" nombre="Lo que vence" clase="ca ve" cerrar={cerrar} barra={ancha ? undefined : fichas} lista={lista} detalle={v ? <div className="bloque ca-d" key={v.id}><div className={`celda ca-t ${v.dias < 0 ? 'mal' : ''}`}><div className="fila"><Cara v={v} t={48} viva /><div className="crece"><h2 className="titular">{v.nombre}</h2><p className="etiqueta tinta2">{[v.x?.sector, v.x?.cliente].filter(Boolean).join(', ')}</p></div></div></div>
