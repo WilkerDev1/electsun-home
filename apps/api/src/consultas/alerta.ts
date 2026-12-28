@@ -9,7 +9,7 @@ import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas
 import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, type Alerta } from '../alertas.ts'
 import { noExiste, type Ctx } from '../contexto.ts'
 import { enElBreaker, propuesta } from '../dominio/acometida.ts'
-import { DE_CAMPO, entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
+import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
 import { carrilDe, explicacionDe, explicar, llenar, type Clave, type Huecos } from '../dominio/explica.ts'
 import { GOLPE, saltoEntre } from '../dominio/golpe.ts'
 import { RUIDO_W, SIN_CALLE_V } from '../dominio/situacion.ts'
@@ -326,42 +326,50 @@ function segundos(t: Date, zona: string): string {
 // ── Todo lo que le pasó, por carriles ──
 export const MAX_EVENTOS = 2000
 
-export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: string; hasta: string }): Promise<Api.EventosSistema> {
-  const desde = new Date(q.desde), hasta = new Date(q.hasta), rol = u.rol, E: Api.Evento[] = []
-  const toca = (d: Date, h: Date | null, abierto: boolean) => d < hasta && (h ? h >= desde : abierto || d >= desde)
-  const pon = (e: Omit<Api.Evento, 'desde' | 'hasta'>, d: Date, h: Date | null) => { if (toca(d, h, e.abierto)) E.push({ ...e, desde: d.toISOString(), hasta: h?.toISOString() ?? null }) }
+/** Un suceso con sus horas. `que`, lo demás: solo se pide de los que caben. */
+interface Suceso { id: string; desde: Date; hasta: Date | null; abierto: boolean; que: () => Omit<Api.Evento, 'id' | 'desde' | 'hasta' | 'abierto'> }
 
-  // Lo que no le toca al cliente se deja fuera aquí: si no, gastaría del tope.
-  const suyo = and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), rol === 'cliente' ? notInArray(alertas.codigo, [...DE_CAMPO]) : undefined, lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))
-  const orden = [desc(alertas.desde), desc(alertas.id)]
-  const [momento, filas, cortes, suyas] = await Promise.all([
+export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: string; hasta: string }): Promise<Api.EventosSistema> {
+  const desde = new Date(q.desde), hasta = new Date(q.hasta), rol = u.rol, E: Suceso[] = []
+  const pon = (e: Suceso) => { if (e.desde < hasta && (e.hasta ? e.hasta >= desde : e.abierto || e.desde >= desde)) E.push(e) }
+
+  // De todas, solo sus horas: una alerta vieja pudo repetirse hoy, así que el tope va por cada vez y no por cuándo empezó.
+  const [momento, horas, cortes, suyas] = await Promise.all([
     momentoDe(ctx, s.id),
-    ctx.bd.select().from(alertas).where(suyo).orderBy(...orden).limit(MAX_EVENTOS),
+    ctx.bd.select({ id: alertas.id, codigo: alertas.codigo, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas)
+      .where(and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))),
     ctx.bd.select({ linkId: linkCortes.linkId, desde: linkCortes.desde, hasta: linkCortes.hasta }).from(linkCortes)
       .where(and(eq(linkCortes.sistemaId, s.id), lt(linkCortes.desde, hasta), or(isNull(linkCortes.hasta), gte(linkCortes.hasta, desde)))),
     ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)),
   ])
-  // Las que no caben, las más antiguas: solo sus horas, para decir cuántas faltan.
-  const viejas = filas.length < MAX_EVENTOS ? [] : await ctx.bd.select({ codigo: alertas.codigo, desde: alertas.desde, hasta: alertas.hasta, episodios: alertas.episodios }).from(alertas).where(suyo).orderBy(...orden).offset(MAX_EVENTOS)
-  const sinSitio = viejas.flatMap(episodiosDe).filter((e) => toca(e.desde, e.hasta, !e.hasta)).length
-  for (const a of filas) {
+  const enteras = new Map<string, Alerta>()
+  for (const { id, ...a } of horas) {
     if (!leToca(a, rol)) continue
     // Cada vez que pasó, en su sitio.
-    const x = alertaApi({ ...a, veces: 1 }, rol, momento), titulo = a.asunto === 'apagon' ? 'Corte de red' : x.titulo
-    episodiosDe(a).forEach((e, i) => pon({ id: `alerta:${a.id}:${i}`, carril: carrilDe(a), titulo, abierto: !e.hasta, gravedad: a.gravedad, alertaId: a.id, visitaId: null }, e.desde, e.hasta))
+    episodiosDe(a).forEach((e, i) => pon({
+      id: `alerta:${id}:${i}`, ...e, abierto: !e.hasta,
+      que: () => { const x = enteras.get(id)!; return { carril: carrilDe(x), titulo: x.asunto === 'apagon' ? 'Corte de red' : alertaApi({ ...x, veces: 1 }, rol, momento).titulo, gravedad: x.gravedad, alertaId: id, visitaId: null } },
+    }))
   }
   // El silencio que ya cuenta su alerta no se pinta dos veces.
-  const callado = [...filas, ...viejas].filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
+  const callado = horas.filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
   for (const c of cortes) {
     const h = c.hasta ?? ctx.ahora()
     if (h.getTime() - c.desde.getTime() < PARPADEO_MS || callado.some((e) => e.desde < h && (e.hasta ?? ctx.ahora()) > c.desde)) continue
-    pon({ id: `corte_link:${c.linkId}:${c.desde.getTime()}`, carril: 'conexion', titulo: 'El monitoreo se quedó sin conexión', abierto: !c.hasta, gravedad: 'info', alertaId: null, visitaId: null }, c.desde, c.hasta)
+    pon({ id: `corte_link:${c.linkId}:${c.desde.getTime()}`, desde: c.desde, hasta: c.hasta, abierto: !c.hasta, que: () => ({ carril: 'conexion', titulo: 'El monitoreo se quedó sin conexión', gravedad: 'info', alertaId: null, visitaId: null }) })
   }
   for (const v of visibles(suyas, rol)) {
-    const dura = duracionDe(v), cuando = dura ? v.empezada! : cuandoFue(v)
-    pon({ id: `visita:${v.id}`, carril: 'visitas', titulo: NOMBRE_VISITA[v.tipo], abierto: false, gravedad: null, alertaId: null, visitaId: v.id }, cuando, dura ? new Date(cuando.getTime() + dura * MIN) : null)
-    v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, carril: 'cambios', titulo: c.descripcion, abierto: false, gravedad: null, alertaId: null, visitaId: v.id }, cuando, null))
+    const dura = duracionDe(v), cuando = dura ? v.empezada! : cuandoFue(v), de = { gravedad: null, alertaId: null, visitaId: v.id }
+    pon({ id: `visita:${v.id}`, desde: cuando, hasta: dura ? new Date(cuando.getTime() + dura * MIN) : null, abierto: false, que: () => ({ carril: 'visitas', titulo: NOMBRE_VISITA[v.tipo], ...de }) })
+    v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, desde: cuando, hasta: null, abierto: false, que: () => ({ carril: 'cambios', titulo: c.descripcion, ...de }) }))
   }
-  E.sort((a, b) => a.desde.localeCompare(b.desde) || a.id.localeCompare(b.id))
-  return { desde: desde.toISOString(), hasta: hasta.toISOString(), eventos: E.slice(-MAX_EVENTOS), faltan: sinSitio + Math.max(0, E.length - MAX_EVENTOS) }
+
+  E.sort((a, b) => a.desde.getTime() - b.desde.getTime() || a.id.localeCompare(b.id))
+  const caben = E.slice(-MAX_EVENTOS), ids = [...new Set(caben.flatMap((e) => (e.id.startsWith('alerta:') ? [e.id.split(':')[1]!] : [])))]
+  if (ids.length) for (const a of await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))) enteras.set(a.id, a)
+  return {
+    desde: desde.toISOString(), hasta: hasta.toISOString(), faltan: E.length - caben.length,
+    // Una alerta que se borrara entre las dos preguntas ya no está.
+    eventos: caben.filter((e) => !e.id.startsWith('alerta:') || enteras.has(e.id.split(':')[1]!)).map(({ que, ...e }) => ({ ...e, ...que(), desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null })),
+  }
 }

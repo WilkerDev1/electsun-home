@@ -168,14 +168,17 @@ describe('los eventos de un rato', () => {
   it('lo que no cabe se cuenta, con cada una de sus veces; y lo que el cliente no ve no le gasta sitio', async () => {
     const m = (n: number) => hace(n * MIN), fila = (n: number, x: Partial<Fila> = {}): Fila => ({ id: randomUUID(), sistemaId: casa, codigo: 'red.golpe', clase: 'red', gravedad: 'info', asunto: 'voltaje_calle', titulo: 'Inestabilidad en la red', detalle: '', desde: m(n), hasta: m(n), ...x })
     await e.ctx.bd.insert(t.alertas).values(Array.from({ length: 2000 }, (_, i) => fila(i + 1)))
-    // Más antigua que todas: dos cortes, y otro que no entra en lo que se pide.
-    await pon({ desde: m(5000), hasta: m(3000), codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', veces: 3, episodios: [[m(5000), m(4990)], [m(3500), m(3490)], [m(3010), null]].map(([a, b]) => [a!.toISOString(), b?.toISOString() ?? null]) })
-    const r = await eventos(m(4000), m(0)), suyo = await eventos(m(4000), m(0), cliente)
-    expect([r.eventos.length, r.faltan]).toEqual([2000, 2 + r.eventos.filter((x) => x.carril !== 'red').length])
+    // Empezó antes que todas: un corte que no entra en lo que se pide, otro viejo y el último, de hace nada.
+    await pon({ desde: m(5000), hasta: hace(MIN / 4), codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', veces: 3, episodios: [[m(5000), m(4990)], [m(3500), m(3490)], [hace(MIN / 2), null]].map(([a, b]) => [a!.toISOString(), b?.toISOString() ?? null]) })
+    const r = await eventos(m(4000), m(0)), suyo = await eventos(m(4000), m(0), cliente), otros = r.eventos.filter((x) => x.carril !== 'red').length
+    expect([r.eventos.length, r.eventos.at(-1)!.titulo, r.faltan]).toEqual([2000, 'Corte de red', 2 + otros])
     expect([suyo.eventos.filter((x) => x.carril === 'red').map((x) => x.titulo), suyo.faltan]).toEqual([['Corte de red', 'Corte de red'], 0])
   })
   it('un rango al revés o de más de 400 días, no', async () => {
     for (const [x, y] of [[0, 5], [500 * 24, 0]] as const) expect((await e.pedir('GET', `/sistemas/${casa}/eventos?desde=${hace(x * HORA).toISOString()}&hasta=${hace(y * HORA).toISOString()}`, { token: tecnico })).estado).toBe(400)
+    // Se comparan las horas, no cómo están escritas.
+    const en = async (a: string, b: string) => (await e.pedir('GET', `/sistemas/${casa}/eventos?desde=2026-12-27T12:00:00${a}&hasta=2026-12-27T12:00:00${b}`, { token: tecnico })).estado
+    expect([await en('Z', '.500Z'), await en('.500Z', 'Z')]).toEqual([200, 400])
   })
 })
 

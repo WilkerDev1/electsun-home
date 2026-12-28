@@ -26,8 +26,9 @@ export const fichaRutas: Manejadores<'fichaSistema' | 'historial' | 'fotosSistem
     return fichaAlerta(ctx, u, s, (req.params as { alerta: string }).alerta)
   },
   async eventos({ ctx, u, s, consulta }) {
-    if (!(consulta.desde < consulta.hasta)) throw new ErrorHttp(400, 'rango_invalido', 'El rango termina antes de empezar.')
-    if (Date.parse(consulta.hasta) - Date.parse(consulta.desde) > 400 * 86_400_000) throw new ErrorHttp(400, 'rango_largo', 'Como mucho 400 días.')
+    const largo = Date.parse(consulta.hasta) - Date.parse(consulta.desde)
+    if (largo <= 0) throw new ErrorHttp(400, 'rango_invalido', 'El rango termina antes de empezar.')
+    if (largo > 400 * 86_400_000) throw new ErrorHttp(400, 'rango_largo', 'Como mucho 400 días.')
     return eventosDe(ctx, u, s, consulta)
   },
   async fotosSistema({ ctx, u, s, consulta }) {
