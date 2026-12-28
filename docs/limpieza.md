@@ -2,7 +2,50 @@
 
 28 de diciembre de 2026. Hacer lo mismo con menos código, y que se entienda mejor. La gente no nota nada, salvo que vaya más rápido.
 
-## Punto de partida
+## Cómo quedó
+
+| | Antes | Después |
+| --- | --- | --- |
+| Consultas de `GET /sistemas`, con 13 sistemas | 356 | 45 (163 la vez que además calcula la salud del día) |
+| Consultas de `GET /visitas/pendientes`, oficina y técnico | 171 y 124 | 21 y 21 |
+| Consultas de `GET /agenda/mia` | 122 | 24 |
+| Consultas de la ficha, administrador y cliente | 99 y 82 | 72 y 53 |
+| Lo que tarda `GET /visitas/pendientes`, oficina | 101 ms | 18 ms |
+| Lo que tarda `GET /agenda/mia` | 73 ms | 21 ms |
+| Generado en git, sin contar las migraciones | 153.263 líneas, 6,8 MB | 0 |
+| Código | 93.927 líneas, 7.945 miles de letras | 93.834 y 7.907 |
+| `servidor.ts` | 481 líneas | 169, y cinco archivos con un oficio cada uno |
+| Guion y estilos de la web | 2.364 y 464 KB | 2.348 y 454 KB |
+| Pruebas | 40.540 líneas | 40.607 |
+| Batería entera en GitHub | 4 min 25 s | 4 min 2 s, dentro de lo que varía de una vez a otra |
+| Lo que sobra, vigilado | nada lo miraba | `pnpm lint`, en cada empujón |
+
+**El código casi no baja: un 0,5 %.** Lo que se nota son las consultas, y que lo repetido ya está en un sitio. La única pieza grande que
+quedaba por quitar es la fuente ficticia (el 10 de la lista), y es una decisión del dueño.
+
+977 respuestas de la API, por ruta y por papel, salen iguales que al empezar; en cinco listas los empates ya salían en
+orden distinto cada vez. 216 capturas de las pantallas, de día y de noche, en teléfono y escritorio, también, menos los dos arreglos de #67. Y
+una tecla: con el foco en un deslizador encima del plano, las flechas mueven el deslizador y ya no arrastran además el plano (#69).
+
+## Los PR, en el orden en que se fusionan
+
+Cada uno va encima del anterior.
+
+| PR | Qué |
+| --- | --- |
+| #61 | Esta lista |
+| #62 | El verificador: Oxlint y Knip |
+| #63 | Lo que nadie usaba |
+| #64 | Los contratos generados, fuera de git |
+| #65 | Estilos muertos o escritos dos veces, y la prueba que avisa |
+| #66 | Visitas, agenda y ficha: cada cosa se lee una vez, no una por visita |
+| #67 | Los dos fallos vistos de paso. **Cambia algo que se ve:** el «≈» de los kilómetros en el teléfono del técnico, y cómo entran las gráficas |
+| #68 | El diagrama de la visita, sin los modos que nadie usaba |
+| #69 | Lo escrito varias veces, una sola |
+| #70 | El servidor, repartido |
+| El siguiente | Este cierre |
+
+## Punto de partida, en detalle
 
 Sobre 246178d6 (PR 60). «Código» no cuenta lo generado, las migraciones ni las pruebas; «letras», en miles.
 
@@ -34,28 +77,28 @@ Sobre 246178d6 (PR 60). «Código» no cuenta lo generado, las migraciones ni la
 
 ## La lista
 
-Por lo que quita o acelera de verdad. Riesgo: B, bajo; M, medio; A, alto.
+Por lo que quita o acelera de verdad, como se calculó antes de empezar. Riesgo: B, bajo; M, medio; A, alto.
 
-| | Qué | Dónde | Cuánto | Riesgo |
-| --- | --- | --- | --- | --- |
-| | **Solo borra** | | | |
-| 1 | Los contratos generados, fuera de git: nadie los lee. GitHub los sigue generando para saber que se puede | `packages/contracts/generado` | −156.000 líneas, −6,9 MB | B |
-| 2 | Lo que nadie usa: importaciones, variables, funciones, y la palabra `export` en lo que no sale de su archivo | casi todo | ~600 sitios | B |
-| 3 | Estilos de clases que ya no existen, y una prueba que avise de la misma clase en dos hojas | `apps/web/src/*.css` | ~94 reglas, −7.800 letras | B |
-| 4 | Lo que el diagrama sabe hacer y nadie le pide | `diagrama/*` | −40 líneas, ~−11.000 letras | M |
-| | **Va más rápido** | | | |
-| 5 | La agenda entera se vuelve a leer por cada visita (16 consultas cada una) | `consultas/visitas.ts` y quien la llama | 171 → ~50 y 122 → ~40 consultas | B |
-| 6 | `GET /sistemas` va sistema a sistema: con 300 serían más de 5.000 consultas | `rutas/sistemas.ts` | 356 → ~45, las mismas con 300 | M |
-| 7 | Lecturas repetidas dentro de la ficha | `consultas/ficha-sistema.ts` | 99 → ~60 | M |
-| 8 | Cada papel baja las pantallas de los otros dos | `App.tsx`, `pantallas/mapa.tsx` | ~−25 % del guion del cliente | M |
-| 9 | Pruebas: sembrar la base una vez y copiarla; Bluetooth en varios archivos; laboratorio y Modbus a la vez | `apps/api/test`, `apps/link/test`, `pruebas.yml` | por medir | B |
-| | **Cambia la estructura** | | | |
-| 10 | Una sola fuente de datos. Lo ficticio pasa a ser la misma API, en memoria, con los datos de ejemplo y la hora parada | `fuentes/ficticia` y lo que la sostiene | ~−4.000 líneas, −460.000 letras, y cada dato nuevo se escribe una vez | M |
-| 11 | Lo que está escrito varias veces: el mensaje de un fallo (8), quitar acentos al buscar (7), el enlace de acceso (3), el sol (2), el correo de la cola (2) | `datos/*`, `pantallas/admin`, `emulador/src/sol.ts` | ~−10.000 letras | B |
-| 12 | `servidor.ts` mezcla quién entra, qué se descarga y las tareas de fondo | `apps/api/src/servidor.ts` | 0 líneas; tres archivos con un oficio cada uno | B |
-| | **Fallos vistos de paso** | | | |
-| 13 | Dos animaciones llamadas `sube`: la de los paneles pisa la de las gráficas | `estilos.css`, `panel.css` | | B |
-| 14 | El técnico ve en el teléfono los kilómetros estimados sin su «≈» | `pantallas/TecnicoMovil.tsx` | | B |
+| | Qué | Dónde | Cuánto | Riesgo | Al final |
+| --- | --- | --- | --- | --- | --- |
+| | **Solo borra** | | | | |
+| 1 | Los contratos generados, fuera de git: nadie los lee. GitHub los sigue generando para saber que se puede | `packages/contracts/generado` | −156.000 líneas, −6,9 MB | B | #64 |
+| 2 | Lo que nadie usa: importaciones, variables, funciones, y la palabra `export` en lo que no sale de su archivo | casi todo | ~600 sitios | B | #63 |
+| 3 | Estilos de clases que ya no existen, y una prueba que avise de la misma clase en dos hojas | `apps/web/src/*.css` | ~94 reglas, −7.800 letras | B | #65 |
+| 4 | Lo que el diagrama sabe hacer y nadie le pide | `diagrama/*` | −40 líneas, ~−11.000 letras | M | #68 |
+| | **Va más rápido** | | | | |
+| 5 | La agenda entera se vuelve a leer por cada visita (16 consultas cada una) | `consultas/visitas.ts` y quien la llama | 171 → ~50 y 122 → ~40 consultas | B | #66 |
+| 6 | `GET /sistemas` va sistema a sistema: con 300 serían más de 5.000 consultas | `rutas/sistemas.ts` | 356 → ~45, las mismas con 300 | M | #66 |
+| 7 | Lecturas repetidas dentro de la ficha | `consultas/ficha-sistema.ts` | 99 → ~60 | M | #66 |
+| 8 | Cada papel baja las pantallas de los otros dos | `App.tsx`, `pantallas/mapa.tsx` | ~−25 % del guion del cliente | M | No: abajo |
+| 9 | Pruebas: sembrar la base una vez y copiarla; Bluetooth en varios archivos; laboratorio y Modbus a la vez | `apps/api/test`, `apps/link/test`, `pruebas.yml` | por medir | B | No: abajo |
+| | **Cambia la estructura** | | | | |
+| 10 | Una sola fuente de datos. Lo ficticio pasa a ser la misma API, en memoria, con los datos de ejemplo y la hora parada | `fuentes/ficticia` y lo que la sostiene | ~−4.000 líneas, −460.000 letras, y cada dato nuevo se escribe una vez | M | Espera al dueño |
+| 11 | Lo que está escrito varias veces: el mensaje de un fallo (8), quitar acentos al buscar (7), el enlace de acceso (3), el sol (2), el correo de la cola (2) | `datos/*`, `pantallas/admin`, `emulador/src/sol.ts` | ~−10.000 letras | B | #69 |
+| 12 | `servidor.ts` mezcla quién entra, qué se descarga y las tareas de fondo | `apps/api/src/servidor.ts` | 0 líneas; tres archivos con un oficio cada uno | B | #70 |
+| | **Fallos vistos de paso** | | | | |
+| 13 | Dos animaciones llamadas `sube`: la de los paneles pisa la de las gráficas | `estilos.css`, `panel.css` | | B | #67 |
+| 14 | El técnico ve en el teléfono los kilómetros estimados sin su «≈» | `pantallas/TecnicoMovil.tsx` | | B | #67 |
 
 ## El verificador
 
@@ -77,3 +120,26 @@ Probados sobre este código, con las mismas reglas (sin usar, promesas sueltas, 
 - **Las colas**: la de lo pendiente, la de las vistas y las copias se parecen por fuera, pero una guarda operaciones en orden, otra junta el último estado y la tercera se puede tirar. Juntarlas daría una pieza con tres modos.
 - **La copia de la casa, la hoja y el zoom en la consola**: es a propósito (`docs/ESTADO.md`).
 - **Hojas, selectores, gráficas y arrastres**: ya queda uno de cada. Los que parecen iguales se comportan distinto y unirlos cambiaría lo que se ve.
+- **Repartir el guion por papel** (el 8): el teléfono ya se guarda la app entera, y la de Android la lleva dentro. Solo ayudaría en la
+  primera visita, a cambio de pantallas que no abren si se publica una versión con la app abierta.
+- **Las pruebas** (el 9): la base sembrada cuesta unos 5 s y se siembra unas 90 veces. Copiarla ahorraría, calculado, unos 25 s de los cuatro
+  minutos, porque después manda el Bluetooth, que es un solo archivo de 163 s. Es más maquinaria que ahorro.
+- **`llano`, una vez en la web y otra en la API**: `frontera.test.ts` no deja que una pantalla importe de los contratos, y la regla vale más
+  que la línea repetida.
+- **Las líneas larguísimas** (7.523 de más de 200 letras): se arreglan con un formateador, y se acordó no usarlo.
+
+## Para el dueño
+
+1. **La fuente ficticia** (`apps/web/src/fuentes/ficticia`, unas 3.800 líneas y 460.000 letras). Obliga a escribir dos veces cada dato nuevo.
+   Pero es por donde entran los parches del diseñador, y el único sitio donde se ven las pantallas de cortar la corriente mientras `REVISADO`
+   esté vacío. ¿Se sigue usando?
+2. **El prototipo del rediseño** (`docs/rediseno/prototipo`, 245 archivos y 3,1 MB). Nadie lo ejecuta. Quitarlo de git no lo borra de la historia.
+3. **Dos detalles de estilo que ya estaban así y se dejaron igual**: `.en-cielo` perdió su fundido cuando otra hoja repitió la clase, y `.cr`
+   toma la letra de las cifras. Puede que ninguno sea a propósito.
+
+## Si hubiera otra vuelta
+
+1. La fuente ficticia, si el dueño dice que sí: es donde está el código que sobra de verdad.
+2. `apps/web/src/datos/*` y los archivos de pantallas con líneas de mil letras, partidos por piezas con nombre. Con cada pantalla que se toque,
+   no todos de golpe.
+3. Las pruebas: la base sembrada una vez y copiada, y el Bluetooth del Link en dos archivos. Las dos juntas, que por separado no se notan.

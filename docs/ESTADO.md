@@ -41,6 +41,7 @@
 | Personalizar | Cada quien ordena, quita y añade tarjetas en su inicio, la ficha, Energía y Equipos; la oficina lo hace también para un cliente, con plantillas (`docs/personalizar.md`) |
 | Colores y palabras | El tema no cambia al recorrer las horas, la noche se marca en las gráficas de línea, cada string tiene su color y las alertas usan términos técnicos. Los límites de temperatura van con su curva |
 | Revisión del código | Cada tanda va en un PR que revisa Codex; se corrige o se contesta cada comentario antes de fusionar. PR 1 a 37 fusionados y publicados. El 9 lo revisó además otro agente, mientras Codex estaba sin cupo: seis fallos, corregidos |
+| Limpieza | Hecha en los PR 61 a 71, a la espera de fusionarse. `pnpm lint` avisa de lo que sobra. Lo que cambió, lo que no se tocó y tres dudas para el dueño, en `docs/limpieza.md` |
 | Pruebas completas | En GitHub Actions, al empujar a `prueba/**`: 8 grupos. El repositorio es público desde el 27-dic a las 7:15 am para que sean gratis; se volverá privado más adelante, y entonces cuenta el límite de minutos del mes. Mientras, **nada de datos de personas ni de la empresa** en commits, PR ni registros. Si no arrancan, se corren en la Legion (la API, por sextos, con `node test/con-postgres.ts --shard=1/6`) |
 
 ## En marcha
