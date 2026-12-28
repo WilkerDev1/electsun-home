@@ -3,7 +3,7 @@
  * (`/agenda/mia`, solo la suya) y la de la oficina (`/agenda`). Nulo: aún no se sabe, que no es lo mismo que ninguna.
  */
 import { diaDe as numeroDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { hora, quien } from '../fuentes/real/tienda.ts'
+import { ahoraMs, hora, quien } from '../fuentes/real/tienda.ts'
 import { DATOS, visitasDe } from './flota.ts'
 import { porHacer } from './misvisitas.ts'
 import { semanaDe } from './semana.ts'
@@ -39,9 +39,9 @@ export function visitasDelMapa(_ahora: number, _papel: string): VisitasMapa | nu
 export interface ApagonMapa { sistema: string; /** Horas que lleva. Nulo: no se sabe. */ horas: number | null }
 /**
  * Dónde falta la luz de la calle ahora mismo. Solo cuenta quien lo está diciendo: con su Link en línea y medido, no deducido de la última lectura.
- * Si lo que hay ya es viejo (sin señal), no se sabe.
+ * Si lo que hay ya es viejo (sin señal), no se sabe: se mira con el reloj que sigue andando, que `hora` se para al perderla.
  */
 export function sinLuzAhora(_ahora: number): ApagonMapa[] | null {
-  const f = DATOS; if (!f || hora.ms - Date.parse(f.ts) >= 15 * 60_000) return null
+  const f = DATOS; if (!f || ahoraMs() - Date.parse(f.ts) >= 15 * 60_000) return null
   return f.sistemas.filter((s) => s.situacion.calle === 'sin_luz' && !s.situacion.deducida && s.situacion.tono !== 'sin_datos' && s.monitoreo?.enLinea).map((s) => { const d = f.alertas.find((q) => q.sistemaId === s.id && q.alerta.asunto === 'apagon' && !q.alerta.hasta)?.alerta.desde; return { sistema: s.id, horas: d ? Math.max(0, (hora.ms - Date.parse(d)) / 36e5) : null } })
 }

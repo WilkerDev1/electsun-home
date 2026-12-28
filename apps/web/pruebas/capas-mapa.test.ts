@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { rutasDelEquipo, sinLuzAhora, visitasDelMapa } from '../src/datos/capas.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
-import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
+import { arrancar, hora, parar, poner, ponerAhora, red } from '../src/fuentes/real/tienda.ts'
 import { arma, cajaDeRotulo, type Encima, type Marcas } from '../src/graficas/encima.ts'
 import type { Grupo } from '../src/graficas/grupos.ts'
 import { DENTRO } from '../src/graficas/calles/pais.ts'
@@ -49,6 +49,7 @@ describe('sin luz de la calle', () => {
   it('solo quien lo dice ahora: ni el que está sin conexión ni lo deducido', () => { entra(A, 'tecnico', con([corte(S[0]!), corte(S[1]!, {}, false), corte(S[2]!, { deducida: AHORA })])); expect(sinLuzAhora(11)).toEqual([{ sistema: S[0]!.id, horas: null }]) })
   it('desde cuándo, si se sabe; si no, una raya', () => { const f = con([corte(S[0]!)]), al = SUYA.alertas[0] ?? FLOTA.alertas[0]!; entra(A, 'tecnico', { ...f, alertas: [{ ...al, sistemaId: S[0]!.id, alerta: { ...al.alerta, asunto: 'apagon', desde: '2026-12-28T12:30:00.000Z', hasta: null } }] }); expect(sinLuzAhora(11)![0]!.horas).toBeCloseTo(2.5); expect([null, 0.4, 2.5, 50].map(cuantoLleva)).toEqual(['—', '24 min', '2 h', '2 d']) })
   it('con lo que hay ya viejo no se sabe', () => { entra(A, 'tecnico', con([corte(S[0]!)])); ponerAhora(Date.parse(AHORA) + 20 * 60_000); expect(sinLuzAhora(11)).toBeNull() })
+  it('sin señal también caduca, aunque la hora que se enseña se haya parado', () => { entra(A, 'tecnico', con([corte(S[0]!)])); red.sinDesde = Date.parse(AHORA); ponerAhora(Date.parse(AHORA) + 5 * 60_000); expect(sinLuzAhora(11)).toHaveLength(1); ponerAhora(Date.parse(AHORA) + 20 * 60_000); expect(hora.ms).toBeLessThan(Date.parse(AHORA) + 60_000); expect(sinLuzAhora(11)).toBeNull() })
 })
 
 describe('los interruptores', () => {
