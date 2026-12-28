@@ -151,7 +151,7 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
   const dejarDeOir = alDespertar(pedir)
   let enVista = true
   const alVer = () => { const v = enVista && !document.hidden; if (v === visible) return; visible = v; antes = performance.now(); if (v) pedir(); else { cancelAnimationFrame(pedido); pedido = 0 } }
-  const ojo = new IntersectionObserver(([x]) => { enVista = x!.isIntersecting; alVer() })
+  const ojo = new IntersectionObserver((avisos) => { enVista = avisos.at(-1)!.isIntersecting; alVer() })
   ojo.observe(lona); document.addEventListener('visibilitychange', alVer)
 
   return {

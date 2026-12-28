@@ -126,7 +126,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
 
   // Al bajar, la barra de arriba recuerda de quién es todo esto y de cuándo.
   const heroe = useRef<HTMLDivElement>(null), delDia = useRef<HTMLElement>(null), [ido, irse] = useState(false)
-  useEffect(() => { const o = new IntersectionObserver(([x]) => irse(!x!.isIntersecting), { rootMargin: '-64px 0px 0px' }); if (heroe.current) o.observe(heroe.current); return () => o.disconnect() }, [])
+  useEffect(() => { const o = new IntersectionObserver((avisos) => irse(!avisos.at(-1)!.isIntersecting), { rootMargin: '-64px 0px 0px' }); if (heroe.current) o.observe(heroe.current); return () => o.disconnect() }, [])
   const suave = quieto ? 'auto' as const : 'smooth' as const
 
   const abrir = useCallback((p: Pieza) => abrirPieza((a) => (a === p ? null : p)), []), cable = () => { abrirPieza(null); abrirBus((b) => !b) }, hilo = radio ? 'Bluetooth' : 'Cable', nombre = suyo?.nombre ?? 'Inversor real'

@@ -6,7 +6,7 @@ const Vida = createContext(true)
 export function useVida<T extends HTMLElement>() {
   const ref = useRef<T>(null), [ve, poner] = useState(false), q = useQuieto()
   useEffect(() => {
-    let dentro = false; const mira = () => poner(dentro && !document.hidden), o = new IntersectionObserver(([x]) => { dentro = x!.isIntersecting; mira() }, { rootMargin: '40px' })
+    let dentro = false; const mira = () => poner(dentro && !document.hidden), o = new IntersectionObserver((avisos) => { dentro = avisos.at(-1)!.isIntersecting; mira() }, { rootMargin: '40px' })
     o.observe(ref.current!); document.addEventListener('visibilitychange', mira); return () => { o.disconnect(); document.removeEventListener('visibilitychange', mira) }
   }, [])
   return [ref, ve && !q] as const

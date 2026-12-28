@@ -28,7 +28,7 @@ export function Lista({ sistema, papeles, f, dias: DI, tope, saltar, elegida, el
   useEffect(() => {
     const n = fin.current; if (!n || !mas) return; const c = correDe(n); let salta = 0, cerca = false
     const mira = () => { if (cerca && sigue.current && performance.now() - salta > 1500 && recordado(clave, 0) < 4) { recordar(clave, recordado(clave, 0) + 1); pon(caben + TROZO) } }, va = () => { salta = performance.now() }
-    const o = new IntersectionObserver(([e]) => { cerca = e!.isIntersecting; mira() }, { root: c === document.scrollingElement ? null : c, rootMargin: '0px 0px 700px 0px' }); o.observe(n); addEventListener('seccion', va); const t = setInterval(mira, 400)
+    const o = new IntersectionObserver((avisos) => { cerca = avisos.at(-1)!.isIntersecting; mira() }, { root: c === document.scrollingElement ? null : c, rootMargin: '0px 0px 700px 0px' }); o.observe(n); addEventListener('seccion', va); const t = setInterval(mira, 400)
     return () => { o.disconnect(); clearInterval(t); removeEventListener('seccion', va) }
   }, [mas, caben, sistema]) // eslint-disable-line
   /** Lo de más arriba, sin mover lo que se está leyendo. */

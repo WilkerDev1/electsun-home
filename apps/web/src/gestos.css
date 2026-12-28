@@ -3,7 +3,7 @@
 .hj-c { flex: 1; min-height: 0; overflow: hidden; overscroll-behavior: contain; scrollbar-width: none; border-radius: inherit; } .hj-c[data-corre=true] { overflow-y: auto; } .hj-d { display: flow-root; } .hj-c::-webkit-scrollbar { display: none; }
 .capa-abajo.hj.fija { z-index: 8; max-width: 620px; border-radius: 32px 32px 0 0; background: var(--celda3); } .hj.fija .hj-d { padding: 0 10px max(18px, var(--aba)); } .hj.fija[data-altura=asoma] .hj-d { padding-top: 14px; } .hj-c, .hj-a { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 /* La fila de acción de una hoja: siempre a la vista, también a media altura. `--pie` es lo que la hoja está bajada. */
-.capa-abajo.hj :is(.vi-hb, .ad-acc, .ad-h-b) { position: sticky; bottom: 0; z-index: 4; transform: translateY(var(--pie, 0px)); }
+.capa-abajo.hj :is(.vi-hb, .ad-acc, .ad-h-b, .gh-b) { position: sticky; bottom: 0; z-index: 4; transform: translateY(var(--pie, 0px)); }
 .capa-abajo.hj .vi-hb { margin: 0 -12px calc(-1 * max(20px, var(--aba))); padding: 12px 12px max(20px, var(--aba)); background: linear-gradient(transparent, var(--hj-f, var(--fondo)) 14px); }
 .capa-abajo.ad-capa .bloque:has(> .ad-acc) { overflow: visible; } .capa-abajo.ad-capa .bloque:has(> .ad-acc) > .celda:first-child { border-radius: 26px 26px 0 0; } .capa-abajo.ad-capa .bloque > .ad-acc { border-radius: 0 0 26px 26px; }
 /* ── Diagrama en el teléfono ── */

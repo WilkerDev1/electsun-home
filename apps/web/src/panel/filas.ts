@@ -21,12 +21,20 @@ export function enTramos<T>(L: readonly T[], recogida: (x: T) => boolean): { rec
   for (const x of L) { const r = recogida(x), u = R.at(-1); if (u && u.recogidas === r) u.de.push(x); else R.push({ recogidas: r, de: [x] }) }
   return R
 }
-/** En qué puesto cae una ficha de `W` × `H` cuyo centro está en (x, y), con `cols` por fila y `n` en total. `suelo`: las primeras, que no se mueven. */
-export function puestoEn(x: number, y: number, W: number, H: number, cols: number, n: number, suelo = 0): number {
+/** Dónde va la ficha del puesto `i`, desde la esquina de la mesa. */
+export const sitioDe = (i: number, W: number, H: number, cols: number) => ({ x: (i % cols) * W, y: Math.floor(i / cols) * H })
+/** Lo que hay que pasarse de la raya para cambiar de puesto, en partes de la ficha: sin eso, el pulso del dedo justo en la raya las hace bailar. */
+const RAYA = 0.12
+/**
+ * En qué puesto cae una ficha de `W` × `H` cuyo centro está en (x, y), con `cols` por fila y `n` en total. `suelo`: las primeras, que no
+ * se mueven. `ahora`: el puesto en el que está, que no deja por poco.
+ */
+export function puestoEn(x: number, y: number, W: number, H: number, cols: number, n: number, suelo = 0, ahora?: number): number {
+  if (ahora !== undefined) { const s = sitioDe(ahora, W, H, cols), cerca = (v: number, de: number, L: number) => v >= de - L * RAYA && v <= de + L * (1 + RAYA); if (cerca(y, s.y, H) && (cols === 1 || cerca(x, s.x, W))) return ahora }
   const c = Math.min(cols - 1, Math.max(0, Math.floor(x / W))), f = Math.max(0, Math.floor(y / H))
   return Math.max(suelo, Math.min(n - 1, f * cols + c))
 }
-/** Cuánto se mueve la página en cada cuadro con el dedo cerca de un borde: más cuanto más cerca, y nunca de golpe. */
+/** Cuánto se mueve la página en cada cuadro de 60 por segundo con el dedo cerca de un borde: más cuanto más cerca, y nunca de golpe. */
 export function empuje(y: number, techo: number, suelo: number, margen = 84): number {
   const a = techo + margen - y, b = y - (suelo - margen)
   return a > 0 ? -Math.min(18, (a / margen) ** 2 * 14) : b > 0 ? Math.min(18, (b / margen) ** 2 * 14) : 0
