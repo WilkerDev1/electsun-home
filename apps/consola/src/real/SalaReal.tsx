@@ -31,7 +31,7 @@ export function SalaReal({ marca, mudo, hoy, radio, mayor, hayBateria, v, l, e, 
   const c = mezclar({ strings: e.length ? e.map((x) => ({ w: x.dato?.viejo ? 0 : x.w ?? 0, perdido: 0 })) : p.strings.map(() => ({ w: W(l.de('pv.potencia')), perdido: 0 })), bat: W(bat), red: W(red), recibe: W(casa), ac: casa && red ? W(casa) - W(red) : W(sale), aparatos: ancha ? [W(casa)] : [], calor: 0 })
   const carta = (k: Pieza, clase: string, caja: Caja, d: Dato | null, voz: string) => ({ type: 'button' as const, className: `pieza ${clase}`, 'data-pieza': k, 'data-espera': !d || undefined, 'data-vieja': d?.viejo || undefined, 'aria-expanded': abierta === k, 'aria-label': `${voz}: ${d ? dicho(d) + (d.viejo ? `, hace ${haceTanto(new Date(d.ts).toISOString(), l.ahora)}` : '') : 'sin dato'}`, onClick: () => alAbrir(k), style: en(caja) })
   const pie = (d: Dato | null, x: ReactNode) => (d?.viejo ? <><Signo n="reloj" t={13} />{haceTanto(new Date(d.ts).toISOString(), l.ahora)}</> : x)
-  const cifra = (d: Dato | null, f: (n: number) => { valor: string; unidad: string } = vatios) => { const n = num(d); return n === null ? <b className="palabra nada">—</b> : <Dudoso si={!d!.verificado}><Cifra c={f(n)} /></Dudoso> }
+  const cifra = (d: Dato | null, f: (n: number) => { valor: string; unidad: string } = vatios) => { const n = num(d); return n === null ? <b className="palabra nada">—</b> : <Dudoso si={!d!.verificado}>{d!.deducido ? <i className="cerca" title="Calculado">≈</i> : null}<Cifra c={f(n)} /></Dudoso> }
   const hueco = (n: NombreSigno) => <span className="marco"><Signo n={n} t={26} /></span>
   const pv = l.de('pv.potencia'), porEntrada = mayor / Math.max(1, e.length)
   // Tantos voltios y amperios como diga el inversor de esa entrada.

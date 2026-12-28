@@ -23,6 +23,14 @@ describe('lo que dice el inversor de verdad', () => {
     expect(['bateria.soc', 'pv.1.potencia', 'bateria.temperatura', 'bateria.ciclos'].map((k) => l.de(k)!.viejo)).toEqual([false, true, false, true])
   })
 
+  it('lo que se deduce de otras cosas lleva «≈»; sumar las entradas o las fases sigue siendo leerlo', () => {
+    const dice = (id: string, clave: string, valor: number) => dicho(leer(vista({ [clave]: { valor, ts: hace(1) } }), PERFILES.find((p) => p.id === id)!, AHORA).de(clave)!)
+    expect(['huawei-sun2000', 'solis-s6-gr1p'].map((id) => dice(id, 'carga.potencia', 1500))).toEqual(['≈ 1.5 kW', '≈ 1.5 kW'])
+    expect(dice('luxpower-lxp', 'pv.potencia', 1500)).toBe('1.5 kW')
+    // En un WeCo la casa es lo que se mide en sus dos salidas; la corriente, en cambio, la saca él de los vatios.
+    expect([dice('weco-xts', 'carga.potencia', 1500), dice('weco-xts', 'crudo.red.1.corriente', 4)]).toEqual(['1.5 kW', '≈ 4'])
+  })
+
   it('solo está verificado lo que se comprobó con un equipo, y una suma vale lo que valga lo peor de ella', () => {
     const v = vista({ 'pv.1.potencia': { valor: 900, ts: hace(1) }, 'pv.potencia': { valor: 1800, ts: hace(1) } })
     expect(leer(v, perfil, AHORA).todos.map((d) => d.verificado)).toEqual([false, false])
