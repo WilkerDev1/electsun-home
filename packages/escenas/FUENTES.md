@@ -46,10 +46,14 @@ Medidas y rasgos de las variantes, de fichas y catálogos de fabricantes y distr
 | Huawei SUN2000-L1 | [ficha](https://solar.huawei.com/admin/asset/v1/pro/view/1e029d00296a4b87a9823fd083db547e.pdf) |
 | Solis S6-GR1P | [ficha](https://solisinverters.com/uploads/file/Solis_datasheet_S6-GR1P(2,5-6)K_LTU_V1,8_202409.pdf) |
 | HinaESS PowerGem y Hi-5 | [5774](https://www.nkon.nl/amfile/file/download/file/515/product/5774), [5775](https://www.nkon.nl/es/amfile/file/download/file/517/product/5775); aspecto de la Max en [Suministros del Sol](https://suministrosdelsol.com/es/baterias-de-litio-weco/2806-weco-16k0-lv-bateria-litio.html) |
-| WeCo 16K0-LV | [medidas](https://autosolar.es/baterias-de-litio/bateria-litio-solar-weco-16k0-lv), [aspecto](https://nastechsolar.com/solar-storage/weco-16-07kwh-low-voltage-battery/) |
+| WeCo 16K0-LV | Ficha en la carpeta de material; [producto](https://wecobatteries.com/product/16k0-lv/) y [manual V2.1](https://wecobatteries.com/wp-content/uploads/weco-docs/4101/34003f1824cd122201e52779833d0f9e.pdf) de WeCo; la parte de atrás, en [Suministros del Sol](https://suministrosdelsol.com/es/baterias-de-litio-weco/2806-weco-16k0-lv-bateria-litio.html); [aspecto](https://nastechsolar.com/solar-storage/weco-16-07kwh-low-voltage-battery/) |
 | Luxpower SNA, Deye SG05LP1, WeCo XT | Fichas del fabricante en la carpeta de material |
 | WeCo XTS | Manual y ficha para Latinoamérica (10 de julio de 2026) y fotos de un equipo instalado, en la carpeta de material |
 
 **WeCo XTS.** Está modelado entero aquí, sin mallas ni imágenes de WeCo; el logotipo está redibujado y es una pieza aparte. La marca y el logotipo WeCo son de WeCo Srl y solo se usan
 para identificar su equipo. El QR del módulo Wi-Fi es de muestra. Las medidas son las del plano del manual (figura 2-2): tapa de 425,4 × 792 mm, 843,2 mm con los prensaestopas y 280 mm
 de fondo, 295 con el soporte. La tabla de la ficha dice 450 × 846 × 280 y su dibujo, 420 × 789 × 255; donde no coinciden, manda el plano. En color y acabado mandan las fotos.
+
+**WeCo 16K0-LV.** Igual que el XTS: modelado entero aquí, sin mallas, fotos ni texturas de WeCo; logotipo y letras redibujados y en piezas aparte. No lleva número de serie ni etiqueta de datos. Las medidas salen del
+plano de la ficha (480 × 262 × 1000 mm con ruedas) y, atrás, del plano del manual. El manual dice 282 mm de fondo porque cuenta lo que sobresale, y dibuja mayor el logotipo y menor la tapa del costado: ahí manda la ficha,
+que coincide con sus fotos.

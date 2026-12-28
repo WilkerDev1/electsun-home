@@ -1,5 +1,6 @@
-"""WeCo XTS ligero para la app: weco-xts.glb, con cada pieza por su nombre en español. blender -b -P xts_glb.py -- <salida.glb> [tope de triángulos]
-La tapa de abajo gira sobre su bisagra (origen de `tapa_inferior`, eje vertical; -112° = abierta), el módulo Wi-Fi sale hacia abajo y el logo es una pieza aparte."""
+"""WeCo XTS y 16K0-LV ligeros para la app, con cada pieza por su nombre en español. blender -b -P xts_glb.py -- <salida.glb> [tope de triángulos] [pieza]
+La tapa de abajo gira sobre su bisagra (origen de `tapa_inferior`, eje vertical; -112° = abierta), el módulo Wi-Fi sale hacia abajo y el logo es una pieza aparte.
+En la batería se pueden quitar las tapas de atrás y del costado, la antena, el logotipo y las letras."""
 import os
 import sys
 
@@ -10,9 +11,15 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import colector
 import kit
 
-sal, tope = sys.argv[sys.argv.index("--") + 1], int((sys.argv[sys.argv.index("--") + 2:] or [60000])[0])
+arg = sys.argv[sys.argv.index("--") + 1:]
+sal, tope, pieza = arg[0], int((arg[1:] or [60000])[0]), (arg[2:] or ["weco-xts"])[0]
+# de: marca de sus objetos; luz: lo que sale encendido; fijas: no se aligeran; peso: las que se aligeran de más; chapa: material fino que se deja igual
+CONF = {"weco-xts": dict(de="xts", luz={"XTS_logo": (.10, 1.0, .35)}, chapa="XTS_chapa", peso={"caja_trasera": .17},      # las rejillas de los ventiladores se llevan un tercio del total
+                         fijas=("tapa_superior", "tapa_inferior", "logo_luz", "letras_xts_series", "rotulos", "pegatina_aviso")),
+        "weco-bateria-16k": dict(de="w16", luz={"F_luz": (.05, 1.0, .30)}, chapa="W16_chapa", peso={},
+                                 fijas=("tapa_superior", "zocalo", "frente", "caja", "asas", "luz_estado", "ranura_luz", "logo_weco", "letras_16k0", "letras_battery", "tapa_trasera", "rotulos_conexiones_sin_confirmar"))}[pieza]
 s = kit.nueva_escena(1, 1)
-colector.construye("weco-xts")
+colector.construye(pieza)
 NOTA = "Posición del dibujo del manual; colores supuestos. No usar para guiar a nadie."
 for o in s.collection.all_objects:
     if o.name.endswith("_sin_confirmar"):
@@ -21,14 +28,14 @@ if sal.endswith(".glb"):                                               # el comp
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=sal[:-4] + ".blend", compress=True)
 bpy.context.view_layer.update()
-obs = [o for o in s.collection.all_objects if o.get("de") == "xts"]
+obs = [o for o in s.collection.all_objects if o.get("de") == CONF["de"]]
 for o in list(bpy.data.objects):
     if o not in obs:
         bpy.data.objects.remove(o)
 tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)
 
 # Materiales sin nada procedural: color, metal, rugosidad y, en los rótulos, su imagen.
-luz = {"XTS_logo": (.10, 1.0, .35)}
+luz = CONF["luz"]
 for m in {q.material for o in obs for q in o.material_slots if q.material}:
     nt = m.node_tree
     p = next(x for x in nt.nodes if x.type == "BSDF_PRINCIPLED")
@@ -61,9 +68,8 @@ for o in obs:                                                          # primero
     bm.to_mesh(o.data)
     bm.free()
 medio = {o.name: tri(o) for o in obs}
-FIJAS = ("tapa_superior", "tapa_inferior", "logo_luz", "letras_xts_series", "rotulos", "pegatina_aviso")
+FIJAS, PESO, CHAPA = CONF["fijas"], CONF["peso"], CONF["chapa"]
 libres = [o for o in obs if o.name not in FIJAS]
-PESO = {"caja_trasera": .17}                                           # las rejillas de los ventiladores se llevan un tercio del total
 queda, suma = tope * .97 - sum(tri(o) for o in obs if o.name in FIJAS), sum(tri(o) * PESO.get(o.name, 1) for o in libres)
 
 
@@ -85,7 +91,7 @@ for o in libres:                                                       # las cha
     f = min(1, queda / suma) * PESO.get(o.name, 1)
     if f >= 1:
         continue
-    if not any(q.material and q.material.name == "XTS_chapa" for q in o.material_slots):
+    if not any(q.material and q.material.name == CHAPA for q in o.material_slots):
         aligera(o, f)
         continue
     n, total = o.name, tri(o)
@@ -96,7 +102,7 @@ for o in libres:                                                       # las cha
     bpy.ops.object.mode_set(mode="OBJECT")
     P = list(bpy.context.selected_objects)
     mat = lambda x: x.data.materials[x.data.polygons[0].material_index].name
-    chapa = [x for x in P if mat(x) == "XTS_chapa"]
+    chapa = [x for x in P if mat(x) == CHAPA]
     resto = [x for x in P if x not in chapa]
     g = max(.05, (total * f - sum(map(tri, chapa))) / max(1, sum(map(tri, resto))))
     for x in resto:

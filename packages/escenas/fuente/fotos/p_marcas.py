@@ -583,53 +583,6 @@ def powergem_max():
                  apoyo="pared", zonas=dict(carga=frente(W, H, D)))
 
 
-def weco_16k():
-    """Torre sobre ruedas: frente gris con tornillos en todo el borde, techo y zócalo blancos, costados oscuros y ranura de luz."""
-    W, H, D = .480, 1.000, .262
-    t = taller("16k")
-    zr, zb = .058, .046                                                # ruedas y alto de las tapas
-    h = H - zr
-    for sx in (-1, 1):
-        for y in (-.050, -D + .050):
-            x = sx * (W/2 - .075)
-            for q in (-1, 1):
-                t.torno("goma", [(.022, -.010), (.025, -.008), (.025, .008), (.022, .010), (.0001, .0101)], T(x + q * .014, y, .025) @ hacia((1, 0, 0)), 36)
-            t.torno("plastico", [(.016, 0), (.016, .020), (.022, .022), (.022, .030)], T(x, y, .029), 36)
-            t.torno("plastico", [(.010, -.024), (.010, .024)], T(x, y, .025) @ hacia((1, 0, 0)), 24)
-    for z, alto in ((zr, .038), (H - zb, zb)):
-        t.placa("blanco", W, D, alto, .020, T(0, -D/2, z), canto=.010 if z > .5 else .006, seg=8)
-    zm, hm = (zr + .038 + H - zb) / 2, H - zb - zr - .038 + .002
-    t.placa("azul_acero", W - .010, hm, D - .020, .006, T(0, 0, zm) @ F @ T(0, 0, .006), canto=.001)
-    t.placa("hueco", W - .016, hm, .004, .004, T(0, 0, zm) @ F @ T(0, 0, D - .015), canto=.0004)
-    hf = hm - .006
-    t.placa("gris_calido", W - .010, hf, .0080, .003, T(0, 0, zm) @ F @ T(0, 0, D - .0115), canto=.0012, seg=3)
-    V = T(0, 0, zm) @ F @ T(0, 0, D - .0035)
-    xb, yb = W/2 - .019, hf/2 - .014
-    for x, y in [(s * xb, -yb + 2*yb * i / 7) for s in (-1, 1) for i in range(8)] + [(x, s * yb) for s in (-1, 1) for x in (-xb/3, xb/3)]:
-        torx(t, V @ Vector((x, y, 0)), (0, -1, 0), .0044)
-    luz = emisor("F_luz", "luz", 4.0, apagado=(.30, .32, .34), rug=.35)
-    L = V @ T(-W * .26, hf/2 - .076, 0)
-    t.placa("negro", .112, .020, .0016, .0099, L, canto=.0006, seg=2, n=12)
-    t.placa(luz, .086, .0046, .0005, .0022, L @ T(0, 0, .0015), canto=.0002, seg=1, n=6)
-    xs, ym = (W - .010) / 2, -D/2
-    for s in (-1, 1):
-        t.placa("negro", .110, .046, .0014, .004, lado(xs, ym, zm + .180, s), canto=.0005, seg=2)
-        t.placa("hueco", .096, .032, .0003, .003, lado(xs, ym, zm + .180, s) @ T(0, 0, .0014), canto=.0001, seg=1)
-    X = lambda y, z: lado(xs, y, z)
-    t.calco(calcomania("F_placa_datos", "placa-datos.png", .35), .070, .1011, X(ym, zm + .040))
-    for z in (.40, .27, .08, -.10, -.28, -.40):
-        for y in (-.024, -D + .034):
-            torx(t, (xs, y, zm + z), (1, 0, 0), .0034)
-    Y = lambda y, z: lado(xs, y, z, -1)                                # hueco de conexiones arriba a la izquierda
-    t.placa("negro", .130, .190, .0020, .006, Y(-.085, zm + hf/2 - .115), canto=.0008, seg=2)
-    b = [borne(t, Y(-.060, zm + hf/2 - .060 - i * .048) @ T(0, 0, .002), m) for i, m in enumerate(("rojo", "plastico"))]
-    for i in range(3):
-        rj45(t, Y(-.118, zm + hf/2 - .056 - i * .022) @ T(0, 0, .0022))
-    t.fin()
-    return ficha("Batería en torre gris con ruedas", [480, 1000, 262], "battery", "WeCo", ["16K0-LV"], ["eq-bat-weco-16k0-lv"], BPA,
-                 dict(luz=L @ Vector((0, 0, .003)), inversor=(b[0] + b[1]) / 2, comunicacion=Y(-.118, zm + hf/2 - .078) @ Vector((0, 0, .004))), zonas=dict(carga=frente(W - .010, hf, D - .0035, zm, .004)))
-
-
 # ================================================================ Baterías de rack
 def doble(t, F_, x, y, mat, k=1.0):
     """Borne doble de rack: bloque de color con dos bocas y sus tornillos."""
@@ -828,4 +781,4 @@ def rack_hina():
 PIEZAS = {"luxpower-lxp": luxpower_lxp, "luxpower-sna": luxpower_sna, "deye-sg05lp1": deye, "deye-sg05lp2-us": lambda: deye(True),
           "luxpower-bateria-pared": lambda: gema("lux"), "luxpower-bateria-rack": rack_lux, "deye-bateria-se-f16": deye_f16, "deye-bateria-rw": deye_rw, "deye-bateria-rack": rack_deye,
           "weco-xt": weco, "huawei-l1": huawei_l1, "solis-s6": solis_s6,
-          "hinaess-bateria-pie": lambda: gema("pie"), "hinaess-bateria-pared": powergem_max, "hinaess-bateria-rack": rack_hina, "weco-bateria-16k": weco_16k}
+          "hinaess-bateria-pie": lambda: gema("pie"), "hinaess-bateria-pared": powergem_max, "hinaess-bateria-rack": rack_hina}

@@ -49,7 +49,7 @@ def taller(n, base=None):
     return t
 
 
-def junta_en_uno(nombre, origen=None, padre=None):
+def junta_en_uno(nombre, origen=None, padre=None, de="xts"):
     """Todo lo suelto que hizo un taller, en un solo objeto con sus materiales y su origen donde gira o se enchufa."""
     s = bpy.context.scene
     obs = [o for o in s.collection.all_objects if o.get("de") is None and not o.name.startswith("estudio_") and o.type in ("MESH", "CURVE")]
@@ -68,7 +68,7 @@ def junta_en_uno(nombre, origen=None, padre=None):
         o.data.transform(M_ @ o.matrix_world)
         o.matrix_world = Matrix.Translation(Vector(origen))
     o.name = o.data.name = nombre
-    o["de"] = "xts"
+    o["de"] = de
     return o
 
 
