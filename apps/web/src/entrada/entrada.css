@@ -39,12 +39,12 @@
 /* Fotos que subió el técnico, en el sitio que el prototipo llena con el estudio. */
 .fv > img { width: 100%; height: 100%; object-fit: cover; }
 /* Lo real trae más cosas que el prototipo: diez herramientas, doce medidas. Que quepan sin empujar a lo demás. */
-.lleva-i { min-width: 0; } .lleva-i > span { max-width: 100%; }
+.lleva-i > span { max-width: 100%; }
 .esc .ag-p .lleva { max-height: 214px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; align-content: start; }
-.med-v { flex-wrap: wrap; row-gap: 12px; } .hist-d { align-content: start; }
+ .hist-d { align-content: start; }
 /* «Qué medir»: los renglones de los pasos, sin ser botones. */
 .paso.medir-p:hover, .medir-t .paso:hover { background: none; } .paso.medir-p i { background: var(--celda3); color: var(--tinta); } .medir-t { flex-wrap: wrap; } .medir-t { gap: 6px; padding: 4px 8px 8px; } .medir-t .paso { width: auto; max-width: 100%; min-height: 0; padding: 0; } .medir-t .paso b { flex: 0 1 auto; max-width: none; white-space: normal; text-align: left; }
-.med-s { min-width: 150px; } .fotos figcaption { max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .fotos figcaption { max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pu-ficha { min-height: 46dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; }
 /* «No se pudo», junto al sí y al no. */
 .vi-si-f .vi-nose, .vi-nose { flex: none; width: 48px; height: 62px; display: grid; place-items: center; border-radius: 24px; background: none; color: var(--tinta2); } .vi-nose[aria-expanded=true] { background: var(--celda3); color: var(--tinta); } .vi-nose[aria-pressed=true] { background: var(--tinta); color: var(--celda); } .vi-op-t .vi-nose { height: 48px; margin-block: -8px; } .vi-op-t small { display: block; } .vi-porque { padding: 10px 9px 6px 0; } .vi-op-t + .celda > .vi-porque { padding: 0; }
@@ -61,7 +61,7 @@ body { padding-top: var(--franja); }
 :root:has(.franjas > *) .m-barra { padding-top: 12px; }
 :root .m-chips { top: calc(68px + var(--sube)); } :root .sis-m .sec { scroll-margin-top: calc(128px + var(--sube)); }
 /* «Ver como»: qué se mira y la salida. */
-.pu-como { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 10px; background: var(--flotante); color: var(--sobreFlotante); font: 500 13px/18px 'Electsun Sans'; }
+.pu-como { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 4px 10px; background: var(--flotante); color: var(--sobreFlotante); font: 500 13px/18px 'Electsun Sans'; }
 .pu-como span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pu-como b { font-weight: 700; }
 .pu-como button { flex: none; min-height: 28px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--sobreFlotante); color: var(--flotante); font: 700 13px/18px 'Electsun Sans'; cursor: pointer; }
 .capa-der.ver-capa { width: min(360px, 92vw); } .ver-capa .hoja-m { display: grid; gap: 14px; padding-top: 22px; }

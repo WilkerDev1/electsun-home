@@ -2,6 +2,5 @@
 @container (min-width: 1101px) { .anal-c { align-items: stretch; min-height: 640px; } .anal-c > aside { position: relative; min-height: 0; } .anal-c > aside > .celda { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain; } .anal-g { display: flex; flex-direction: column; } .anal-g > .pru { flex: 1 1 auto; } }
 .alto-l { flex: 1 1 auto; display: flex; flex-direction: column; }
 /* ── Historial ── */
-.ab-t { white-space: pre; }
 /* Sin su foto (no se bajó y no hay señal), el hueco se cierra. */
 .vi-p-f:empty, .inf-e:has(.vista[data-sin]) { display: none; }
