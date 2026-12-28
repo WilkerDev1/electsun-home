@@ -159,8 +159,8 @@ const CONTRARIA = { puestas: ['quitadas'], quitadas: ['puestas'], recogidas: ['a
  */
 export function funde(base: Cambios, mio: Cambios, suyo: Cambios): Cambios {
   type Parte = { [K in Lista]?: Cambios[K] | undefined }
-  /** Lo que yo hice con `k` desde `base`. */
-  const hice = (k: Lista, b: Parte | undefined, m: Parte | undefined) => { const antes = ids(b?.[k]); return ids(m?.[k]).filter((q) => !antes.includes(q)) }
+  /** Lo que yo hice con `k` desde `base`. Cambiar lo que mide una gráfica también es un gesto. */
+  const hice = (k: Lista, b: Parte | undefined, m: Parte | undefined) => { const antes: unknown[] = b?.[k] ?? []; return ids((m?.[k] ?? []).filter((x) => !antes.some((y) => igual(x, y)))) }
   const de = <K extends Lista>(k: K, b: Parte | undefined, m: Parte | undefined, s: Parte | undefined, ademas: readonly string[] = []) => {
     const contra = new Set([...CONTRARIA[k].flatMap((q) => hice(q, b, m)), ...ademas]), propias = new Set(ids(m?.[k]))
     return lista<string | { id: string }>(b?.[k], m?.[k], s?.[k], (x) => ids([x])[0]!).filter((x) => { const [q] = ids([x]); return !contra.has(q!) || propias.has(q!) })

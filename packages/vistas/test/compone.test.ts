@@ -187,6 +187,9 @@ describe('lo que se acepta guardar', () => {
     const base = pon({}, 'huella'), mio = pon(quita(base, 'mes'), 'records'), suyo = recoge(ordena(base, 'ancho', [{ id: 'dia' }, { id: 'mes' }]), 'dia', true)
     expect(funde(base, mio, suyo)).toEqual({ puestas: [{ id: 'huella' }, { id: 'records' }], quitadas: ['mes'], recogidas: ['dia'], orden: suyo.orden })
     expect(funde(base, base, suyo)).toEqual(suyo)
+    // Aquí le cambié el periodo y allí la quitaron: sigue, con lo mío. Al revés, se va.
+    const g = pon({}, 'grafica:a', { ...G, periodo: 'dia' }), mes = pon(g, 'grafica:a', { ...G, periodo: 'mes' })
+    expect(funde(g, mes, quita(g, 'grafica:a'))).toEqual(mes); expect(funde(g, quita(g, 'grafica:a'), mes)).toEqual({ quitadas: ['grafica:a'] })
     expect(funde(base, {}, suyo)).toEqual({ recogidas: ['dia'], orden: suyo.orden })
   })
 })
