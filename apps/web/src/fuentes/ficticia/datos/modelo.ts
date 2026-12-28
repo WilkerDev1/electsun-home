@@ -101,6 +101,10 @@ export function balance(d: Dia, hasta = N) {
 /** Uno por cantidad de decimales: hacerlo cuesta más que usarlo, y al llevar la hora se escriben cientos de cifras. */
 const FORMATOS: Intl.NumberFormat[] = [], formato = (dec: number) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }))
 export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || Number.isNaN(x) ? '—' : formato(dec).format(Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).replace('-', '−'))
+/** Lo de la red que no llega a la décima no es un cero: hay inversores que escriben 0 por debajo de 100 W. */
+export const roza = (v: number | null | undefined): v is number => typeof v === 'number' && +Math.abs(v).toFixed(1) === 0
+/** Una cifra de una curva, con lo de la red que roza el cero. Sin luz sí es cero. */
+export const numDe = (id: string, v: number | null | undefined, dec = 1, sinLuz = false) => (id === 'calle' && !sinLuz && roza(v) ? `<${num(0.1)}` : num(v, dec))
 export const reloj = (h: number, min = true) => { const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440, H = Math.floor(m / 60), M = m % 60; return `${H % 12 || 12}${min || M ? ':' + String(M).padStart(2, '0') : ''}\u00a0${H < 12 ? 'am' : 'pm'}` }
 export const duracion = (h: number) => { const m = Math.round(h * 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }
 

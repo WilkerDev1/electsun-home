@@ -92,11 +92,11 @@ export function GraficaPropia({ config, libre, alto = 230 }: { config: ConfigGra
 const porUnidad = (M: MedidaP[]) => [...new Set(M.map((m) => m.pista))].map((k) => M.filter((m) => m.pista === k))
 /** Cada una de su color: dos de la misma parte del sistema se confundirían. */
 const TINTES = ['var(--solTrazo)', 'var(--bateria)', 'var(--casa)'], tinte = (M: MedidaP[], m: MedidaP) => (M.some((q) => q !== m && q.color === m.color) ? TINTES[M.indexOf(m) % 3]! : m.color)
-const Leyendas = ({ M, lee }: { M: MedidaP[]; lee: (m: MedidaP) => number | null }) => <div className="sc-lees">{M.map((m) => <Lee key={m.id} c={tinte(M, m)} t={m.nombre} v={lee(m)} dec={m.dec} u={m.u} />)}</div>
+const Leyendas = ({ M, lee, sinLuz }: { /** A esa hora no había luz: el cero de la red es de verdad. */ sinLuz?: boolean; M: MedidaP[]; lee: (m: MedidaP) => number | null }) => <div className="sc-lees">{M.map((m) => <Lee key={m.id} c={tinte(M, m)} t={m.nombre} v={lee(m)} roza={m.id === 'calle' && m.u === 'kW' && !sinLuz} dec={m.dec} u={m.u} />)}</div>
 const reparte = (alto: number, n: number) => Math.max(84, Math.floor((alto - 34) / n) - (n > 1 ? 6 : 0))
 function DeHoy({ M, area, alto }: { M: MedidaP[]; area: boolean; alto: number }) {
   const { sistema: s, dia, estado, h, fin, ahora } = usar(), V = useMemo(() => { const L = lecturasDia(s, dia, estado, `hoy${ahora}`); return new Map(M.map((m) => [m.id, serie(m, L, dia)])) }, [s, dia, estado, ahora, M.map((m) => m.id).join()]), G = porUnidad(M), i = Math.round(Math.min(h, fin) * 6) // eslint-disable-line
-  return <><Leyendas M={M} lee={(m) => V.get(m.id)?.[i] ?? null} />{G.map((Q) => { const t = pistaDe(s, Q[0]!.pista, Q.map((m) => m.id)); return <Traza key={t.nombre} {...t} alto={reparte(alto, G.length)} nombre={t.nombre} L={Q.map((m) => ({ id: m.id, nombre: m.nombre, v: V.get(m.id)!, color: tinte(M, m), relleno: area, ...(m.punteada && !area && { punteada: true }) }))} /> })}</>
+  return <><Leyendas M={M} sinLuz={dia.sinLuz[i]} lee={(m) => V.get(m.id)?.[i] ?? null} />{G.map((Q) => { const t = pistaDe(s, Q[0]!.pista, Q.map((m) => m.id)); return <Traza key={t.nombre} {...t} alto={reparte(alto, G.length)} nombre={t.nombre} L={Q.map((m) => ({ id: m.id, nombre: m.nombre, v: V.get(m.id)!, color: tinte(M, m), relleno: area, ...(m.punteada && !area && { punteada: true }) }))} /> })}</>
 }
 function DeDias({ M, n, area, alto }: { M: MedidaP[]; n: number; area: boolean; alto: number }) {
   const { sistema: s, fin } = usar(), tramo = useMemo(() => nuevoPeriodo(n), [n]), [mirada, mirar] = useState<number | null>(null), S = useSeguidas(s.id, M.map((m) => m.id), n - 1, n, tramo, fin, true, n > 7), J = useJuntas(S), G = porUnidad(M), hasta = (n - 1) * 24 + fin

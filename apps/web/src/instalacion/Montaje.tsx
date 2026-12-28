@@ -12,7 +12,7 @@ import type { Grupo, Hilo } from './grupos.ts'
 import { CON_FOTO, cuerposDe, MUCHOS, separa, SUELTOS, simbolosDe, tramos, type Tendido } from './montaje.ts'
 import { choca, llevaSimbolo, mide, pisa, type Bloque, type Caja, type Cuerda, type P, type Tarjeta } from './orden.ts'
 import { CIFRAS, COLUMNAS } from './planta.ts'
-import { juntaStrings, type Cifra, type Fila, type Lente, type Parte, type Pintura, type PinturaH } from './pintura.ts'
+import { escrita, juntaStrings, type Cifra, type Fila, type Lente, type Parte, type Pintura, type PinturaH } from './pintura.ts'
 import { tantosPaneles } from '../ui/van.ts'
 import { Simbolo } from './simbolos'
 
@@ -84,7 +84,7 @@ export function Equipo({ t, p, partes, f, on, sel, falta, elegir, editar, aire, 
 const Eti = ({ x, y, clase = '', ancla = 'c', id, children }: { x: number; y: number; clase?: string; ancla?: 'c' | 'ii' | 'ia'; id?: string; children: ReactNode }) => <span className={`dg-e ${ancla} ${clase}`} data-e={id} style={{ left: x, top: y }}>{children}</span>
 const anchoT = (t: string) => t.length * 7.6 + 20
 const anchoN = (t: string) => [...t].reduce((s, q) => s + (q === ',' || q === '.' ? 4.4 : 8.9), 0)
-const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(num(c.v, c.dec))) + (c.aprox ? 18 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + (c.van ? c.van.length * 7 + 6 : 0) + 30 + icono)
+const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(escrita(c))) + (c.aprox ? 18 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + (c.van ? c.van.length * 7 + 6 : 0) + 30 + icono)
 const TERMO: NombreIcono = 'termometro'
 /** Lo que se lee sobre el propio equipo: su carga, lo que está haciendo, su temperatura. */
 interface Encima { x: number; y: number; w: number; h: number; ve: ReactNode; mal?: boolean }
@@ -123,7 +123,7 @@ export function Rotulos({ o, pintura, lente, z, letra, nivel, marcas: todas, sel
   /** Los tramos con lo que pasa por ellos y por dónde se puede poner. */
   const cifras = useMemo(() => { if (falta) return []; /* Al mover piezas estorban: se está mirando qué va con qué. */ const X = tramos(o.e).flatMap((L) => {
     const largo = (h: Hilo) => mide(o.trazos.find((t) => t.h.id === h.id)?.pts ?? []), [nombre, color] = NOMBRE_TRAMO(L, o, pintura.t), mira = (h: Hilo) => pintura.h[h.id]!, corte = L.find((h) => mira(h).cortado), H = [...L].sort((a, b) => +!!mira(b).cortado - +!!mira(a).cortado || +(b.a === 'inversor' || b.de === 'inversor') - +(a.a === 'inversor' || a.de === 'inversor') || largo(b) - largo(a)), c0 = mira(H[0]!).cifra; if (!c0 || lente === 'c') return []
-    const gen = L.some((h) => o.e.grupos.find((g) => g.id === h.de)!.clase === 'generador'), c: Cifra = corte ? { v: null, dec: 0, u: '', texto: 'Sin red', mal: true } : gen && c0.v === 0 ? { v: null, dec: 0, u: '', texto: 'Parado' } : c0
+    const gen = L.some((h) => o.e.grupos.find((g) => g.id === h.de)!.clase === 'generador'), c: Cifra = corte ? { v: null, dec: 0, u: '', texto: 'Sin red', mal: true } : gen && c0.v === 0 ? { v: null, dec: 0, u: '', texto: 'Parado' } : lente === 'kw' && !L.some((h) => mira(h).abierto) && L.some((h) => o.e.grupos.find((g) => g.id === h.de)!.clase === 'calle') ? { ...c0, roza: true } : c0
     return [{ id: `c-${L[0]!.id}`, hilo: H[0]!.id, c, nombre, color, H }]
   }), P = o.e.hilos.find((h) => h.de === 'panel'); /* Con un bloque por inversor, la suma no va en el cable de uno. */ if (P && RB.length < 2) for (const c of junto.dice) X.push({ id: `p-${c.texto ?? 'total'}`, hilo: P.id, c, nombre: 'Paneles', color: 'var(--sol)', H: [P] })
     const sabe = X.some((q) => q.c.v !== null || q.c.texto), noche = !!techo && pintura.t[techo.g.id]!.noche, /** Sin sol, el cero del inversor ya está dicho arriba. */ V = X.filter((q) => (!sabe || q.c.v !== null || q.c.texto) && !(noche && q.nombre === 'Salida' && !q.c.v))

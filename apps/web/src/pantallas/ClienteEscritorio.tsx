@@ -5,7 +5,7 @@ import { muelles } from '../../tokens'
 import { usar, usarQuieto, useResumen, type Foco } from '../contexto'
 import { encendida } from '../datos/funciones.ts'
 import { siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
-import { duracion, num, type Van } from '../datos/modelo.ts'
+import { duracion, num, roza, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
 import { haLeido, inversionDe, malo, papelesDe } from '../datos/hogar.ts'
@@ -38,11 +38,11 @@ function Ahora({ t = 0 }: { t?: number }) {
   const F: { id: Exclude<Foco, null>; n: NombreIcono; nombre: string; v: number | null; u?: string; serie: (number | null)[]; c: string; r?: string; hoy: number | null; van?: Van | null; vanHoy?: Van | null; tono: string; forma: 'galleta12' | 'pentagono' | 'cuadrado' | 'gema' }[] = [
     { id: 'paneles', n: 'sol', nombre: m.estimado ? 'Sol, previsto' : 'Sol', v: m.pv, van: m.van?.pv, serie: dia.pv, c: 'var(--sol)', hoy: b.sol, vanHoy: b.van, tono: 'var(--sol)', forma: 'galleta12' }, { id: 'casa', n: 'casa', nombre: 'Consumo', v: m.casa, van: m.van?.casa, serie: dia.casa, c: 'var(--casa)', hoy: b.casa, tono: 'var(--casa)', forma: 'pentagono' },
     ...(s.tipo !== 'inyeccion' ? [{ id: 'bateria' as const, n: 'bateria' as const, nombre: (m.bateria ?? 0) < -0.05 ? 'Cargando' : (m.bateria ?? 0) > 0.05 ? 'De la batería' : lista ? 'Batería, lista' : 'Batería', v: lista ? m.soc : m.bateria === null ? null : Math.abs(m.bateria), u: lista ? '%' : undefined, van: m.van?.bateria, serie: lista ? dia.soc : dia.bateria.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--bateriaTrazo)', hoy: (m.bateria ?? 0) < 0 ? b.solBateria : b.bateriaSale, tono: 'var(--bateria)', forma: 'cuadrado' as const }] : []),
-    ...(s.tipo !== 'aislado' ? [{ id: 'red' as const, n: (m.sinLuz ? 'sinluz' : 'poste') as NombreIcono, nombre: m.sinLuz ? 'Sin red eléctrica' : m.suelto ? 'Red sin conectar' : (m.calle ?? 0) < -0.05 ? 'Exportando' : 'Importando', v: m.sinLuz ? null : m.calle === null ? null : Math.abs(m.calle), serie: dia.calle.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--calle)', hoy: (m.calle ?? 0) < 0 ? b.solCalle : b.comprada, tono: m.sinLuz ? 'var(--fallaViva)' : 'var(--calle)', forma: 'gema' as const }] : []),
+    ...(s.tipo !== 'aislado' ? [{ id: 'red' as const, n: (m.sinLuz ? 'sinluz' : 'poste') as NombreIcono, nombre: m.sinLuz ? 'Sin red eléctrica' : m.suelto ? 'Red sin conectar' : roza(m.calle) ? 'Red' : (m.calle ?? 0) < 0 ? 'Exportando' : 'Importando', v: m.sinLuz ? null : m.calle === null ? null : Math.abs(m.calle), serie: dia.calle.map((x) => (x === null ? null : Math.abs(x))), c: 'var(--calle)', hoy: (m.calle ?? 0) < 0 ? b.solCalle : b.comprada, tono: m.sinLuz ? 'var(--fallaViva)' : 'var(--calle)', forma: 'gema' as const }] : []),
   ]
   return <div className={`bloque ahora a-${t}`}>{F.map((f) => <button type="button" key={f.id} className="celda" onClick={() => { enfocar(f.id); const e = AEQUIPO[f.id]; if (e && s.equipos.some((x) => x.id === e)) abrir({ tipo: 'equipo', id: e }) }}>
     <span className="fila"><Insignia n={f.n} de={f.forma} a="circulo" t={34} fondo={f.tono} tinta={f.id === 'casa' ? 'var(--celda)' : '#0A1B3D'} /><span className="etiqueta crece corta">{f.nombre}</span><span className="mini tinta2">{f.u ? luz && (luz.horas >= 47 ? '+2 días' : `≈ ${duracion(Math.round(luz.horas * 2) / 2)}`) : <>{num(f.hoy, (f.hoy ?? 0) >= 1000 ? 0 : 1)} kWh<Faltan van={f.vanHoy} /></>}</span></span>
-    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} dec={f.u ? 0 : 1} u={f.van && f.v === null ? undefined : f.u ?? 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 70 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
+    <span className="ah-b"><span className="cifra-m"><Cifra v={f.v} roza={f.id === 'red'} dec={f.u ? 0 : 1} u={f.van && f.v === null ? undefined : f.u ?? 'kW'} van={f.van} /></span><span className="ah-g"><Chispa v={f.serie} esperado={f.id === 'paneles' ? dia.esperado : undefined} color={f.c} alto={t === 2 ? 34 : alta ? 70 : 40} hasta={hasta} marca={mirada ?? ahora} /></span></span></button>)}</div>
 }
 /** El tiempo, escrito sobre el propio cielo de la escena. */
 function EnElCielo() {

@@ -5,7 +5,7 @@
 import type { Ahora, Clase, Id, Instalacion, Pieza, Porque, Supuesto, Valor } from './motor.ts'
 import { dondeEsta, type Esquema, type Grupo, type Hilo } from './grupos.ts'
 import { MUCHOS } from './orden.ts'
-import type { Van } from '../datos/modelo.ts'
+import { num, roza, type Van } from '../datos/modelo.ts'
 import { deCuantos } from '../ui/van.ts'
 import { limites } from './motor.ts'
 import type { Falta } from './motor.ts'
@@ -13,7 +13,7 @@ import { FLOJO, NADA, type Nota } from '../datos/plantas.ts'
 import { suyosDe } from './planta.ts'
 
 export type Lente = 'kw' | 'v' | 'a' | 'c'
-export interface Cifra { v: number | null; dec: number; u: string; /** Hubo que suponer algo. */ aprox?: boolean; supone?: Supuesto[]; porque?: Porque; /** En vez de un número: «Sin luz», «En línea». */ texto?: string; /** Lo que aguanta, cuando no hay nada que lea. */ tope?: boolean; mal?: boolean; /** Lo que suman los que se leen, cuando falta alguno: «4 de 5». */ van?: string }
+export interface Cifra { v: number | null; dec: number; u: string; /** De la red: lo que no llega a 0.1 kW no es un cero. */ roza?: boolean; /** Hubo que suponer algo. */ aprox?: boolean; supone?: Supuesto[]; porque?: Porque; /** En vez de un número: «Sin luz», «En línea». */ texto?: string; /** Lo que aguanta, cuando no hay nada que lea. */ tope?: boolean; mal?: boolean; /** Lo que suman los que se leen, cuando falta alguno: «4 de 5». */ van?: string }
 export interface Fila extends Cifra { id: Id; n: number; /** Cómo se le llama: «3», o «2.3» en una planta. */ nom: string; paneles: number; /** Voltios, amperios y vatios, para cuando se mira de cerca. */ todo?: Cifra[]; /** Contra sus iguales. Solo cuando hay bastantes para comparar. */ nota?: Nota; f?: number | null }
 /** Un inversor con sus strings, en un sistema de varios. */
 export interface Parte { id: Id; k: number; nombre: string; cifra: Cifra; /** No se está leyendo. */ sin: boolean; /** Cuántos strings suyos no van bien. */ mal: number; filas: Fila[] }
@@ -29,6 +29,8 @@ export const nombreDe = (g: Grupo) => { const n = g.piezas.length, p = g.piezas[
 const dudas = (S?: Supuesto[]) => (S ?? []).filter((x) => x !== 'cuentan_igual')
 /** Unos amperios que son un mínimo llevan «≈» y su porqué: con motores pasa algo más. */
 const minimo = (v: Valor | undefined, menos?: true): Valor | undefined => (menos && v && v.valor !== null && !v.supone?.includes('factor_potencia') ? { ...v, supone: [...(v.supone ?? []), 'factor_potencia'] } : v)
+/** El número escrito. */
+export const escrita = (c: Cifra) => (c.roza && roza(c.v) ? `<${num(0.1)}` : num(c.v, c.dec))
 /** Falta algún inversor: lo que suman los demás, siempre con cuántos son. */
 const faltaUno = (v: Valor | undefined, k = 1) => (v && v.valor === null && v.van ? { v: v.van.valor * k, van: deCuantos({ v: 0, ...v.van })!, porque: undefined } : {})
 const de = (v: Valor | undefined, u: string, dec: number, k = 1): Cifra => (!v || v.valor === null ? { v: null, dec, u, porque: v?.porque, ...(k !== 1 && faltaUno(v, k)) } : { v: v.valor * k, dec, u, aprox: dudas(v.supone).length > 0, supone: dudas(v.supone) })
@@ -97,7 +99,7 @@ export function pinta(inst: Instalacion, e: Esquema, a: Ahora, x: Aparte, l: Len
     if (g.clase === 'panel') { t.noche = noche; if (t.cifra?.van && varios && !x.totales) { const L = suyos!.filter((q) => q.strings.some((s) => porPanel.get(s) !== null)).length; t.cifra.van = L < suyos!.length ? `${L} de ${suyos!.length}` : t.cifra.van } }
     if (g.clase === 'inversor' && varios) t.partes = suyos!.map((q): Parte => { const filas = q.strings.map((id, i): Fila => { const s = techo.find((z) => z.id === id)!, n = notaDe(s), c = l === 'c' ? { v: null, dec: 0, u: '' } : lee ? cifra(s) : { v: null, dec: 1, u: '' }; return { ...c, ...n, id, n: i + 1, nom: nomDe(s, i), paneles: serie.get(s.string ?? '') ?? 0, mal: x.caidos.includes(s.string ?? '') || n.nota === 'nada' } }), C = filas.map((z): Cifra => ({ v: z.v, dec: z.dec, u: z.u })), vacio = !filas.some((z) => porPanel.get(z.id) !== null), solo = l === 'kw' && !x.pasado && C.some((c) => c.v === null) ? x.totales?.[q.inv] : undefined, sin = lee && !x.pasado && vacio && x.totales?.[q.inv] === undefined; return { id: q.inv, k: q.k, nombre: `Inversor ${q.k + 1}`, sin, mal: filas.filter((z) => z.mal || z.nota === 'bajo').length, filas, cifra: l === 'v' ? C.find((c) => c.v !== null) ?? { v: null, dec: 0, u: 'V' } : solo !== undefined ? { v: solo, dec: Math.abs(solo) >= 100 ? 0 : 1, u: 'kW' } : { ...suma(C), dec: Math.abs(suma(C).v ?? 0) >= 100 ? 0 : 1 } } })
     if (g.clase === 'bateria' && lee && x.soc !== null) { t.junto = `${Math.round(x.soc)} %`; if (Math.abs(bruto) > 40) t.flecha = bruto < 0 ? 'sube' : 'baja' }
-    if (g.clase === 'calle' && lee && l !== 'c') { if (x.sinLuz) { t.cifra = { v: null, dec: 0, u: '', texto: 'Sin red', mal: true }; t.mal = true } else if (x.suelto) { if (l === 'kw') t.cifra = { v: x.suelto.v, dec: 0, u: 'V' }; t.nombre = 'Red'; t.junto = x.suelto.hz === null ? undefined : `${Math.round(x.suelto.hz)} Hz` } else if (Math.abs(bruto) > 40 && l === 'kw') t.nombre = bruto < 0 ? 'Exporta' : 'Importa' }
+    if (g.clase === 'calle' && lee && l !== 'c') { if (x.sinLuz) { t.cifra = { v: null, dec: 0, u: '', texto: 'Sin red', mal: true }; t.mal = true } else if (x.suelto) { if (l === 'kw') t.cifra = { v: x.suelto.v, dec: 0, u: 'V' }; t.nombre = 'Red'; t.junto = x.suelto.hz === null ? undefined : `${Math.round(x.suelto.hz)} Hz` } else if (l === 'kw' && t.cifra && roza(t.cifra.v)) t.cifra = { ...t.cifra, roza: true }; else if (Math.abs(bruto) > 40 && l === 'kw') t.nombre = bruto < 0 ? 'Exporta' : 'Importa' }
     if (g.clase === 'monitoreo') t.cifra = x.link ? { v: null, dec: 0, u: '', texto: x.link.enLinea ? 'En línea' : `hace ${x.link.hace}`, mal: !x.link.enLinea } : { v: null, dec: 0, u: '', texto: 'Conectar' }
     if (g.clase === 'monitoreo' && !x.link) t.noEsta = true
     if (g.clase === 'bypass') t.cifra = { v: null, dec: 0, u: '', texto: p.puesto === true ? 'Puesto' : p.puesto === false ? 'Sin poner' : undefined, mal: p.puesto === true }

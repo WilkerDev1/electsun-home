@@ -111,6 +111,10 @@ function cuentaDe(d: Dia, hasta: number) {
 /** Uno por cantidad de decimales: hacerlo cuesta más que usarlo, y al llevar la hora se escriben cientos de cifras. */
 const FORMATOS: Intl.NumberFormat[] = [], formato = (dec: number) => (FORMATOS[dec] ??= new Intl.NumberFormat('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }))
 export const num = (x: number | null | undefined, dec = 1) => (x === null || x === undefined || !Number.isFinite(x) || (x !== 0 && Math.abs(x) <= HAY) ? '—' : formato(dec).format(Object.is(+x.toFixed(dec), -0) ? 0 : +x.toFixed(dec)).replace('-', '−'))
+/** Lo de la red que no llega a la décima no es un cero: hay inversores que escriben 0 por debajo de 100 W. */
+export const roza = (v: number | null | undefined): v is number => typeof v === 'number' && +Math.abs(v).toFixed(1) === 0
+/** Una cifra de una curva, con lo de la red que roza el cero. Sin luz sí es cero. */
+export const numDe = (id: string, v: number | null | undefined, dec = 1, sinLuz = false) => (id === 'calle' && !sinLuz && roza(v) ? `<${num(0.1)}` : num(v, dec))
 export { reloj }
 /** «35 min», «2 h 10» o, desde dos días, «3 días». */
 export const duracion = (h: number) => { if (!Number.isFinite(h)) return '—'; const m = Math.round(h * 60); return m < 60 ? `${m} min` : h >= 48 ? `${Math.round(h / 24)} días` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` }
