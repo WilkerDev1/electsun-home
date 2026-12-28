@@ -174,6 +174,21 @@ describe('el ahorro con los tramos de la distribuidora', () => {
     const uno = await pedir<Api.Ahorro>('ahorro?periodo=dia&fecha=2026-12-25')
     expect(uno.actual.ahorro!.valor).toBeCloseTo(a.puntos.find((p) => p.fecha === '2026-12-25')!.ahorro!.valor!, 1)
   })
+  it('ayer hasta esta hora lleva lo fijo de esas horas, no el del día entero', async () => {
+    // Una casa cerrada: no gasta nada, así que todo lo que paga es el cargo fijo.
+    const ahora = e.reloj.t, nada = { 'pv.potencia': 0, 'carga.potencia': 0, 'red.potencia': 0, 'red.tension': 121, 'red.frecuencia': 60 }
+    await vaciar(e, inyeccion)
+    await importarHistoria(e.ctx, inyeccion, ['2026-12-23', '2026-12-24', '2026-12-25'].flatMap((d) => Array.from({ length: 288 }, (_, i) => ({ ts: new Date(local(d, '00:00').getTime() + i * 300_000).toISOString(), valores: nada }))))
+    e.reloj.t = local('2026-12-25', '12:00').getTime()
+    try {
+      const token = await e.entrar('administrador'), dia = (q: string) => e.ok<Api.Ahorro>('GET', `/sistemas/${inyeccion}/ahorro?periodo=dia${q}`, { token })
+      await e.ok('PUT', `/sistemas/${inyeccion}/dinero`, { token, cuerpo: { factura: { distribuidora: 'EDESUR', codigo: 'BTS1' }, medicionNeta: true } })
+      const { anterior } = await dia(''), { actual: entero } = await dia('&fecha=2026-12-24')
+      expect(anterior.hastaHora).toBe(local('2026-12-24', '12:00').toISOString())
+      expect(entero.costoCalle!.valor).toBeCloseTo(42.1 / 31, 1)
+      expect(anterior.costoCalle!.valor).toBeCloseTo(entero.costoCalle!.valor! / 2, 2)
+    } finally { e.reloj.t = ahora }
+  })
   it('sin medición neta baja; sin saberlo se pregunta, y se guarda en la instalación', async () => {
     const con = (await pedir<Api.Ahorro>('ahorro')).dinero!.ahorroAcumulado.valor!, no = await pon({ medicionNeta: false })
     expect(no.factura).toMatchObject({ medicionNeta: false, credito: null, cargo: null })

@@ -17,11 +17,17 @@ export const propioDelDia = (d: DiaGuardado) => (d.origenSolar === null || d.ori
  * El día visto por la factura. Sin paneles, la casa habría comprado lo que gastó; lo que dio la planta eléctrica no se compró nunca,
  * y de lo que no se sabe de dónde salió no se cuenta ahorro. Nulo si falta alguna de las medidas.
  */
-export function diaFactura(d: DiaGuardado, neta: boolean, parte = 1): DiaFactura | null {
+export function diaFactura(d: DiaGuardado, neta: boolean, parte = d.parte ?? 1): DiaFactura | null {
   const propio = propioDelDia(d)
   if (propio === null || d.carga === null || d.origenRed === null || d.importada === null || (neta && d.exportada === null)) return null
   const deLaPlanta = Math.min(d.bateriaAjena ?? 0, Math.max(0, (d.generador ?? 0) - (d.origenGenerador ?? 0)))
   return { dia: d.dia, gasto: propio + d.origenRed + (d.bateriaAjena ?? 0) - deLaPlanta, compra: d.importada, manda: d.exportada ?? 0, parte }
+}
+
+/** El día de hoy va contado hasta ahora. */
+const parteDe = (ctx: Ctx, s: Sistema) => {
+  const hoy = diaLocal(ctx.ahora(), s.zonaHoraria), van = Math.min(1, (ctx.ahora().getTime() - inicioDia(hoy, s.zonaHoraria).getTime()) / 86_400_000)
+  return (d: DiaGuardado) => d.parte ?? (d.dia === hoy ? van : 1)
 }
 
 export interface Valor { ahorro: number | null; pagado: number | null }
@@ -63,12 +69,12 @@ export async function valorar(ctx: Ctx, s: Sistema, historia: DiaGuardado[]): Pr
   if (f) {
     const suyas = reglasDe(TARIFAS, s, f, neta ?? false), deHoy = reglasDe(TARIFAS, s, f, neta ?? false, hoy)
     if (suyas && deHoy) {
-      const parteDeHoy = Math.min(1, (ctx.ahora().getTime() - inicioDia(hoy, s.zonaHoraria).getTime()) / 86_400_000)
-      const dias = historia.flatMap((d) => diaFactura(d, neta ?? false, d.dia === hoy ? parteDeHoy : 1) ?? [])
+      const parte = parteDe(ctx, s)
+      const dias = historia.flatMap((d) => diaFactura(d, neta ?? false, parte(d)) ?? [])
       const meses = facturar(dias, suyas.reglas), comoHoy = facturar(dias, deHoy.reglas), M = new Map(meses.map((m) => [m.mes, m])), H = new Map(comoHoy.map((m) => [m.mes, m]))
       return {
         ...nada, modo: 'tramos', meses, comoHoy, cargo: deHoy.cargo,
-        de: (d, hoyMismo) => { const x = diaFactura(d, neta ?? false, d.dia === hoy ? parteDeHoy : 1), m = (hoyMismo ? H : M).get(d.dia.slice(0, 7)); return x && m ? m.delDia(x) : { ahorro: null, pagado: null } },
+        de: (d, hoyMismo) => { const x = diaFactura(d, neta ?? false, parte(d)), m = (hoyMismo ? H : M).get(d.dia.slice(0, 7)); return x && m ? m.delDia(x) : { ahorro: null, pagado: null } },
       }
     }
   }
@@ -102,10 +108,10 @@ function creditoDe(s: Sistema, v: Valoracion, hoy: string): Api.FacturaLuz['cred
 }
 
 /** Con cada tarifa, lo que habría ahorrado en el último mes acabado; sin ninguno, en el que corre. */
-function pruebaDe(s: Sistema, historia: DiaGuardado[], hoy: string, precio: number | null): Api.FacturaLuz['prueba'] {
+function pruebaDe(ctx: Ctx, s: Sistema, historia: DiaGuardado[], hoy: string, precio: number | null): Api.FacturaLuz['prueba'] {
   const este = hoy.slice(0, 7), pasado = sumarMeses(`${este}-01`, -1).slice(0, 7), enteros = (mes: string) => historia.filter((d) => d.dia.startsWith(mes) && d.dia < hoy && diaFactura(d, true)).length
   const mes = enteros(pasado) >= 20 ? pasado : este, dias = historia.filter((d) => d.dia.startsWith(mes) && (d.dia < hoy || mes === este))
-  const leidos = (neta: boolean) => dias.flatMap((d) => diaFactura(d, neta) ?? []), sinNeta = leidos(false), conNeta = leidos(true)
+  const parte = parteDe(ctx, s), leidos = (neta: boolean) => dias.flatMap((d) => diaFactura(d, neta, parte(d)) ?? []), sinNeta = leidos(false), conNeta = leidos(true)
   if (!sinNeta.length) return null
   // Sin saber cuánto mandó a la red, o sabiéndolo de unos pocos días, no hay con qué comparar: no es un ahorro de cero.
   const sabeManda = conNeta.length >= sinNeta.length * 0.9
@@ -120,7 +126,7 @@ export function facturaLuzDe(ctx: Ctx, s: Sistema, v: Valoracion, historia: DiaG
   const hoy = diaLocal(ctx.ahora(), s.zonaHoraria), f = v.modo === 'tramos' ? s.facturaLuz : null
   return {
     tarifa: f && { distribuidora: f.distribuidora, codigo: f.codigo, potencia: v.meses.at(-1)?.cuadro.clase === 'potencia' }, medicionNeta: v.neta, propuesta: proponer(s),
-    prueba: pruebaDe(s, historia, hoy, v.precio ?? (s.tarifaFuente ? s.tarifaKwh : null)), meses: f ? v.meses.slice(-TRECE).map(cuentaDe) : [], credito: f ? creditoDe(s, v, hoy) : null,
+    prueba: pruebaDe(ctx, s, historia, hoy, v.precio ?? (s.tarifaFuente ? s.tarifaKwh : null)), meses: f ? v.meses.slice(-TRECE).map(cuentaDe) : [], credito: f ? creditoDe(s, v, hoy) : null,
     cargo: v.cargo && { precio: v.cargo.rd, desde: v.cargo.desde, yaLoPaga: !!v.cargo.desde && v.cargo.desde.slice(0, 7) <= hoy.slice(0, 7) },
   }
 }

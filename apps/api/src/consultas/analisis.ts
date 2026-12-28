@@ -152,7 +152,7 @@ async function anteriorDe(ctx: Ctx, s: Sistema, periodo: Api.Periodo, q: Awaited
       const r = resumirDia(delDia, inicio, Math.max(Math.floor(llevado / CUBO_MS), 1), { antes: mismos.filter((c) => c.ts < inicio), conBateria: suyo.conBateria, fin, veces: { suyo: veces, sitio: veces } })
       const parcial: DiaGuardado = {
         dia: corte, pv: r.pv, carga: r.carga, cargaCalculada: r.cargaCalculada, importada: r.importada, exportada: r.exportada, cargaBateria: r.cargaBateria, descargaBateria: r.descargaBateria, bateriaDeCalle: r.bateriaDeCalle,
-        ...columnasDe(r.origen, r.generador), cobertura: r.cobertura,
+        ...columnasDe(r.origen, r.generador), cobertura: r.cobertura, parte: Math.min(1, llevado / 86_400_000),
       }
       const antesDelCorte: DiaGuardado[] = await diasEntre(ctx, s.id, sumarDias(corte, -DIAS_ANTES), sumarDias(corte, -1))
       filas = [...filas.filter((f) => f.dia !== corte), conMezcla([...antesDelCorte, Object.assign(parcial, { origen: q.origen })], { bateria: true, calle: s.tipo !== 'aislado' }).at(-1)!]
