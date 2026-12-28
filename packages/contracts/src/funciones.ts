@@ -67,6 +67,8 @@ export const AjusteFuncion = z.strictObject({
   cambio: z.strictObject({ quien: z.string(), cuando: z.iso.datetime() }).nullable(),
   /** Lo que hay dentro, con sus números: «3 cotizaciones esperando respuesta». */
   cuenta: z.array(z.string()),
+  /** Lo que la empresa aún no ha contestado y la tiene en prueba. */
+  preguntas: z.array(z.string()),
 })
 export type AjusteFuncion = z.infer<typeof AjusteFuncion>
 export const AjustesFunciones = z.strictObject({ funciones: z.array(AjusteFuncion) })

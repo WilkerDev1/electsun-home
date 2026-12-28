@@ -5,8 +5,6 @@
  */
 import { encendida as deRegistro, paginaApagada as pagina, tarjetaApagada as tarjeta, EN_PRUEBA, type Api, type Funcion } from '@electsun/contratos'
 import { leer, mandar, recibir, refrescar } from '../fuentes/real/tienda.ts'
-import preguntas from '../../../../docs/preguntas-jefe.md?raw'
-import { preguntasDe as deTabla } from '../ui/preguntas.ts'
 
 export type { Funcion }
 const CLAVE = 'electsun.funciones'
@@ -31,10 +29,10 @@ export const encendida = (f: Funcion) => deRegistro(f, apagadas())
 export const paginaApagada = (id: string) => pagina(id, apagadas())
 export const tarjetaApagada = (id: string) => tarjeta(id, apagadas())
 
-export interface Interruptor extends Api.AjusteFuncion { preguntas: string[] }
+export type Interruptor = Api.AjusteFuncion
 /** Solo para quien da accesos; los demás reciben un 403 y no lo piden. */
 export function interruptores(): Interruptor[] | undefined {
-  return leer('ajustesFunciones', {}, 10_000)?.funciones.map((f) => ({ ...f, preguntas: deTabla(preguntas, f.id) }))
+  return leer('ajustesFunciones', {}, 10_000)?.funciones
 }
 export async function cambiaFunciones(funciones: Funcion[], encendidas: boolean): Promise<void> {
   const v = await mandar('cambiarFunciones', { entrada: { funciones, encendida: encendidas } })

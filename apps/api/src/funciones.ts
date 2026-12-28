@@ -2,6 +2,7 @@
  * Las funciones en prueba en el servidor (`@electsun/contratos`, `funciones.ts`): cuáles están apagadas, quién las cambió y qué se
  * le quita a una respuesta. Se guarda cada cambio; sin ninguno vale lo de fábrica (`FUNCIONES`, por defecto ninguna encendida).
  */
+import fs from 'node:fs'
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { encendida, EN_PRUEBA, rutaApagada, tareaParada, type Api, type Funcion, type NombreApi } from '@electsun/contratos'
 import { cotizaciones, facturas, funcionesCambios, sistemas, visitas } from './bd/esquema.ts'
@@ -115,12 +116,19 @@ async function cuentas(ctx: Ctx): Promise<Record<Funcion, string[]>> {
   }
 }
 
+/** Las preguntas pendientes de cada función, de `docs/preguntas-jefe.md`: la última columna dice de cuál es cada una. Son de la casa: solo salen por aquí. */
+export const preguntasDe = (tabla: string, funcion: string): string[] => tabla.split('\n').flatMap((l) => {
+  const c = l.split('|').map((x) => x.trim())
+  return /^\d+$/.test(c[1] ?? '') && (c[4] ?? '').split(',').map((x) => x.trim()).includes(funcion) ? [c[2]!] : []
+})
+const tablaDePreguntas = (() => { let v: string | null = null; return () => { try { v ??= fs.readFileSync(new URL('../../../docs/preguntas-jefe.md', import.meta.url), 'utf8') } catch { v = '' /* sin los documentos al lado: no se dicen */ } return v } })()
+
 export async function ajustes(ctx: Ctx): Promise<Api.AjustesFunciones> {
   const c = await cuentas(ctx)
   return {
     funciones: EN_PRUEBA.map((f) => {
       const ultimo = ctx.funciones.cambios.findLast((x) => x.funcion === f.id)
-      return { id: f.id, grupo: f.grupo, nombre: f.nombre, encendida: esta(ctx, f.id), cambio: ultimo ? { quien: ultimo.quien, cuando: ultimo.cuando.toISOString() } : null, cuenta: c[f.id] }
+      return { id: f.id, grupo: f.grupo, nombre: f.nombre, encendida: esta(ctx, f.id), cambio: ultimo ? { quien: ultimo.quien, cuando: ultimo.cuando.toISOString() } : null, cuenta: c[f.id], preguntas: preguntasDe(tablaDePreguntas(), f.id) }
     }),
   }
 }

@@ -153,6 +153,8 @@ describe('los interruptores', () => {
     const antes = await e.ok<Api.AjustesFunciones>('GET', '/funciones/ajustes', { token: admin })
     expect(antes.funciones.map((f) => f.id)).toEqual(EN_PRUEBA.map((f) => f.id))
     expect(antes.funciones.find((f) => f.id === 'planes')!.cuenta.join()).toMatch(/\d+ plan(es)? vigentes?/)
+    // De la tabla de preguntas, cada una con las suyas.
+    for (const f of antes.funciones) { expect(f.preguntas.length, f.id).toBeGreaterThan(0); expect(f.preguntas.every((q) => q.includes('¿')), f.id).toBe(true) }
     const yo = await e.ok<Api.Usuario>('GET', '/yo', { token: admin })
     const x = await e.ok<Api.AjustesFunciones>('PUT', '/funciones', { token: admin, cuerpo: { funciones: ['hoja'], encendida: false } })
     expect(x.funciones.find((f) => f.id === 'hoja')).toMatchObject({ encendida: false, cambio: { quien: yo.nombre, cuando: new Date(e.reloj.t).toISOString() } })

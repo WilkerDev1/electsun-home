@@ -139791,6 +139791,12 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "preguntas": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -139799,7 +139805,8 @@
                           "nombre",
                           "encendida",
                           "cambio",
-                          "cuenta"
+                          "cuenta",
+                          "preguntas"
                         ],
                         "additionalProperties": false
                       }
@@ -139991,6 +139998,12 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "preguntas": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -139999,7 +140012,8 @@
                           "nombre",
                           "encendida",
                           "cambio",
-                          "cuenta"
+                          "cuenta",
+                          "preguntas"
                         ],
                         "additionalProperties": false
                       }
