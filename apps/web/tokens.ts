@@ -1,5 +1,8 @@
-
-
+/**
+ * Valores del sistema visual de Electsun Home: la app los convierte en variables CSS.
+ * Movimiento, esquinas y medidas: Material 3 Expressive, androidx.compose.material3
+ * (ExpressiveMotionTokens, ShapeTokens, ButtonMediumTokens…), Apache-2.0.
+ */
 type Tema = Record<
   | 'fondo' | 'celda' | 'celda2' | 'celda3' | 'celda4' | 'tinta' | 'tinta2' | 'linea' | 'rejilla'
   | 'primario' | 'sobrePrimario' | 'marino' | 'sobreMarino' | 'sobreMarino2'
