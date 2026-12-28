@@ -7,7 +7,8 @@ import { rutasDelEquipo, sinLuzAhora, visitasDelMapa } from '../src/datos/capas.
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, red } from '../src/fuentes/real/tienda.ts'
 import { arma, cajaDeRotulo, type Encima, type Marcas } from '../src/graficas/encima.ts'
-import type { Grupo } from '../src/graficas/grupos.ts'
+import { vecino } from '../src/graficas/andar.ts'
+import { alcance, type Grupo } from '../src/graficas/grupos.ts'
 import { DENTRO } from '../src/graficas/calles/pais.ts'
 import { estilo } from '../src/graficas/calles/estilo.ts'
 import { capasDe, cuantoLleva, encendida, encimaDe, guardaGusto, gustoDe, siglasDe, type Gusto } from '../src/pantallas/capasMapa.ts'
@@ -82,6 +83,11 @@ describe('colocarlas en el mapa', () => {
     for (const s of ['1', 'AD 1–3']) { const [a, , , d] = caja('ne', s), [b, c] = caja('se', s), [, , f, h] = caja('no', s); expect(Math.min(a, -d, b, c, -f, -h)).toBeGreaterThan(0) }
     expect(caja('ne', '1')[0]).toBeCloseTo(caja('ne', 'AD 1–3')[0]); expect(caja('no', '1')[2]).toBeCloseTo(caja('no', 'AD 1–3')[2])
   })
+})
+
+it('con los sistemas apagados, las flechas del teclado saltan los que no se ven', () => {
+  const G: Grupo[] = [0, 10, 20, 30].map((x, i) => ({ x, y: 0, de: [i] })), dice = new Map([[G[0]!, 'parada 1'], [G[3]!, 'parada 2']]), a = (V: Grupo[], g: Grupo) => V[vecino(V, V.indexOf(g), 'ArrowRight')]
+  expect(a(alcance(G, true, dice, undefined), G[0]!)).toBe(G[1]); expect(a(alcance(G, false, dice, undefined), G[0]!)).toBe(G[3]); expect(alcance(G, false, dice, G[2])).toEqual([G[0], G[2], G[3]])
 })
 
 describe('fuera del país no se rotula', () => {

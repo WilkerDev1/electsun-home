@@ -3,7 +3,7 @@ import { enMapa, PROVINCIAS } from '../datos/mapa.ts'
 import { type Fuente, type Item } from '../datos/flota.ts'
 import { trazo, type Forma } from '../formas'
 import { useAncho } from '../movimiento'
-import { agrupa, diceGrupo, encuadra, escalon, GRAVE, JUNTOS, TOPE, type Caja, type Grupo, type Vista } from './grupos.ts'
+import { agrupa, alcance, diceGrupo, encuadra, escalon, GRAVE, JUNTOS, TOPE, type Caja, type Grupo, type Vista } from './grupos.ts'
 import type { Mando, Rotulado } from './mando.ts'
 import type { Armado, Encima } from './encima.ts'
 
@@ -50,7 +50,7 @@ export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, encima, r
   const para = () => poner((q) => ({ ...q, n: q.n + 1 })), S = useMemo(() => puntos.map((q) => ({ id: q.x.id, estado: q.x.estado, ...enMapa(q.x.lat, q.x.lon) })), [puntos]), G = useMemo(() => agrupa(S, E.e), [S, E.e]), grave = (i: number) => GRAVE[S[G[i]!.de[0]!]!.estado]
   const enG = useMemo(() => new Map(G.flatMap((g) => g.de.map((i) => [S[i]!.id, g] as const))), [G]), ve = !encima || encima.sistemas, forma = (P: Punto[]) => (ve ? aspecto(P) : ANCLA), radio = (g: Grupo) => forma(g.de.map((j) => puntos[j]!)).r, { T, R, H, dice } = (encima && m.current?.arma(encima, (id) => enG.get(id), { k: E.e, r: radio, G })) || SIN_NADA, enSel = sel ? G.indexOf(enG.get(sel)!) : -1 // eslint-disable-line
   // Solo los que se ven o están a punto. Los graves y el elegido, encima.
-  const cerca = useMemo(() => [...G.keys()].filter((i) => Math.abs(G[i]!.x * E.e - (E.zx * w) / 2) < w + 40 && Math.abs(G[i]!.y * E.e - (E.zy * h) / 2) < h + 40).sort((a, b) => +(a === enSel) - +(b === enSel) || grave(b) - grave(a)), [G, E.zx, E.zy, w, h, enSel]), V = ve ? cerca : cerca.filter((i) => dice.has(G[i]!) || i === enSel) // eslint-disable-line
+  const cerca = useMemo(() => [...G.keys()].filter((i) => Math.abs(G[i]!.x * E.e - (E.zx * w) / 2) < w + 40 && Math.abs(G[i]!.y * E.e - (E.zy * h) / 2) < h + 40).sort((a, b) => +(a === enSel) - +(b === enSel) || grave(b) - grave(a)), [G, E.zx, E.zy, w, h, enSel]), quedan = alcance(G, ve, dice, G[enSel]), V = ve ? cerca : cerca.filter((i) => quedan.includes(G[i]!)) // eslint-disable-line
   const cuenta = useMemo(() => { const c: Record<string, number> = {}; for (const { x } of puntos) c[x.provincia] = (c[x.provincia] ?? 0) + 1; return c }, [puntos])
 
   const pinta = () => {
@@ -64,7 +64,7 @@ export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, encima, r
   }
   /** Hasta que llegan los gestos se cambia de golpe. */
   const va = (z: Vista, seguido?: boolean) => { if (m.current) m.current[seguido ? 'lleva' : 'pon'](z); else { vista.current = z; pinta() } }, todo = () => { mio.current = false; va(base, true); ponerProvincia(null) }
-  const lienzo = { pinta, cx, cy, caja: PAIS, min: pais.k, max: TOPE, grande, S, G, aw, ah, sel, elegir, alJuntos, alVacio, todo }, ya = useRef(lienzo); ya.current = lienzo
+  const lienzo = { pinta, cx, cy, caja: PAIS, min: pais.k, max: TOPE, grande, S, G: quedan, aw, ah, sel, elegir, alJuntos, alVacio, todo }, ya = useRef(lienzo); ya.current = lienzo
   useLayoutEffect(() => {
     let fuera = false; mio.current = !!desde
     void import('./mando.ts').then((d) => { if (fuera) return; m.current = d.mando(ref.current!, vista, () => ya.current, { mio: () => { mio.current = true }, para, doble: () => clearTimeout(toque.current) }); para() }, () => {})
