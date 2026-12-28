@@ -5,7 +5,7 @@ import { capasMedidor, estadoDe, huecosDe, Marca, modulosDe, piezaDe, Rosa, vist
 import { Avisos } from '../equipos/Avisos'
 import { BateriaPorDentro, reservaDe } from '../equipos/BateriaPorDentro'
 import { diceDe, dichoLink, luzBateria, luzDe, luzLink } from '../equipos/estado'
-import { calidad, Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
+import { calidad, Concepto, DatoRitmo, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
 import { estadoInversor } from '../estado'
 import { bateriaAhora, DENTRO, di, FALLAS, haceTanto, MODOS, ORDEN_ACHAQUES, PERDIDAS, rumbo, sinDestino, vatios } from '../palabras'
@@ -141,14 +141,15 @@ function FichaLink({ d, m, cinta, mandar, preguntar, alCable, alCerrar }: Omit<P
         <dl className="datos">
           {e ? <><Dato nombre="Reconocido">{e.marca} {e.modelo}</Dato><Dato nombre="Perfil">{e.perfil}</Dato></> : <Dato nombre="Perfil">{d.perfil}</Dato>}
           {l?.ultima ? <Dato nombre="Última lectura">{haceTanto(l.ultima.ts)}</Dato> : null}
-          {l ? <Dato nombre="Ritmo">{l.ritmoS} s</Dato> : p?.cuentas.vueltaMs ? <Dato nombre="Ritmo">{(p.cuentas.vueltaMs / 1000).toFixed(1)} s</Dato> : null}
-          {p ? <Dato nombre="Lecturas buenas">{p.cuentas.buenas.toLocaleString('en-US')}</Dato> : null}{p ? <Dato nombre="Perdidas">{p.cuentas.perdidas.toLocaleString('en-US')}</Dato> : null}
+          {l ? <DatoRitmo pedido={l.ritmoS} enlace={z?.enlace} /> : p?.cuentas.vueltaMs ? <Dato nombre="Ritmo">{(p.cuentas.vueltaMs / 1000).toFixed(1)} s</Dato> : null}
+          {/* Con un Link leyendo, las cuentas son las suyas: las del emulador incluyen lo que preguntó buscando y no cuadran. */}
+          {z?.enlace ? null : l ? <><Dato nombre="Lecturas buenas">{l.vueltas.buenas.toLocaleString('en-US')}</Dato><Dato nombre="Sin respuesta">{l.vueltas.mudas.toLocaleString('en-US')}</Dato></> : p ? <><Dato nombre="Lecturas buenas">{p.cuentas.buenas.toLocaleString('en-US')}</Dato><Dato nombre="Perdidas">{p.cuentas.perdidas.toLocaleString('en-US')}</Dato></> : null}
           {p?.cuentas.escrituras ? <Dato nombre="Escrituras rechazadas">{p.cuentas.escrituras}</Dato> : null}
           {l && !porRadio ? <><Dato nombre="Sale por">{r ? (r.cortado ? 'Cortado' : 'Router de la casa') : 'Red de esta máquina'}</Dato><Dato nombre="Servidor">{l.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Dato><Dato nombre="En cola">{l.servidor.enCola}</Dato><Dato nombre="Versión">{l.version}</Dato></> : null}
           {p ? <Dato nombre="Puerto">{p.ruta.split('/').slice(-2).join('/')}</Dato> : null}
           {z?.enlace ? <DatosEnlace e={z.enlace} /> : null}
         </dl>
-        {z?.maquina ? <LaMaquina m={z.maquina} /> : null}
+        {z?.maquina ? <LaMaquina m={z.maquina} simulado /> : null}
         <Concepto m={m} luz={luz} usa={z?.enlace ? { via: z.enlace.via, internet: z.maquina?.red?.via ?? null, enchufado: z.maquina?.bateria?.enchufada ?? null } : null} />
       </div>
     </Hoja>

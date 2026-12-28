@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { setImmediate as dejarSitio } from 'node:timers/promises'
 import type { Efecto } from './averias.ts'
 import type { ConfigPlanta, Modo } from './config.ts'
 import type { Aparato } from './consumo.ts'
@@ -31,6 +32,11 @@ export interface Momento { /** Nulo: la hora real. */ hora: number | null; veloc
 type DelInversor = 'fallas' | 'bateria' | 'codigos' | 'modo'
 const ahora = () => Date.now() / 1000
 const ANIO = 366 * 86400
+/** Lo más que se simula seguido antes de atender a los demás. Un salto de un año son unos cinco segundos de cuentas. */
+const SEGUIDO_MS = 8
+/** Una planta yendo a otro momento. Va en una copia: hasta que llega, quien lee sigue viendo el momento de siempre y no uno de paso. */
+interface Viaje { planta: Planta; puntos: PuntoDia[]; resumen: Resumen; noches: Map<number, Estado> }
+const deUnTiron = (g: Generator<void>) => { for (const _ of g); }
 
 /** Una planta en marcha: lleva su reloj, guarda su estado y permite moverla en el tiempo. */
 export class Operacion {
@@ -41,9 +47,12 @@ export class Operacion {
   private ancla: { real: number; simulado: number } | null = null // nulo = hora real
   private real: { estado: Estado; puntos: PuntoDia[] } | null = null
   private resumen = new Resumen()
-  private readonly noches = new Map<number, Estado>()
+  private noches = new Map<number, Estado>()
   private readonly archivo: string | null
   private guardado = ahora()
+  /** Los cambios que se piden de uno en uno, por orden. */
+  private turno: Promise<unknown> = Promise.resolve()
+  private dejada = false
 
   constructor(config: ConfigPlanta, archivo: string | null) {
     this.archivo = archivo
@@ -65,7 +74,27 @@ export class Operacion {
     if (ahora() - this.guardado > 60) this.guardar()
   }
 
-  ajustar(a: Ajustes): void {
+  ajustar(a: Ajustes): void { deUnTiron(this.cambiar(a)) }
+  /** Lo mismo sin parar el programa: mover la hora puede costar segundos, y las demás plantas y quien pregunta no esperan. */
+  ajustarSinParar(a: Ajustes): Promise<void> { return this.poco(() => this.cambiar(a)) }
+  private poco(que: () => Generator<void>): Promise<void> {
+    const vez = this.turno.then(async () => {
+      let desde = performance.now()
+      for (const _ of que()) if (performance.now() - desde > SEGUIDO_MS) {
+        await dejarSitio()
+        if (this.dejada) return
+        desde = performance.now()
+      }
+    })
+    this.turno = vez.catch(() => {})
+    return vez
+  }
+  /** Cuando acabe lo que se le haya pedido. */
+  async quieta(): Promise<void> { await this.turno }
+  /** Se cierra el programa: un salto a medias no se termina. */
+  dejar(): void { this.dejada = true }
+
+  private *cambiar(a: Ajustes): Generator<void> {
     const { control } = this.planta
     if (a.fallas) control.fallas = new Set(a.fallas)
     if (a.bateria) control.bateria = new Set(a.bateria)
@@ -81,11 +110,11 @@ export class Operacion {
       // Devolver la luz también termina el apagón natural que hubiera en curso.
       control.redForzadaHasta = a.redPresente ? this.planta.apagonNatural(this.planta.estado.t + 1) ?? 0 : 0
     }
-    if (a.hora === null) this.volver()
+    if (a.hora === null) yield* this.volver()
     else if (a.hora !== undefined) {
       // Al mover el reloj, lo puesto a mano viaja con él: manda hasta la medianoche del día al que se llega.
       const { nubes, aparatos } = control
-      this.saltar(a.hora)
+      yield* this.saltar(a.hora)
       Object.assign(control, { nubes, aparatos, diaNubes: this.planta.estado.dia, diaAparatos: this.planta.estado.dia })
     }
     if (a.velocidad !== undefined && a.velocidad !== this.velocidad) { this.salir(); this.velocidad = a.velocidad }
@@ -100,13 +129,15 @@ export class Operacion {
   }
 
   /** Se pone en el momento de otra combinación del mismo sitio. Lo que pasó mientras no estaba se vive sin nada puesto a mano. */
-  seguir(m: Momento): void {
+  seguir(m: Momento): void { deUnTiron(this.ponerse(m)) }
+  seguirSinParar(m: Momento): Promise<void> { return this.poco(() => this.ponerse(m)) }
+  private *ponerse(m: Momento): Generator<void> {
     const { control } = this.planta
     const { fallas: _, bateria: _b, codigos: _c, modo: _m, ...natural } = controlNatural()
     if (m.hora === null || Math.abs(m.hora - this.planta.estado.t) > 2) Object.assign(control, natural)
-    if (m.hora === null) { this.volver(); this.avanzar(ahora()) }
+    if (m.hora === null) { yield* this.volver(); this.avanzar(ahora()) }
     else {
-      if (Math.abs(m.hora - this.planta.estado.t) > 2) this.saltar(m.hora)
+      if (Math.abs(m.hora - this.planta.estado.t) > 2) yield* this.saltar(m.hora)
       this.salir()
       this.velocidad = m.velocidad
       this.pausado = m.pausado
@@ -123,55 +154,71 @@ export class Operacion {
     this.ancla = { real: ahora(), simulado: this.planta.estado.t }
   }
 
-  private volver(): void {
+  private *volver(): Generator<void> {
+    if (this.real) {
+      const { estado, puntos } = this.real
+      const viaje = this.salida(estado, puntos, this.resumen, new Map([...this.noches].filter(([, e]) => e.t <= estado.t)))
+      yield* this.adelantar(viaje, ahora(), 1)
+      this.ancla = null
+      this.real = null
+      this.llegar(viaje)
+    }
     this.velocidad = 1
     this.pausado = false
-    if (!this.real) return
-    const { estado, puntos } = this.real
-    this.reponer(estado)
-    this.puntos = puntos
-    for (const [d, e] of this.noches) if (e.t > estado.t) this.noches.delete(d)
-    this.ancla = null
-    this.real = null
-    this.avanzar(ahora())
+    if (!this.ancla) this.avanzar(ahora())
   }
 
-  private saltar(t: number): void {
-    const origen = this.planta.estado.t
+  private *saltar(t: number): Generator<void> {
+    const { estado } = this.planta, atras = t < estado.t
     if (t < this.inicio + 86400 || t > ahora() + ANIO) throw new RangeError('La hora debe estar entre la instalación de la planta y un año más')
+    const noche = atras && [...this.noches.values()].filter((e) => e.t <= t).sort((a, b) => b.t - a.t)[0]
+    const viaje = atras ? this.salida(noche || new Planta(this.planta.config).estado, [], new Resumen(), this.noches) : this.salida(null, this.puntos, this.resumen, this.noches)
+    yield* this.adelantar(viaje, t, this.fino)
     this.salir()
-    if (t < origen) {
-      const noche = [...this.noches.values()].filter((e) => e.t <= t).sort((a, b) => b.t - a.t)[0]
-      this.reponer(noche ?? new Planta(this.planta.config).estado)
-      this.puntos = []
-      this.resumen = new Resumen()
-    }
-    this.avanzar(t)
+    this.llegar(viaje)
   }
 
-  /** Cambia el estado sin que los totales retrocedan: un contador real nunca lo hace. */
-  private reponer(nuevo: Estado): void {
-    const viejo = this.planta.estado.total
-    this.planta.estado = structuredClone(nuevo)
-    delete this.planta.estado.publicado // lo que enseñe, con los totales de ahora
-    this.planta.estado.total = mayores(viejo, this.planta.estado.total)
+  /** `desde`: el estado del que parte; nulo, el de ahora mismo. */
+  private salida(desde: Estado | null, puntos: PuntoDia[], resumen: Resumen, noches: Map<number, Estado>): Viaje {
+    const { estado, control, config } = this.planta, suyo = structuredClone(desde ?? estado)
+    if (desde) { delete suyo.publicado; suyo.total = mayores(estado.total, suyo.total) } // lo que enseñe, con los totales de ahora
+    const planta = new Planta(config, suyo)
+    Object.assign(planta.control, control)
+    return { planta, puntos: [...puntos], resumen: Object.assign(new Resumen(), structuredClone(resumen)), noches: new Map(noches) }
+  }
+
+  /** Cambia el estado sin que los totales retrocedan, tampoco lo que avanzaron durante el viaje: un contador real nunca lo hace. */
+  private llegar({ planta: p, puntos, resumen, noches }: Viaje): void {
+    const { planta } = this, { nubes, aparatos, diaNubes, diaAparatos } = p.control
+    p.estado.total = mayores(planta.estado.total, p.estado.total)
+    planta.estado = p.estado
+    if (p.foto) planta.foto = p.foto
+    Object.assign(planta.control, { nubes, aparatos, diaNubes, diaAparatos })
+    Object.assign(this, { puntos, resumen, noches })
   }
 
   private get inicio() { return Date.parse(`${this.planta.config.instalada}T04:00:00Z`) / 1000 }
+  private get fino() { return this.velocidad <= 5 ? 1 : 10 }
 
   private avanzar(hasta: number): void {
-    const { planta } = this
+    const { planta, puntos, resumen, noches } = this, v: Viaje = { planta, puntos, resumen, noches }
+    deUnTiron(this.adelantar(v, hasta, this.fino))
+    this.puntos = v.puntos
+  }
+
+  private *adelantar(v: Viaje, hasta: number, fino: number): Generator<void> {
+    const { planta, noches } = v
     let dia = planta.estado.dia
-    planta.avanzar(hasta, this.velocidad <= 5 ? 1 : 10, (f, dt) => {
+    yield* planta.avanzando(hasta, fino, (f, dt) => {
       const e = planta.estado
       if (e.dia !== dia) {
         dia = e.dia
-        this.puntos = []
-        this.noches.set(dia, structuredClone(e))
-        if (this.noches.size > 400) this.noches.delete(this.noches.keys().next().value!)
+        v.puntos = []
+        noches.set(dia, structuredClone(e))
+        if (noches.size > 400) noches.delete(noches.keys().next().value!)
       }
-      const p = this.resumen.sumar(f, dt, e)
-      if (p) this.puntos.push(p)
+      const p = v.resumen.sumar(f, dt, e)
+      if (p) v.puntos.push(p)
     })
   }
 

@@ -32,6 +32,8 @@ export const Registro = z.strictObject({
   /** `hora`: hora y minutos en un número, 256 × hora + minutos. */
   unidad: z.string().nullable().default(null),
   descripcion: z.string(),
+  /** Otros sitios donde el equipo repite este mismo dato. De ahí no se lee: es para saber que ahí también está, y taparlo. */
+  copias: z.array(z.strictObject({ funcion, direccion: z.int().min(0).max(65535) })).optional(),
   /** Lectura: rapida (cada pocos segundos), lenta (minutos), unica (al arrancar), profunda (solo en el escaneo del técnico). */
   ritmo: z.enum(['rapida', 'lenta', 'unica', 'profunda']).default('rapida'),
   /** Valores crudos que significan «no disponible». */

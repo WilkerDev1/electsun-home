@@ -69,11 +69,11 @@ export function useApartado(bajita: boolean): boolean {
   return si
 }
 
-interface Props { d: Detalle; dia: Dia | null; cinta: Cinta; perfil: Perfil | null; cortada: boolean; aviso: string | null; mandar: (e: Entrada) => Promise<void>; preguntar: (si: boolean) => Promise<void>; lugares: Lugares; m: Manifiesto | null; alIr: (planta: string, combinacion?: string) => void }
+interface Props { d: Detalle; dia: Dia | null; cinta: Cinta; perfil: Perfil | null; cortada: boolean; aviso: string | null; mandar: (e: Entrada) => Promise<void>; preguntar: (si: boolean) => Promise<void>; lugares: Lugares; m: Manifiesto | null; alIr: (planta: string, combinacion?: string) => void; /** Se pidió la de verdad y no la hay. */ sinReal: boolean }
 
-export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, preguntar, lugares, m, alIr }: Props) {
+export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, preguntar, lugares, m, alIr, sinReal }: Props) {
   const medidas = useMedidas(), sitio = useSitioCable(), { jornada, minuto, explorando, fase } = useReloj(), quieto = useReducedMotion()
-  const [pieza, abrirPieza] = useState<Pieza | null>(null), [panel, abrirPanel] = useState<Panel | null>(null), [bus, abrirBus] = useState(false), [eligiendo, elegir] = useState(false), [cerca, acercar] = useState(false)
+  const [pieza, abrirPieza] = useState<Pieza | null>(null), [panel, abrirPanel] = useState<Panel | null>(null), [bus, abrirBus] = useState(false), [eligiendo, elegir] = useState(sinReal), [cerca, acercar] = useState(false)
   const cerrarTodo = () => { abrirPieza(null); abrirPanel(null); acercar(false) }
   const abrir = { pieza: (p: Pieza) => { const era = pieza === p; cerrarTodo(); if (!era) abrirPieza(p) }, panel: (p: Panel | null) => { cerrarTodo(); abrirPanel(p) }, bus: (si: boolean) => { cerrarTodo(); abrirBus(si) } }
   // El panel del cable, al lado o debajo, le quita sitio a la planta: se reparte lo que queda.

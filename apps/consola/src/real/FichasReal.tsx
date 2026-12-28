@@ -9,7 +9,7 @@ import { FASES, type LuzLink } from '../equipos/estado'
 import { Avisos } from '../equipos/Avisos'
 import { BateriaPorDentro, ciclosDe, reservaDe, type Cosa } from '../equipos/BateriaPorDentro'
 import { Retrato, type Llamada } from '../equipos/Retrato'
-import { Concepto, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
+import { Concepto, DatoRitmo, DatosEnlace, LaMaquina, PulsoLink, Senal } from '../equipos/LinkPorDentro'
 import { energia } from '@/formato'
 import { di, hace, haceTanto } from '../palabras'
 import type { Pieza } from '../sala/Sala'
@@ -112,7 +112,7 @@ function FichaLinkReal({ mudo, v, l, m, luzLink, cinta, radio, alCable, alCerrar
         {v ? <PulsoLink enlace={e} cinta={cinta} voz={radio ? 'Ver el Bluetooth' : 'Ver el cable'} alAbrir={alCable} /> : null}
         {v ? (
           <dl className="datos">
-            {v.ultima ? <Fila nombre="Última lectura">{hace(v.ultima.ts, l.ahora)}</Fila> : null}<Fila nombre="Ritmo">{v.ritmoS} s</Fila>
+            {v.ultima ? <Fila nombre="Última lectura">{hace(v.ultima.ts, l.ahora)}</Fila> : null}<DatoRitmo pedido={v.ritmoS} enlace={e} />
             {e ? <DatosEnlace e={e} leyendo={v.fase === 'leyendo' && !mudo} /> : <><Fila nombre="Lecturas buenas">{v.vueltas.buenas.toLocaleString('en-US')}</Fila><Fila nombre="Sin respuesta">{v.vueltas.mudas.toLocaleString('en-US')}</Fila></>}
             <Fila nombre="Servidor">{v.servidor.conectado ? 'Conectado' : 'Sin conexión'}</Fila><Fila nombre="En cola">{v.servidor.enCola}</Fila>
             {radio ? <Fila nombre="Por">Bluetooth</Fila> : v.adaptador ? <><Fila nombre="Puerto">{v.adaptador.ruta.replace(/^\/dev\//, '').split('/').slice(-2).join('/')}</Fila>{v.adaptador.chip ? <Fila nombre="Adaptador">{v.adaptador.chip}</Fila> : null}</> : <Fila nombre="Puerto">Sin adaptador</Fila>}

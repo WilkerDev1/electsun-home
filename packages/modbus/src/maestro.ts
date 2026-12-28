@@ -3,6 +3,7 @@ import { ambigua, EscrituraBloqueada } from './bloqueo.ts'
 import { Separador, type TramaOida } from './escucha.ts'
 import { buscarRespuesta, construirPeticion, type Dialecto, type Funcion, hex, textoExcepcion } from './trama.ts'
 import type { Transporte } from './transporte.ts'
+import { exigirPermitido, LecturaVedada, type Pariente } from './vedados.ts'
 
 export type Fallo = 'silencio' | 'ruido' | 'eco' | 'excepcion' | 'cerrado'
 export class ErrorModbus extends Error {
@@ -57,6 +58,9 @@ export class Maestro {
   /** Lo último que preguntamos y aún puede contestarse, aunque sea tarde. */
   #esperadas: { funcion: number; trama: string }[] = []
 
+  /** Quién hay en cada dirección, para las zonas vedadas que son de una sola familia. */
+  readonly #quien = new Map<number, Pariente>()
+
   readonly transporte: Transporte
 
   constructor(transporte: Transporte, o: OpcionesMaestro = {}) {
@@ -74,6 +78,8 @@ export class Maestro {
     })
   }
   soltar() { this.#quitar() }
+  /** Desde aquí, a esa dirección no se le pregunta lo vedado de su familia, lo pida quien lo pida. */
+  conoce(id: number, perfil: Pariente) { this.#quien.set(id, perfil) }
 
   #atribuir(x: TramaOida) {
     if (x.tipo === 'desconocida') return
@@ -85,6 +91,7 @@ export class Maestro {
   }
 
   leer(c: Consulta): Promise<number[]> {
+    try { exigirPermitido(c, this.#quien.get(c.id) ?? null) } catch (e) { return Promise.reject(e as Error) }
     const turno = this.#cola.then(() => this.#conReintentos(c))
     this.#cola = turno.catch(() => {})
     return turno
@@ -103,8 +110,8 @@ export class Maestro {
   }
 
   /** Enseñar lo que pasa no puede estropear la lectura. */
-  #ver(c: Consulta, sentido: 'rx' | 'tx', t: Uint8Array, nota: string | null = null, ms?: number) {
-    try { this.transporte.mirar?.({ ts: new Date().toISOString(), sentido, hex: hex(t), funcion: c.funcion, direccion: c.direccion, cantidad: c.cantidad, baudios: this.transporte.ajustes?.baudios ?? null, nota, ...(ms !== undefined && { ms }) }) } catch { /* quien mira tiene su propio problema */ }
+  #ver(c: Consulta & { dialecto: Dialecto }, sentido: 'rx' | 'tx', t: Uint8Array, nota: string | null = null, ms?: number) {
+    try { this.transporte.mirar?.({ ts: new Date().toISOString(), sentido, hex: hex(t), funcion: c.funcion, direccion: c.direccion, cantidad: c.cantidad, dialecto: c.dialecto, baudios: this.transporte.ajustes?.baudios ?? null, nota, ...(ms !== undefined && { ms }) }) } catch { /* quien mira tiene su propio problema */ }
   }
 
   #dormir(ms: number) { return this.transporte.instantaneo || ms <= 0 ? Promise.resolve() : dormir(ms) }
@@ -141,10 +148,10 @@ export class Maestro {
     try {
       await this.transporte.enviar(trama)
     } catch (e) {
-      if (e instanceof EscrituraBloqueada || (this.transporte.abierto && !(e as NodeJS.ErrnoException).code)) throw e
+      if (e instanceof EscrituraBloqueada || e instanceof LecturaVedada || (this.transporte.abierto && !(e as NodeJS.ErrnoException).code)) throw e
       throw new ErrorModbus('cerrado', 'El puerto se cerró al preguntar')
     }
-    this.#ver(c, 'rx', trama)
+    this.#ver(p, 'rx', trama)
     const baudios = this.transporte.ajustes?.baudios ?? 9600
     // Lo que tardan pregunta y respuesta en recorrer el cable no cuenta como espera del equipo.
     const viajeMs = this.transporte.instantaneo ? 0 : ((trama.length * 2 + c.cantidad * 2 + 20) * 11_000) / baudios
@@ -153,7 +160,7 @@ export class Maestro {
     let limite = tope
     for (;;) {
       const r = buscarRespuesta(this.#recibido, p)
-      if (r) this.#ver(c, 'tx', this.#recibido.subarray(r.inicio, r.fin), r.tipo === 'excepcion' ? textoExcepcion(r.codigo) : null, Date.now() - this.#ultimoEnvio)
+      if (r) this.#ver(p, 'tx', this.#recibido.subarray(r.inicio, r.fin), r.tipo === 'excepcion' ? textoExcepcion(r.codigo) : null, Date.now() - this.#ultimoEnvio)
       if (r?.tipo === 'datos') return r.palabras
       if (r) throw new ErrorModbus('excepcion', textoExcepcion(r.codigo), r.codigo)
       if (!this.transporte.abierto) throw new ErrorModbus('cerrado', 'El puerto se cerró esperando la respuesta')
@@ -169,7 +176,7 @@ export class Maestro {
     const e = !b.length ? new ErrorModbus('silencio', 'Sin respuesta')
       : h.replaceAll(hex(trama), '') === '' ? new ErrorModbus('eco', 'Solo volvió el eco de la pregunta', undefined, h)
       : new ErrorModbus('ruido', `Llegaron ${b.length} bytes que no forman una respuesta válida`, undefined, h)
-    this.#ver(c, 'tx', b, e.message)
+    this.#ver(p, 'tx', b, e.message)
     throw e
   }
 

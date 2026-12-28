@@ -56,6 +56,8 @@ export function lecturasDe(pide: Trafico, responde: Trafico | null, perfil: Perf
 }
 
 function entender(r: Registro, w: number[]): Pick<Lectura, 'crudo' | 'valor' | 'significa'> {
+  // El Link tapa la serie con «*»: no es un número ni un texto que haya dicho el equipo.
+  if (r.clave.startsWith('identidad.serie') && w.every((p) => p === 0x2a2a)) return { crudo: null, valor: 'Tapada', significa: [] }
   if (r.tipo === 'ascii') {
     const t = String.fromCharCode(...w.flatMap((p) => (r.byte === 'intercambiado' ? [p & 0xff, p >> 8] : [p >> 8, p & 0xff]))).replace(/[\0\xff\s]+$/g, '')
     return { crudo: null, valor: t || null, significa: [] }

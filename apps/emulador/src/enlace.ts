@@ -177,9 +177,11 @@ export class Diario {
 export const reservaDe = (x: string | undefined): number | null => { const n = x?.trim() ? Number(x) : NaN; return n >= 0 && n < 100 ? n : null }
 /** Cómo se presenta en la consola. `leyendo`: hay un Link y ha oído a su inversor hace poco. */
 export interface RealVisto { nombre: string | null; escena: Api.Escena; leyendo: boolean; /** Lo que le cabe a su batería, si alguien lo dijo en el `.env`. */ bateriaKwh: number | null; /** Hasta qué % baja en un apagón, si alguien lo dijo. */ bateriaReserva: number | null }
-export interface AjustesReal { nombre?: string | null; escena?: Api.Escena; bateriaKwh?: number | null; bateriaReserva?: number | null; /** Dónde se guarda el día; nulo, solo en memoria. */ archivo?: string | null }
+export interface AjustesReal { nombre?: string | null; escena?: Api.Escena; bateriaKwh?: number | null; bateriaReserva?: number | null; /** Cuánto se le aguanta callado, en ms. */ calladoMs?: number; /** Dónde se guarda el día; nulo, solo en memoria. */ archivo?: string | null }
 
 const REINTENTO = 2500, SEGUIDO = 5000, HACE_POCO = 3_600_000
+/** El Link cuenta algo al menos cada 15 s, aunque sea cómo está su máquina. Tres veces eso sin una palabra es que se quedó colgado. */
+const CALLADO = 45_000
 /** La ventana del Link que lee el inversor real, reenviada a la consola. De aquí no sale ninguna orden: solo GET a tres rutas fijas. */
 export class Real {
   readonly url: string
@@ -238,6 +240,7 @@ export class Real {
         })
         r.on('close', sinLink)
       }).on('error', sinLink)
+      pide.setTimeout(this.o.calladoMs ?? CALLADO, () => pide?.destroy(new Error('El Link se quedó callado')))
     }
     empezar()
     res.on('close', () => { fin = true; clearInterval(latido); clearTimeout(otra); pide?.destroy() })

@@ -1,5 +1,6 @@
 export * from './trama.ts'
 export * from './bloqueo.ts'
+export * from './vedados.ts'
 export * from './grabacion.ts'
 export * from './transporte.ts'
 export * from './maestro.ts'

@@ -218,7 +218,8 @@ export const mirarBluetooth = (o: OpcionesBluetooth = {}): Promise<Mirada> =>
 
 /** Lo único que puede salir al aire: una lectura con función 03, entera y con su CRC. Es el bloqueo del cable, y uno más estrecho encima. */
 export function exigirLecturaBluetooth(trama: Uint8Array): void {
-  exigirLectura(trama, ['rtu'])
+  // Por aquí solo hablan los de Senergy: valen también las zonas vedadas de su familia.
+  exigirLectura(trama, ['rtu'], { id: 'senergy' })
   if (trama[1] !== 3) throw new EscrituraBloqueada(`Bloqueado: por Bluetooth solo se lee con la función 03. Trama: ${hex(trama)}`)
 }
 

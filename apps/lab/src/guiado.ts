@@ -2,14 +2,13 @@ import { appendFileSync, existsSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { setTimeout as dormir } from 'node:timers/promises'
-import { type Busqueda, esDeRed, Grabador, type Hallazgo, LectorPerfil, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
+import { type Busqueda, esDeRed, Grabador, type Hallazgo, LectorPerfil, planificar, sinVedados, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
 import { nombres, RANGOS_DESCONOCIDO, rangosDe, tramosVivos, vigilar } from './analisis.ts'
 import { buscarInversor, elegirDestino, explicarApertura, guardarJson, lugar, marcaTiempo, nuevoVolcado, type Opciones, recordar, usar } from './conexion.ts'
 import { Aviso } from './consola.ts'
 import { escuchar } from './escuchar.ts'
 import { mapaDudoso, mostrarValores, resumenLectura } from './lectura.ts'
 import { listarPuertos, modemManagerActivo, PARAR_MODEM_MANAGER, porQueNoAparece } from './puertos.ts'
-import { sinVedados } from './vedados.ts'
 
 const conocidos = (v: Volcado) => Object.values(v.registros).reduce((a, r) => a + Object.keys(r).length, 0)
 

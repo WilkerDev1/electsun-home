@@ -76,6 +76,7 @@ export class Imagen {
     }
     if (this.propias) for (const d of this.propias().keys()) this.validas.add(3 * 65536 + d)
     for (const b of perfil.bloques) for (let i = 0; i < b.cantidad; i++) this.validas.add(b.funcion * 65536 + b.direccion + i)
+    for (const r of perfil.registros) for (const c of r.copias ?? []) for (let i = 0; i < r.palabras; i++) this.validas.add(c.funcion * 65536 + c.direccion + i)
     for (const p of perfil.identificacion.pruebas) if (p.puntos > 0 && p.regla.tipo !== 'excepcion') for (let i = 0; i < p.cantidad; i++) this.validas.add(p.funcion * 65536 + p.direccion + i)
   }
 
@@ -117,6 +118,7 @@ export class Imagen {
     for (const r of [...p.registros].sort((a, b) => orden(a) - orden(b))) {
       const w = this.registro(r, v)
       const base = r.funcion * 65536 + r.direccion
+      for (const c of r.copias ?? []) w.forEach((x, i) => this.memoria.set(c.funcion * 65536 + c.direccion + i, x))
       if (this.memoria.has(base) && !r.byte && (orden(r) === 3 || (r.clave.startsWith('falla.') && w.every((x) => x === 0)))) continue
       w.forEach((x, i) => {
         const k = base + i

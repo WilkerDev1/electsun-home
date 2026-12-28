@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type AjustesPuerto, abridorGrabacion, abridorVolcado, bluetoothDe, buscar, esDeRed, type Funcion, LectorPerfil, leerGrabacion, Maestro, planificar, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
+import { type AjustesPuerto, abridorGrabacion, abridorVolcado, bluetoothDe, buscar, esDeRed, type Funcion, LectorPerfil, leerGrabacion, Maestro, planificar, sinVedados, textoAjustes, volcar, type Volcado } from '@electsun/modbus'
 import { mirarBluetooth } from '@electsun/modbus/bluetooth'
 import { cargarPerfiles } from '@electsun/perfiles'
 import { adivinar, comparar, cruzar, leerRango, nombres, RANGOS_DESCONOCIDO, rangosDe, tramosVivos, vigilar } from './analisis.ts'
@@ -17,7 +17,6 @@ import { mapaDudoso, mostrarValores, resumenLectura } from './lectura.ts'
 import { PRIMER_CONTACTO } from './pasos.ts'
 import { comoDarPermiso, listarPuertos, modemManagerActivo, PARAR_MODEM_MANAGER, porQueNoAparece } from './puertos.ts'
 import { ordenRecorrer } from './recorrer.ts'
-import { sinVedados } from './vedados.ts'
 
 const AYUDA = `Laboratorio RS485 de Electsun. Solo lectura: no puede escribir en un inversor.
 

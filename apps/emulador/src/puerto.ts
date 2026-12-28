@@ -55,6 +55,7 @@ export class Puerto {
   private ocupado = false
   private anterior = -Infinity
   private cerrado = false
+  private otraVez: NodeJS.Timeout | undefined
   /** Cuándo se hizo cada pregunta por última vez. */
   private readonly preguntas = new Map<string, number>()
 
@@ -70,7 +71,7 @@ export class Puerto {
     hijo.stderr!.on('data', (d) => { error += d })
     hijo.stdin!.on('error', () => {})
     hijo.stdout!.on('data', (d: Buffer) => this.recibir(d))
-    hijo.on('exit', () => { if (!this.cerrado) { console.error(`${ruta}: socat terminó (${error.trim()}); se abre de nuevo`); setTimeout(() => { if (!this.cerrado) void this.abrir().catch((e) => console.error(e)) }, 500) } })
+    hijo.on('exit', () => { if (!this.cerrado) { console.error(`${ruta}: socat terminó (${error.trim()}); se abre de nuevo`); this.otraVez = setTimeout(() => { void this.abrir().catch((e) => console.error(e)) }, 500) } })
     for (let i = 0; i < 100; i++) {
       if (existeEnlace(ruta)) return
       if (hijo.exitCode !== null) break
@@ -95,6 +96,7 @@ export class Puerto {
   async cerrar(): Promise<void> {
     this.cerrado = true
     clearTimeout(this.silencio)
+    clearTimeout(this.otraVez) // si no, al volver a abrir habría dos a la vez
     const h = this.hijo
     if (h && h.exitCode === null && h.signalCode === null) { const fin = new Promise((ok) => h.once('exit', ok)); h.kill('SIGTERM'); await fin }
     borrarEnlace(this.opciones.ruta)

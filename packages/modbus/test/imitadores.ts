@@ -17,6 +17,7 @@ export function imitar(p: Perfil, variante = 0): Mapa {
     poner(h, 7, ascii(fw, true)); h[15] = 1; h[19] = tipo
     Object.assign(e, { 0: 12, 1: 3520, 2: 3480, 4: 532, 5: (99 << 8) | 78, 7: 2100, 8: 1900, 10: 1500, 11: 0, 12: 2412, 15: 6001, 20: 2410, 23: 6000, 26: 300, 27: 0, 64: 41, 65: 45, 170: 2200 })
     poner(e, 115, ascii('AB12345678', true))
+    poner(h, 2, ascii('AB12345678', true))
   }
   if (p.id === 'luxpower-lxp') lux([44, 12, 999][variante % 3]!, 'FAAB')
   if (p.id === 'luxpower-sna') lux([38, 54, 999][variante % 3]!, 'CCAA')
