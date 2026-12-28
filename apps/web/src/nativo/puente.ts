@@ -1,5 +1,5 @@
 /**
- * Lo que ofrece el binario de Android a las pantallas (`capa` 1; la tabla está en `docs/app-android.md`). Una función por orden, y nada más.
+ * Lo que ofrece el binario de Android a las pantallas (`capa` 2; la tabla está en `docs/app-android.md`). Una función por orden, y nada más.
  * En el navegador cada una hace lo que ya se hacía, o nada: quien entra por la web no nota que esto existe.
  *
  * El binario pone `window.electsunNativo` antes que la página (`apps/movil/plugin/src/puente.js`). Si una orden no está o falla, se sigue como en el navegador.
@@ -21,8 +21,15 @@ interface Nativo {
   capa: () => Promise<Capa>; listo: () => Promise<unknown>; barras: (o: { fondo: Fondo }) => Promise<unknown>; vibra: (o: { tipo: Vibra }) => Promise<unknown>; atras: (o: { atiende: boolean }) => Promise<unknown>
   secreto: { lee: (clave: string) => Promise<string | null>; guarda: (clave: string, valor: string) => Promise<unknown>; borra: (clave: string) => Promise<unknown> }
   actualiza: { mira: () => Promise<Novedad>; instala: () => Promise<{ que: 'apk' | 'pantallas' | 'nada' }> }
+  archivos: { abre: (o: { ruta: string; para: Para }) => Promise<unknown>; comparte: (o: { nombre: string; tipo: TipoArchivo; datos: string }) => Promise<unknown> }
   al: <T>(aviso: 'atras' | 'bordes' | 'instala', f: (x: T) => void) => () => void
 }
+/** Con un documento del servidor: verlo con lo que tenga el teléfono, o mandarlo a la hoja de compartir (que incluye guardarlo). */
+export type Para = 'abrir' | 'compartir'
+/** Lo único que se comparte desde las pantallas. */
+export type TipoArchivo = 'text/csv' | 'image/png' | 'image/jpeg' | 'application/pdf'
+/** Por qué no se pudo; nulo si salió bien. `sin_visor`: el teléfono no tiene con qué abrirlo. */
+export type FalloArchivo = 'red' | 'sesion' | 'no_existe' | 'grande' | 'sin_visor' | 'otro' | null
 const N = (globalThis as { electsunNativo?: Nativo }).electsunNativo
 /** Las pantallas van dentro de la app de Android. No cambia mientras están abiertas. */
 export const esApp = !!N
@@ -53,4 +60,14 @@ export const actualiza = {
   instala: () => pide<{ que: 'apk' | 'pantallas' | 'nada' }>((n) => n.actualiza.instala(), { que: 'nada' }),
   /** Con el APK, Android cierra la app al ponerlo: hay que avisarlo antes. */
   alInstalar: (f: (x: Instala) => void) => oye('instala', f),
+}
+const FALLOS = ['red', 'sesion', 'no_existe', 'grande', 'sin_visor']
+const hace = async (f: (n: Nativo) => Promise<unknown>): Promise<FalloArchivo> => {
+  if (!N) return 'otro'
+  try { await f(N); return null } catch (e) { const q = String((e as Error)?.message ?? e); return FALLOS.includes(q) ? (q as FalloArchivo) : 'otro' }
+}
+/** Los archivos que salen de la app. En el navegador no se usan: allí baja y abre el propio navegador. */
+export const archivos = {
+  abre: (ruta: string, para: Para) => hace((n) => n.archivos.abre({ ruta, para })),
+  comparte: (nombre: string, tipo: TipoArchivo, datos: string) => hace((n) => n.archivos.comparte({ nombre, tipo, datos })),
 }

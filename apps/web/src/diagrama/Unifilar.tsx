@@ -5,6 +5,7 @@ import type { Sistema } from '../datos/sistemas.ts'
 import type { Circuito } from './circuito'
 import { tubo, type Cable, type Plano } from './plano'
 import { fijo } from '../nativo/letra.ts'
+import { descarga } from '../ui/descarga.ts'
 
 /** Símbolos de esquema eléctrico (IEC 60617), en una caja de 100 × 100 centrada en 0. */
 export const SIM: Record<string, ReactNode> = {
@@ -49,5 +50,5 @@ export async function guardarImagen(svg: SVGSVGElement, nombre: string, fondo: s
   const v = svg.viewBox.baseVal, w = v.width || svg.clientWidth, h = v.height || svg.clientHeight; c.setAttribute('width', String(w)); c.setAttribute('height', String(h)); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
   const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c)); await img.decode()
   const L = document.createElement('canvas'); L.width = w * 2; L.height = h * 2; const g = L.getContext('2d')!; g.fillStyle = fondo; g.fillRect(0, 0, L.width, L.height); g.drawImage(img, 0, 0, L.width, L.height)
-  const b = await new Promise<Blob | null>((r) => L.toBlob(r, 'image/png')); if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  const b = await new Promise<Blob | null>((r) => L.toBlob(r, 'image/png')); if (b) descarga(b, nombre)
 }

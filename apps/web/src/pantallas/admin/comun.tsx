@@ -10,6 +10,7 @@ import { trazo } from '../../formas'
 import { Icono, type NombreIcono } from '../../iconos'
 import { BotonIcono, Carga, Cifra } from '../../ui/base'
 import { bajarFilas } from '../../ui/csv'
+import { bajado } from '../../ui/descarga.ts'
 import type { Item } from '../../datos/flota.ts'
 import { VistaItem } from '../tecnico'
 import { useTrabajos } from '../visita/almacen.ts'
@@ -73,7 +74,7 @@ export function TablaA<T extends { id: string }>({ L, cols, orden, sel, elegir, 
   // Los dos grupos solo se rotulan cuando están los dos o cuando hay algo que hacer.
   const rotulo = (i: number) => (!nHoy ? null : i === 0 ? <><b className="cuenta-g">{nHoy}</b>{hoy!.t}</> : i === nHoy ? hoy!.resto ?? 'Lo demás' : null)
   const va = (d: number) => { const i = F.findIndex((x) => x.id === sel), n = F[Math.min(F.length - 1, Math.max(0, i + d))]; if (n && n.id !== sel) { sigue(); elegir(n.id) } }, sigue = useSigue(sel, () => ref.current?.querySelector<HTMLElement>(`[data-id="${sel}"]`))
-  const baja = useCallback(() => { bajarFilas(`${archivo}.csv`, [cols.map((c) => c.t || c.id), ...F.map((x) => cols.map((c) => (c.csv ? c.csv(x) : String(c.val(x)))))]); avisar(`${F.length} filas descargadas`) }, [F, cols, archivo]) // eslint-disable-line
+  const baja = useCallback(() => { bajarFilas(`${archivo}.csv`, [cols.map((c) => c.t || c.id), ...F.map((x) => cols.map((c) => (c.csv ? c.csv(x) : String(c.val(x)))))]); bajado(avisar, `${F.length} filas descargadas`) }, [F, cols, archivo]) // eslint-disable-line
   return <div ref={caja} className="celda tabla-c ad-tabla"><div className="fila t-herr">{cabeza}<span className="crece" />{ancha && sabe && <span className="etiqueta tinta2">{F.length}{fin ? '+' : ''}</span>}{ancha && archivo && F.length > 0 && <BotonIcono n="descargar" nombre="Descargar CSV" chico claro onClick={baja} />}</div>
     {!ancha ? <><ul className="ad-filas" aria-label={nombre}>{F.slice(0, tope).map((q, i) => { const f = fila(q); return <li key={q.id}>{rotulo(i) && <p className="ad-gr">{rotulo(i)}</p>}<button type="button" className={clase?.(q)} onClick={() => elegir(q.id)}>{f.vista ?? <span className="fil-v"><VistaItem x={f.x!} zoom={1.4} ancho={360} /></span>}<span className="crece"><b className="corta">{f.nombre ?? f.x!.nombre}</b><small className="tinta2 corta">{f.sub}</small></span><span className="ad-fd">{f.der}{f.bajo}</span></button></li> })}</ul>{(F.length > tope || fin) && <button type="button" className="ver-mas" onClick={() => { if (tope + 50 >= F.length) fin?.(); subir(tope + 50) }}>Ver más<Icono n="abajo" t={18} /></button>}{!F.length && !fin && <Vacio sabe={sabe} t={vacio} />}</>
     : <div className="t-rollo" onScroll={(e) => { const n = e.currentTarget; if (n.scrollTop + n.clientHeight > n.scrollHeight - 400) { if (tope < F.length) subir(tope + 50); else fin?.() } }}><table className="tabla flo" aria-label={nombre}><colgroup>{cabe.map((c) => <col key={c.id} style={c.w ? { width: c.w } : undefined} />)}</colgroup><thead><tr>{cabe.map((c) => <th key={c.id} className={c.der ? 'der' : ''} aria-sort={k === c.id ? (al > 0 ? 'ascending' : 'descending') : undefined}><button type="button" onClick={() => ordenar([c.id, k === c.id ? (-al as 1 | -1) : 1])}>{c.t}{k === c.id && <Icono n={al < 0 ? 'abajo' : 'arriba'} t={13} />}</button></th>)}</tr></thead>

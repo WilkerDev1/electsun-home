@@ -1,4 +1,4 @@
-//! Lo que el binario ofrece a las pantallas (`capa` 1) y las dos capas de actualización.
+//! Lo que el binario ofrece a las pantallas (`capa` 2) y las dos capas de actualización.
 
 use std::{
     sync::{Arc, Mutex, PoisonError},
@@ -6,7 +6,11 @@ use std::{
     time::Duration,
 };
 
-use electsun_nucleo::actualiza::{Actualizador, Ajustes as AjustesNucleo};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use electsun_nucleo::{
+    actualiza::{Actualizador, Ajustes as AjustesNucleo},
+    archivos::{Cajon, DURA, MAX_COMPARTIR},
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{
@@ -53,6 +57,9 @@ struct Electsun<R: Runtime> {
     version: String,
     /// Una tanda de mirar o instalar cada vez.
     tanda: Arc<Mutex<()>>,
+    /// De dónde se bajan los documentos.
+    servidor: &'static str,
+    depurando: bool,
 }
 
 /// Envuelve las pantallas del contexto y devuelve el plugin.
@@ -68,7 +75,8 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
     Builder::<R>::new("electsun")
         .js_init_script(guion)
         .invoke_handler(tauri::generate_handler![
-            capa, listo, barras, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala
+            capa, listo, barras, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
+            archivo_abre, archivo_comparte
         ])
         .on_navigation(|webview, url| {
             if de_la_app(url) {
@@ -119,7 +127,11 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
                 capa: ajustes.capa,
                 version: app.package_info().version.to_string(),
                 tanda: Default::default(),
+                servidor: ajustes.servidor,
+                depurando: ajustes.depurando,
             });
+            // Nada bajado sobrevive a cerrar la app.
+            cajon(app)?.vacia();
             vigila(app.clone());
             Ok(())
         })
@@ -268,13 +280,95 @@ async fn secreto_guarda<R: Runtime>(app: AppHandle<R>, clave: String, valor: Str
     if valor.len() > 8192 {
         return Err("valor".into());
     }
+    cambia_de_sesion(&app, &clave);
     en_android(app, "secretoGuarda", json!({ "clave": clave, "valor": valor })).await.map(drop)
 }
 
 #[tauri::command]
 async fn secreto_borra<R: Runtime>(app: AppHandle<R>, clave: String) -> Result<(), String> {
     clave_vale(&clave)?;
+    cambia_de_sesion(&app, &clave);
     en_android(app, "secretoBorra", json!({ "clave": clave })).await.map(drop)
+}
+
+/// Con esta clave guardan las pantallas la sesión (`apps/web/src/fuentes/real/sesion.ts`).
+const SESION: &str = "electsun.sesion";
+
+fn cajon<R: Runtime>(app: &AppHandle<R>) -> Result<Cajon, tauri::Error> {
+    Ok(Cajon::en(app.path().app_cache_dir()?.join("archivos")))
+}
+
+/// Entra o sale alguien: lo bajado era de la cuenta anterior.
+fn cambia_de_sesion<R: Runtime>(app: &AppHandle<R>, clave: &str) {
+    if clave == SESION
+        && let Ok(c) = cajon(app)
+    {
+        c.vacia();
+    }
+}
+
+fn sesion<R: Runtime>(e: &Electsun<R>) -> Option<String> {
+    let r = android(e, "secretoLee", json!({ "clave": SESION })).ok()?;
+    r.get("valor").and_then(Value::as_str).filter(|v| !v.is_empty()).map(str::to_owned)
+}
+
+/// Se lo pasa a Android para que lo lea otra app, y deja dicho que se borre.
+fn entrega<R: Runtime>(app: &AppHandle<R>, e: &Electsun<R>, archivo: &std::path::Path, tipo: &str, para: &str) -> Result<(), String> {
+    let r = android(e, "entregaArchivo", json!({ "ruta": archivo, "tipo": tipo, "para": para }));
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(DURA);
+        if let Ok(c) = cajon(&app) {
+            c.purga(DURA);
+        }
+    });
+    match r {
+        Ok(v) => v.get("fallo").and_then(Value::as_str).map_or(Ok(()), |f| Err(f.to_owned())),
+        Err(f) => {
+            registra!("entregar un archivo: {f}");
+            Err("otro".into())
+        }
+    }
+}
+
+/// Baja un documento de nuestro servidor con la sesión guardada y lo abre o lo comparte. Las pantallas solo dan su ruta.
+#[tauri::command]
+async fn archivo_abre<R: Runtime>(app: AppHandle<R>, ruta: String, para: String) -> Result<(), String> {
+    if para != "abrir" && para != "compartir" {
+        return Err("pedido".into());
+    }
+    aparte(move || {
+        let e = app.state::<Electsun<R>>();
+        let de = sesion(&e).ok_or("sesion")?;
+        let c = cajon(&app).map_err(|_| "disco")?;
+        c.purga(DURA);
+        let (archivo, tipo) = c.baja(e.servidor, &ruta, &de, !e.depurando).map_err(|f| f.codigo())?;
+        // Si mientras bajaba cambió la cuenta, ya no se le enseña a nadie.
+        if sesion(&e).as_deref() != Some(de.as_str()) {
+            c.quita(&archivo);
+            return Err("sesion".into());
+        }
+        entrega(&app, &e, &archivo, tipo, &para)
+    })
+    .await
+}
+
+/// Lo hecho en las pantallas (un CSV, una imagen), a la hoja de compartir.
+#[tauri::command]
+async fn archivo_comparte<R: Runtime>(app: AppHandle<R>, nombre: String, tipo: String, datos: String) -> Result<(), String> {
+    // En base64 cada tres bytes son cuatro letras.
+    if datos.len() > MAX_COMPARTIR / 3 * 4 + 4 {
+        return Err("grande".into());
+    }
+    aparte(move || {
+        let e = app.state::<Electsun<R>>();
+        let c = cajon(&app).map_err(|_| "disco")?;
+        c.purga(DURA);
+        let datos = STANDARD.decode(datos.as_bytes()).map_err(|_| "pedido")?;
+        let archivo = c.guarda(&nombre, &tipo, &datos).map_err(|f| f.codigo())?;
+        entrega(&app, &e, &archivo, &tipo, "compartir")
+    })
+    .await
 }
 
 /// El APK publicado, si es más nuevo que el puesto. Sin la característica `propia`, nunca hay.

@@ -3,6 +3,7 @@ const ORDENES: &[&str] = &[
     "capa", "listo", "barras", "vibra", "atras", "bordes",
     "secreto_lee", "secreto_guarda", "secreto_borra",
     "actualiza_mira", "actualiza_instala",
+    "archivo_abre", "archivo_comparte",
 ];
 
 /// Lo que Play no deja: instalar el propio APK. Solo entra en el manifiesto con la característica `propia`.

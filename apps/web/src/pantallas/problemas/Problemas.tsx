@@ -7,6 +7,7 @@ import { Icono } from '../../iconos'
 import { Carga, Grupo } from '../../ui/base'
 import { Marco, useSel } from '../admin/Pantallas'
 import { Datos, Nada } from '../campo/comun'
+import { FotoApi } from '../../ui/FotoApi.tsx'
 
 const PANTALLAS: Record<string, string> = { '': 'Inicio', sistemas: 'Sistemas', taller: 'Taller', clientes: 'Clientes', cliente: 'Cliente', alta: 'Alta de cliente', agenda: 'Agenda', visita: 'Visita', visitas: 'Visitas', tecnicos: 'Técnicos', alertas: 'Alertas', links: 'Electsun Link', garantias: 'Por vencer', equipos: 'Catálogo', rendimiento: 'Rendimiento', solicitudes: 'Solicitudes', cotizaciones: 'Cotizaciones', cobros: 'Cobros', contratos: 'Contratos', ajustes: 'Ajustes', ayuda: 'Ayuda', problemas: 'Problemas' }
 /** En palabras, con el sistema si era de uno: «Visita, Villa Naco». */
@@ -40,7 +41,7 @@ function Uno({ a, cerrar }: { a: Aviso; cerrar: () => void }) {
   return <div className="bloque cu-una"><div className="celda cu-f">
     <div className="fila" style={{ gap: 12 }}><span className="cu-letras" aria-hidden>{iniciales(a.quien)}</span><span className="crece"><b className="subtitulo">{a.quien}</b><small className="etiqueta tinta2">{a.papel} · {a.cuando}</small></span></div>
     <p className="pb-texto">{a.texto}</p>
-    {a.foto && <a className="pb-grande" href={a.foto} target="_blank" rel="noreferrer"><img src={a.foto} alt="La foto que mandó" loading="lazy" /></a>}
+    {a.foto && <a className="pb-grande" href={a.foto} target="_blank" rel="noreferrer"><FotoApi src={a.foto} alt="La foto que mandó" loading="lazy" /></a>}
     <Datos d={[['Dónde', donde(a)], ['Dirección', a.pantalla], ['Aparato', aparato(a.agente)], ['Pantalla', `${a.tamano}, ${a.tema === 'noche' ? 'de noche' : 'de día'}`], ['Señal', a.conSenal ? 'Con señal' : 'Sin señal'], ['Versión', a.version]]} />
     <section className="pb-err" aria-label="Últimos errores"><h3 className="etiqueta tinta2">Últimos errores</h3>{a.errores.length ? <ul>{[...a.errores].reverse().map((e, i) => <li key={i}><code>{e.que}</code><small className="tinta2">{[e.codigo === null ? null : e.codigo === 0 ? 'sin respuesta' : e.codigo, e.veces > 1 ? `${e.veces} veces` : null, e.cuando].filter((q) => q !== null).join(' · ')}</small></li>)}</ul> : <p className="tinta2">Ninguno</p>}</section>
     {a.arreglado && <p className="pildora bien pb-quien"><Icono n="hecho" t={14} />Arreglado · {a.arreglado}</p>}

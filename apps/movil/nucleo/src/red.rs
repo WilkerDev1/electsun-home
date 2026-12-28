@@ -10,13 +10,28 @@ use std::{
 };
 
 use sha2::{Digest, Sha256};
-use ureq::{Agent, tls::TlsConfig};
+use ureq::{Agent, config::ConfigBuilder, tls::TlsConfig, typestate::AgentScope};
 
 use crate::{
     Fallo,
     almacen::hex,
     manifiesto::{MAX_FIRMA, MAX_MANIFIESTO},
 };
+
+/// Cómo se pide cualquier cosa desde el binario.
+pub(crate) fn agente(solo_https: bool) -> ConfigBuilder<AgentScope> {
+    // `ring`: el otro proveedor pide cmake para cruzar a Android.
+    #[allow(deprecated)]
+    let proveedor = rustls::crypto::ring::default_provider();
+    let tls = TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(Arc::new(proveedor))
+        .build();
+    Agent::config_builder()
+        .tls_config(tls)
+        .https_only(solo_https)
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+}
 
 pub struct Red {
     agente: Agent,
@@ -26,20 +41,7 @@ pub struct Red {
 impl Red {
     /// `solo_https`: fuera de la depuración, nada en claro.
     pub fn nueva(bases: Vec<String>, solo_https: bool) -> Self {
-        // `ring`: el otro proveedor pide cmake para cruzar a Android. Aquí solo se baja lo que además va firmado.
-        #[allow(deprecated)]
-        let proveedor = rustls::crypto::ring::default_provider();
-        let tls = TlsConfig::builder()
-            .unversioned_rustls_crypto_provider(Arc::new(proveedor))
-            .build();
-        let agente = Agent::config_builder()
-            .tls_config(tls)
-            .https_only(solo_https)
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_global(Some(Duration::from_secs(20 * 60)))
-            .build()
-            .new_agent();
+        let agente = agente(solo_https).timeout_global(Some(Duration::from_secs(20 * 60))).build().new_agent();
         let bases = bases.into_iter().map(|b| b.trim_end_matches('/').to_owned()).filter(|b| !b.is_empty()).collect();
         Self { agente, bases }
     }
