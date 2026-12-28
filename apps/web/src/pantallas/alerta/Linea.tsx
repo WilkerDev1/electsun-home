@@ -40,12 +40,12 @@ export function Linea({ sistema, papeles, f, dias: DI, elegida, elegir, guarda, 
   const marcas = useMemo(() => marcasDe(q.a, Math.min(q.b, ahora), Math.max(6, Math.floor((W / (q.k * W > 2 * D ? 72 : 82)) * 3)), zona), [q, W, zona]) // eslint-disable-line
 
   // ── Lo que se mueve sin React ──
-  const capa = useRef<HTMLDivElement>(null), nodos = useRef(new Map<string, HTMLElement>()), titulo = useRef<HTMLElement>(null), marco = useRef<HTMLElement>(null), m = useRef({ o: 0, k: 0, S: new Map<string, Sitio & { j: Junto }>(), N: [] as { x: number; w: number; n: HTMLElement; ya: number }[], q, dice: '' }); m.current.q = q
+  const capa = useRef<HTMLDivElement>(null), nodos = useRef(new Map<string, HTMLElement>()), titulo = useRef<HTMLElement>(null), marco = useRef<HTMLElement>(null), m = useRef({ o: 0, k: 0, S: new Map<string, Sitio & { j: Junto }>(), N: [] as { x: number; w: number; n: HTMLElement; ya: number }[], F: [] as { x: number; m: number; n: HTMLElement; ya: boolean }[], q, dice: '' }); m.current.q = q
   const general: Tramo = [Math.min(primero, ahora - 60 * D), ahora]
   const coloca = (k: number) => {
-    const c = m.current; c.o = q.a; c.k = k; const X = (ms: number) => (ms - c.o) / k; c.S = new Map(); c.N = []
+    const c = m.current; c.o = q.a; c.k = k; const X = (ms: number) => (ms - c.o) / k; c.S = new Map(); c.N = []; c.F = []
     for (const r of carriles) { const C = J.filter((j) => j.c === r); sitios(C, X, X(ahora) + W * AIRE - 5).forEach((p, i) => { const j = C[i]!, n = nodos.current.get(j.id); if (!n) return; c.S.set(j.id, { ...p, j }); n.style.transform = `translateX(${p.x.toFixed(1)}px)`; n.style.width = `${p.w.toFixed(1)}px`; n.style.setProperty('--cola', `${p.cola.toFixed(0)}px`); const dice = p.w > 76 && !!j.E[0] && j.n === 1; n.toggleAttribute('data-dice', dice); if (dice) c.N.push({ x: p.x, w: p.w, n: n.firstElementChild as HTMLElement, ya: 0 }) }) }
-    for (const n of capa.current!.querySelectorAll<HTMLElement>('[data-ms]')) { const x = X(+n.dataset.ms!); n.style.transform = `translateX(${x.toFixed(1)}px)`; if (n.dataset.fin) n.style.width = `${Math.max(0, X(+n.dataset.fin) - x).toFixed(1)}px` }
+    for (const n of capa.current!.querySelectorAll<HTMLElement>('[data-ms]')) { const x = X(+n.dataset.ms!), f = n.querySelector('em'); n.style.transform = `translateX(${x.toFixed(1)}px)`; if (f) c.F.push({ x, m: f.textContent!.length * 3.4, n: f, ya: f.hasAttribute('data-fuera') }); if (n.dataset.fin) n.style.width = `${Math.max(0, X(+n.dataset.fin) - x).toFixed(1)}px` }
     for (const r of c.N) r.n.style.transform = ''
   }
   const pinta = (v: Tramo) => {
@@ -53,6 +53,8 @@ export function Linea({ sistema, papeles, f, dias: DI, elegida, elegir, guarda, 
     const x = (c.o - v[0]) / k; capa.current.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`
     // La que empezó antes de lo que se ve lleva su nombre pegado al borde.
     for (const r of c.N) { const d = Math.max(0, Math.min(r.w - 60, -(r.x + x))); if (d !== r.ya) { r.ya = d; r.n.style.transform = d ? `translateX(${d.toFixed(1)}px)` : '' } }
+    // Una fecha que no cabe entera en el borde no sale a medias.
+    for (const r of c.F) { const y = r.x + x, fuera = y < r.m || y > W - r.m; if (fuera !== r.ya) { r.ya = fuera; r.n.toggleAttribute('data-fuera', fuera) } }
     const dice = nombreTramo(v[0], v[1], sistema); if (dice !== c.dice && titulo.current) { c.dice = dice; /* Cambiar el texto y no el nodo: lo otro hacía medir la página entera a cada paso. */ const n = titulo.current.firstChild as Text | null; if (n) n.data = dice; else titulo.current.textContent = dice }
     if (marco.current) { const G = general[1] - general[0], w = Math.max(24, Math.min(1, t / G) * W), i = Math.max(0, Math.min(W - w, ((v[0] + v[1]) / 2 - general[0]) / G * W - w / 2)); marco.current.style.transform = `translateX(${i.toFixed(1)}px)`; marco.current.style.width = `${w.toFixed(1)}px` }
     const z = mide(v), falta = (v[0] < c.q.a + t * 0.3 && c.q.a > primero - t) || (v[1] > c.q.b - t * 0.3 && c.q.b < ahora + t * 0.3)
