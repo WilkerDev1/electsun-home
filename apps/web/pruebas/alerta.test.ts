@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { claveMomento, diasConEventos, diasMarcados, eventosDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
+import { claveMomento, diasConEventos, diasMarcados, eventosDe, tramoDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
 import { casoDe, sabeSucesos, sucesosDe } from '../src/datos/ficha.ts'
 import { fuenteFina } from '../src/datos/finas.ts'
 import { FLOTA } from '../src/datos/flota.ts'
@@ -116,6 +116,17 @@ describe('la línea de tiempo', () => {
     expect([...diasConEventos(ID, 6, 7)].sort()).toEqual([[1, { g: 'aviso', n: 1 }], [3, { g: 'critica', n: 2 }]])
     expect(diasMarcados(ID, [6, 5, 4, 3, 2, 1, 0].map((k) => d(k, 0)))).toEqual([undefined, undefined, undefined, { g: 'critica', n: 2 }, undefined, { g: 'aviso', n: 1 }, undefined])
     expect(horaEnFila(Date.parse(d(5, 6)), 6, ID)).toBeCloseTo(30); expect(inicioHace(6, ID)).toBe(Date.parse(d(6, 0)))
+  })
+  it('un día con más de lo que cabe en una respuesta se parte por horas: no se pierde ni se calla nada', () => {
+    const da = (de: number, a: number, L: Api.Evento[], faltan = 0) => poner('eventos', { id: ID, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString() } }, { eventos: L, faltan } as never), dia = (n: number) => msDe(n, 0, Z)
+    // El bloque de cuatro semanas, sus mitades hasta llegar al día, y ese día: siempre hay más de lo que vino.
+    let de = Math.floor(hora.dia / 28) * 28, n = 28; const lleno = de; da(dia(de), dia(de + n), [], 9); while (n > 1) { const m = n >> 1; da(dia(de), dia(de + m), [], 9); da(dia(de + m), dia(de + n), []); n = m }
+    const x = dia(lleno), media = x + 12 * 36e5, ve = () => tramoDe(ID, x, x + 864e5 - 1)
+    da(x, media, [evento(1, new Date(x + 36e5).toISOString())])
+    // La tarde aún no llega: se sabe que falta, y hasta dónde.
+    expect(ve().falta).toEqual([[media, x + 864e5]]); expect(ve().L).toHaveLength(1)
+    da(media, x + 864e5, [evento(2, new Date(media + 36e5).toISOString()), evento(1, new Date(x + 36e5).toISOString())])
+    expect(ve().falta).toEqual([]); expect(ve().L.map((e) => e.id)).toEqual([evento(1, '').id, evento(2, '').id])
   })
 })
 

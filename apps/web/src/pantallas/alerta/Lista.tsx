@@ -16,7 +16,7 @@ export function Lista({ sistema, papeles, f, dias: DI, tope, saltar, elegida, el
   const [caben, pon] = useRecuerdo(`historia-n-${sistema}`, TROZO), caja = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null), [lado, { w }] = useAncho<HTMLDivElement>(700)
   const S = DI.dias.filter((d) => pasa(f, d.c, d.g)), { K, mas } = diasPara(S, tope, caben), T = tandas(K).map(([a, b]) => tramoDe(sistema, inicioHace(b, sistema), Math.min(ahoraL(), inicioHace(a, sistema) + D - 1), papeles)), ahora: TramoL | null = tope ? null : tramoDe(sistema, ahoraL() - 1, ahoraL(), papeles)
   const M = porDia(T, K, (e) => pasa(f, e.carril, e.g) && !(ahora && e.abierto))
-  const A = (ahora?.L ?? []).filter((e) => e.abierto && pasa(f, e.carril, e.g)), falta = (k: number) => { const x = inicioHace(k, sistema); return T.some((t) => t.falta.some(([a, b]) => x >= a && x < b)) }, mal = T.find((t) => t.mal)?.mal
+  const A = (ahora?.L ?? []).filter((e) => e.abierto && pasa(f, e.carril, e.g)), falta = (k: number) => { const x = inicioHace(k, sistema); return T.some((t) => t.falta.some(([a, b]) => a < x + D && b > x)) }, mal = T.find((t) => t.mal)?.mal
   const G: { id: string; t: string; R: Fila[]; huecos: number }[] = [...(A.length ? [{ id: 'ahora', t: 'Ahora', R: filasDe(A), huecos: 0 }] : []), ...K.map(({ k, n }) => ({ id: `k${k}`, t: nombreDia(k), R: filasDe(M.get(k) ?? []), huecos: falta(k) && !mal ? Math.min(5, n) : 0 })).filter((q) => q.R.length || q.huecos)]
   const filas = G.flatMap((q) => q.R), suya = (q: Fila) => !!elegida && q.E.some((e) => e.id === elegida.id), abierta = filas.find(suya) ?? (ancha ? filas[0] : undefined)
 
