@@ -11,7 +11,7 @@ import { esperadoDia, supuestosDe } from '../dominio/produccion.ts'
 import { FACTOR_CO2 } from '../dominio/huella.ts'
 import { solReal } from '../clima/nasa.ts'
 import { SIN_CALLE_V, RUIDO_W } from '../dominio/situacion.ts'
-import { tardaEn } from '../dominio/factura.ts'
+import { cargoPorVenir, tardaEn } from '../dominio/factura.ts'
 import { diaLocal, inicioDia, rangoDias, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { facturaLuzDe, propioDelDia, valorar, valorDe, type Valoracion } from './factura.ts'
@@ -248,9 +248,9 @@ async function dineroDe(ctx: Ctx, s: Sistema, historia: Historia, vale: Valoraci
   const delAnio = sumaDe(anio, sol), delLeido = sumaDe(valen, ({ d }) => sol(d.dia))
   // Con menos de un mes, proyectar un año sería inventarlo.
   const anual = sinTarifa || noSeSabe || valen.length < 30 || !(delLeido > 0) ? null : (sumaDe(valen, ({ x }) => x) / delLeido) * delAnio
-  // A quien todavía no le toca el cargo por mandar a la red, ese día le baja el ahorro.
-  const c = vale.cargo?.desde && vale.cargo.desde > hoy ? vale.cargo : null
-  const luego = c && anual !== null ? { enDias: rangoDias(hoy, c.desde!).length - 1, quita: (sumaDe(valen, ({ d }) => d.exportada ?? 0) / delLeido) * delAnio * c.rd } : null
+  // A quien todavía no le toca el cargo por mandar a la red, ese mes le baja el ahorro.
+  const c = cargoPorVenir(vale.cargo, hoy)
+  const luego = c && anual !== null ? { enDias: c.enDias, quita: (sumaDe(valen, ({ d }) => d.exportada ?? 0) / delLeido) * delAnio * c.rd } : null
   const sinAhorro: Api.Motivo = sinTarifa ? 'sin_tarifa' : noSeSabe ? 'sin_origen' : 'sin_datos', sinAnual: Api.Motivo = sinTarifa || noSeSabe ? sinAhorro : 'sin_historia'
   let lleva = 0
   const porMes = sinTarifa || noSeSabe ? [] : conDatos.flatMap((m) => {

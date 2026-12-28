@@ -91,14 +91,11 @@ const cuentaDe = (m: MesFactura): Api.CuentaMes => ({
 function creditoDe(s: Sistema, v: Valoracion, hoy: string): Api.FacturaLuz['credito'] {
   const m = v.meses.at(-1)
   if (!v.neta || !m || m.mes !== hoy.slice(0, 7)) return null
-  const leido = v.meses.at(-1)!, faltan = leido.de - leido.leidos
-  // Lo que lleva hoy: lo del mes al paso que va, sin lo que falta por venir.
-  const alDia = leido.leidos > 0 ? Math.max(0, m.creditoAntes + (m.manda - m.compra) * (faltan > 0 ? leido.leidos / leido.de : 1)) : m.creditoAntes
   // Solo en diciembre se ve el cierre: antes, lo que venga pesa más que lo que hay.
   const cierra = m.mes.endsWith('-12'), kwh = Math.round(m.creditoDespues), nuevo = !!v.cargo?.desde && v.cargo.desde.slice(0, 7) <= m.mes
   const residencial = cuadroDe(TARIFAS, s.facturaLuz!.distribuidora, 'BTS1', hoy)?.fila.energia[0]?.precio
   return {
-    ahoraKwh: Math.round(alDia), alCierreKwh: cierra ? estimado(kwh, 'sin_datos', 0) : falta('sin_historia'),
+    ahoraKwh: Math.round(Math.max(0, m.creditoAntes + m.saldo)), alCierreKwh: cierra ? estimado(kwh, 'sin_datos', 0) : falta('sin_historia'),
     // El precio de la CNE del reglamento nuevo no está publicado: no se dice ninguno.
     pago: !cierra ? falta('sin_historia') : kwh === 0 ? estimado(0) : nuevo || !residencial ? falta('sin_tarifa') : estimado(kwh * residencial * PARTE_AL_CIERRE),
   }

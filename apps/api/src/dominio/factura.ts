@@ -62,6 +62,8 @@ export interface MesFactura {
   /** El mes entero: con días sin leer o por venir, al paso de los que se conocen. */
   gasto: number; compra: number; manda: number; creditoAntes: number; creditoDespues: number
   cargo: number
+  /** Lo mandado menos lo comprado en los días leídos, sin nada de lo que falta. */
+  saldo: number
   sin: Factura; con: Factura
   /** Lo que sale de los días leídos. */
   ahorro: number; pagado: number
@@ -106,7 +108,7 @@ export function facturar(dias: DiaFactura[], r: Reglas): MesFactura[] {
     const vivos = mes === primero.slice(0, 7) ? Math.max(0, faltan - (Number(primero.slice(8)) - 1)) : faltan
     credito = r.neta ? Math.max(0, entero('manda', vivos) + credito - entero('compra', vivos)) : 0
     salida.push({
-      mes, cuadro, estado, leidos, de, gasto, compra, manda, creditoAntes: antes, creditoDespues: credito, cargo, sin, con,
+      mes, cuadro, estado, leidos, de, gasto, compra, manda, creditoAntes: antes, creditoDespues: credito, cargo, saldo: r.neta ? suma(suyos, 'manda') - suma(suyos, 'compra') : 0, sin, con,
       ahorro: cada.reduce((a, x) => a + x.ahorro, 0), pagado: cada.reduce((a, x) => a + x.pagado, 0),
       casa: gasto > compra ? vale : null, red, delDia,
     })
@@ -116,6 +118,12 @@ export function facturar(dias: DiaFactura[], r: Reglas): MesFactura[] {
 
 /** El crédito que queda en diciembre se paga en enero. En el reglamento nuevo, a un precio de la CNE que no está publicado; en el de antes, al 75 % del primer rango residencial. */
 export const PARTE_AL_CIERRE = 0.75
+
+/** El cargo por usar la red que aún no se paga. El mes en que cumple se cobra entero, así que en ese ya no está por venir. */
+export const cargoPorVenir = (c: { rd: number; desde: string | null } | null, hoy: string) => {
+  const uno = c?.desde && `${c.desde.slice(0, 7)}-01`
+  return c && uno && uno > hoy ? { enDias: rangoDias(hoy, uno).length - 1, rd: c.rd } : null
+}
 
 /** Lo que falta para llegar a `resta` a tanto por año, en días. `cambio`: desde ese día, otro tanto. */
 export function tardaEn(resta: number, anual: number, cambio?: { enDias: number; anual: number } | null): number | null {

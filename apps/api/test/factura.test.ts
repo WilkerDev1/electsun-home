@@ -1,6 +1,6 @@
 /** La factura de la luz contra cuentas hechas a mano. Las dos primeras son de recibos de verdad, sin nada de nadie. */
 import { describe, expect, it } from 'vitest'
-import { energiaDe, facturaDe, facturar, tardaEn, type DiaFactura, type Reglas } from '../src/dominio/factura.ts'
+import { cargoPorVenir, energiaDe, facturaDe, facturar, tardaEn, type DiaFactura, type Reglas } from '../src/dominio/factura.ts'
 import { cargoDesde, cuadroDe, elegibles, porRenovar, proponer, Tarifas, TARIFAS, vigente } from '../src/dominio/tarifas.ts'
 import { rangoDias } from '../src/dominio/tiempo.ts'
 
@@ -39,6 +39,10 @@ describe('el ahorro es la diferencia entre las dos', () => {
     expect(a).toMatchObject({ creditoAntes: 0, creditoDespues: 150, con: { neto: 0, total: 128.59 } }); expect(b).toMatchObject({ creditoAntes: 150, creditoDespues: 0, con: { neto: 100, total: 733.59 } }); expect(c!.con.neto).toBe(250)
     for (const x of [a, b, c]) expect(x!.ahorro).toBeCloseTo(x!.sin.total - x!.con.total, 1)
   })
+  it('a principios de mes, el crédito de hoy sale de lo leído y no del paso del mes anterior', () => {
+    const [, dic] = facturar([...mes('2026-11', 0, 0, 0), ...mes('2026-12', 0, 0, 930, 2)], reglas()); expect(dic).toMatchObject({ leidos: 2, creditoAntes: 0 }); expect(dic!.saldo).toBeCloseTo(60)
+    expect(facturar(mes('2026-12', 500, 310, 620, 10), reglas())[0]!.saldo).toBeCloseTo(100); expect(facturar(mes('2026-12', 500, 310, 620, 10), reglas({ neta: false }))[0]!.saldo).toBe(0)
+  })
   it('en enero se empieza sin crédito', () => { const [dic, ene] = facturar([...mes('2026-12', 500, 100, 400), ...mes('2027-01', 500, 300, 0)], reglas()); expect(dic!.creditoDespues).toBe(300); expect(ene).toMatchObject({ creditoAntes: 0, con: { neto: 300 }, estado: 'caducado' }) })
   it('con medio mes leído, el rango es el del mes entero y se cuenta solo lo leído', () => {
     const [x] = facturar(mes('2026-11', 800, 450, 250, 15), reglas({ cargo: () => 3.78 })); expect(x).toMatchObject({ leidos: 15, de: 30, gasto: 800, sin: { total: 10600.59 } }); expect(x!.ahorro).toBeCloseTo(8317 / 2, 0)
@@ -69,5 +73,11 @@ describe('los cuadros', () => {
     const p = (provincia: string | null, sector = '', longitud = -70) => proponer({ provincia, sector, longitud })
     expect([p('Santiago'), p('San Cristóbal'), p('La Romana'), p('La Altagracia', 'Bávaro'), p('La Altagracia', 'Higüey'), p('Distrito Nacional', 'Naco', -69.93), p('Santo Domingo', 'Alma Rosa', -69.86), p('Distrito Nacional', '', -69.912), p(null)]).toEqual(['EDENORTE', 'EDESUR', 'EDEESTE', 'CEPM', 'EDEESTE', 'EDESUR', 'EDEESTE', null, null])
   })
+})
+it('el cargo que llega este mes ya está en la cuenta: no se vuelve a esperar', () => {
+  const c = (desde: string | null) => cargoPorVenir({ rd: 3.78, desde }, '2026-12-28')
+  expect([c('2026-12-30'), c('2026-12-05'), c('2026-11-01'), c(null), cargoPorVenir(null, '2026-12-28')]).toEqual([null, null, null, null, null])
+  // El del 15 de enero se cobra desde el día 1.
+  expect(c('2027-01-15')).toEqual({ enDias: 4, rd: 3.78 })
 })
 it('lo que tarda, con un cambio por el camino', () => { expect(tardaEn(1000, 365.25)).toBe(1000); expect(tardaEn(1000, 365.25, { enDias: 500, anual: 182.625 })).toBe(1500); expect(tardaEn(10, -5)).toBeNull(); expect(tardaEn(1000, 365.25, { enDias: 500, anual: -1 })).toBeNull() })

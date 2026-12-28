@@ -55,6 +55,11 @@ describe('con los tramos de su distribuidora', () => {
     monta({ factura: F, tarifaKwh: si(13.09) }); const q = d(); expect(q.luz).toMatchObject({ neta: true, tarifa: { distribuidora: 'EDESUR' }, cargo: { ya: true } })
     expect(q.meses.at(-2)).toMatchObject({ ahorro: 8214, pago: 2283.59, cuenta: '2026-11' }); expect(q.meses.at(-3)).toMatchObject({ pago: null, cuenta: '2026-10' }); expect(q.meses[0]!.cuenta).toBeNull(); expect(q.mes.calle).toBe(AH.actual.costoCalle?.valor ?? null)
   })
+  it('un mes sin gastar no tiene precio medio, pero la tarifa sigue puesta', () => {
+    monta({ factura: F, tarifaKwh: no('sin_datos') }); const q = d(); expect(q.tarifa).toMatchObject({ v: null, quien: 'cliente' }); expect(q.total.v).toBe(115_000); expect(q.meses.at(-2)).toMatchObject({ ahorro: 8214, cuenta: '2026-11' }); expect(q.recupera).toMatchObject({ parte: 0.23 })
+    // Un precio escrito que no llega no es una tarifa.
+    monta({ tarifaKwh: no('sin_datos') }); expect(d().tarifa).toBeNull()
+  })
   it('con poca historia, la fecha va entre dos', () => { monta({ factura: F, recuperacionEntre: { desde: '2029-08-01', hasta: '2030-06-01' } }); expect(d().recupera).toMatchObject({ entre: 'entre 2029 y 2030' }); monta({ factura: F, recuperacionEntre: { desde: '2029-03-01', hasta: '2029-10-01' } }); expect(d().recupera).toMatchObject({ entre: 'entre mar y oct 2029' }) })
   it('elegir distribuidora se manda junto con la medición neta, y se deshace', async () => {
     monta({ factura: { ...F, tarifa: null, medicionNeta: null, meses: [] } }); const r = await anota(SISTEMAS[0]!, { luz: { distribuidora: 'EDESUR', codigo: 'BTS1' }, neta: true }); if ('deshace' in r) await r.deshace!()
