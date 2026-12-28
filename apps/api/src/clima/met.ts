@@ -16,7 +16,7 @@ const MINIMO_MS = 3 * HORA
 const REINTENTO_MS = 10 * 60_000
 /** Pasado esto sin respuesta buena, lo que se enseña se da por viejo. */
 const VIEJO_MS = 6 * HORA
-export const ATRIBUCION = 'Datos de MET Norway (CC BY 4.0)'
+const ATRIBUCION = 'Datos de MET Norway (CC BY 4.0)'
 
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
 
@@ -35,7 +35,7 @@ interface Periodo { summary?: { symbol_code?: unknown }; details?: { precipitati
 interface Entrada { time?: string; data?: { instant?: { details?: Record<string, unknown> }; next_1_hours?: Periodo; next_6_hours?: Periodo } }
 
 /** Lo que interesa de la respuesta. Una entrada sin periodo (la última) no dice cuánto cubre y se deja fuera. */
-export function leerMet(cuerpo: unknown): Tramo[] {
+function leerMet(cuerpo: unknown): Tramo[] {
   const serie = (cuerpo as { properties?: { timeseries?: Entrada[] } })?.properties?.timeseries
   if (!Array.isArray(serie)) return []
   return serie.flatMap((e): Tramo[] => {

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { usar, type Papel } from '../contexto'
 import type { Trazo } from '../lapiz.ts'
 import { deTs, diaDe as diaDeFecha } from '../fuentes/real/adaptar/tiempo.ts'
-import { falloDe, hora, leer, mandar, quien, recibir } from '../fuentes/real/tienda.ts'
+import { hora, leer, mandar, quien, recibir } from '../fuentes/real/tienda.ts'
 import { TIPO } from '../fuentes/real/adaptar/flota.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alAbrir, alCerrar, alPrevio, alProbar, vivoCerca, vivosDe, type Donde, type Vivo } from './corte.ts'
@@ -74,8 +74,6 @@ function anteriores(a: Abierta): Record<string, { v: number; t: string }> {
   const h = historialDe(a.x).find((q) => q.que === 'visita' && q.visita && q.visita !== a.v.id), v = h?.visita ? leer('visita', { id: h.visita }, 6 * 3_600_000) : undefined
   return v ? Object.fromEntries(Object.entries(v.respuestas).flatMap(([k, x]) => (typeof x === 'number' ? [[k, { v: x, t: fechaHace(h!.hace, false) }]] : []))) : {}
 }
-/** Por qué aún no se puede enseñar una visita: falta que llegue, o no se pudo. */
-export function esperaDe(id: string): { t: string } | null { if (!id) return { t: 'Esa visita no está en tu agenda.' }; const e = falloDe('visita', { id }); return e ? { t: e.estado === 0 ? 'Sin señal, y esta visita no se había abierto en este aparato.' : e.message } : null }
 
 export function useVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
   const { ahora: cada, avisar } = usar(), T = useTrabajos(), S = useSenal(), [leyendo, lee] = useState(false), a = abiertaDe(id), t = trabajoDe(id), ahora = ahoraMismo().h

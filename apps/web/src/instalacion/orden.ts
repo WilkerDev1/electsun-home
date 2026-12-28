@@ -20,7 +20,7 @@ export interface Cuerda extends Caja { id: Id; n: number; pw: number; paneles: n
 /** Todo en medidas desde la esquina de la tarjeta. */
 /** Los strings de un inversor juntos, o todos si no se sabe de cuál es cada uno. */
 export interface Bloque extends Caja { /** Su inversor. */ id: Id | null; k: number; cuerdas: Cuerda[] }
-export interface Montado { que: 'foto' | 'casa' | 'strings' | 'campo' | 'carta'; /** Los del campo. */ bloques?: Bloque[]; /** La canaleta por donde salen varios inversores en fila. */ bandeja?: Caja; /** Cada equipo de verdad: la foto sin su sombra. */ unidades: Caja[]; cuerdas?: Cuerda[]; /** Ancho de lo que se lee en cada string, y si cabe su nombre entero. */ etiqueta?: number; larga?: boolean }
+interface Montado { que: 'foto' | 'casa' | 'strings' | 'campo' | 'carta'; /** Los del campo. */ bloques?: Bloque[]; /** La canaleta por donde salen varios inversores en fila. */ bandeja?: Caja; /** Cada equipo de verdad: la foto sin su sombra. */ unidades: Caja[]; cuerdas?: Cuerda[]; /** Ancho de lo que se lee en cada string, y si cabe su nombre entero. */ etiqueta?: number; larga?: boolean }
 
 export const PASO = 8
 export const ANCHO: Record<Forma, number> = { alta: 344, ancha: 688, montaje: 944 }
@@ -29,7 +29,7 @@ export const SIMBOLO = 26
 /** Lo mínimo entre dos tarjetas: lo que hace falta para que pase un cable. */
 const AIRE = 2
 /** Nombre y cifra, con aire hasta la foto: a varias les cuelgan cables o una sombra. */
-export const PIE = 45
+const PIE = 45
 export const llevaSimbolo = (h: Hilo) => h.pasa.some((g) => !g.union) || h.ramas.length > 0
 /** Hasta cuántos strings se ven de uno en uno. */
 export const FILAS = 4
@@ -216,7 +216,7 @@ export function traza(e: Esquema, T: Tarjeta[], w: number, h: number, O: Trazar 
   return F
 }
 export const mide = (p: P[]) => p.reduce((a, q, i) => (i ? a + Math.abs(q[0] - p[i - 1]![0]) + Math.abs(q[1] - p[i - 1]![1]) : 0), 0)
-export function enTrazo(p: P[], d: number): P { for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1]!, p[i]!], l = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); if (d <= l && l) return [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l]; d -= l } return p.at(-1)! }
+function enTrazo(p: P[], d: number): P { for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1]!, p[i]!], l = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); if (d <= l && l) return [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l]; d -= l } return p.at(-1)! }
 /** Si un cable pasa por dentro de una caja. */
 export const pisa = (p: P[], c: Caja, aire = 0) => p.some((q, i) => i > 0 && choca({ x: Math.min(q[0], p[i - 1]![0]), y: Math.min(q[1], p[i - 1]![1]), w: Math.abs(q[0] - p[i - 1]![0]) || 0.01, h: Math.abs(q[1] - p[i - 1]![1]) || 0.01 }, c, aire))
 /** Montículo de mínimos con lo justo. */

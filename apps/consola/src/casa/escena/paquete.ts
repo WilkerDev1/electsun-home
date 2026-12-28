@@ -4,7 +4,7 @@ import type { Tramo } from './flujos'
 export type Punto2 = readonly [number, number]
 type Trozo = { oculto: boolean; puntos: (readonly number[])[] }
 type Recorte = readonly [number, number, number, number]
-export type Variantes = Partial<Record<string, { recorte?: Recorte; capas?: Partial<Record<Capa, string>> }>>
+type Variantes = Partial<Record<string, { recorte?: Recorte; capas?: Partial<Record<Capa, string>> }>>
 /** `escena.json` de packages/escenas. Capas premultiplicadas: lineal = (píxel/255)² · escala. Puntos de 0 a 1, origen arriba a la izquierda. */
 export interface Paquete {
   id: string
@@ -35,7 +35,7 @@ export function cableDe(p: Paquete, t: Tramo): { signo: 1 | -1; puntos: { p: Pun
 }
 
 /** Redondea las esquinas de un recorrido con un radio corto: el pulso sigue el tubo, no ataja. */
-export function suavizar(p: readonly Punto2[], radio = 0.007): Punto2[] {
+function suavizar(p: readonly Punto2[], radio = 0.007): Punto2[] {
   if (p.length < 3) return [...p]
   const r: Punto2[] = [p[0]!]
   for (let i = 1; i < p.length - 1; i++) {

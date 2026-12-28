@@ -15,7 +15,6 @@ import { anioEn, enlaceDe, escanea, escaneoDe, escribeA, estaSinLink, haceDe, pu
 import { abiertosDe, cortesDe, fechaHace, haceTexto, hechosHasta, historialDe, linkDatos, NOMBRE_CORTE, puestosDe, servicioDe, type Foto, type Hecho, linksDe, type LinkUno } from '../../datos/ficha.ts'
 import { comoLlegar, type Item } from '../../datos/flota.ts'
 import { duracion, num, reloj } from '../../datos/modelo.ts'
-import { stringsDe } from '../../datos/sistemas.ts'
 import { Vista } from '../../escena/Escena'
 import { horaEje } from '../../graficas/comun'
 import { Icono } from '../../iconos'
@@ -155,4 +154,3 @@ export function SenalLink({ x }: { x: Item }) {
   const { ahora } = usarQuieto(), k = linkDatos(x)
   return <div className="bloque llena"><div className="dos"><div className="celda dato"><Icono n="pulso" t={20} /><span className="cifra-s"><Cifra v={k.llegan} dec={1} u="%" /></span><span className="etiqueta tinta2">lecturas que llegan</span></div><div className={`celda dato ${k.cola(ahora) ? 'cal' : ''}`}><Icono n="link" t={20} /><span className="cifra-s"><Cifra v={k.cola(ahora)} dec={0} /></span><span className="etiqueta tinta2">guardadas en el Link</span></div></div></div>
 }
-export { stringsDe }

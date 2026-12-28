@@ -9,7 +9,7 @@ import { anima } from './useZoom'
 import { esDia, todo, type Ventana } from './ventana.ts'
 
 /** «9:30 – 11 am»: con el am una vez si es el mismo. */
-export const tramo = ([a, b]: Ventana) => { const x = reloj(a, false), y = b >= 23.99 ? reloj(0, false) : reloj(b, false); return `${x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x} – ${y}` }
+const tramo = ([a, b]: Ventana) => { const x = reloj(a, false), y = b >= 23.99 ? reloj(0, false) : reloj(b, false); return `${x.slice(-2) === y.slice(-2) ? x.slice(0, -3) : x} – ${y}` }
 /** Qué trozo del día se ve, y volver. Con el día entero a la vista no sale. */
 export function Ventanita({ v, pon, clase = '', total = 24, dice, entero = 'al día entero' }: { v: Ventana; pon: (v: Ventana) => void; clase?: string; /** Cuántas horas mide lo entero. */ total?: number; /** Qué se ve, si no son horas de un día. */ dice?: string; /** Adónde vuelve. */ entero?: string }) {
   if (esDia(v, total)) return null

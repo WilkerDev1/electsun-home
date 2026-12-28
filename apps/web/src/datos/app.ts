@@ -232,7 +232,7 @@ export function escribeA(x: Item): string | null { const t = telefonoDe(x); if (
 
 // ── Escáner ──
 /** `total`: cuántos valores dio la última lectura completa. `distintos`: lo que no coincide con la ficha; `r` es el registro, si se sabe. */
-export interface FilaE { clave: string; etiqueta: string; /** Nulo: el inversor no contestó ese registro. */ valor: string | null; nivel: 'normal' | 'aviso' | 'critica'; /** Lo que decía el escaneo anterior, si cambió. */ antes?: string }
+interface FilaE { clave: string; etiqueta: string; /** Nulo: el inversor no contestó ese registro. */ valor: string | null; nivel: 'normal' | 'aviso' | 'critica'; /** Lo que decía el escaneo anterior, si cambió. */ antes?: string }
 export interface SeccionE { titulo: string; filas: FilaE[] }
 export interface Escaneo { va: boolean; /** Lo que contestó, por secciones; lo que cambió, primero. */ secciones: SeccionE[]; total: number; malos: number[]; distintos: { r: string; t: string; a: string; b: string }[]; /** Cuándo fue el último; nulo si nunca. */ cuando: string | null; error: string | null }
 /** El que se acaba de pedir, hasta que salga en la lista. */
@@ -301,7 +301,7 @@ export const recuerda = (q: Cotizacion, x: Item) => escribe(x, recordatorio(q, x
 export const recuerdaA = (q: Cotizacion, nombre: string, telefono: string | null): string | null => { const c = telefono?.replace(/\D/g, ''); return c ? manda(c.length === 10 ? `1${c}` : c, recordatorio(q, nombre)) : `${nombre} no tiene teléfono anotado` }
 export const ofrecePlan = (x: Item) => escribe(x, `Hola, ${x.cliente}. Le escribimos de Electsun por el mantenimiento de ${x.nombre}.`)
 export { abre, hayAgenda, llego, lunes, modelosDe, ponPuesto, porBajar, PUEDE }
-export { marcarLleva, nombresDe, panelDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }
+export { marcarLleva, nombresDe, saludDesde, SIN_ITEM, textoPaneles, vivaDe }
 
 /** Con qué nombre se ve lo que se acaba de anotar, mientras el servidor contesta. */
 export const quienAnota = (_papel: Papel) => quien.yo?.nombre ?? ''

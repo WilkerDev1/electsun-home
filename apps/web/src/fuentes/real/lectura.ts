@@ -25,7 +25,7 @@ export function delString(h: Hueco, strings: readonly Api.StringPV[], lectura: A
 export interface DelSistema { strings: readonly Api.StringPV[]; baterias: number }
 
 /** Lo que una lectura contesta a este hueco; nulo si no lo contesta. */
-export function deLaLectura(h: Hueco, s: DelSistema, l: Api.Lectura | null | undefined): number | null {
+function deLaLectura(h: Hueco, s: DelSistema, l: Api.Lectura | null | undefined): number | null {
   // Con varias baterías una sola lectura no dice cuál es cuál.
   return delString(h, s.strings, l) ?? (h.campo.tipo === 'medicion_inversor' && !(h.campo.repetirPor === 'bateria' && s.baterias > 1) ? delInversor(h.campo, l) : null)
 }

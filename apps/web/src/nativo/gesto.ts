@@ -35,7 +35,7 @@ function empieza(borde: GestoAtras['borde']): Marcha {
   n.style.willChange = 'scale, translate'; if (q.pieza!.que === 'todo') n.dataset.aparta = ''; return { q, n, w: n.offsetWidth, h: n.offsetHeight, p: 0, borde }
 }
 const suelta = (m: Extract<Marcha, { n: HTMLElement }>) => { animate(m.p, 0, { type: 'spring', stiffness: 380, damping: 34, onUpdate: (p) => { if (va !== m) viste(m.n, pose(m.q.pieza!.que, p, m.borde, m.w, m.h)) }, onComplete: () => { if (va !== m) { viste(m.n, null); m.n.style.willChange = ''; delete m.n.dataset.aparta } } }) }
-export function sigue(g: GestoAtras) {
+function sigue(g: GestoAtras) {
   if (g.fase === 'empieza') { if (va && 'pantalla' in va) va.pantalla.fuera(); va = empieza(g.borde); return }
   if (g.fase === 'avanza') { if (!va) va = empieza(g.borde); if ('pantalla' in va) va.pantalla.lleva(frena(g.p)); else if ('n' in va) { va.p = g.p; viste(va.n, pose(va.q.pieza!.que, g.p, va.borde, va.w, va.h)) } return }
   const m = va; va = null

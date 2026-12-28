@@ -10,7 +10,7 @@ type Combinacion = Lugares['lugares'][number]['combinaciones'][number]
 const n = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: 1 })
 
 /** Los equipos de una combinación juntos: tantas baterías como lleva. */
-export function Conjunto({ m, c }: { m: Manifiesto | null; c: Combinacion }) {
+function Conjunto({ m, c }: { m: Manifiesto | null; c: Combinacion }) {
   const pieza = c.bateria && piezaDe(m, c.bateria), tiene = c.bateria?.cantidad ?? 0, pila = estadoDe(m, pieza, tiene), cuantas = pila || huecosDe(vistaDe(m, pieza)).length ? Math.min(1, tiene) : Math.min(3, tiene)
   return (
     <span className="conjunto" aria-hidden data-baterias={cuantas}>

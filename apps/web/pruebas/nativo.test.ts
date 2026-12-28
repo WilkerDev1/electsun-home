@@ -14,11 +14,10 @@ const g = globalThis as G, espera = () => new Promise((r) => setTimeout(r, 0))
 afterEach(() => { delete g.electsunNativo; delete g.__movil; vi.unstubAllGlobals(); vi.resetModules() })
 const enApp = async () => { vi.stubGlobal('addEventListener', () => {}); vi.stubGlobal('document', { body: null, documentElement: null }); vi.resetModules(); (await import('../src/nativo/mentira.ts')).mentira({ pinta: false }); return import('../src/nativo/puente.ts') }
 
-test('en el navegador no hay app: ninguna orden falla ni hace nada, y la sesión va donde siempre', async () => {
-  const caja = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => caja.set(k, v), removeItem: (k: string) => caja.delete(k) }); vi.resetModules()
+test('en el navegador no hay app: ninguna orden falla ni hace nada', async () => {
+  vi.resetModules()
   const P = await import('../src/nativo/puente.ts'); assert.equal(P.esApp, false); assert.equal(await P.capa(), null); assert.equal(await P.actualiza.mira(), null)
   await Promise.all([P.listo(), P.barras('claro'), P.vibra('toque'), P.atras(true), P.actualiza.instala()]); let llego = 0; P.alAtras(() => llego++)(); P.alBordes(() => llego++)(); assert.equal(llego, 0)
-  await P.secreto.guarda('k', 'v'); assert.equal(caja.get('k'), 'v'); assert.equal(await P.secreto.lee('k'), 'v'); await P.secreto.borra('k'); assert.equal(await P.secreto.lee('k'), null)
 })
 test('en la app, cada orden sale con su nombre y sus datos, y los avisos llegan', async () => {
   const P = await enApp(); assert.equal(P.esApp, true); assert.equal((await P.capa())?.capa, 2); await P.barras('oscuro'); await P.vibra('paso')
@@ -26,11 +25,10 @@ test('en la app, cada orden sale con su nombre y sus datos, y los avisos llegan'
   const A: GestoAtras[] = [], B: Bordes[] = [], deja = P.alAtras((x) => A.push(x)); P.alBordes((x) => B.push(x)); await espera(); assert.equal(B.at(-1)?.arriba, 36)
   g.__movil!.atras('hecho'); assert.equal(A.length, 0); assert.equal(g.__movil!.salio, 1, 'sin nada que cerrar, el gesto es del sistema')
   await P.atras(true); g.__movil!.atras('avanza', 0.4, 'der'); assert.deepEqual(A, [{ fase: 'avanza', p: 0.4, borde: 'der' }]); deja(); g.__movil!.atras('cancela'); assert.equal(A.length, 1)
-  await P.secreto.guarda('s', 'x'); assert.equal(await P.secreto.lee('s'), 'x'); await P.secreto.borra('s'); assert.equal(await P.secreto.lee('s'), null)
 })
 test('si el binario no conoce una orden, o falla, se sigue como en el navegador', async () => {
-  vi.resetModules(); const no = () => Promise.reject(new Error('no está')); g.electsunNativo = { vibra: no, secreto: { lee: no }, actualiza: {} }; const P = await import('../src/nativo/puente.ts')
-  assert.equal(await P.capa(), null); await P.vibra('toque'); assert.equal(await P.secreto.lee('k'), null); assert.equal(await P.actualiza.mira(), null); P.alAtras(() => {})()
+  vi.resetModules(); const no = () => Promise.reject(new Error('no está')); g.electsunNativo = { vibra: no, actualiza: {} }; const P = await import('../src/nativo/puente.ts')
+  assert.equal(await P.capa(), null); await P.vibra('toque'); assert.equal(await P.actualiza.mira(), null); P.alAtras(() => {})()
 })
 test('los bordes que lleguen mal no rompen nada: valen cero', () => {
   const E = new Map<string, string>(), r = { style: { setProperty: (k: string, v: string) => E.set(k, v) }, dataset: {} as Record<string, string> } as unknown as HTMLElement

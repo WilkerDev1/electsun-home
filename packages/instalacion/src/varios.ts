@@ -12,7 +12,7 @@ const MARGEN = 1.2, MARGEN_W = 150
 const TOMA = 'crudo.inversor.rectificada'
 
 /** Los paneles de este inversor y de nadie más. `grupo`: declara bastante más de lo que suman sus entradas, así que cuenta lo de todos. */
-export function panelesDe(v: Valores, entradas: readonly string[]): { w: Con | null; grupo: boolean } {
+function panelesDe(v: Valores, entradas: readonly string[]): { w: Con | null; grupo: boolean } {
   const declara = num(v['pv.potencia']), E = [...new Set([...Object.keys(v).flatMap((k) => /^pv\.\d+(?=\.)/.exec(k)?.[0] ?? []), ...entradas])]
   const X = E.map((x) => { const V = num(v[`${x}.tension`]), A = num(v[`${x}.corriente`]); return V !== null && A !== null ? V * A : num(v[`${x}.potencia`]) })
   const leidas = X.filter((x) => x !== null), suman = leidas.reduce((s, x) => s + x, 0), enteras = leidas.length === X.length
@@ -45,7 +45,7 @@ function juntos<T>(L: readonly T[], une: (a: T, b: T) => boolean): T[][] {
  * saberlo. Con varios en la misma y muy parejos, dos pueden coincidir por azar: si a su lado hay uno que da otra corriente, cada uno
  * está midiendo la suya.
  */
-export function repetidas(V: readonly (readonly [Id, Valores])[]): { ids: Id[]; seguros: boolean }[] {
+function repetidas(V: readonly (readonly [Id, Valores])[]): { ids: Id[]; seguros: boolean }[] {
   return juntos(V.filter(([, v]) => bateriaDe(v)), ([, a], [, b]) => igual(a, b, 'bateria.tension') !== false && igual(a, b, 'bateria.soc') !== false).flatMap((G) => {
     // Sin corriente da igual cuántas sean: suman cero.
     if (G.every(([, v]) => !bateriaDe(v)!.valor)) return []

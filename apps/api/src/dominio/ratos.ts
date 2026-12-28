@@ -23,7 +23,7 @@ export type Tramo = [desde: number, hasta: number]
 export interface DeAlerta { gravedad: Api.Alerta['gravedad']; asunto: Api.Asunto; desde: Date; hasta: Date | null; episodios: [string, string | null][] | null }
 
 /** Los que se tocan, en uno; del más antiguo al más reciente. */
-export function juntar(T: Tramo[]): Tramo[] {
+function juntar(T: Tramo[]): Tramo[] {
   const r: Tramo[] = []
   for (const [a, b] of [...T].sort((x, y) => x[0] - y[0])) {
     const u = r.at(-1)

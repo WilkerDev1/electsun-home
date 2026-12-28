@@ -6,7 +6,7 @@ import type { Caja, Grupo, Sitio, Vista } from './grupos.ts'
 import type { arma, cajaDeRotulo } from './encima.ts'
 import type { etiqueta } from './etiquetas.tsx'
 
-export interface Marco { /** El centro de lo que queda libre, en px desde la esquina. */ cx: number; cy: number; caja: Caja; min: number; max: number
+interface Marco { /** El centro de lo que queda libre, en px desde la esquina. */ cx: number; cy: number; caja: Caja; min: number; max: number
   /** El mapa es la pantalla: un dedo lo mueve y la rueda sola acerca. Dentro de una página, eso es de la página. */ grande?: boolean }
 export interface Avisos { /** Lo movió la persona. */ mio: () => void; /** Se quedó quieto. */ para: () => void; doble: () => void }
 /** Lo que hay puesto en el mapa ahora mismo. */

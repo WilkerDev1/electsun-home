@@ -35,7 +35,7 @@ export function guardarJson(archivo: string, datos: unknown) {
 export const leerJson = <T>(archivo: string): T => {
   try { return JSON.parse(readFileSync(archivo, 'utf8')) as T } catch (e) { throw new Aviso(`No puedo leer ${archivo}: ${(e as Error).message}`) }
 }
-export const leerUltimo = (carpeta: string): Ultimo | null => (existsSync(join(carpeta, 'ultimo.json')) ? leerJson<Ultimo>(join(carpeta, 'ultimo.json')) : null)
+const leerUltimo = (carpeta: string): Ultimo | null => (existsSync(join(carpeta, 'ultimo.json')) ? leerJson<Ultimo>(join(carpeta, 'ultimo.json')) : null)
 export const guardarUltimo = (carpeta: string, u: Ultimo) => guardarJson(join(carpeta, 'ultimo.json'), u)
 
 export function perfilPorId(id: string): Perfil {

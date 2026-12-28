@@ -183,7 +183,7 @@ const caidaDe = (id: string, dia: number) => { const c = casoString(id); if (!c?
 const curvas = new WeakMap<Dia, Map<string, L[]>>()
 const VACIAS = new Map<string, Curva>()
 /** Las curvas de todo lo que lee el inversor ese día, en tramos de 10 minutos. */
-export function curvasDe(id: string, dia: number, E: Entrada[]): ReadonlyMap<string, Curva> {
+function curvasDe(id: string, dia: number, E: Entrada[]): ReadonlyMap<string, Curva> {
   const u = ultimaDe(id); if (!u) return VACIAS
   const r = new Map<string, Curva>(), ini = medianoche(dia, hora.zona), hoy = dia === hora.dia, desde = new Date(ini).toISOString(), hasta = new Date(msDe(dia + 1, 0, hora.zona)).toISOString()
   for (const claves of clavesDe(E, (k) => k in u.l.valores)) {
@@ -254,8 +254,7 @@ export function calleDe(s: Sistema, h: number, sinLuz: boolean, _suelto?: boolea
 }
 
 // ── Historia ──
-export type HoraSol = { h: number; altura: number }
-export const deNoche = (h: number) => sol(h).altura < -0.6
+const deNoche = (h: number) => sol(h).altura < -0.6
 export const historiaDe = (s: Sistema): { dias: DiaEnergia[] } => ({ dias: diasDeEnergia(s.id) })
 /** `k`: hace cuántos días. `perdida`, ausente: la API aún no dice, día por día, si la casa la contó el equipo o es una cuenta (`balance`). */
 export interface DiaEnergia { k: number; pv: number | null; esperado: number | null; casa: number | null; /** `casa` no la contó nadie: sale de los demás totales y lleva «≈». */ calculada?: boolean; comprada: number | null; cargada: number | null; sacada: number | null; entregada: number | null; perdida: number | null; /** Faltó algún inversor: `pv` va nulo y aquí lo que sumaron los demás. */ van?: Van | null }
@@ -284,11 +283,11 @@ export function mesesDe(s: Sistema): Mes[] {
 
 // ── Clima ── del sector, y todo es pronóstico: aquí nadie lo mide
 export type Cielo = 'despejado' | 'parcial' | 'nublado' | 'lluvia' | 'tormenta' | 'noche'
-export interface Hora { h: number; temp: number | null; /** Lo que va a llover, ya escrito. */ lluvia: string; cielo: Cielo }
+interface Hora { h: number; temp: number | null; /** Lo que va a llover, ya escrito. */ lluvia: string; cielo: Cielo }
 /** El sistema tiene más de un inversor: lo de cada uno se lee aparte, y puede faltar alguno. */
 export const variosInversores = (id: string): boolean => (fichaDe(id)?.sistema.equipos.filter((e) => e.tipo === 'inversor').length ?? 0) > 1
 /** `mas` y `menos`: hasta dónde puede irse lo previsto. */
-export interface DiaClima { nombre: string; min: number | null; max: number | null; /** Probabilidad: la fuente no la da. */ lluvia?: number; cielo: Cielo; kwh: number | null; mas: number; menos: number }
+interface DiaClima { nombre: string; min: number | null; max: number | null; /** Probabilidad: la fuente no la da. */ lluvia?: number; cielo: Cielo; kwh: number | null; mas: number; menos: number }
 export interface Clima { temp: number | null; sensacion: number | null; humedad: number | null; viento: number | null; rumbo: number | null; nubes: number | null; uv: number | null; irradiancia: number | null; cielo: Cielo; horas: Hora[]; dias: DiaClima[] }
 const CIELO: Record<Api.Condicion, Cielo> = { despejado: 'despejado', poco_nublado: 'parcial', parcialmente_nublado: 'parcial', nublado: 'nublado', niebla: 'nublado', llovizna: 'lluvia', lluvia: 'lluvia', aguaceros: 'lluvia', tormenta: 'tormenta' }
 export const cieloDe = (c: Api.Condicion | null, h: number | null): Cielo => { const q = c ? CIELO[c] : 'parcial'; return h !== null && deNoche(h) && (q === 'despejado' || q === 'parcial') ? 'noche' : q }

@@ -5,7 +5,7 @@ import type { Edificio } from '@/escena/catalogo'
  * - `pila`: palabras, casa y cifras, una debajo de otra. Teléfono y tableta de pie.
  * - `columna`: palabras y cifras a la izquierda, el día a la derecha. Escritorio y teléfono acostado.
  */
-export type Forma = 'pila' | 'columna'
+type Forma = 'pila' | 'columna'
 export interface Marco {
   x: number; ancho: number
   /** Donde el sol toca el techo, y cuánto sube como mucho. */

@@ -2,7 +2,7 @@
  * El inicio del cliente en escritorio, tal como viene: qué tarjetas y en qué orden según lo que esa casa tiene que contar.
  * Una tarjeta sin nada que contar no se pone vacía: se encoge, se junta con otra o espera a tener algo. Cada tramo cierra sus 24 columnas.
  */
-import { fabricaDe, SEMANA_LEIDA, type Hay } from '@electsun/vistas'
+import { SEMANA_LEIDA, type Hay } from '@electsun/vistas'
 import { deTs, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora } from '../fuentes/real/tienda.ts'
 import { fechaHace } from './ficha.ts'
@@ -12,10 +12,10 @@ import type { Van } from './modelo.ts'
 import { diasDeEnergia, fichaDe, mesesDe, type Sistema } from './sistemas.ts'
 
 // La composición de fábrica vive en `packages/vistas`, con la de las demás vistas.
-export { fabricaDe, SEMANA_LEIDA, type Hay }
+export { SEMANA_LEIDA, type Hay }
 
 /** Un local: un edificio, un comercio o una nave. Miran la factura del mes antes que el sol de mañana. */
-export const esNegocio = (s: Sistema) => ['edificio', 'comercio', 'fabrica'].includes(s.escena)
+const esNegocio = (s: Sistema) => ['edificio', 'comercio', 'fabrica'].includes(s.escena)
 /** Cuándo empezó solo lo dice el servidor de los recién puestos en marcha; los demás llevan tiempo. */
 export const diasLeidos = (s: Sistema) => { if (!haLeido(s)) return 0; const p = fichaDe(s.id)?.puesta?.primeraLectura; return p ? Math.max(1, hora.dia - deTs(p, hora.zona).dia + 1) : 345 }
 /** Lo que espera respuesta o le viene encima: con eso, «Pendiente» va arriba; solo con «Pedir servicio», no. */

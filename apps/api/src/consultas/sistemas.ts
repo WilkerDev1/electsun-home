@@ -126,7 +126,7 @@ export async function fotosDeSistemas(ctx: Ctx, sistemaIds: string[]): Promise<M
   return new Map([...elegidas].map(([sistema, f]) => [sistema, `/api/fotos/${f.id}`]))
 }
 
-export const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string | null> => (await fotosDeSistemas(ctx, [sistemaId])).get(sistemaId) ?? null
+const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string | null> => (await fotosDeSistemas(ctx, [sistemaId])).get(sistemaId) ?? null
 
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)

@@ -187,7 +187,7 @@ function resto(g: Grafo, u: string, f: Flujo, bornes: Bornes): { falta: Cable[];
   return { falta: C.filter((c) => !f.has(c.id)), entra: (dentro?.valor ?? 0) - saben.reduce((s, { c, x }) => s + signo(c) * x.valor, 0), usa: [...saben.map(({ x }) => x), ...(dentro ? [dentro] : [])], signo }
 }
 /** Completa lo que falta: donde solo no se sabe un cable, es la resta. */
-export function repartir(g: Grafo, f: Flujo, bornes: Bornes, soloSerie = false): void {
+function repartir(g: Grafo, f: Flujo, bornes: Bornes, soloSerie = false): void {
   // Con un solo dato no hay cuenta: es el mismo hilo, medido en otra punta. Eso va antes que restar.
   const pasada = (hilo: boolean): boolean => {
     let algo = false
@@ -206,7 +206,7 @@ export function repartir(g: Grafo, f: Flujo, bornes: Bornes, soloSerie = false):
   while (pasada(true) || pasada(false));
 }
 /** Baterías en paralelo: lo que quede por repartir, a partes iguales. */
-export function repartirBaterias(g: Grafo, f: Flujo, bornes: Bornes): void {
+function repartirBaterias(g: Grafo, f: Flujo, bornes: Bornes): void {
   for (const u of g.uniones()) {
     const r = resto(g, u, f, bornes)
     if (!r || r.falta.length < 2 || !r.usa.length || !r.falta.every((c) => g.serie(c).puntas.some((x) => g.pieza(x).clase === 'bateria'))) continue

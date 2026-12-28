@@ -18,7 +18,7 @@ export interface FotoNueva { uri: string; tipo: Api.Foto['tipo']; rotulo: string
 export interface FotoPiezaNueva { uri: string; pieza: string; que: Api.QueFoto; rotulo: string; clienteId: string; tomada: string; lecturaId?: string }
 
 /** Un papel del sistema: el archivo tal como se eligió. Repetir el mismo `clienteId` no lo sube dos veces. */
-export interface DocumentoNuevo { archivo: Blob; nombreArchivo: string; nombre: string; tipo: Api.Documento['tipo']; ve: Api.Documento['ve']; clienteId: string }
+interface DocumentoNuevo { archivo: Blob; nombreArchivo: string; nombre: string; tipo: Api.Documento['tipo']; ve: Api.Documento['ve']; clienteId: string }
 
 /** De dónde salen los datos. Las pantallas solo conocen esto. */
 export interface Fuente {

@@ -1,12 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Adaptador, adaptadores, ATAJO, CONVERSOR, leerSys as leer } from '@electsun/modbus'
+import { type Adaptador, adaptadores, CONVERSOR, leerSys as leer } from '@electsun/modbus'
 
 export interface Puerto extends Adaptador { permiso: boolean; grupo: string }
 
 const lista = (d: string) => { try { return readdirSync(d) } catch { return [] } }
-export { ATAJO }
 
 /** Adaptadores USB-serie enchufados, con el más probable primero, y si se pueden usar. */
 export function listarPuertos(sys = '/sys', dev = '/dev'): Puerto[] {

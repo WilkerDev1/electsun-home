@@ -10,11 +10,11 @@ import { deFecha } from './tiempo.ts'
 
 /** Los contadores de energía se ponen al día a cada tanto. Medido en lo producido y lo vendido; en los demás, supuesto. */
 export const SALTO_S = 300
-export const MODO_TRABAJO: Record<Modo, number> = { auto: 0, horario: 2, bateria: 3 }
+const MODO_TRABAJO: Record<Modo, number> = { auto: 0, horario: 2, bateria: 3 }
 
 /** Parte de cada uno que cuelga de la línea 1: los de 240 V y lo que hay por toda la casa, mitad y mitad. El reparto es supuesto. */
 const LINEA_1: Record<Aparato, number> = { siempre: 0.45, luces: 0.5, abanicos: 0.5, aires: 0.5, bomba: 0.5, calentador: 0.5, nevera: 1, cocina: 1, lavadora: 1, television: 1, plancha: 0 }
-export function porLinea(aparatos: Consumos, total: number): [number, number] {
+function porLinea(aparatos: Consumos, total: number): [number, number] {
   let pide = 0, l1 = 0
   for (const [k, w] of Object.entries(aparatos) as [Aparato, number][]) { pide += w; l1 += w * LINEA_1[k] }
   const parte = pide > 0 ? l1 / pide : 0.5
@@ -25,7 +25,7 @@ export function porLinea(aparatos: Consumos, total: number): [number, number] {
  * La tercera entrada está libre: 0 V y 0 A, pero a ratos marca vatios. En 489 vueltas lo hizo en 34 de las 147 en que el sol subía y casi
  * nunca al bajar, entre 2 y 1.145 W: es lo que sobra de restar medidas de distinto momento.
  */
-export const restosPv3 = (semilla: number, t: number, sube: number): number =>
+const restosPv3 = (semilla: number, t: number, sube: number): number =>
   sube > 0.5 && azar(semilla, 720, Math.floor(t)) < 0.23 ? Math.min(1145, Math.max(2, sube * (1 + 2 * azar(semilla, 721, Math.floor(t))))) : 0
 
 /** Los registros que este equipo llena a su manera. */
@@ -105,7 +105,7 @@ const REACTIVA = [95, 240] as const
 /** Var por cada W de un motor. El de los aires sale de una sola lectura: 607 var de más con unos 700 W de más. El de la bomba es supuesto. */
 const MOTOR: Partial<Record<Aparato, number>> = { aires: 0.86, bomba: 0.86 }
 /** Los VA de cada línea. */
-export function aparente(aparatos: Consumos, total: number): [number, number] {
+function aparente(aparatos: Consumos, total: number): [number, number] {
   const pide = Object.values(aparatos).reduce((a, b) => a + b, 0), parte = pide > 0 ? total / pide : 0
   const q = (i: 0 | 1) => {
     let x: number = REACTIVA[i]

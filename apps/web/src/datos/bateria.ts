@@ -31,7 +31,7 @@ const finito = (v: number | null | undefined) => (v !== null && v !== undefined 
 /** Entre el corte de descarga y el tope de carga, con sitio a los lados para ver si se sale. */
 export const barraTension = (corte: number | null, tope: number | null): Barra | undefined => { if (corte === null || tope === null || tope <= corte) return undefined; const m = (tope - corte) * 0.15; return { a: corte - m, b: tope + m, bueno: [corte, tope] } }
 /** Ciclos completos: lo que ha dado desde siempre entre lo que cabe. */
-export const ciclosDe = (dado: number | null, cabe: number | null) => (dado === null || !cabe ? null : dado / cabe)
+const ciclosDe = (dado: number | null, cabe: number | null) => (dado === null || !cabe ? null : dado / cabe)
 
 /** Hasta dónde baja en un apagón, en %. `supuesta`: nadie la anotó y la cuenta usa la de siempre. Nula si no se sabe. */
 export function reservaDe(s: Sistema): { pct: number; supuesta: boolean } | null {

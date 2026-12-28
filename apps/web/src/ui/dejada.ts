@@ -11,7 +11,7 @@ export function vuelta(d: Partial<Dejada> | null, quien: string, ahora: number):
   if (!d || d.quien !== quien || typeof d.dir !== 'string' || !/^\/(?!\/)/.test(d.dir) || typeof d.en !== 'number') return null
   const hace = ahora - d.en; return d.dir !== '/' && hace >= 0 && hace < VALE ? d.dir : null
 }
-export const olvidaDejada = () => { try { localStorage.removeItem(CLAVE) } catch { /* sin almacén no hay nada */ } }
+const olvidaDejada = () => { try { localStorage.removeItem(CLAVE) } catch { /* sin almacén no hay nada */ } }
 const instalada = () => 'electsunNativo' in globalThis || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
 
 let quien: string | null = null

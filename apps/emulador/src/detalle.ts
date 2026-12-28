@@ -3,12 +3,12 @@ import { equipo } from '@electsun/catalogo'
 import { CELDA_CORTE, CELDA_TOPE, energiaGuardada } from './bateria.ts'
 import { encendido, TODOS, type Aparato } from './consumo.ts'
 import type { Modo } from './config.ts'
-import type { DiaReal, LinkResumen, PuntoReal, RealVisto } from './enlace.ts'
+import type { DiaReal, LinkResumen, PuntoReal } from './enlace.ts'
 import type { PuntoDia } from './operacion.ts'
 import type { Achaque, Alarma, Contadores, Falla, MotivoPerdida, Perdidas } from './planta.ts'
-import type { Cuentas, Trafico } from './puerto.ts'
+import type { Cuentas } from './puerto.ts'
 import { SENAL } from './radio.ts'
-import type { Combinacion, EquiposPuestos, EquipoVisto, Puesto } from './puesto.ts'
+import type { EquiposPuestos, Puesto } from './puesto.ts'
 import type { Lugares } from './servidor.ts'
 import { deFecha } from './tiempo.ts'
 
@@ -111,7 +111,7 @@ export interface Detalle {
   internet: { cortado: boolean; desde: string | null; conectado: boolean; ultimo: string | null } | null
 }
 
-export interface DetalleString {
+interface DetalleString {
   nombre: string
   panel: string
   paneles: number
@@ -132,7 +132,7 @@ export interface DetalleString {
   perdidas: { motivo: MotivoPerdida; w: number }[]
 }
 
-export interface DetalleBateria {
+interface DetalleBateria {
   nombre: string
   soc: number
   soh: number
@@ -165,13 +165,11 @@ export interface DetalleBateria {
   comunica: boolean
 }
 
-/** Eventos de GET /plantas/:nombre/vivo: `event: detalle` con un Detalle y `event: trafico` con una lista de Trafico, en cuanto pasan por el puerto. */
-export interface EventosVivo { detalle: Detalle; trafico: Trafico[] }
 /** GET /plantas/:nombre/dia */
 export interface Dia { fecha: string; tramoSegundos: number; puntos: PuntoDia[] }
-export type { Achaque, Alarma, Aparato, Modo, Combinacion, Contadores, Cuentas, DiaReal, EquiposPuestos, EquipoVisto, Falla, LinkResumen, Lugares, MotivoPerdida, Perdidas, PuntoDia, PuntoReal, RealVisto, Trafico }
+export type { Achaque, Modo, DiaReal, Lugares, PuntoReal }
 
-export const APARATOS: Record<Aparato, string> = {
+const APARATOS: Record<Aparato, string> = {
   siempre: 'Siempre encendido', nevera: 'Nevera', aires: 'Aires', bomba: 'Bomba de agua', cocina: 'Cocina', calentador: 'Calentador',
   plancha: 'Plancha', lavadora: 'Lavadora', television: 'Televisión', luces: 'Luces', abanicos: 'Abanicos',
 }

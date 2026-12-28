@@ -5,7 +5,7 @@
 import { edadDe } from '../edad'
 import type { Api } from '@electsun/contratos'
 import { TIPO } from '../fuentes/real/adaptar/flota.ts'
-import { deTs, diaDe, fechaDe, nombreMes, partes, ZONA } from '../fuentes/real/adaptar/tiempo.ts'
+import { deTs, diaDe, nombreMes, partes, ZONA } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, falloDe, hora, leer, mandar, recibir } from '../fuentes/real/tienda.ts'
 import { encendida } from './funciones.ts'
@@ -16,12 +16,12 @@ import { cuando, fecha, itemDe, llevaEsperando, NOMBRE_SOLICITUD, pideHoy, porAg
 const CADA = 2 * 60_000
 const enDia = (f: string) => diaDe(f) - hora.dia, deHora = (ts: string) => deTs(ts, ZONA).dia - hora.dia
 
-export interface Acceso { estado: 'entra' | 'invitado' | 'sin'; /** Con el que entra. Nulo: sin correo no hay cuenta. */ correo: string | null; /** Horas desde que entró, o días desde que se le mandó el enlace. */ hace: number | null; vencido: boolean }
+interface Acceso { estado: 'entra' | 'invitado' | 'sin'; /** Con el que entra. Nulo: sin correo no hay cuenta. */ correo: string | null; /** Horas desde que entró, o días desde que se le mandó el enlace. */ hace: number | null; vencido: boolean }
 const accesoDe = (a: Api.AccesoCliente | undefined): Acceso => ({
   estado: a?.estado ?? 'sin', correo: a?.correo ?? null, vencido: !!a?.enlace?.vencido,
   hace: a?.estado === 'entra' ? (a.ultimaEntrada ? Math.max(0, (hora.ms - Date.parse(a.ultimaEntrada)) / 36e5) : null) : a?.estado === 'invitado' ? (a.enlace?.creado ? Math.max(0, -deHora(a.enlace.creado)) : null) : null,
 })
-export interface Debe { moneda: Moneda; total: number; facturas: number; desde: number }
+interface Debe { moneda: Moneda; total: number; facturas: number; desde: number }
 const deDebe = (L: Api.Debe[] | null | undefined): Debe[] => (L ?? []).map((d) => ({ moneda: d.moneda, total: d.total, facturas: d.facturas, desde: enDia(d.desde) }))
 export interface FilaCliente {
   id: string; nombre: string; contacto: { nombre: string; que: string | null } | null; telefono: string | null; correo: string | null
@@ -53,7 +53,7 @@ export function filasClientes(S: Negocio, plata: Plata): FilaCliente[] | null {
 }
 
 // ── Lo pendiente ──
-export type QuePendiente = 'averia' | 'factura' | 'solicitud' | 'contrato' | 'agendar' | 'cotizacion' | 'visita' | 'garantia' | 'acceso'
+type QuePendiente = 'averia' | 'factura' | 'solicitud' | 'contrato' | 'agendar' | 'cotizacion' | 'visita' | 'garantia' | 'acceso'
 /** Algo que la oficina puede hacer hoy por este cliente. `va`: la pantalla donde se hace. `haz`: el verbo de su botón. */
 export interface Pendiente { id: string; que: QuePendiente; t: string; d: string; tono: 'mal' | 'ojo' | ''; haz: string; va?: { id: string; de?: string }; sistema?: string }
 const ORDEN: QuePendiente[] = ['averia', 'factura', 'solicitud', 'contrato', 'agendar', 'cotizacion', 'visita', 'garantia', 'acceso']
@@ -86,9 +86,8 @@ export interface Contacto { id: string; nombre: string; que: string | null; tele
 export interface Cuenta { moneda: Moneda; debe: number; vencido: number; meses: { k: number; mes: string; facturado: number; cobrado: number; pendiente: number }[]; anio: number; alMes: number }
 export interface Marca { id: string; dia: number; que: 'visita' | 'cotizacion' | 'factura' | 'cuota'; t: string; d: string; estado: 'hecho' | 'viene' | 'debe' | 'mal' | 'no'; abre?: { id: string; de?: string } }
 export interface Carril { id: string; nombre: string; x?: Item; plan: { de: number; a: number } | null; marcas: Marca[] }
-export interface Paso { id: string; sistema: string; dia: number | null; titulo: string; quien: string | null; tecnico: string | null; estado: EstadoVisita | 'validar'; porConfirmar: boolean }
+interface Paso { id: string; sistema: string; dia: number | null; titulo: string; quien: string | null; tecnico: string | null; estado: EstadoVisita | 'validar'; porConfirmar: boolean }
 export interface SistemaCliente { id: string; x: Item; contrato: Contrato | null; proxima: { id: string; dia: number; tecnico: string | null } | null; ultima: number | null }
-export interface Papel { id: string; numero: string; sistema: string | null; t: string; total: number; moneda: Moneda; dia: number | null; estado: string }
 export interface FichaCliente {
   id: string; nombre: string; desde: number | null; contactos: Contacto[]; acceso: Acceso; sistemas: SistemaCliente[]; kwp: number | null
   P: Pendiente[]; visitas: Paso[]; cotizaciones: Cotizacion[]; facturas: Factura[]; solicitudes: Solicitud[]; contratos: (Contrato & { x: Item })[]; cuentas: Cuenta[]; linea: Carril[]
@@ -139,8 +138,6 @@ export function fichaDeCliente(id: string, S: Negocio, plata: Plata): FichaClien
   }
 }
 export const falloFichaCliente = (id: string) => { const e = falloDe('fichaCliente', { id }); return e?.estado === 404 ? 'Ese cliente no existe.' : null }
-/** El nombre del cliente de la ficha abierta, para las hojas. */
-export const nombreDe = (id: string) => leer('fichaCliente', { id }, 60_000)?.nombre ?? ''
 
 // ── Escribir ──
 export interface EntradaContacto { id?: string; nombre: string; que: string; telefono: string; correo: string; sistema: string | null }
@@ -165,7 +162,6 @@ export async function invitaCliente(id: string): Promise<Enlace | string> {
 /** Solo cifras y con código de país. */
 export const paraLlamar = (t: string | null) => { const c = t?.replace(/\D/g, ''); return !c ? null : c.length === 10 ? `1${c}` : c }
 export const mesDe = (d: number) => { const p = partes(hora.dia + d); return `${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][p.mes]} de ${p.anio}` }
-export const fechaIso = (d: number) => fechaDe(hora.dia + d)
 /** A quién se le puede cotizar, por orden de nombre. Nulo mientras no llega la lista. */
 export interface ParaCotizar { id: string; nombre: string; telefono: string | null; sistemas: { id: string; nombre: string }[] }
 export const paraCotizar = (): ParaCotizar[] | null => entera()?.map((c) => ({ id: c.id, nombre: c.nombre, telefono: c.telefono, sistemas: c.sistemas })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) ?? null

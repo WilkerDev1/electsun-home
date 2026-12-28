@@ -30,9 +30,9 @@ import { armarResumen } from './visitas.ts'
 export const TOPE_CSV = 100_000
 
 // ── El motor común ─────────────────────────────────────────────────────────
-export const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 /** Todas las palabras, en cualquier orden. */
-export function coincide(q: string | undefined, textos: (string | null | undefined)[]): boolean {
+function coincide(q: string | undefined, textos: (string | null | undefined)[]): boolean {
   if (!q) return true
   const todo = normal(textos.filter(Boolean).join(' '))
   return normal(q).split(/\s+/).every((p) => todo.includes(p))

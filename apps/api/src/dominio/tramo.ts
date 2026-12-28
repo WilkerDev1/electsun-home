@@ -37,7 +37,7 @@ const POTENCIAS = { pv: 'pv.potencia', carga: 'carga.potencia', red: 'red.potenc
 
 const redondo = (x: number) => Math.round(x * 10) / 10
 /** Lo que ya tiene columna propia en el cubo. */
-export const APARTE = new Set<string>([...Object.values(POTENCIAS), 'red.tension'])
+const APARTE = new Set<string>([...Object.values(POTENCIAS), 'red.tension'])
 
 /** El resumen de un tramo. `todas`: las suyas, en orden; al menos una. */
 export function resumirTramo(todas: Pick<Leida, 'origen' | 'valores'>[]) {

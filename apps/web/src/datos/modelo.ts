@@ -35,13 +35,12 @@ export const fraccionDia = (h: number) => { const d = (h - SALE) / (PONE - SALE)
 export const irradianciaLimpia = (h: number, dia = hora.dia) => irradianciaClara(sitio(h, dia), 180, 15)
 
 export const azar = (s: number) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) }
-export const ruido = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, k = f * f * (3 - 2 * f); return azar(i + s * 57) * (1 - k) + azar(i + 1 + s * 57) * k }
 
 /** `NaN`: no se sabe. `HAY` en `bateriaKwh`: tiene batería, pero no se sabe de cuánto. */
 export interface Planta { kwp: number; inversorKw: number; bateriaKwh: number; tipo: Tipo; consumo: number; semilla: number; negocio?: boolean; nubes?: number; /** Lo que la batería guarda en un apagón, en %. Sale del ajuste del inversor o de quien instaló. Sin dato no se supone. */ reserva?: number }
 export const HAY = 1e-9
 /** La energía de cada origen a cada destino, en kWh. `resto`: entró y no aparece. `sinOrigen`: salió más de lo que entró, y no se sabe de dónde. */
-export interface Reparto { sol: { casa: number; bateria: number; calle: number; resto: number }; calle: { casa: number; bateria: number; resto: number }; bateria: { casa: number; calle: number; resto: number }; /** La planta eléctrica, si el equipo la mide. */ generador?: { casa: number; bateria: number; resto: number }; sinOrigen: { casa: number; bateria: number; calle: number } }
+interface Reparto { sol: { casa: number; bateria: number; calle: number; resto: number }; calle: { casa: number; bateria: number; resto: number }; bateria: { casa: number; calle: number; resto: number }; /** La planta eléctrica, si el equipo la mide. */ generador?: { casa: number; bateria: number; resto: number }; sinOrigen: { casa: number; bateria: number; calle: number } }
 /** Con varios inversores y alguno sin saberse: lo que suman los demás. No es el total: donde se enseñe va siempre con su «4 de 5». `v` nulo: ni eso se puede dar. */
 export interface Van { v: number | null; leidos: number; de: number }
 /** Lo que dicen los contadores del equipo, en kWh. */
@@ -64,7 +63,7 @@ export const ETA = 0.975
 /** El total solo si no falta ningún paso: una suma con huecos se compararía con un total entero. */
 export const sumaEntera = (v: Curva): number | null => (v.every((x) => x !== null) ? suma(v) : null)
 export const suma = (v: Curva, hasta = N, f = (x: number) => x) => { let s = 0; for (let i = 0; i < Math.min(hasta, v.length); i++) s += f(v[i] ?? 0); return (s * PASO) / 60 }
-export const pos = (x: number) => Math.max(0, x), neg = (x: number) => Math.max(0, -x)
+const pos = (x: number) => Math.max(0, x), neg = (x: number) => Math.max(0, -x)
 /** La lectura que está llegando, para que «ahora» sea esa cifra y no la media del tramo. */
 const VIVA = new WeakMap<Curva, { h: number; v: number | null }>()
 export const vivaDe = (c: Curva) => VIVA.get(c)

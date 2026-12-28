@@ -54,7 +54,7 @@ const entero = (v: number) => String(Math.round(v))
 const kw = (w: number) => (w / 1000).toFixed(w >= 10_000 ? 0 : 1)
 /** Uno o dos por su nombre, y hasta tres; más, cuántos son. */
 const juntos = (L: string[], que: string) => (!L.length ? null : L.length > 3 ? `${L.length} ${que}` : L.length === 1 ? L[0]! : `${L.slice(0, -1).join(', ')} y ${L.at(-1)}`)
-export function enTiempo(ms: number): string {
+function enTiempo(ms: number): string {
   const min = Math.round(ms / MIN)
   if (min < 1) return 'menos de un minuto'
   if (min < 60) return `${min} min`
@@ -329,7 +329,7 @@ function segundos(t: Date, zona: string): string {
 }
 
 // ── Todo lo que le pasó, por carriles ──
-export const MAX_EVENTOS = 2000
+const MAX_EVENTOS = 2000
 
 /** Un suceso con sus horas y por dónde va. `que`, lo demás: solo se pide de los que caben. */
 interface Suceso {

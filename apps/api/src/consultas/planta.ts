@@ -265,7 +265,7 @@ async function ponerTramo(ctx: Ctx, sistemaId: string, puesto: string, inicio: D
 const POR_COLUMNA = Object.entries(COLUMNAS) as [keyof typeof COLUMNAS, (typeof COLUMNAS)[keyof typeof COLUMNAS]][]
 
 /** El tramo de la planta a partir de los de cada uno. */
-export async function sumarTramo(ctx: Ctx, s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, inicio: Date, tarde: boolean): Promise<void> {
+async function sumarTramo(ctx: Ctx, s: Pick<Sistema, 'id' | 'tipo'>, p: Planta, inicio: Date, tarde: boolean): Promise<void> {
   const todos = await ctx.bd.select().from(cubosInversor).where(and(eq(cubosInversor.sistemaId, s.id), inArray(cubosInversor.puesto, p.puestos), eq(cubosInversor.ts, inicio)))
   if (!todos.length) return
   const U = await deLaPlanta(ctx, s.id, p), cubo = tramoDeTodos(s, p, U, inicio, todos, tarde, await bateriasDe(ctx, s.id, p, U, new Date(inicio.getTime() + CUBO_MS))), { sistemaId: _, ts: __, ...set } = cubo

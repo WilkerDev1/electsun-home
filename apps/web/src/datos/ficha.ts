@@ -6,8 +6,8 @@ import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sist
 import { conHora, corta, cuandoFue, deTs, diaDe, fechaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { falloDe, hora, leer, visto } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
-import { balance, num, sol, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
-import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
+import { balance, num, sol, sumaEntera, type Dia, type Van } from './modelo.ts'
+import { diaFlota, estadoDe, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
 import { claveDe } from './parametros.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'
 
@@ -18,7 +18,7 @@ export const cuandoCaso = (c: Pick<Caso, 'desde' | 'hace'>) => ({ cuando: c.desd
 export const fechaHace = (d: number, anio = true) => (Number.isFinite(d) ? corta(hora.dia - Math.round(d), anio) : '—')
 export const haceTexto = (d: number) => (!Number.isFinite(d) ? '—' : d < 1 ? 'hoy' : d < 2 ? 'ayer' : d < 45 ? `hace ${Math.round(d)} días` : d < 700 ? `hace ${Math.round(d / 30.4)} meses` : `hace ${num(d / 365, 1)} años`)
 /** Días que lleva instalado. */
-export const edadDe = (x: Item) => { const i = fichaDe(x.id)?.sistema.instalado; return i ? hora.dia - diaDe(i) : NaN }
+const edadDe = (x: Item) => { const i = fichaDe(x.id)?.sistema.instalado; return i ? hora.dia - diaDe(i) : NaN }
 
 // ── Diagnóstico ──
 export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
@@ -26,7 +26,7 @@ export type Nota = 'bien' | 'aviso' | 'mal' | 'sin'
 export interface Revision { id: string; nombre: string; nota: Nota; v: number | null; dec: number; u: string; a: number; b: number; ok: [number, number] | null; eq: string; pie?: string; /** Lo que se dice al tocarla, en vez de ir al equipo. */ dice?: string }
 export const ENTRA = -1
 export type TipoPaso = 'corta' | 'cero' | 'mide'
-export interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
+interface Paso { n: number; tipo: TipoPaso; rot: string; en: string; k?: number; j?: number; que: string; espera: string; peligro?: boolean; toca?: boolean }
 /** Una medida y lo que debería dar. No es un paso: no dice cómo ni en qué orden. */
 export interface Medir { id: string; que: string; espera: string }
 export interface Caso {
@@ -35,11 +35,8 @@ export interface Caso {
   /** Lo demás que pide ojo en la misma planta, cada cosa en su equipo. */ tambien?: { t: string; en: string }[]; /** Hay pasos guardados hasta que un técnico los revise. */ pendiente?: boolean
   linea?: string[]; medir?: Medir[]; toca?: ('continua' | 'alterna' | 'bateria')[]; vecinos?: { id: string; nombre: string; km: number; luz: boolean | null }[]; clave?: Api.ClaveCaso; /** La que se abre para saber más. */ alertaId?: string
 }
-/** De noche no hay corriente que mirar: las pruebas del techo son las del mediodía. */
-export const horaTecho = (h: number) => (sol(h).altura > 8 ? h : 12)
 /** Última hora con lecturas. */
 export const corteDe = (x: Item, _ahora: number) => finDe(x.id, estadoDe(x))
-export const cargando = (x: Item) => !fichaDe(x.id)
 
 export function casoDe(x: Item, _ahora: number): Caso | null {
   const f = fichaDe(x.id); if (!f) return null
@@ -150,7 +147,6 @@ export function puestosDe(x: Item): Puesto[] {
     return [{ id: e.id, ids: G.map((z) => z.id), e, serie: q.serie ?? '—', dias: q.instalado ? hora.dia - diaDe(q.instalado) : NaN, quien: q.instaladoPor ?? '—', garantia: { dias: g?.dias ?? NaN, de: g?.de ?? NaN }, sinGarantia: !Number.isFinite(g?.dias) || undefined, strings: junto.modelo !== e.modelo && cuerdas?.length ? cuerdas.map((c) => +c.slice(1)) : undefined, firmware: (e.id === 'link' ? f.sistema.monitoreo?.version : m?.firmware) ?? undefined, nota: q.notas ?? undefined, nuevo: !!m?.cambiado, cuerdas }]
   })
 }
-export const venceDe = (x: Item): Equipo['id'] => { const P = puestosDe(x).filter((p) => Number.isFinite(p.garantia.dias)).sort((a, b) => a.garantia.dias - b.garantia.dias); return P[0]?.e.id ?? 'inversor' }
 
 // ── Historial ──
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
@@ -184,8 +180,6 @@ export function servicioDe(x: Item) {
     cotizaciones: (f?.cotizaciones ?? []).map((q) => ({ n: q.numero, t: q.motivo, estado: q.estado, hace: q.enviada ? hora.dia - deTs(q.enviada, hora.zona).dia : NaN, monto: q.total, moneda: q.moneda ?? undefined })),
     documentos: historialDe(x).filter((q) => q.que === 'visita' || q.que === 'puesta').map((q) => ({ t: q.que === 'puesta' ? 'Informe de la puesta en marcha' : `Informe, ${fechaHace(q.hace, false)}`, d: q.hace, n: 'visita' as const, visita: q.visita ?? null })) }
 }
-/** A quién llamar por este sistema. */
-export const contactoDe = (x: Item) => fichaDe(x.id)?.sistema.contacto ?? null
 
 // ── Monitoreo ──
 export function linkDatos(x: Item) {
@@ -253,7 +247,4 @@ export function apagonesDe(s: Sistema): { dia: number; desde: number; hasta: num
   const L = ['mes', ...(new Date(hora.dia * 864e5).getUTCDate() < 8 ? ['antes'] : [])].flatMap((q) => leer('calle', { id: s.id, consulta: { periodo: 'mes', ...(q === 'antes' ? { fecha: new Date((hora.dia - 8) * 864e5).toISOString().slice(0, 10) } : {}) } }, 30 * 60_000)?.cortes ?? [])
   return L.map((c) => { const t = deTs(c.desde, hora.zona); return { dia: t.dia, desde: t.h, hasta: c.hasta ? t.h + (Date.parse(c.hasta) - Date.parse(c.desde)) / 36e5 : 24 + (hora.dia - t.dia) * 24 } })
 }
-export const REGISTROS = 254
-export const cambiadosDe = (_x: Item, _ahora: number): { r: number; t: string; a: string; b: string }[] => []
-export type { Curva, Llegada, Sistema }
-export { FLOTA }
+export type { Llegada, Sistema }

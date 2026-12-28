@@ -11,7 +11,7 @@ import { VER_COMO } from '@electsun/contratos'
 import { noExiste } from './contexto.ts'
 
 /** El de las pantallas dentro de la app (Tauri con `useHttpsScheme`). Ningún otro. */
-export const ORIGEN_APP = 'https://tauri.localhost'
+const ORIGEN_APP = 'https://tauri.localhost'
 
 /** Para lo que responde a la app. Vacío si no es ella quien pide. */
 export const corsDeLaApp = (cabeceras: IncomingHttpHeaders): Record<string, string> =>
@@ -30,7 +30,7 @@ const TIPOS: Record<string, string> = { json: 'application/json; charset=utf-8',
 /** El paquete de pantallas lleva su número en el nombre: ese no cambia nunca. El manifiesto y su firma, siempre al día. */
 const guardado = (n: string) => (/\.(json|minisig)$/.test(n) ? 'no-store' : /^pantallas-[a-z]+-\d+\.tar\.gz$/.test(n) ? 'public, max-age=31536000, immutable' : 'no-cache')
 
-export const PAQUETE_APP = 'net.electsun.home'
+const PAQUETE_APP = 'net.electsun.home'
 
 /**
  * Lo que Android lee para que los enlaces de este servidor abran la app (`autoVerify`): qué app y con qué certificados va

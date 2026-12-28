@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 
 type XY = readonly [number, number]
 interface Vista { archivo: string; ancho: number; alto: number; /** El equipo dentro de la imagen, sin su sombra: [x0, y0, x1, y1]. */ caja: readonly [number, number, number, number]; capas: Record<string, string>; anclas: Record<string, XY>; /** Cuatro puntos: abajo izquierda, abajo derecha, arriba derecha, arriba izquierda. `modulo1` es el de más abajo. */ zonas?: Record<string, readonly [XY, XY, XY, XY]> }
-export interface Pieza { nombre: string; estados: Record<string, Record<string, Vista>>; catalogo: { type: string; category?: string[] }; /** Recuerda a un equipo de esta marca. */ variante?: { marca: string }; /** Cómo luce cada una de sus luces. */ luces?: Record<string, Ritmo & { [caso: string]: unknown }> }
+interface Pieza { nombre: string; estados: Record<string, Record<string, Vista>>; catalogo: { type: string; category?: string[] }; /** Recuerda a un equipo de esta marca. */ variante?: { marca: string }; /** Cómo luce cada una de sus luces. */ luces?: Record<string, Ritmo & { [caso: string]: unknown }> }
 /** Segundos encendida y apagada. Sin ellos, fija. */
 interface Ritmo { enciende?: number; apaga?: number }
 /** `equipos.json` de packages/escenas: qué imágenes hay de cada equipo y dónde tiene cada cosa. */

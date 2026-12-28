@@ -34,11 +34,11 @@ import { NAV, navega } from '../ui/Navegacion'
 import { fijo } from '../nativo/letra.ts'
 
 /** Celda pequeña: icono, cifra y nombre. Es la pieza más repetida; el nombre siempre va debajo de la cifra. */
-export const Dato = ({ n, nombre, v, dec = 1, u, tono = '', children, texto, signo, aprox, van }: { n?: NombreIcono; nombre: string; v?: number | null; dec?: number; u?: string; tono?: string; children?: React.ReactNode; texto?: string; signo?: boolean; aprox?: boolean; van?: Van | null }) => (
+const Dato = ({ n, nombre, v, dec = 1, u, tono = '', children, texto, signo, aprox, van }: { n?: NombreIcono; nombre: string; v?: number | null; dec?: number; u?: string; tono?: string; children?: React.ReactNode; texto?: string; signo?: boolean; aprox?: boolean; van?: Van | null }) => (
   <div className={`celda dato ${tono}`}>{n && <Icono n={n} t={20} style={{ opacity: 0.85 }} />}<span className={`cifra-s ${aprox ? 'junto' : ''}`}>{aprox && v != null && '≈'}{texto ?? <Cifra v={v} dec={dec} u={u} signo={signo} van={van} />}</span><span className="etiqueta tinta2">{nombre}</span>{children}</div>
 )
 /** El nombre de una pieza del inicio, que lleva a su página. En cualquier otra pantalla es solo el nombre. */
-export function Titulo({ t, a }: { t: string; a: string }) { const c = usar(); return <h2>{c.ver.id === 'inicio' ? <button type="button" className="tit-a" onClick={() => navega(c, a, NAV.cliente.flatMap((g) => g.de).find((q) => q.id === a)?.nombre ?? t)}>{t}<Icono n="derecha" t={16} /></button> : t}</h2> }
+function Titulo({ t, a }: { t: string; a: string }) { const c = usar(); return <h2>{c.ver.id === 'inicio' ? <button type="button" className="tit-a" onClick={() => navega(c, a, NAV.cliente.flatMap((g) => g.de).find((q) => q.id === a)?.nombre ?? t)}>{t}<Icono n="derecha" t={16} /></button> : t}</h2> }
 const FORMA = { sinluz: ['estallido', 'galleta9'], sindatos: ['gema', 'galleta6'] } as const
 export function AvisoEstado() {
   const { estado, sistema: s, ahora, avisar } = usarQuieto(), { autonomia: a } = useResumen(), q = avisoDe(s, estado, ahora), [va, ir] = useState(false), ocultar = useOcultar(); if (!q) return null

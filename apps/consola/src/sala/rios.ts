@@ -22,7 +22,7 @@ export interface Rio {
 const SOL: Mezcla = [1, 0, 0], CALLE: Mezcla = [0, 0, 1]
 
 /** Curva cúbica en tramos. */
-export function curva(a: P, b: P, c: P, d: P, n = 64): P[] {
+function curva(a: P, b: P, c: P, d: P, n = 64): P[] {
   return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]] as const })
 }
 const ese = (a: P, b: P, k = 0.5) => curva(a, [a[0] + (b[0] - a[0]) * k, a[1]], [b[0] - (b[0] - a[0]) * k, b[1]], b)

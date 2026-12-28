@@ -102,7 +102,7 @@ function EnMarcha({ sistema, linkId, cerrar }: { sistema: string; linkId: string
 }
 
 /** Quitar un Link, preguntando antes: desde ahí el sistema deja de verse en vivo. */
-export function Quitar({ sistema, linkId }: { sistema: string; linkId: string }) {
+function Quitar({ sistema, linkId }: { sistema: string; linkId: string }) {
   const { avisar } = usar(), [seguro, preguntar] = useState(false), [va, ir] = useState(false), n = destinoDe(sistema).links.filter((l) => l.linkId === linkId).length
   const quita = async () => { ir(true); const r = await desvincula(sistema, linkId); ir(false); preguntar(false); avisar(r ?? `${linkId} quitado`) }
   if (!seguro) return <button type="button" className="bt chico tono" onClick={() => preguntar(true)}><Icono n="cerrar" t={18} />Quitar {linkId}</button>

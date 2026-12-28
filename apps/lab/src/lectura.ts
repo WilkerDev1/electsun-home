@@ -5,7 +5,7 @@ import type { Consola } from './consola.ts'
 const PRINCIPALES = ['inversor.estado', 'pv.potencia', 'bateria.soc', 'bateria.tension', 'bateria.potencia', 'red.tension', 'red.frecuencia', 'red.potencia', 'carga.potencia', 'respaldo.potencia', 'inversor.potencia', 'inversor.temperatura', 'energia.hoy.pv', 'energia.total.pv']
 const ES = new Intl.NumberFormat('es-DO', { maximumFractionDigits: 3, useGrouping: false })
 
-export const esDudoso = (p: Perfil, clave: string): boolean => {
+const esDudoso = (p: Perfil, clave: string): boolean => {
   const terminos = p.derivados.find((d) => d.clave === clave)?.terminos.map((t) => t.clave) ?? [clave]
   return terminos.some((t) => p.registros.find((r) => r.clave === t)?.confianza === 'dudosa')
 }

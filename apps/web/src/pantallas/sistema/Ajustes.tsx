@@ -24,7 +24,7 @@ function Cortes({ r }: { r: NonNullable<A['red']> }) {
   return <div className="aj-cor" role="img" aria-label={r.cortes.map((c) => `Con ${c.v} voltios se desconecta en ${seg(c.ms)}`).join('. ')}><i className="aj-p"><em style={{ left: `${p(baja[0]!.v)}%`, right: `${100 - p(alta[0]!.v)}%` }} /></i><span className="aj-nom" style={{ left: `${p(r.nominal)}%` }} />{r.cortes.map((c) => <span key={c.v} className="aj-c" style={{ left: `${p(c.v)}%` }}><b>{c.v}</b><i /><small>{seg(c.ms)}</small></span>)}</div>
 }
 /** Cómo dejó el inversor quien lo instaló. Se mira, no se toca: el Electsun Link solo lee. */
-export function Ajustes({ a, cerrar }: { a: A; cerrar: () => void }) {
+function Ajustes({ a, cerrar }: { a: A; cerrar: () => void }) {
   return <div className="aj"><div className="fila entre aj-t"><div><h2 className="titular">{a.modo}</h2><span className="pildora gris"><Icono n="ojo" t={15} />Solo lectura</span></div><BotonIcono n="cerrar" nombre="Cerrar" onClick={cerrar} /></div>
     {a.franjas.length > 0 && <div className="bloque"><div className="celda"><h3>Horario</h3><Horario f={a.franjas} /></div></div>}
     {a.bateria && <div className="bloque"><div className="celda"><h3>Batería</h3><Riel m={a.bateria.marcas} /><Filas f={a.bateria.filas} /></div></div>}

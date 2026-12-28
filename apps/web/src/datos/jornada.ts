@@ -9,7 +9,7 @@ import { reloj } from './modelo.ts'
  */
 export type CasoProblema = 'nadie' | 'pieza' | 'tiempo' | 'no_puedo'
 export interface VisitaDia { id: string; item: Item; tipo: Parada['tipo']; motivo: string; dura: number; /** Lo que se le dijo al cliente además del día. Nulo, que es lo normal: solo el día. */ dicho: Tramo | null; confirmada: boolean; /** Quién más va. Casi nunca hay nadie. */ con?: string[]; lleva: Parada['lleva'] }
-export type EstadoParada = 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'
+type EstadoParada = 'hecha' | 'camino' | 'sitio' | 'falta' | 'no'
 export interface ParadaDia extends VisitaDia {
   estado: EstadoParada; /** Nulo: no se sabe de dónde sale. */ km: number | null
   /** Llegada: la marcada o, con «≈», la estimada. */
@@ -45,7 +45,7 @@ export interface Efecto { p: ParadaDia; antes: number; ahora: number | null; rom
 export const efectos = (antes: ParadaDia[], despues: ParadaDia[]): Efecto[] => antes.filter((p) => p.estado === 'falta').flatMap((p): Efecto[] => { const q = despues.find((x) => x.id === p.id); if (!q || q.estado === 'no') return [{ p, antes: p.h, ahora: null, rompe: true }]; return Math.abs(aprox(q.h) - aprox(p.h)) < 0.01 && !q.tarde && !q.noCabe ? [] : [{ p: q, antes: p.h, ahora: q.h, rompe: q.tarde > 0 || q.noCabe }] })
 
 /** Lo que se pisa en la regla del día va lado a lado, cada cosa en su columna: así ninguna tapa a otra ni deja de poder pulsarse. */
-export function enColumnas(L: { h: number; fin: number }[]): { col: number; de: number }[] {
+function enColumnas(L: { h: number; fin: number }[]): { col: number; de: number }[] {
   const r = L.map(() => ({ col: 0, de: 1 })), orden = L.map((_, i) => i).sort((a, b) => L[a]!.h - L[b]!.h); let grupo: number[] = [], hasta = -Infinity
   const cierra = () => { const de = Math.max(1, ...grupo.map((i) => r[i]!.col + 1)); for (const i of grupo) r[i]!.de = de; grupo = [] }
   for (const i of orden) { if (L[i]!.h >= hasta - 1e-6) { cierra(); hasta = -Infinity } let c = 0; while (grupo.some((g) => r[g]!.col === c && L[g]!.fin > L[i]!.h + 1e-6)) c++; r[i]!.col = c; grupo.push(i); hasta = Math.max(hasta, L[i]!.fin) }

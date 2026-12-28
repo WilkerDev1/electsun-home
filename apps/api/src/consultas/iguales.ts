@@ -14,7 +14,7 @@ import { plantaDe } from './planta.ts'
 
 const HORA = 3_600_000
 /** Cuándo es flojo. Se abre en un umbral y se cierra en otro, para que no entre y salga. */
-export const FLOJO = {
+const FLOJO = {
   abre: -0.15, cierra: -0.1,
   /** Lo que se mira hacia atrás, y los tramos de cinco minutos con sol que hacen falta: tres horas. */
   dias: 3, tramos: 36,
@@ -31,7 +31,7 @@ export const vatiosDe = (m: Record<string, number>, mppt: number): number | null
 }
 
 /** Lo que da cada uno por vatio puesto frente a la mediana de los demás de su grupo, solo donde a la vez hay sol y con quién comparar. */
-export function frenteAIguales(quienes: { grupo: string; wp: number }[], tramos: (number | null)[][]): { diferencia: number; tramos: number }[] {
+function frenteAIguales(quienes: { grupo: string; wp: number }[], tramos: (number | null)[][]): { diferencia: number; tramos: number }[] {
   const x = quienes.map(() => ({ dado: 0, debido: 0, n: 0 }))
   for (const w of tramos) {
     for (const [i, q] of quienes.entries()) {

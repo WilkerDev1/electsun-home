@@ -12,7 +12,7 @@ import { Frases, NIVELES, Piezas, SelloNivel, type Vis } from './Campos'
 import { nuevoId } from './datos.ts'
 
 type Cierra = { cerrar: () => void }
-export const NOMBRE_EQ: Record<string, string> = { paneles: 'Paneles', strings: 'Strings', inversor: 'Inversor', bateria: 'Batería', tablero: 'Protecciones', medidor: 'Red eléctrica', link: 'Electsun Link', llegada: 'La casa', corte: 'Corte', cierre: 'Cierre' }
+const NOMBRE_EQ: Record<string, string> = { paneles: 'Paneles', strings: 'Strings', inversor: 'Inversor', bateria: 'Batería', tablero: 'Protecciones', medidor: 'Red eléctrica', link: 'Electsun Link', llegada: 'La casa', corte: 'Corte', cierre: 'Cierre' }
 const DE_EQ: Partial<Record<string, TipoHallazgo>> = { inversor: 'inversor', bateria: 'bateria', link: 'monitoreo' }
 /** Una avería se cuenta tocando: qué tan grave, qué se ve, foto y cómo queda. */
 export function Averia({ h, nueva, puesto, cerrar, d, hacer, abre }: Vis & Cierra & { h: HallazgoV; nueva: boolean; puesto: PuestoId }) {

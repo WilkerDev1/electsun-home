@@ -6,7 +6,7 @@ import { archivos, esApp, type TipoArchivo } from '../nativo/puente.ts'
 import { noSalio } from './falloArchivo.ts'
 
 /** Lo que el binario acepta de las pantallas, ya en base64. */
-export const MAX_COMPARTIR = 8 * 1024 * 1024
+const MAX_COMPARTIR = 8 * 1024 * 1024
 
 export function descarga(blob: Blob, nombre: string) {
   if (esApp) return void comparte(blob, nombre)

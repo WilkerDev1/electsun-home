@@ -1,5 +1,5 @@
 /** Las cuentas de las páginas que se personalizan: cómo se reparten las tarjetas en filas y dónde cae la que se lleva con el dedo. Sin nada de pantalla. */
-export const COLUMNAS = 12
+const COLUMNAS = 12
 /**
  * Cuánto ocupa cada una, de doce. Van en su orden y ninguna salta por delante de otra; la fila que no llega al borde se reparte
  * lo que sobra según lo que pedía cada una. Así no quedan huecos se ponga lo que se ponga.

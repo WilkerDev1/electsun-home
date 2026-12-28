@@ -31,7 +31,7 @@ function confianzaDe(e: MsgEquipo): Api.DiagnosticoMonitoreo['confianza'] {
   }
 }
 
-export function diagnosticoDe(l: typeof links.$inferSelect): Api.DiagnosticoMonitoreo {
+function diagnosticoDe(l: typeof links.$inferSelect): Api.DiagnosticoMonitoreo {
   const x = l.estado, e = l.equipo
   // Lo que es de este momento no se sabe de un equipo que no contesta.
   const ya = l.enLinea ? x : null

@@ -16,7 +16,7 @@ import { Servidor } from './servidor.ts'
 import { Tapador } from './tapar.ts'
 import type { Vista } from './ventana.ts'
 
-export const VERSION = '0.1.0'
+const VERSION = '0.1.0'
 export interface OpcionesAgente {
   identidad: Identidad
   origen: MsgTelemetria['origen']

@@ -2,7 +2,7 @@ import type { Perfil } from '@electsun/contratos'
 import { buscarRespuesta, construirPeticion, construirRespuesta, type Dialecto, type Funcion, hex, leerPeticion, type Linea, type Peticion, Separador, textoAscii, vedado, type Volcado } from '@electsun/modbus'
 
 /** Tapa conservando la forma (letras → X, cifras → 0): así las reglas de identidad se siguen pudiendo probar. */
-export const tapar = (t: string) => t.replace(/[0-9]/g, '0').replace(/[a-z]/g, 'x').replace(/[A-Z]/g, 'X')
+const tapar = (t: string) => t.replace(/[0-9]/g, '0').replace(/[a-z]/g, 'x').replace(/[A-Z]/g, 'X')
 const taparPalabra = (n: number) => { const t = tapar(String.fromCharCode(n >> 8, n & 255)); return (t.charCodeAt(0) << 8) | t.charCodeAt(1) }
 
 type Imagen = Map<string, number>

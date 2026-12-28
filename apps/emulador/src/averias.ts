@@ -23,10 +23,10 @@ export interface Efecto {
   /** Parte de su potencia que puede dar. */
   tope?: number
 }
-export interface Codigo { codigo: string; texto: string; gravedad: string; clase: string }
+interface Codigo { codigo: string; texto: string; gravedad: string; clase: string }
 
 /** Los valores son supuestos: lo justo para que el número que se lee explique el aviso. */
-export function efectoDe({ texto, gravedad, clase }: Omit<Codigo, 'codigo'>): Efecto {
+function efectoDe({ texto, gravedad, clase }: Omit<Codigo, 'codigo'>): Efecto {
   const es = (r: RegExp) => r.test(texto)
   if (clase === 'red') {
     // Visto: 130 V y 60 Hz, y el aviso puesto los diez minutos que estuvo suelto.

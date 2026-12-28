@@ -15,15 +15,14 @@ import { enPts, pedazo, planoDe, tubo, type Cable, type Cuerda, type Nodo, type 
 import { deCable, Unifilar } from './Unifilar'
 import { useLienzo, type Margen } from './useLienzo'
 
-export type Lente = 'kw' | 'v' | 'a' | 'c'
-export const LENTES: [Lente, string][] = [['kw', 'kW'], ['v', 'V'], ['a', 'A'], ['c', '°C']]
+type Lente = 'kw' | 'v' | 'a' | 'c'
 /** Punto que hay que medir, con su número. `en` es el equipo o cable; el diagrama lo pinta donde toca. */
-export interface Marca { n: number; rot: string; tipo: TipoPaso; peligro?: boolean; en: string; k?: number; j?: number; on?: boolean }
-export interface Mando { encaja: () => void; acerca: (f: number) => void; centra: (id: string) => void }
+interface Marca { n: number; rot: string; tipo: TipoPaso; peligro?: boolean; en: string; k?: number; j?: number; on?: boolean }
+interface Mando { encaja: () => void; acerca: (f: number) => void; centra: (id: string) => void }
 /** Un breaker del corte, puesto donde está de verdad: su número de orden, abierto, o lo que marcó el multímetro. */
 export interface MarcaCorte { en: Donde; rot: string; estado: 'puesto' | 'abierto' | 'cero' | 'vivo'; nombre: string }
 /** Con el corte en marcha: qué cables siguen con tensión. Nulo si todavía no se ha abierto nada. */
-export interface CorteD { vivos: Vivo[] | null; marcas: MarcaCorte[] }
+interface CorteD { vivos: Vivo[] | null; marcas: MarcaCorte[] }
 /** Por dónde va el breaker en su cable, contando desde el principio del trazo. La parte de la fuente es la que nunca se apaga. */
 const BREAKER: Record<string, { k: number; fuente: [number, number] }> = { bateria: { k: 0.2, fuente: [0, 0.2] }, bateria1: { k: 0.2, fuente: [0, 0.2] }, calle: { k: 0.82, fuente: [0.82, 1] }, generador: { k: 0.82, fuente: [0.82, 1] } }
 interface Props { corte?: CorteD; alta: boolean; margen: Margen; sel: string | null; elegir: (id: string | null) => void; lente: Lente; modo: 'real' | 'plano'; marcas?: Marca[]; mando?: (m: Mando) => void; svg?: (n: SVGSVGElement | null) => void; children?: ReactNode; mini?: boolean; quieto?: boolean; /** Lo que se pone encima de cada equipo sin cambiar de tamaño al acercar: en la visita, lo que le falta. */ chapas?: { id: string; en: string; k?: number; j?: number; ve: ReactNode }[]; /** Elegir un equipo no mueve el plano. */ fijo?: boolean }
@@ -167,4 +166,3 @@ function dentro(n: Nodo, c: Circuito, l: Lente, soc: number | null, tope: number
   if (n.id === 'link') return c.link.enLinea ? null : { t: c.sinLink ? 'Sin Link' : 'Sin respuesta', mal: true }
   return null
 }
-export type { Plano }

@@ -5,7 +5,7 @@ import type { PointerEvent } from 'react'
  */
 let ultimo = -1e9, apoyado = false; const CERCA = 500, palmas = new Set<number>()
 /** El lápiz está cerca o acaba de estarlo: lo que toque la mano no cuenta. */
-export const lapizCerca = () => apoyado || performance.now() - ultimo < CERCA
+const lapizCerca = () => apoyado || performance.now() - ultimo < CERCA
 /** Mientras el lápiz está cerca, la palma no toca botones, no dibuja ni mueve la lista. Devuelve cómo quitarlo. */
 export function cuidaPalma() {
   const para = (e: Event) => { e.stopPropagation(); e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault() }
@@ -38,7 +38,7 @@ const puntosDe = (d: string) => { const N = (d.match(/-?\d*\.?\d+/g) ?? []).map(
 /** Qué trazo queda debajo de ese punto, el último que se hizo primero. */
 export const tocado = (L: Trazo[], x: number, y: number, cerca: number) => { for (let i = L.length - 1; i >= 0; i--) if (puntosDe(absoluto(dDe(L[i]!))).some((p) => Math.hypot(p[0] - x, p[1] - y) < cerca)) return i; return -1 }
 /** Solo para medir: las órdenes relativas (las de los trazos de muestra) pasan a absolutas. */
-export function absoluto(d: string) { let x = 0, y = 0; return (d.match(/[a-zA-Z][^a-zA-Z]*/g) ?? []).map((s) => { const c = s[0]!, N = (s.slice(1).match(/-?\d*\.?\d+/g) ?? []).map(Number), rel = c === c.toLowerCase(), C = c.toUpperCase(), r: number[] = []; if (C === 'Z') return ''; if (C === 'H') { x = rel ? x + N[0]! : N[0]!; return `L${x} ${y}` } if (C === 'V') { y = rel ? y + N[0]! : N[0]!; return `L${x} ${y}` } const t = { M: 2, L: 2, Q: 4, S: 4, C: 6 }[C] ?? 2; for (let i = 0; i + t <= N.length; i += t) { for (let j = 0; j < t; j += 2) r.push(N[i + j]! + (rel ? x : 0), N[i + j + 1]! + (rel ? y : 0)); x = r.at(-2)!; y = r.at(-1)! } return C + r.join(' ') }).join('') }
+function absoluto(d: string) { let x = 0, y = 0; return (d.match(/[a-zA-Z][^a-zA-Z]*/g) ?? []).map((s) => { const c = s[0]!, N = (s.slice(1).match(/-?\d*\.?\d+/g) ?? []).map(Number), rel = c === c.toLowerCase(), C = c.toUpperCase(), r: number[] = []; if (C === 'Z') return ''; if (C === 'H') { x = rel ? x + N[0]! : N[0]!; return `L${x} ${y}` } if (C === 'V') { y = rel ? y + N[0]! : N[0]!; return `L${x} ${y}` } const t = { M: 2, L: 2, Q: 4, S: 4, C: 6 }[C] ?? 2; for (let i = 0; i + t <= N.length; i += t) { for (let j = 0; j < t; j += 2) r.push(N[i + j]! + (rel ? x : 0), N[i + j + 1]! + (rel ? y : 0)); x = r.at(-2)!; y = r.at(-1)! } return C + r.join(' ') }).join('') }
 /** La caja que ocupan unos trazos. */
 export function cajaDe(L: Trazo[]) { const P = L.flatMap((t) => puntosDe(absoluto(dDe(t)))); if (!P.length) return null; const X = P.map((p) => p[0]), Y = P.map((p) => p[1]); return { x: Math.min(...X), y: Math.min(...Y), X: Math.max(...X), Y: Math.max(...Y) } }
 

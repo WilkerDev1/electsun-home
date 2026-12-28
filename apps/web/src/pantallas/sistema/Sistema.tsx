@@ -48,7 +48,7 @@ export const irASeccion = (pide: string) => { const id = ANTES[pide] ?? pide; di
 
 // ── Lo que comparten el escritorio y el móvil ──
 /** La próxima visita de este sistema: la de la agenda; si no hay, el mantenimiento que le toca con quien lleva su provincia. `nueva`: se puso desde aquí. */
-export function visitaDe(x: Item, S: Negocio, ahora: number) {
+function visitaDe(x: Item, S: Negocio, ahora: number) {
   const v = visitaAbierta(S, x.id, ahora)
   return v ? { id: v.id, cuando: `${cuando(v.dia)}${v.dicho ? `, ${enPalabras(v.dicho)}` : ''}`, quien: tecnico(v.tecnico).nombre, tipo: v.tipo as string, nueva: esNueva(v) } : { id: null, cuando: fechaA(x.proxima), quien: encargadoDe(x), tipo: 'Preventiva', nueva: false }
 }

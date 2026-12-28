@@ -80,7 +80,7 @@ export const CAMPO_USO = 'Uso de la batería'
 export const USO_DICHO: Record<Api.UsoBateria, string> = { respaldo: 'Solo de respaldo', diario: 'A diario' }
 
 /** Lo que el modo que tiene puesto sugiere sobre la batería, según el perfil. Nulo: no sugiere nada, o dos registros se contradicen. */
-export function usoSugerido(perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): Api.UsoBateria | null {
+function usoSugerido(perfil: PerfilRegistros | undefined, valores: MsgRespuesta['valores']): Api.UsoBateria | null {
   const dicen = new Set((perfil?.registros ?? []).flatMap((r) => {
     const uso = r.usoBateria && Object.entries(r.enums ?? {}).find(([, texto]) => texto === valores?.[r.clave])
     const suyo = uso && r.usoBateria![uso[0]]

@@ -2,8 +2,8 @@
 import { useSyncExternalStore } from 'react'
 import { mirando } from './mirar.ts'
 
-export type FormaG = 'barras' | 'lineas'
-export type ColumnaG = 'pila' | 'lado'
+type FormaG = 'barras' | 'lineas'
+type ColumnaG = 'pila' | 'lado'
 /** `base` es la de fábrica: no ocupa sitio en el almacén. */
 function recordada<T extends string>(clave: string, base: T, otra: T) {
   const oyen = new Set<() => void>(), lee = (): T => { try { return localStorage.getItem(clave) === otra ? otra : base } catch { return base } }

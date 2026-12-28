@@ -32,7 +32,7 @@ export function entre([a0, b0]: Tramo, [a1, b1]: Tramo, k: number): Tramo {
   const u = (a1 - a0) / (s0 - s1), s = s0 * (s1 / s0) ** k, a = a0 + u * (s0 - s); return [a, a + s]
 }
 /** Cada cuánto se frena sola a la mitad y pico: la misma cuenta que el desplazamiento de los teléfonos. En ms. */
-export const FRENA = 325
+const FRENA = 325
 /** Un cuadro de la inercia. `x`, en px; `v`, en px por ms. Pasado el tope vuelve como un muelle sin rebote. */
 export function rueda(x: number, v: number, lo: number, hi: number, dt: number): { x: number; v: number; fin: boolean } {
   const K = 0.012
@@ -80,7 +80,8 @@ export function abreEn(q: Junto, largo: number): Tramo | null {
 // ── Dónde cae cada una ──
 export interface Sitio { x: number; w: number; /** Lo que asoma detrás de un grupo: la más larga sigue hasta ahí. */ cola: number }
 /** Lo más estrecho que se pinta una y lo que mide la ficha de un grupo, según las cifras que lleva. */
-export const UNA = 14, ficha = (n: number) => (n < 100 ? 28 : n < 1000 ? 34 : 42)
+export const UNA = 14
+const ficha = (n: number) => (n < 100 ? 28 : n < 1000 ? 34 : 42)
 /** Las de un carril, del más antiguo al más reciente. Nunca se pisan: una larga acaba donde empieza la siguiente. `fin`: hasta dónde se ve estando en hoy; la última cabe entera. */
 export function sitios(C: Junto[], X: (ms: number) => number, fin = Infinity): Sitio[] {
   const R = C.map((q): Sitio => { if (q.n === 1) { const x = X(q.a); return { x, w: Math.max(UNA, X(q.b) - x), cola: 0 } } const w = ficha(q.n), x = Math.max(X(q.de), Math.min(X(q.de + q.tam) - w, (X(q.a) + X(q.u) - w) / 2)); return { x, w, cola: Math.max(0, X(q.b) - x - w) } })

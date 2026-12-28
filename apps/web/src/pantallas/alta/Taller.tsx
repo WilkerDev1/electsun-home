@@ -31,7 +31,7 @@ import { FichaComo, FichaLink, FichaServicio, FichaSitio, nombreComo } from './F
 import { BotonProblema } from '../../ui/problema.tsx'
 
 /** Qué ficha abre cada sitio del dibujo. Los equipos, el sitio, la calle y el Link tienen la suya; lo demás es una pieza o un cable. */
-export const queAbre = (id: string, aislado: boolean): QueEquipo | 'sitio' | 'como' | 'servicio' | 'link' | 'pieza' => (id.includes('>') ? 'pieza' : id === 'sitio' || id === 'como' ? id : /^(panel|s\d|string:)/.test(id) ? 'panel' : /^(inversor|i\d)/.test(id) ? 'inversor' : /^bateria/.test(id) ? 'bateria' : /^(monitoreo|link)/.test(id) ? 'link' : /^(calle|poste)/.test(id) || (aislado && /^(carga|casa)/.test(id)) ? 'servicio' : 'pieza')
+const queAbre = (id: string, aislado: boolean): QueEquipo | 'sitio' | 'como' | 'servicio' | 'link' | 'pieza' => (id.includes('>') ? 'pieza' : id === 'sitio' || id === 'como' ? id : /^(panel|s\d|string:)/.test(id) ? 'panel' : /^(inversor|i\d)/.test(id) ? 'inversor' : /^bateria/.test(id) ? 'bateria' : /^(monitoreo|link)/.test(id) ? 'link' : /^(calle|poste)/.test(id) || (aislado && /^(carga|casa)/.test(id)) ? 'servicio' : 'pieza')
 type Mesa = ReturnType<typeof useMesa>
 /** Todo lo que enseña el taller, en un solo objeto. */
 interface DatosTaller { x: Item; Q: Mesa; sel: string | null; elegir: (id: string | null) => void; P: Pendiente[]; T: ReturnType<typeof totales>; visita: Visita | null; porAgendar: boolean; oficina: boolean }

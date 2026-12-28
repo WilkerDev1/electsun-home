@@ -171,7 +171,7 @@ const SILENCIO = 60_000
 /** Espera, o hasta que el teléfono diga que volvió la red. */
 const pausa = (ms: number) => new Promise<void>((r) => { const t = globalThis as unknown as { addEventListener?: Window['addEventListener']; removeEventListener?: Window['removeEventListener'] }, fin = () => { clearTimeout(q); t.removeEventListener?.('online', fin); r() }, q = setTimeout(fin, ms); t.addEventListener?.('online', fin) })
 
-export function leerEvento(trozo: string): Aviso | null {
+function leerEvento(trozo: string): Aviso | null {
   let event = '', data = ''
   for (const l of trozo.split('\n')) {
     if (l.startsWith('event:')) event = l.slice(6).trim()

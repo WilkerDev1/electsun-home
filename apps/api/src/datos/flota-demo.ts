@@ -116,7 +116,7 @@ const NEGOCIO = [1.5, 1.5, 1.5, 1.5, 1.5, 2, 3, 4.5, 6.5, 7, 7, 7, 6.5, 7, 7, 7,
 const fraccion = (tabla: number[], h: number) => tabla[h]! / tabla.reduce((a, b) => a + b, 0)
 
 /** El corte de luz de ese día en ese sitio, si lo hay: [desde, hasta]. */
-export function corteDe(s: Sitio, dia: string): [number, number] | null {
+function corteDe(s: Sitio, dia: string): [number, number] | null {
   if (s.tipo === 'aislado') return null
   const n = Math.round(Date.parse(dia) / 86_400_000), semilla = semillaDe(s)
   if (azar(semilla, 130, n) > 0.2) return null
@@ -268,7 +268,7 @@ const CONVIERTE = 0.985
  * Lo que mide cada inversor. De la calle solo sabe el primero, que tiene la pinza: lo que gasta el sitio menos lo que sacan todos.
  * Nulo, el que a esa hora no contesta: lo que da en ese rato lo lleva igual su contador.
  */
-export function muestraDeVarios(P: Planta[], ts: number, minutos: number, a: DeVarios): (Valores | null)[] {
+function muestraDeVarios(P: Planta[], ts: number, minutos: number, a: DeVarios): (Valores | null)[] {
   const { calla } = P[0]!.sitio.inversores!, hoy = diaLocal(new Date(ts), ZONA), rato = Math.floor(ts / (HORA / 2))
   if (a.suyos[0]!.dia !== hoy) a.importada = a.exportada = 0
   const L = P.map((p, k) => muestra(p, ts, minutos, a.suyos[k]!)), salen = L.map((v) => Math.round((v['pv.potencia'] as number) * CONVIERTE))

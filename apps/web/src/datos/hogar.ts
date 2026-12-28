@@ -64,7 +64,7 @@ export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa |
 }
 const itemUltima = (id: string) => DATOS?.sistemas.find((q) => q.id === id)?.ultimaLectura ?? null
 /** Ya hay una petición abierta de este sistema: no se ofrece otra. */
-export const pedida = (id: string) => !!leer('solicitudes', { id }, RATO)?.some((q) => q.estado !== 'cerrada' && (q.tipo === 'problema' || q.tipo === 'revision'))
+const pedida = (id: string) => !!leer('solicitudes', { id }, RATO)?.some((q) => q.estado !== 'cerrada' && (q.tipo === 'problema' || q.tipo === 'revision'))
 const motivo = (e: unknown) => (e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 /** Pide la revisión con el aviso que está activo. Devuelve el motivo si no se pudo. */
 export const pedirRevision = (s: Sistema): Promise<string | null> => mandar('solicitar', { id: s.id, entrada: { tipo: 'problema', detalle: '', ...(principal(s.id) ? { alertaId: principal(s.id)!.id } : {}) } }).then(() => { caduca('solicitudes', s.id); return null }, motivo)

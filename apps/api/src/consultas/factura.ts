@@ -17,7 +17,7 @@ export const propioDelDia = (d: DiaGuardado) => (d.origenSolar === null || d.ori
  * El día visto por la factura. Sin paneles, la casa habría comprado lo que gastó; lo que dio la planta eléctrica no se compró nunca,
  * y de lo que no se sabe de dónde salió no se cuenta ahorro. Nulo si falta alguna de las medidas.
  */
-export function diaFactura(d: DiaGuardado, neta: boolean, parte = d.parte ?? 1): DiaFactura | null {
+function diaFactura(d: DiaGuardado, neta: boolean, parte = d.parte ?? 1): DiaFactura | null {
   const propio = propioDelDia(d)
   if (propio === null || d.carga === null || d.origenRed === null || d.importada === null || (neta && d.exportada === null)) return null
   const deLaPlanta = Math.min(d.bateriaAjena ?? 0, Math.max(0, (d.generador ?? 0) - (d.origenGenerador ?? 0)))

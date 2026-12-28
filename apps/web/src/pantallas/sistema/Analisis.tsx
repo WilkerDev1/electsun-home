@@ -8,7 +8,7 @@ import type { Item } from '../../datos/flota.ts'
 import { en, horaDe, num, reloj, type Dia } from '../../datos/modelo.ts'
 import { nombreDe } from '../../datos/periodos.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie, type Param } from '../../datos/parametros.ts'
-import { deInversor, HOY } from '../../datos/sistemas.ts'
+import { deInversor } from '../../datos/sistemas.ts'
 import { filasMapa, TOPE_FILAS, type FilaM } from '../../graficas/filas.ts'
 import { resume, TOPE_LINEAS } from '../../graficas/muchos.ts'
 import { guardarImagen } from '../../diagrama/Unifilar'
@@ -170,4 +170,3 @@ export function Analisis({ x, ve, poner, movil, abrirLista, tramo, sel }: { /** 
       </div></MarcasDias>
       {ancho && compo && <div className="bloque anal-cmp">{compo}</div>}</div></div>
 }
-export { HOY }

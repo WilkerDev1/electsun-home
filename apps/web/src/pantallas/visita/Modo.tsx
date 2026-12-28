@@ -9,9 +9,9 @@ import { diaFlota, estadoDe, sistemaDe } from '../../datos/flota.ts'
 import type { DatosInforme } from '../../datos/informe.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { stringsDe } from '../../datos/sistemas.ts'
-import { alFinal, bloqueado, corteEn, faltaHueco, vacia, visible, type Cuenta, type Hueco, type Puesto, type PuestoId } from '../../datos/visita.ts'
+import { alFinal, bloqueado, faltaHueco, vacia, visible, type Cuenta, type Hueco, type Puesto, type PuestoId } from '../../datos/visita.ts'
 import { Diagrama, type MarcaCorte } from '../../diagrama/Diagrama'
-import { Icono, type NombreIcono } from '../../iconos'
+import { Icono } from '../../iconos'
 import { cuidaPalma } from '../../lapiz'
 import { useMuelle } from '../../movimiento'
 import { useGuardado } from '../../panel/guardado'
@@ -34,11 +34,10 @@ import { Teclado } from './Teclado'
 /** Primero la tableta: acostada, diagrama a un lado y trabajo al otro; de pie, uno encima del otro. El teléfono es la versión compacta. */
 export type Forma = 'acostada' | 'parada' | 'telefono'
 const mide = (): Forma => (innerWidth >= 900 && innerWidth > innerHeight * 1.100 ? 'acostada' : innerWidth >= 600 ? 'parada' : 'telefono')
-export const useForma = () => useSyncExternalStore((f) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }, mide)
-const ICONO: Record<PuestoId, NombreIcono> = { llegada: 'casa', paneles: 'panel', strings: 'equipos', inversor: 'inversor', link: 'link', bateria: 'bateria', tablero: 'escudo', medidor: 'poste', corte: 'corte', cierre: 'documento' }
+const useForma = () => useSyncExternalStore((f) => { addEventListener('resize', f); return () => removeEventListener('resize', f) }, mide)
 
 /** Cuánto falta en un equipo, de un vistazo y sin leer: el aro se llena, el número baja y al final queda un visto. */
-export function Medalla({ c, on, id, t = 54 }: { c: Cuenta; on?: boolean; id: PuestoId; t?: number }) {
+function Medalla({ c, on, id, t = 54 }: { c: Cuenta; on?: boolean; id: PuestoId; t?: number }) {
   const listo = !c.F.length && !c.candado, k = useMuelle(c.de ? c.hecho / c.de : 1, muelles.espacio.normal), f = Math.min(1, Math.max(0, k))
   return <span className={`vi-med-a ${listo ? 'listo' : ''} ${on ? 'on' : ''} ${c.ojo ? 'ojo' : ''}`} style={{ width: t, height: t }}><svg viewBox="0 0 54 54" aria-hidden><circle cx="27" cy="27" r="23.500" className="p" />{!listo && f > 0.01 && <circle cx="27" cy="27" r="23.500" className="a" strokeDasharray={`${f * 147.650} 200`} transform="rotate(-90 27 27)" />}</svg>{listo ? <Icono n="hecho" t={t * 0.500} /> : c.candado ? <Icono n="corte" t={t * 0.460} /> : c.hecho || id === 'corte' || id === 'cierre' ? (id === 'corte' && !c.hecho ? <Icono n="corte" t={t * 0.460} /> : id === 'cierre' && !c.hecho ? <Icono n="documento" t={t * 0.420} /> : <b>{c.F.length}</b>) : <b>{c.F.length}</b>}{c.ojo && <i><Icono n="alerta" t={13} /></i>}</span>
 }
@@ -144,4 +143,3 @@ export function Modo({ d, hacer, informe, pausa, llamar, ficha, avisa }: { d: Vi
   </div>
 }
 const dentroDe = (d: Vis['d']) => { const n = d.L.reduce((a, q) => a + new Set(q.K.filter((h) => h.campo.obligatorio && faltaHueco(h, d.t).length).map((h) => h.campo.id)).size, 0); return n === 1 ? '1 cosa' : `${n} cosas` }
-export { corteEn, ICONO as ICONO_PUESTO }

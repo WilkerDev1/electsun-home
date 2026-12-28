@@ -63,9 +63,9 @@ function Propia({ d }: { d: VistaEnergia }) {
 }
 /** Lo que tiene algo que contar. Con uno o dos días, el mapa de horas repite la gráfica de arriba; el reloj espera a un día entero. */
 const abajoDe = (d: VistaEnergia) => { const dias = (['casa', 'pv'] as const).map((k) => d.calor[k].filas.filter((f) => f.horas.some((v) => v !== null)).length); return { horas: d.reloj.horas.some((q) => q && q.kw > 0), rejilla: Math.max(...dias) > 2, propia: d.calle && d.propia.length > 1 } }
-export interface EnergiaP { d: VistaEnergia | null; falta: Falta; periodo: Periodo; sistema: Sistema; ponerPeriodo: (p: Periodo) => void; pasar: (n: number) => void; /** Abre el día o el mes de esa barra. */ entrar: (k: number) => void; ancha: boolean }
+interface EnergiaP { d: VistaEnergia | null; falta: Falta; periodo: Periodo; sistema: Sistema; ponerPeriodo: (p: Periodo) => void; pasar: (n: number) => void; /** Abre el día o el mes de esa barra. */ entrar: (k: number) => void; ancha: boolean }
 /** Una página de tarjetas: arriba, la del periodo elegido; debajo, las que no dependen de él. */
-export function EnergiaVista({ d, falta, periodo, sistema, ponerPeriodo, pasar, entrar, ancha }: EnergiaP) {
+function EnergiaVista({ d, falta, periodo, sistema, ponerPeriodo, pasar, entrar, ancha }: EnergiaP) {
   const q = d && abajoDe(d), [forma] = useForma(), seguidos = forma === 'lineas' && (periodo === 'semana' || periodo === 'mes'), clave = `${periodo}${d?.paso}${sistema.id}`, [abierta, abrir] = useState<{ de: string; k: number } | null>(null), T = d?.tramos ?? [], i = abierta?.de === clave && !seguidos ? T.findIndex((x) => x.k === abierta.k) : -1, sel = i < 0 ? null : i, elegir = (j: number | null) => abrir(j === null ? null : { de: clave, k: T[j]!.k })
   useEffect(() => { if (seguidos) abrir(null) }, [seguidos])
   const de = sel === null ? null : <Composicion que={periodo === 'anio' ? 'mes' : 'dia'} k={T[sel]!.k} esperado={T[sel]!.esperado} lado={ancha} cerrar={() => elegir(null)} antes={sel ? () => elegir(sel - 1) : undefined} despues={sel < T.length - 1 ? () => elegir(sel + 1) : undefined} entrar={() => entrar(T[sel]!.k)} />

@@ -1,6 +1,6 @@
 import type { Api } from '@electsun/contratos'
 import { delInversor, delString } from '../fuentes/real/lectura.ts'
-import { estadoCorte, EN_VIVO, impide, pasosDelCorte, planDe, REVISADO, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PasoC, type PlanCorte } from './corte.ts'
+import { estadoCorte, EN_VIVO, impide, pasosDelCorte, planDe, REVISADO, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PlanCorte } from './corte.ts'
 import type { Trazo } from '../lapiz.ts'
 import type { Item } from './flota.ts'
 import { num } from './modelo.ts'
@@ -10,7 +10,7 @@ import { num } from './modelo.ts'
  * Las reglas (`visible`, `esMala`, `faltaHueco`) piden y perdonan lo mismo que `packages/contracts/src/visita.ts`, que es lo que comprueba el servidor al enviar.
  * El corte, con sus sitios, su orden y su espera, está en `corte.ts` y no sale mientras un técnico no lo haya revisado (`REVISADO`).
  */
-export type TipoCampo = 'si_no' | 'numero' | 'opcion' | 'texto' | 'foto' | 'medicion_inversor'
+type TipoCampo = 'si_no' | 'numero' | 'opcion' | 'texto' | 'foto' | 'medicion_inversor'
 export type Severidad = 'baja' | 'media' | 'alta'
 export type TipoHallazgo = 'averia' | 'suciedad' | 'sombra' | 'aves' | 'danio_fisico' | 'monitoreo' | 'inversor' | 'bateria' | 'mejora' | 'expansion' | 'otro'
 export interface Campo {
@@ -62,7 +62,7 @@ export function esMala(campo: Campo, v: Respuesta | undefined): boolean {
 const contestado = (h: Hueco, r: Respuestas, fotos: FotoV[]) => (h.campo.tipo === 'foto' ? noMedido(r[h.clave]) || fotos.filter((f) => f.campo === h.clave).length >= (h.campo.minimo ?? 1) : !vacia(r[h.clave]))
 
 // ── Lo que se guarda de una visita ──
-export interface Lectura { h: number; valores: Record<string, number> }
+interface Lectura { h: number; valores: Record<string, number> }
 export interface Trabajo extends Hecho {
   id: string; fase: 'lista' | 'camino' | 'sitio' | 'enviada'; salio?: number; llego?: number; termino?: number; paso: string | null
   r: Respuestas; fotos: FotoV[]; hallazgos: HallazgoV[]; propuestas: PropuestaV[]; lecturas: Lectura[]; /** Respuestas que puso el inversor y nadie ha tocado. */ del: string[]
@@ -74,10 +74,10 @@ export const nuevo = (id: string): Trabajo => ({ id, fase: 'lista', paso: null, 
 export type { EstadoCorte }
 /** Dónde va el corte de esta visita. `ms` es la hora de verdad: la espera se cuenta con ella. */
 export const corteEn = (p: PasoV | undefined, t: Trabajo, ms = Date.now()): EstadoCorte => estadoCorte(p?.plan, t, ms)
-export { pasosDelCorte, type PasoC }
+export { pasosDelCorte }
 /** Lo que impide enviar o dar un paso por hecho. `clave` es a dónde llevar a quien lo toque. */
 export interface Falta { paso: string; clave: string; texto: string }
-export function faltaEn(paso: PasoV, c: Contexto, t: Trabajo, corte?: PasoV, ms = Date.now()): Falta[] {
+function faltaEn(paso: PasoV, c: Contexto, t: Trabajo, corte?: PasoV, ms = Date.now()): Falta[] {
   if (paso.clase === 'corta') { const e = corteEn(paso, t, ms); return e === 'cortado' || e === 'encendiendo' || e === 'encendido' || t.apagado ? [] : pasosDelCorte(paso.plan!, t, ms).filter((q) => !q.hecho).map((q) => ({ paso: paso.id, clave: q.clave, texto: q.texto })) }
   if (paso.clase === 'enciende') return corteEn(corte, t, ms) === 'encendido' || t.apagado ? [] : [{ paso: paso.id, clave: 'enciende', texto: 'Volver a encender' }]
   return camposDe(paso, c).filter((h) => visible(h, t.r)).flatMap((h) => faltaHueco(h, t))
@@ -96,20 +96,13 @@ export function faltaHueco(h: Hueco, t: Trabajo): Falta[] {
     return F
 }
 export const corteDePlantilla = (P: PasoV[]) => P.find((p) => p.clase === 'corta')
-export const faltantes = (P: PasoV[], c: Contexto, t: Trabajo) => P.flatMap((p) => faltaEn(p, c, t, corteDePlantilla(P)))
 /** De 0 a 1, contando solo lo obligatorio y los dos pasos del corte. */
 export function avance(P: PasoV[], c: Contexto, t: Trabajo) {
   const O = P.flatMap((p) => (p.clase ? [] : camposDe(p, c).filter((h) => h.campo.obligatorio && visible(h, t.r)))), K = P.filter((p) => p.clase)
   return (O.filter((h) => contestado(h, t.r, t.fotos)).length + K.filter((p) => !faltaEn(p, c, t, corteDePlantilla(P)).length).length) / Math.max(1, O.length + K.length)
 }
-export type NotaPaso = 'vacio' | 'medias' | 'listo' | 'ojo'
-export function notaPaso(p: PasoV, c: Contexto, t: Trabajo, corte?: PasoV): NotaPaso {
-  const F = faltaEn(p, c, t, corte), H = p.clase ? [] : camposDe(p, c).filter((h) => visible(h, t.r))
-  const algo = p.clase === 'corta' ? Object.keys(t.abierto).length > 0 : p.clase === 'enciende' ? Object.keys(t.cerrado).length > 0 : H.some((h) => contestado(h, t.r, t.fotos))
-  return !F.length && (algo || t.apagado) ? (H.some((h) => esMala(h.campo, t.r[h.clave])) ? 'ojo' : 'listo') : algo ? 'medias' : 'vacio'
-}
 /** Los sitios que un campo espera en cero; vacío si ya se puede tocar. Lo de un sitio no abre lo de otro. */
-export const esperaCero = (campo: Campo, P: PasoV[], t: Trabajo): Donde[] => { const k = corteDePlantilla(P)?.plan; return !campo.toca || !k ? [] : impide(campo.id, k, t) }
+const esperaCero = (campo: Campo, P: PasoV[], t: Trabajo): Donde[] => { const k = corteDePlantilla(P)?.plan; return !campo.toca || !k ? [] : impide(campo.id, k, t) }
 /** Un campo que toca bornes está cerrado hasta que su sitio da cero. */
 export const bloqueado = (campo: Campo, P: PasoV[], t: Trabajo) => esperaCero(campo, P, t).length > 0
 /** Anotar una respuesta. Es el único camino, y no deja contestar lo que está cerrado: ni desde su equipo, ni desde la lista, ni con el teclado. */
@@ -158,7 +151,7 @@ export function sugiere(L: Puesto[], P: PasoV[], t: Trabajo, menos?: PuestoId, m
 const TODOS = ['hibrido', 'inyeccion', 'aislado']
 const PELIGRO = new Set(['string_voltaje', 'string_voc', 'string_aislamiento', 'v_l1_l2', 'v_l1_n', 'v_l2_n', 'v_respaldo', 'terminales_ok', 'reapriete_hecho', 'bornes_ok'])
 /** Junta lo que toca bornes en un solo paso, entre cortar y volver a encender: se corta una vez y se enciende una vez. Sin nada que tocar, no hay corte. */
-export function conCorte(p: Plantilla, x: Item): Plantilla {
+function conCorte(p: Plantilla, x: Item): Plantilla {
   const toca = p.pasos.flatMap((q) => (q.aplicaA.includes(x.tipo) ? q.campos.filter((c) => c.toca) : [])), plan = planDe(toca.map((c) => c.id), x); if (!plan) return p
   const limpios = p.pasos.map((q) => ({ ...q, campos: q.campos.filter((c) => !c.toca) })).filter((q) => q.campos.length), en = limpios.findIndex((q) => q.id === 'trabajo')
   const medio: PasoV[] = [{ id: 'cortar', titulo: 'Cortar', aplicaA: TODOS, campos: [], clase: 'corta', plan }, { id: 'cortado', titulo: 'Con el corte hecho', aplicaA: TODOS, campos: toca }], fin: PasoV = { id: 'encender', titulo: 'Volver a encender', aplicaA: TODOS, campos: [], clase: 'enciende' }

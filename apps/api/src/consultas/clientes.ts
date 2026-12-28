@@ -13,7 +13,7 @@ import { sistemasDe, type Cliente, type Quien, type Sistema } from './sistemas.t
 /** Cuántas filas de cada cosa van en la ficha. */
 const EN_FICHA = 100
 
-export const principalDe = (c: Cliente): Api.ContactoCliente =>
+const principalDe = (c: Cliente): Api.ContactoCliente =>
   ({ id: c.id, nombre: c.contacto ?? c.nombre, que: c.contactoQue, telefono: c.telefono, correo: c.correo, sistemaId: null, principal: true })
 
 const contactoApi = (x: typeof contactos.$inferSelect): Api.ContactoCliente =>

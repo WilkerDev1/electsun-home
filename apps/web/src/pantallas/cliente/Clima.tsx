@@ -36,7 +36,7 @@ function Dias({ d, ancha }: { d: VistaClima; ancha: boolean }) {
   const lee = <div className="sc-lees"><b className="sc-lee-t">{q.largo}</b>{pasado ? <><Lee c="var(--sol)" t="Producido" v={q.fue} u="kWh" /><Lee c="var(--tinta)" forma="raya" t="Previsto" v={q.dicho} u="kWh" /></> : <>{q.fue !== null && <Lee c="var(--sol)" t="Hasta ahora" v={q.fue} u="kWh" />}{q.bajo !== null && q.alto! - q.bajo >= 1 && <Lee c="var(--sol)" forma="trama" t="Entre" texto={`${num(q.bajo, 0)} y ${num(q.alto, 0)} kWh`} />}{q.max !== null && <Lee n="termometro" t="" texto={`${q.min}° a ${q.max}°`} />}{(q.mm ?? 0) > 0.1 && <Lee n="gota" t="" v={q.mm} u="mm" />}</>}</div>
   return <div className="bloque sc-cl-c"><div className="celda sc-pral"><div className="fila sc-pral-h"><h2 className="crece sc-h2">Producción, día a día</h2>{d.margen !== null && <span className="etiqueta tinta2 sc-marg">{ancha ? 'Margen habitual' : 'Margen'} <b>{num(d.margen * 100, 0)} %</b></span>}<BotonGrande titulo="Producción, día a día" lectura={lee}>{pinta}</BotonGrande></div>{lee}{ancha ? <Llena min={200}>{pinta}</Llena> : pinta(290)}</div></div>
 }
-export function ClimaVista({ d, falta, h, ancha }: { d: VistaClima | null; falta: Falta; h: number; ancha: boolean }) {
+function ClimaVista({ d, falta, h, ancha }: { d: VistaClima | null; falta: Falta; h: number; ancha: boolean }) {
   return <Seccion titulo="Clima" clase="sc-clima">{!d ? <Hueco f={falta ?? 'cargando'} alto={420} que="El clima" nada="No hay clima de tu zona" /> : <><Ahora d={d} h={h} /><div className="bloque sc-cl-b"><Horas d={d} ancha={ancha} /></div><Dias d={d} ancha={ancha} /></>}</Seccion>
 }
 export function Clima() {

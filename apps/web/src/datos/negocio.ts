@@ -4,7 +4,7 @@
  * Solicitudes, cotizaciones, facturas y contratos se piden solo con la cuenta de administrador: a nadie más se le mandan.
  */
 import type { Api } from '@electsun/contratos'
-import { alertaDe, citasDe, TIPO, vence } from '../fuentes/real/adaptar/flota.ts'
+import { alertaDe, citasDe, TIPO } from '../fuentes/real/adaptar/flota.ts'
 import { corta, cuandoFue, deTs, diaDe, fechaDe, larga, msDe, nombreDia, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import type { Tramo } from './dicho.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
@@ -12,12 +12,12 @@ import { num } from './modelo.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, enLinea, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { apuntaVisita, huecosSinRed } from './trabajos.ts'
-import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, zonaDe, type Item, type Parada } from './flota.ts'
+import { DATOS, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
 /** Con el año solo si hace falta: de otro y a meses vista, hacia atrás o hacia delante. */
 export const fecha = (d: number) => corta(hora.dia + d, partes(hora.dia + d).anio !== partes(hora.dia).anio && (d <= -120 || d >= 180))
-export const diaMes = (d: number) => partes(hora.dia + d).n, sem = (d: number) => nombreDia(hora.dia + d).slice(0, 3).toLowerCase(), semana = (d: number) => nombreDia(hora.dia + d), mesDe = (d: number) => nombreMes(partes(hora.dia + d).mes)
+export const diaMes = (d: number) => partes(hora.dia + d).n, sem = (d: number) => nombreDia(hora.dia + d).slice(0, 3).toLowerCase(), mesDe = (d: number) => nombreMes(partes(hora.dia + d).mes)
 export const cuando = (d: number) => (d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d === -1 ? 'Ayer' : d > 1 && d < 7 ? larga(hora.dia + d) : fecha(d))
 export const domingo = (d: number) => partes(hora.dia + d).semana === 0
 /** Meses atrás desde este. */
@@ -49,7 +49,7 @@ const P: TipoVisita = 'Preventiva', C: TipoVisita = 'Correctiva', MANT = 'Manten
 /** Lo que supone el servidor si nadie dijo cuánto dura. */
 const DURA = 2
 export const estadoVisita = (v: Visita, _ahora: number): EstadoVisita => (v.cancelada ? 'cancelada' : v.estado ?? 'programada')
-export const activas = (L: Visita[]) => L.filter((v) => !v.cancelada)
+const activas = (L: Visita[]) => L.filter((v) => !v.cancelada)
 export const deTecnico = (L: Visita[], t: string, d: number) => activas(L).filter((v) => v.tecnico === t && v.dia === d).sort((a, b) => a.hora - b.hora)
 /** Horas puestas en una semana. `s`: 0 es esta, 1 la que viene. */
 export const horasDe = (L: Visita[], t: string, s = 0) => activas(L).filter((v) => v.tecnico === t && enSemana(v.dia, s)).reduce((a, v) => a + v.dura, 0)
@@ -71,8 +71,6 @@ export function hueco(L: Visita[], t: string, d: number, hora: number, dura: num
 }
 /** Cuántos kilómetros hay hasta esa visita desde la anterior de su día. Nulo si es la primera y no se sabe de dónde sale. En línea recta por 1,3. */
 export function kmHasta(L: Visita[], v: Pick<Visita, 'tecnico' | 'dia' | 'hora' | 'sistema'> & { id?: string }): { km: number | null; de: Visita | null } { const A = deTecnico(L, v.tecnico, v.dia).filter((q) => q.id !== v.id && q.hora < v.hora).at(-1), b = A ? itemDe(A.sistema) : tecnico(v.tecnico).base; return { km: b ? kmEntre(b, itemDe(v.sistema)) : null, de: A ?? null } }
-/** A 45 km/h de media no le da tiempo a llegar desde la anterior. */
-export const aprieta = (L: Visita[], v: Visita) => { const { km, de } = kmHasta(L, v); return !!de && km !== null && km / 45 > v.hora - de.hora - de.dura }
 export interface Hueco { tecnico: string; dia: number; hora: number; km: number | null; /** La hora es la que queda: no se vuelve a buscar sitio al ponerla. */ firme?: boolean }
 /**
  * Dónde cabe una visita a esta casa, uno por técnico y día: cerca, pronto y con quien va menos cargado. Los da el servidor, con la cuenta de la
@@ -167,7 +165,7 @@ export const perdidoHoy = (_x: Item, _ahora: number) => 0
 /** Una que perdió el día: la soltó su técnico, no pudo seguir o no había nadie. `nota`: quién y por qué, si se sabe. */
 export interface SinDia { id: string; sistema: string; motivo: string; dura: number; tipo: TipoVisita; nota: string | null }
 export interface Negocio { visitas: Visita[]; solicitudes: Solicitud[]; cotizaciones: Cotizacion[]; facturas: Factura[]; contratos: Contrato[]; /** Visitas que se quedaron sin día. */ sinDia: SinDia[] }
-export const inicial = (): Negocio => ({ sinDia: [], visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] })
+const inicial = (): Negocio => ({ sinDia: [], visitas: [], solicitudes: [], cotizaciones: [], facturas: [], contratos: [] })
 let E = inicial(); const oyen = new Set<() => void>()
 export const lee = () => E
 export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
@@ -316,7 +314,6 @@ export function ponerComprobante(id: string, v: string): (() => void) | null {
   const pon = (comprobante: string | null) => manda(mandar('anotarComprobante', { id, entrada: { comprobante } }), enFactura(id, (q) => ({ ...q, comprobante })), () => { caduca('listaFacturas'); caduca('facturas') }), antes = f.comprobante ?? null
   pon(v.trim() || null); return () => pon(antes)
 }
-export const reinicia = () => {}
 
 // ── Cotizar ──
 /** Lo que se manda al crear una. `sistema` vacío: el cliente aún no tiene. */
@@ -390,7 +387,7 @@ export async function anotarRespuesta(id: string, acepta: boolean, via: Via): Pr
   const c = deAqui(id)
   try { await mandar('anotarRespuesta', { id, entrada: { acepta, via } }); contestada(c); return { deshacer: () => void deshacerRespuesta(id).then((m) => m && queja(m)) } } catch (e) { contestada(c); return { mal: porque(e) } }
 }
-export type NoSeDeshace = NonNullable<Api.Cotizacion['noSeDeshace']>
+type NoSeDeshace = NonNullable<Api.Cotizacion['noSeDeshace']>
 const NO_SE_DESHACE: Record<NoSeDeshace, string> = { ya_hecha: 'Ya se hizo una visita por ella: la respuesta no se deshace.', con_visita: 'Hay una visita puesta por ella. Cancélala antes de deshacer.', ya_cotizado: 'Ya hay otra cotización por lo mismo: la respuesta no se deshace.', ya_cobrado: 'Su cobro ya está pagado: la respuesta no se deshace.', fuera_de_plazo: 'La respuesta solo se deshace durante las primeras 24 horas.' }
 /** Lo dice el servidor al pedir la lista; las 24 h se miran también aquí, que pasan con la pantalla abierta. */
 export function porQueNoSeDeshace(c: Cotizacion): string | null { if (!c.anotada) return null; const k = c.noSeDeshace ?? (hora.ms - c.anotada.ms < 864e5 ? null : 'fuera_de_plazo'); return k ? NO_SE_DESHACE[k] : null }
@@ -475,7 +472,3 @@ export function agendar(id: string, a: { tecnico: string; dia: number; hora: num
   const va = mandar('crearVisita', { id: q.sistema, entrada: { clienteId: provisional, tipo, programada, motivo: q.motivo, duracionMin: v.duracionMin, alertaId: alerta, solicitudId, hallazgoId, tecnicoId: a.tecnico || undefined } }).then((r) => { puestas.add(r.id); al(); return r }, (e: unknown) => { atras(); falla(e); return null })
   return { hora: h, visita: provisional, deshacer: () => { atras(); void va.then((r) => r && mandar('cancelarVisita', { id: r.id, entrada: { motivo: 'Se deshizo al agendarla' } })).catch(falla).finally(al) } }
 }
-/** Cuándo le toca el mantenimiento, en días. */
-export const tocaDe = (x: Item) => (DATOS ? vence(DATOS.vencimientos.mantenimientos, x.id, hora.dia) : null)
-export { diaFlota }
-export type { Parada }

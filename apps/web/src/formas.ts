@@ -63,7 +63,7 @@ function trazar(v: V[]): P[] {
   return Array.from({ length: M }, (_, i) => { const p = r[(i + cero) % M]!; return [p[0] / max, p[1] / max] as P })
 }
 const hechas = new Map<Forma, P[]>()
-export const puntos = (f: Forma) => { let p = hechas.get(f); if (!p) hechas.set(f, (p = trazar(VERTICES[f]))); return p }
+const puntos = (f: Forma) => { let p = hechas.get(f); if (!p) hechas.set(f, (p = trazar(VERTICES[f]))); return p }
 /** Trazo SVG centrado en (0,0), de radio `r`. `k` lleva de `a` a `b`; puede pasarse de 1 con el rebote del muelle. */
 export function trazo(a: Forma, b: Forma = a, k = 0, r = 50, giro = 0) {
   const A = puntos(a), B = puntos(b), c = Math.cos(giro) * r, s = Math.sin(giro) * r

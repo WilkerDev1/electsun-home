@@ -46,7 +46,7 @@ node herramientas/mide-movil.mjs http://127.0.0.1:8150 [dist]       # lo que cue
 ## Al juntarlo con el binario
 
 - «Listo» lo dice solo `yaSirve` (`nativo/listo.ts`), desde la entrada o la app con sus datos ya pintada; nunca con la espera o el fallo delante.
-- `secreto` y `actualiza` están en el puente, sin pantalla todavía.
+- `secreto` lo usa la sesión (`fuentes/real/disco.ts`). `actualiza` está en el puente, sin pantalla todavía.
 
 ## Cosas grandes que quedan fuera
 

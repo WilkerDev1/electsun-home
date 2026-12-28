@@ -8,7 +8,7 @@ import { corta, diaDe } from './tiempo.ts'
 
 /** Lo que mide el inversor: una entrada, con uno o más strings colgando de ella. */
 export interface Entrada { mppt: number | null; /** Con varios inversores, de cuál es: la entrada 1 de cada uno es otra. */ inversorId?: string | null; nombre: string; ids: string[]; /** Paneles en total y en serie: con dos strings en paralelo no son lo mismo. */ n: number; serie: number; /** Qué panel lleva cada string, juntando los iguales. No hay «el panel del sistema»: cada string puede llevar otro. */ grupos: Grupo[] }
-export interface Grupo { id: string; n: number; serie: number; panel: Panel | null }
+interface Grupo { id: string; n: number; serie: number; panel: Panel | null }
 export function entradasDe(s: Pick<Api.Sistema, 'strings' | 'equipos'>, panel: (id: string) => Panel | null = () => null): Entrada[] {
   const grupos = (S: { id: string; n: number; serie: number }[]) => { const M = new Map<string, Grupo>(); for (const x of S) { const g = M.get(x.id); if (g) { g.n += x.n; g.serie = Math.max(g.serie, x.serie) } else M.set(x.id, { ...x, panel: panel(x.id) }) } return [...M.values()] }
   const inv = s.equipos.filter((e) => e.tipo === 'inversor'), varios = inv.reduce((a, e) => a + e.cantidad, 0) > 1, G = new Map<string, Api.StringPV[]>(), puesto = (x: Api.StringPV) => { const k = inv.findIndex((e) => e.id === x.inversorId); return k < 0 ? inv.length : k }
@@ -36,7 +36,7 @@ export const hablaDe = (g?: Pick<Api.DiagnosticoMonitoreo, 'puerto' | 'baudios' 
 /** Con el diagnóstico sin llegar, lo que diga el sistema. */
 export const loQueHabla = (f: Pick<Api.FichaSistema, 'monitoreo' | 'sistema'> | undefined) => hablaDe(f?.monitoreo.diagnostico) ?? (f?.sistema.monitoreo?.via ? HABLA[f.sistema.monitoreo.via] : null)
 /** Un equipo de la API con la forma de las pantallas. Nulo si es de una clase que no se dibuja. */
-export function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string, habla?: string | null): Equipo | null {
+function equipoDe(e: Api.EquipoInstalado, hoy: number, via?: string, habla?: string | null): Equipo | null {
   const id = ID[e.tipo]; if (!id) return null
   const g = garantiaDe(e, hoy)
   return { id, cat: e.catalogoId ?? undefined, nombre: NOMBRE[e.tipo]!, marca: e.marca, modelo: id === 'link' ? (habla ? [habla, via === 'Ethernet' ? 'cable de red' : via === 'Wi-Fi' ? 'wifi' : via].filter(Boolean).join(' y ') : NOMBRE.monitoreo!) : e.modelo, cantidad: e.cantidad, garantia: g ? g.dias / 365 : NaN, de: g ? g.de : NaN, uuid: e.id }
@@ -48,7 +48,7 @@ export function garantiaDe(e: Api.EquipoInstalado, hoy: number) {
 }
 const tecnica = <T extends Api.Tecnica['tipo']>(f: Api.FichaSistema, tipo: T) => f.equipos.map((e) => e.tecnica).find((t): t is Extract<Api.Tecnica, { tipo: T }> => t?.tipo === tipo) ?? null
 /** El panel de un string, por su `panelId`. */
-export const panelDeFicha = (f: Api.FichaSistema) => (id: string): Panel | null => {
+const panelDeFicha = (f: Api.FichaSistema) => (id: string): Panel | null => {
   const t = f.equipos[f.sistema.equipos.findIndex((e) => e.id === id)]?.tecnica
   return t?.tipo === 'panel' ? { w: t.potenciaW, voc: t.vocV, isc: t.iscA, vmp: t.vmpV, imp: t.impA } : null
 }

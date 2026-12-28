@@ -126,7 +126,7 @@ export const aplica = (r: R, H: readonly Hecho[], quien: string, cat: Catalogo):
 // ── Deshacer ──
 const TOCA_FICHA = (c: Que) => ['equipo', 'quitar_equipo', 'string', 'quitar_string'].includes(c.que) || (c.que === 'como' && ('tipo' in c.datos || 'pinzaDe' in c.datos)) || (c.que === 'servicio' && 'voltaje' in c.datos)
 /** Lo que hay que reponer para volver de `ahora` a `antes`. */
-export function parche(antes: R, ahora: R): Parche {
+function parche(antes: R, ahora: R): Parche {
   const cambia = <T extends { id: Id }>(A: readonly T[], B: readonly T[]) => { const M = new Map(B.map((x) => [x.id, x])); return A.filter((x) => { const y = M.get(x.id); return !y || !igual(x, y) }) }, ids = new Set([...antes.piezas, ...antes.cables].map((x) => x.id))
   return { piezas: cambia(antes.piezas, ahora.piezas) as Pieza[], cables: cambia(antes.cables, ahora.cables) as Cable[], fuera: [...ahora.piezas, ...ahora.cables].map((x) => x.id).filter((id) => !ids.has(id)), ...(!igual(antes.como, ahora.como) && { como: antes.como }), ...(!igual([antes.servicio, antes.servicioAnotado], [ahora.servicio, ahora.servicioAnotado]) && { servicio: { s: antes.servicio, a: antes.servicioAnotado } }) }
 }

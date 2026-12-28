@@ -8,7 +8,7 @@ import { falloDe } from './palabras'
 import { bytes, hex, luxDe, PARTES, partesDe, type Lectura, type Parte } from './trama'
 
 export type Formato = 'hex' | 'dec' | 'bin'
-export const escribir = (b: number, f: Formato) => (f === 'hex' ? hex(b) : f === 'dec' ? String(b) : b.toString(2).padStart(8, '0'))
+const escribir = (b: number, f: Formato) => (f === 'hex' ? hex(b) : f === 'dec' ? String(b) : b.toString(2).padStart(8, '0'))
 export type Senal = { clave: string } | { parte: Parte } | null
 /** El mismo registro del estado con el texto del fabricante: comparte bytes con él. */
 export const APODO = 'crudo.inversor.estadoDetalle'

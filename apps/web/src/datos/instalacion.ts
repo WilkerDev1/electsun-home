@@ -19,9 +19,8 @@ import type { Item } from './flota.ts'
 import type { Dia } from './modelo.ts'
 import { cadaUnoA, entradasDeSistema, fichaDe, lineasDe, ultimaDe, type Estado, type Momento, type Sistema } from './sistemas.ts'
 
-export type { Lectura } from '../fuentes/real/adaptar/instalacion.ts'
 export type Nota = Partial<Omit<Pieza, 'id' | 'clase'>> & Partial<Omit<Cable, 'id' | 'de' | 'a'>>
-export interface FotoP { id: string; url: string; pieza: Id; que: Api.QueFoto; rotulo: string; /** Está en este aparato y aún no ha subido. */ aqui?: boolean }
+interface FotoP { id: string; url: string; pieza: Id; que: Api.QueFoto; rotulo: string; /** Está en este aparato y aún no ha subido. */ aqui?: boolean }
 export interface Perfil extends Leida {
   /** Aún no ha llegado y no se sabe nada: no hay qué dibujar. */ vacia?: boolean
   /** Lo que dijo el servidor, con lo pendiente encima. Sin ello no se puede cambiar nada. */ r?: Api.InstalacionSistema

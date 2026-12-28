@@ -17,7 +17,7 @@ import { fechaLocal } from './tiempo.ts'
 /** GET /lugares: dónde se puede mirar y con qué equipos. */
 export interface Lugares { lugares: { nombre: string; escena: Api.Escena; elegida: string; combinaciones: Combinacion[] }[]; /** El inversor de verdad, si hay una ventana de su Link que mirar. */ real: RealVisto | null }
 
-export function estadoDe({ operacion: o, perfil, elegida, combinaciones, cambiandoA }: Puesto): Api.EstadoEmulador {
+function estadoDe({ operacion: o, perfil, elegida, combinaciones, cambiandoA }: Puesto): Api.EstadoEmulador {
   const { foto, estado, control } = o.planta
   return Api.EstadoEmulador.parse({
     activo: true, marca: perfil.marca, velocidad: o.velocidad, pausado: o.pausado, horaSimulada: new Date(estado.t * 1000).toISOString(),

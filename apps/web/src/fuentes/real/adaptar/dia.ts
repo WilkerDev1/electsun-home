@@ -37,7 +37,7 @@ export function esperadoDe(fecha: string, zona: string, lat: number, lon: number
 }
 export interface Ahora { h: number; pv: number | null; casa: number | null; bateria: number | null; calle: number | null; soc: number | null; van?: VanAhora | null }
 /** Lo que no se puede dar porque falta lo de algún inversor. De la casa no hay ni lo que suman los demás. */
-export function vanDeLectura(l: Api.Lectura): VanAhora | null {
+function vanDeLectura(l: Api.Lectura): VanAhora | null {
   const A = l.ausentes, n = l.inversores; if (!A || !n) return null
   const de = (k: string, f = 1e-3): Van | undefined => { const q = A[k]; return q?.porque !== 'faltan_inversores' ? undefined : vanDe(q.van, f) ?? { v: null, ...n } }, r = { pv: de('pv.potencia'), bateria: de('bateria.potencia'), casa: de('carga.potencia') }
   return r.pv || r.bateria || r.casa ? r : null

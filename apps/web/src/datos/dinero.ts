@@ -12,11 +12,11 @@ import type { Dia } from './modelo.ts'
 import { sinEllo, type Falta } from './secciones.ts'
 import type { Sistema } from './sistemas.ts'
 
-export interface Tarifa { /** Con tramos, lo que sale de media; nulo si aún no hay de qué sacarla. */ v: number | null; /** `dinero.fuenteTarifa`. */ quien: 'cliente' | 'oficina'; nota: string | null; /** Fecha en corto. */ anotada: string }
-export interface MesD { k: number; t: string; largo: string; /** Nulo: no se sabe lo de ese mes. */ ahorro: number | null; acumulado: number | null; /** kWh que la casa sacó de sus paneles y su batería. */ propio: number | null; calle: number | null; /** Lo pagado a la red, en RD$. */ pago: number | null; /** Hay cuenta que abrir de ese mes: su `mes`. */ cuenta: string | null }
+interface Tarifa { /** Con tramos, lo que sale de media; nulo si aún no hay de qué sacarla. */ v: number | null; /** `dinero.fuenteTarifa`. */ quien: 'cliente' | 'oficina'; nota: string | null; /** Fecha en corto. */ anotada: string }
+interface MesD { k: number; t: string; largo: string; /** Nulo: no se sabe lo de ese mes. */ ahorro: number | null; acumulado: number | null; /** kWh que la casa sacó de sus paneles y su batería. */ propio: number | null; calle: number | null; /** Lo pagado a la red, en RD$. */ pago: number | null; /** Hay cuenta que abrir de ese mes: su `mes`. */ cuenta: string | null }
 export type Distribuidora = Api.Distribuidora
 export type CuentaMes = Api.CuentaMes
-export type Prueba = NonNullable<Api.FacturaLuz['prueba']>
+type Prueba = NonNullable<Api.FacturaLuz['prueba']>
 /** Quién le cobra la luz y lo que sale de ello. */
 export interface Luz {
   /** Nulo: con un precio escrito, o sin nada. */ tarifa: { distribuidora: Distribuidora; codigo: string; potencia: boolean } | null; neta: boolean | null; propuesta: Distribuidora | null; prueba: Prueba | null; /** Del más viejo al de ahora. */ cuentas: CuentaMes[]

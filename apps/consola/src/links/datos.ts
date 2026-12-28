@@ -1,14 +1,12 @@
 import type { Perfil } from '@electsun/contratos'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ListaLinks } from '../../../banco/src/banco.ts'
-import type { Camino } from '../../../banco/src/camino.ts'
 import type { Apunte, Ficha } from '../../../banco/src/link.ts'
 import type { FichaProtocolo, Protocolos, ResumenProtocolo, Via } from '../../../banco/src/protocolos.ts'
-import type { Resultado } from '../../../banco/src/pruebas.ts'
 import { anotar, CINTA_VACIA, type Cinta, type Trama } from '../bus/cinta'
 import { escuchar, pedir } from '../datos'
 
-export type { Apunte, Camino, Ficha, FichaProtocolo, ListaLinks, Protocolos, Resultado, ResumenProtocolo, Via }
+export type { Apunte, Ficha, FichaProtocolo, ListaLinks, Protocolos, ResumenProtocolo, Via }
 
 /** Vuelve a pedir cada poco mientras se ve. `clave`: al cambiar, lo anterior no vale. */
 function useCada<T>(ruta: string, ms: number) {

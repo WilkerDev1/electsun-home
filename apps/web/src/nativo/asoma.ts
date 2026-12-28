@@ -11,7 +11,7 @@ const corridos = new Set<Element>()
 export const sigueCorridos = () => addEventListener('scroll', (e) => { if (e.target instanceof Element) corridos.add(e.target) }, { capture: true, passive: true })
 const APARTE = `canvas, input, textarea, ${FUERA}`
 /** Copia de lo que se ve, y solo de eso: de lo que queda por encima o por debajo va el hueco, para que nada se mueva. */
-export function fotografia(raiz: Element): Foto {
+function fotografia(raiz: Element): Foto {
   const nodo = document.createDocumentFragment(), corre: Foto['corre'] = [], alto = innerHeight; for (const c of corridos) if (!c.isConnected) corridos.delete(c)
   const conRollo = (n: Element) => { for (const c of corridos) if (n.contains(c)) return true; return false }, pinta = (c: HTMLImageElement) => { c.decoding = 'sync'; c.loading = 'eager' }
   const copia = (n: Element): Element => {

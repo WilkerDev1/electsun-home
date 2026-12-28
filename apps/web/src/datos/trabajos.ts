@@ -24,14 +24,14 @@ import { historialDe } from './ficha.ts'
 import { enlace, itemPor, SIN_ITEM, type Item, type Parada } from './flota.ts'
 import { jornadaDe, tocaDe, type ParadaDia, type VisitaDia } from './jornada.ts'
 import { fichaDe } from './sistemas.ts'
-import { aplaza, averiaDe, camposDe, contextoDe, deLaLectura, esMala, noMedido, notaDe, nuevo, pasosDe, plantillaDe, puestosDe, SIN_CORTE, visible, type Aplazado, type CambioV, type Contexto, type FotoV, type HallazgoV, type Hueco, type PasoV, type Trabajo } from './visita.ts'
+import { aplaza, averiaDe, camposDe, contextoDe, deLaLectura, esMala, noMedido, notaDe, nuevo, pasosDe, plantillaDe, puestosDe, SIN_CORTE, visible, type Aplazado, type CambioV, type Contexto, type FotoV, type HallazgoV, type PasoV, type Trabajo } from './visita.ts'
 
 type Accion = Parameters<typeof subidas.cola.agregar>[0]
 const yo = () => (quien.yo?.rol === 'tecnico' ? quien.yo.id : null)
 const oyen = new Set<() => void>(); let V: object = {}
 const hechosAqui = new Map<string, Trabajo | null>(), abiertas = new Map<string, Abierta | null>()
 const cambio = () => { V = {}; hechosAqui.clear(); abiertas.clear(); oyen.forEach((f) => f()) }
-export const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
+const oye = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
 /** Cambia cada vez que cambia algo de lo que hay aquí. */
 export const useTrabajos = () => useSyncExternalStore(oye, () => V)
 /** La hora de verdad, en horas de hoy: sin señal también corre. */
@@ -207,7 +207,7 @@ function mia(): Api.MiAgenda | null {
 }
 let deV: { de: object; m: Api.MiAgenda | null } | null = null
 const agenda = () => { if (deV?.de !== V) deV = { de: V, m: mia() }; return deV!.m }
-export interface Marcas { salio?: number; llego?: number; termino?: number; problema?: Trabajo['problema'] }
+interface Marcas { salio?: number; llego?: number; termino?: number; problema?: Trabajo['problema'] }
 /** Lo que se marcó de una visita. Si no había nadie, ese intento se acabó. */
 function marcasDe(m: Api.MiAgenda | null, id: string, enviada: boolean): Marcas {
   let r: Marcas = {}
@@ -532,4 +532,3 @@ function preve() {
   if (hoy.length || otro.length) { leer('catalogo', {}, 864e5); traeDibujos([...hoy, ...otro].map((p) => p.item)) }
 }
 alPublicar(() => { cambio(); if (yo()) { preve(); void muda(yo()!) } })
-export type { Hueco }

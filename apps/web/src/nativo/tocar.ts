@@ -8,7 +8,7 @@
 const SE_TOCA = 'button, a[href], [role=button], [role=option], summary, label, .toca'
 /** Lo que no está en una lista que se desplaza se marca en el acto; lo demás espera esto, como en Android, por si el dedo solo iba a desplazar. */
 const FIJO = '.flota, header, [role=dialog]:not(.hj)', ESPERA = 60
-export const SE_COPIA = 'input, textarea, [contenteditable=true], .copia, .copia *, dd, .as-msj'
+const SE_COPIA = 'input, textarea, [contenteditable=true], .copia, .copia *, dd, .as-msj'
 /** El mismo selector, para la marca y sin lo que deja puesto un toque. Nulo si no cambia. */
 export function conDedo(sel: string): string | null {
   let s = sel; if (s.includes(':hover')) s = s.replaceAll(':hover', ':where(:root:not([data-dedo]) *):hover')

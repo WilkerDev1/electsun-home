@@ -24,7 +24,7 @@ export const mismaSesion = () => { const mia = sesionDe(); return () => mia === 
 const yendo = new Set<string>(), esperar = new Map<string, number>(), rechazos = new Map<string, string>()
 /** Lo que hay en la cuenta de esa capa. */
 const enCuenta = async (vista: Vista, sistema: string | null) => (sistema ? (await mandar('vistaSistema', { id: `${sistema}/${vista}` })).mio! : (await mandar('miVista', { id: vista })).todos)
-export function envia(yo: string, vista: Vista, sistema: string | null, intento = 0): void {
+function envia(yo: string, vista: Vista, sistema: string | null, intento = 0): void {
   const k = clave(yo, vista, sistema), c = copiaDe(k)
   if (quien.yo?.id !== yo || mirando || !c?.p || yendo.has(k) || Date.now() < (esperar.get(k) ?? 0)) return
   const entrada = { cambios: c.mio, version: c.v }, sigue = mismaSesion(); yendo.add(k)

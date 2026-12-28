@@ -6,7 +6,7 @@ import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { sistemaDeFicha } from '../fuentes/real/adaptar/sistema.ts'
 import { corta, deTs } from '../fuentes/real/adaptar/tiempo.ts'
 import { alPublicar, cambiar, deCampo, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
-import { balance, HAY, N, num, ponerViva, pos, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van } from './modelo.ts'
+import { N, ponerViva, type Curva, type Dia, type EscenaId, type Planta, type Tipo, type Van } from './modelo.ts'
 import type { Tramo } from './dicho.ts'
 import { caidoDe, diaDeSistema, fichaDe, SIN_SISTEMA, ponerSistemas, sueltoDesde, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
@@ -122,7 +122,6 @@ export interface Parada { item: Item; hora: number; dura: number; tipo: 'Prevent
 /** Las de quien está dentro, y las de todos. */
 let CITAS: Cita[] = [], TODAS: Cita[] = []
 export let JORNADA: Parada[] = []
-export let MANANA: Parada[] = []
 const pedida = new Set<string>()
 type EnAgenda = Api.Flota['agenda'][number]
 const enAgenda = (v: Api.VisitaResumen): EnAgenda | undefined => ('llevar' in v ? v as EnAgenda : undefined)
@@ -133,7 +132,7 @@ function paradaDe(c: Cita): Parada {
 }
 alPublicar(() => {
   const L = DATOS ? visitasDe(DATOS) : []; CITAS = citasDe(L, zonaDe, hora.dia, quien.yo?.rol === 'tecnico' ? quien.yo.id : null); TODAS = citasDe(L, zonaDe, hora.dia); if (!DATOS) pedida.clear()
-  JORNADA = CITAS.filter((c) => c.dia === hora.dia).map(paradaDe); MANANA = CITAS.filter((c) => c.dia === hora.dia + 1).map(paradaDe)
+  JORNADA = CITAS.filter((c) => c.dia === hora.dia).map(paradaDe)
 })
 /** En línea recta por 1,3: siempre con «≈». */
 export const kmEntre = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => { const g = Math.PI / 180, x = (b.lon - a.lon) * g * Math.cos(((a.lat + b.lat) / 2) * g), y = (b.lat - a.lat) * g; return Math.max(1, Math.round(Math.hypot(x, y) * 6371 * 1.3)) }
@@ -194,7 +193,6 @@ export const actividadDe = (_ahora: number): Actividad[] => (DATOS?.actividad ??
 })
 /** Cuánto lleva callado un Link, en horas. `NaN`: nunca habló. */
 export const calladoHace = (_ahora: number, x?: Item) => { const u = x && crudo(x.id)?.ultimaLectura; return u ? (hora.ms - Date.parse(u)) / 36e5 : NaN }
-export { num, pos, balance, HAY }
 /** Días que faltan para la próxima visita: la de la agenda manda sobre el mantenimiento que toca. */
 export const proximaDe = (x: Item): number | null => enlace.proxima?.(x) ?? x.proxima
 const suya = (x: Item) => TODAS.find((c) => c.v.sistemaId === x.id && !c.hecha && c.dia >= hora.dia)

@@ -9,7 +9,7 @@ const corre = (n: Element | null): Element => { for (let e = n?.parentElement ??
 /** Cuánto hay que correr para que se vea entero entre `arriba` y `abajo`. Si no cabe, manda su principio. */
 export const cuanto = (r: { top: number; bottom: number }, arriba: number, abajo: number, aire = 16) => (r.bottom + aire > abajo ? Math.min(r.bottom + aire - abajo, r.top - arriba - aire) : r.top - aire < arriba ? r.top - aire - arriba : 0)
 /** El campo donde se escribe, a la vista por encima del teclado y de lo que haya pegado abajo. */
-export function aLaVista() {
+function aLaVista() {
   const n = document.activeElement; if (!n?.matches(CAMPO) || !bordes().teclado) return
   const s = corre(n), pagina = s === document.scrollingElement, c = pagina ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect(), r = (n.closest('label') ?? n).getBoundingClientRect(), q = r.height < 160 ? r : n.getBoundingClientRect()
   let abajo = Math.min(c.bottom, innerHeight - bordes().teclado)
@@ -19,7 +19,7 @@ export function aLaVista() {
   const d = cuanto(q, Math.max(c.top, bordes().arriba + (pagina ? 60 : 0)), abajo); if (Math.abs(d) > 1) s.scrollBy({ top: d, behavior: quieto() ? 'auto' : 'smooth' })
 }
 /** «Siguiente» mientras quede otro campo en el mismo formulario u hoja; en el último, «listo». Lo que ya lo diga, o tenga varias líneas, se respeta. */
-export function rotula(n: Element) {
+function rotula(n: Element) {
   if (!(n instanceof HTMLInputElement) || !n.matches(CAMPO)) return
   const en = n.closest('form, [role=dialog], main') ?? document.body, L = [...en.querySelectorAll<HTMLInputElement>(CAMPO)].filter((x) => x.offsetParent !== null && !x.disabled && !x.readOnly), sig = L[L.indexOf(n) + 1]
   if (!n.enterKeyHint || n.dataset.tecla) { n.enterKeyHint = n.type === 'search' ? 'search' : sig ? 'next' : n.closest('form') ? 'go' : 'done'; n.dataset.tecla = 'si' }

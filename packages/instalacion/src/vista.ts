@@ -38,7 +38,7 @@ export function lector(g: Grafo): Pieza | undefined {
 export const tieneRespaldo = (g: Grafo, i: Pieza): boolean => g.en(`${i.id}|respaldo`).length > 0
 export const equipoDe = (g: Grafo, p: Pieza) => g.inst.equipos.find((e) => e.id === p.equipo)
 /** Si esa pinza ve todo lo que entra: la calle le llega y, sin pasar por ella, no alcanza nada que gaste. Un generador tampoco. */
-export function enLaEntrada(g: Grafo, pinza: Pieza): boolean {
+function enLaEntrada(g: Grafo, pinza: Pieza): boolean {
   const llega = (clase: Pieza['clase'], barrera?: (p: Pieza) => boolean) => g.alcanza(g.de(clase).map((p) => p.id), barrera, true)
   // A un generador en su propio borne del inversor la pinza no lo ve, ni falta que hace.
   const escapa = (R: Set<Id>) => [...R].some((p) => g.piezas.get(p)!.clase === 'carga' || g.abierto(p) || (g.piezas.get(p)!.clase === 'inversor' && g.en(`${p}|red`).some((c) => R.has(g.otra(c, p)))))
