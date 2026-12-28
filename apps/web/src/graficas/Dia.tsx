@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { muelles } from '../../tokens'
 import { usar } from '../contexto'
-import { horaDe, N, num, reloj, type Van } from '../datos/modelo.ts'
+import { horaDe, N, num, numDe, reloj, type Van } from '../datos/modelo.ts'
 import { trazo } from '../formas'
 import { useAncho, useMedia, useMuelle } from '../movimiento'
 import { area, Asas, franja, horaEje, linea, Noches, redondo, Trama, useIds } from './comun'
@@ -24,14 +24,14 @@ const GALLETA = trazo('galleta12', 'galleta12', 0, 10)
 /** Fichas que son leyenda, interruptor y lectura a la vez: al arrastrar cambian de número en vez de abrir un globo. */
 export function FichasDia({ vistas, poner }: { vistas: Serie[]; poner: (v: Serie[]) => void }) {
   const { m, dia } = usar()
-  return <Fichas vistas={vistas} poner={poner} hay={(k) => dia[k].some((x) => x !== null) || !!m.van?.[k as 'pv']} lee={(k) => m[k]} van={m.van} estimado={m.estimado} />
+  return <Fichas vistas={vistas} poner={poner} hay={(k) => dia[k].some((x) => x !== null) || !!m.van?.[k as 'pv']} lee={(k) => m[k]} van={m.van} estimado={m.estimado} sinLuz={m.sinLuz} />
 }
 /** Lo mismo con las cifras de otra gráfica. */
-export function Fichas({ vistas, poner, hay, lee, van, estimado }: { vistas: Serie[]; poner: (v: Serie[]) => void; hay: (k: Serie) => boolean; lee: (k: Serie) => number | null; van?: { pv?: Van; bateria?: Van; casa?: Van } | null; estimado?: boolean }) {
+export function Fichas({ vistas, poner, hay, lee, van, estimado, sinLuz }: { sinLuz?: boolean; vistas: Serie[]; poner: (v: Serie[]) => void; hay: (k: Serie) => boolean; lee: (k: Serie) => number | null; van?: { pv?: Van; bateria?: Van; casa?: Van } | null; estimado?: boolean }) {
   const { sistema } = usar(), m = { van, estimado }
   return <div className="fichas-dia">{SERIES.filter((s) => (s.id !== 'calle' || sistema.tipo !== 'aislado') && (s.id !== 'bateria' || sistema.tipo !== 'inyeccion') && hay(s.id)).map((s) => { const on = vistas.includes(s.id), v = lee(s.id); return (
     <button type="button" key={s.id} className="ficha-serie" aria-pressed={on} onClick={() => poner(on ? (vistas.length > 1 ? vistas.filter((x) => x !== s.id) : vistas) : [...vistas, s.id])}>
-      <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${num(v, 1)}`}</b><Faltan van={m.van?.[s.id as 'pv']} />
+      <svg width="16" height="12" aria-hidden>{s.id === 'pv' ? <rect y="1" width="16" height="10" rx="4" fill={s.color} /> : <path d="M2 6h12" stroke={s.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={s.id === 'calle' ? '3 5' : undefined} />}</svg>{s.nombre}<b>{v === null ? '—' : `${m.estimado && s.id === 'pv' ? '≈' : ''}${numDe(s.id, v, 1, sinLuz)}`}</b><Faltan van={m.van?.[s.id as 'pv']} />
     </button>) })}</div>
 }
 export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zonaDe, ponerZona: zonaA, ayer }: { alto?: number; vistas: Serie[]; acercar?: boolean; izq?: number; zona?: [number, number]; ponerZona?: (z: [number, number]) => void; ayer?: (number | null)[] | null }) {
@@ -53,7 +53,7 @@ export function GraficaDia({ alto = 190, vistas, acercar, izq: margen, zona: zon
   const apagones: [number, number][] = []; dia.sinLuz.forEach((s, i) => { if (s && i <= ic) { const u = apagones.at(-1); if (u && u[1] === i - 1) u[1] = i; else apagones.push([i, i]) } })
   return (
     <div ref={ref} className="gdia" style={{ height: alto }}>
-      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW${m.van?.pv ? `, ${deCuantos(m.van.pv)} inversores` : ''}, consumo ${num(m.casa)} kW, batería ${num(m.bateria)} kW, red ${num(m.calle)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
+      <svg ref={Z.ref} width={w} height={alto} role="slider" tabIndex={0} aria-label="Potencia de hoy por hora" aria-valuemin={0} aria-valuemax={24} aria-valuenow={+h.toFixed(1)} aria-valuetext={`${reloj(h)}: sol ${num(m.pv)} kW${m.van?.pv ? `, ${deCuantos(m.van.pv)} inversores` : ''}, consumo ${num(m.casa)} kW, batería ${num(m.bateria)} kW, red ${numDe('calle', m.calle, 1, m.sinLuz)} kW`} onKeyDown={Z.tecla} data-tramo={`${A.toFixed(2)}-${B.toFixed(2)}`}
         style={{ touchAction: 'pan-y', cursor: acercar ? 'crosshair' : 'ew-resize', display: 'block', overflow: 'visible', borderRadius: 12 }} {...Z.raton}>
         <defs>
           <linearGradient id={id('s')} x1="0" y1={arr} x2="0" y2={cero} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="var(--sol)" stopOpacity=".95" /><stop offset="1" stopColor="var(--sol)" stopOpacity=".28" /></linearGradient>

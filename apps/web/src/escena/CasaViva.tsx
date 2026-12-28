@@ -3,7 +3,7 @@ import { muelles } from '../../tokens'
 import { usar, useResumen, type Foco } from '../contexto'
 import { respaldoSupuesto } from '../datos/bateria.ts'
 import { nombresDe } from '../datos/app.ts'
-import { duracion, num, PONE, sol, type Van } from '../datos/modelo.ts'
+import { duracion, num, numDe, PONE, sol, type Van } from '../datos/modelo.ts'
 import { caidoDe, lecturas } from '../datos/sistemas.ts'
 import { trazo } from '../formas'
 import { Icono, type NombreIcono } from '../iconos'
@@ -102,9 +102,9 @@ export function CasaViva({ modo, alAbrir }: { modo: 'movil' | 'panel' | 'ficha';
       <svg className="capa" width={w} height={A} aria-hidden style={{ opacity: lejos }}>{pq && llamadas.map((c) => { const a = p(c.id), X = c.x + (c.lado === 'abajo' && movil ? 24 : c.w / 2), Y = c.lado === 'arriba' ? c.y : c.y + (c.lado === 'abajo' ? (movil ? 38 : 46) : 0), dir = Math.sign(a.x - X) || 1, q = Math.min(12, Math.abs(a.x - X)), v = c.lado === 'arriba' ? 1 : -1; return <g key={c.id}><path d={`M${X} ${Y}V${a.y + v * q}Q${X} ${a.y} ${X + dir * q} ${a.y}H${a.x - dir * 6}`} fill="none" stroke={noche ? '#fff' : '#0A1B3D'} strokeOpacity={noche ? 0.7 : 0.55} strokeWidth="1.500" strokeDasharray="1 4.500" strokeLinecap="round" /><circle cx={a.x} cy={a.y} r="9" fill={c.color} opacity=".35" /><circle cx={a.x} cy={a.y} r="5" fill={c.color} stroke="#fff" strokeWidth="2.200" /></g> })}</svg>
       {llamadas.some((c) => c.mal) && <div className="capa" style={{ opacity: lejos }}>{llamadas.filter((c) => c.mal).map((c) => <i key={c.id} className="pulso-m" style={{ left: p(c.id).x, top: p(c.id).y }} />)}</div>}
       <div className="llamadas" style={{ opacity: lejos, pointerEvents: foco ? 'none' : undefined }} inert={!!foco}>{llamadas.map((c) => (
-        <button type="button" key={c.id} className={`llamada ${c.lado === 'abajo' ? 'mini' : ''} ${c.mal ? 'mal' : ''} ${m.estimado ? 'estimada' : ''} ${c.dice ? 'dice' : ''}`} style={{ left: c.x, top: c.y, width: c.w }} onClick={() => { enfocar(c.id); alAbrir?.(c.id) }} aria-label={`${c.nombre}: ${c.dice ? 'con red, sin conectar' : c.mal && c.id === 'red' ? 'sin red' : `${num(c.valor, c.dec)} ${c.u}${c.van ? `, ${deCuantos(c.van)} inversores` : ''}`}`}>
+        <button type="button" key={c.id} className={`llamada ${c.lado === 'abajo' ? 'mini' : ''} ${c.mal ? 'mal' : ''} ${m.estimado ? 'estimada' : ''} ${c.dice ? 'dice' : ''}`} style={{ left: c.x, top: c.y, width: c.w }} onClick={() => { enfocar(c.id); alAbrir?.(c.id) }} aria-label={`${c.nombre}: ${c.dice ? 'con red, sin conectar' : c.mal && c.id === 'red' ? 'sin red' : `${numDe(c.id === 'red' ? 'calle' : c.id, c.valor, c.dec)} ${c.u}${c.van ? `, ${deCuantos(c.van)} inversores` : ''}`}`}>
           <span className="llam-ic" style={{ background: c.color, color: (c.id === 'casa' && noche) || c.lado === 'abajo' || c.id === 'bateria' ? '#0A1B3D' : '#fff' }}><Icono n={c.n} t={movil ? 18 : 20} /></span>
-          <span className="llam-t">{!(movil && c.id === 'inversor') && <small>{c.nombre}{c.entra !== null && c.entra !== undefined && c.id !== 'casa' && <Icono n={c.id === 'bateria' ? (c.entra ? 'arriba' : 'abajo') : 'diagonal'} t={13} style={{ rotate: c.id === 'red' && !c.entra ? '180deg' : undefined }} />}</small>}<b>{c.dice ?? (c.mal && c.id === 'red' ? 'Sin red' : <Cifra v={c.valor} dec={c.dec} u={c.van && c.valor === null ? undefined : c.u} van={c.van} />)}</b></span>
+          <span className="llam-t">{!(movil && c.id === 'inversor') && <small>{c.nombre}{c.entra !== null && c.entra !== undefined && c.id !== 'casa' && <Icono n={c.id === 'bateria' ? (c.entra ? 'arriba' : 'abajo') : 'diagonal'} t={13} style={{ rotate: c.id === 'red' && !c.entra ? '180deg' : undefined }} />}</small>}<b>{c.dice ?? (c.mal && c.id === 'red' ? 'Sin red' : <Cifra v={c.valor} dec={c.dec} roza={c.id === 'red'} u={c.van && c.valor === null ? undefined : c.u} van={c.van} />)}</b></span>
         </button>))}</div>
     </div></ConVida>
   )

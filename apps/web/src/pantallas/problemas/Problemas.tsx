@@ -21,14 +21,14 @@ function aparato(t: string): string {
 }
 
 export function Problemas() {
-  const { ir } = usar()
+  const { ir, ancha } = usar()
   const [estado, poner] = useRecuerdo<Estado>('problemas.estado', 'abiertos'), [paginas, ver] = useState(1)
   const P = contados(estado, paginas), L = typeof P === 'object' && P ? P.L : []
   const [id, elegir, cerrar] = useSel(L[0]?.id ?? null), a = L.find((q) => q.id === id)
   const lista = <><Grupo v={estado} poner={(v) => { poner(v); ver(1) }} de={[['abiertos', typeof P === 'object' && P ? `Por arreglar (${P.quedan})` : 'Por arreglar'], ['arreglados', 'Arreglados']]} nombre="Cuáles" />
     <div className="bloque"><div className="celda cu-lista">{P === null ? <Carga /> : typeof P === 'string' ? <p className="cu-nota">{P}</p> : !L.length ? <p className="cu-nota tinta2">{estado === 'abiertos' ? 'Nada por arreglar.' : 'Ninguno arreglado.'}</p> : L.map((q) => <button type="button" key={q.id} className="cu-fila pb-fila" aria-pressed={id === q.id} onClick={() => elegir(q.id)}><span className="cu-letras" aria-hidden>{iniciales(q.quien)}</span><span className="crece"><b className="corta">{q.texto}</b><small className="tinta2 corta">{q.quien} · {q.cuando}</small><small className="tinta2 corta">{donde(q)}</small></span>{q.foto && <Icono n="foto" t={18} />}<Icono n="derecha" t={20} /></button>)}
       {typeof P === 'object' && P?.mas && <button type="button" className="ver-mas" onClick={() => ver(paginas + 1)}>Ver más<Icono n="abajo" t={18} /></button>}</div></div></>
-  return <Marco titulo="Problemas" nombre="Problema" clase="cu pb" cerrar={cerrar} atras={() => ir({ id: 'ajustes' })} lista={lista} detalle={a ? <Uno key={a.id} a={a} cerrar={cerrar} /> : P && !L.length && typeof P === 'object' ? <Nada t="Nada que mirar" /> : null} />
+  return <Marco titulo="Problemas" nombre="Problema" clase="cu pb" cerrar={cerrar} atras={() => ir({ id: 'ajustes' })} lista={lista} detalle={a ? <Uno key={a.id} a={a} cerrar={cerrar} /> : ancha && P && !L.length && typeof P === 'object' ? <Nada t="Nada que mirar" /> : null} />
 }
 
 function Uno({ a, cerrar }: { a: Aviso; cerrar: () => void }) {

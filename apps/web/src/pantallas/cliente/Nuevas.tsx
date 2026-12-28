@@ -92,7 +92,7 @@ export function GraficaPropia({ config, libre, alto = 230 }: { config: ConfigGra
 const porUnidad = (M: MedidaP[]) => [...new Set(M.map((m) => m.pista))].map((k) => M.filter((m) => m.pista === k))
 /** Cada una de su color: dos de la misma parte del sistema se confundirían. */
 const TINTES = ['var(--solTrazo)', 'var(--bateria)', 'var(--casa)'], tinte = (M: MedidaP[], m: MedidaP) => (M.some((q) => q !== m && q.color === m.color) ? TINTES[M.indexOf(m) % 3]! : m.color)
-const Leyendas = ({ M, lee }: { M: MedidaP[]; lee: (m: MedidaP) => number | null }) => <div className="sc-lees">{M.map((m) => <Lee key={m.id} c={tinte(M, m)} t={m.nombre} v={lee(m)} dec={m.dec} u={m.u} />)}</div>
+const Leyendas = ({ M, lee }: { M: MedidaP[]; lee: (m: MedidaP) => number | null }) => <div className="sc-lees">{M.map((m) => <Lee key={m.id} c={tinte(M, m)} t={m.nombre} v={lee(m)} roza={m.id === 'calle' && m.u === 'kW'} dec={m.dec} u={m.u} />)}</div>
 const reparte = (alto: number, n: number) => Math.max(84, Math.floor((alto - 34) / n) - (n > 1 ? 6 : 0))
 function DeHoy({ M, area, alto }: { M: MedidaP[]; area: boolean; alto: number }) {
   const { sistema: s, dia, estado, h, fin, ahora } = usar(), V = useMemo(() => { const L = lecturasDia(s, dia, estado, `hoy${ahora}`); return new Map(M.map((m) => [m.id, serie(m, L, dia)])) }, [s, dia, estado, ahora, M.map((m) => m.id).join()]), G = porUnidad(M), i = Math.round(Math.min(h, fin) * 6) // eslint-disable-line

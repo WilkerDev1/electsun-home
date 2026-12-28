@@ -12,12 +12,12 @@ import type { Van } from '../datos/modelo.ts'
 /** Número que rueda: cada dígito es una tira que se desplaza con el muelle. `null` se ve como ausente, nunca como cero. */
 /** Lo que falta para que una suma sea el total: «4 de 5» inversores. Va siempre con la cifra. */
 export const Faltan = ({ van }: { van: Van | null | undefined }) => (van ? <small className="van" title={`Se leen ${deCuantos(van)} inversores`}>{deCuantos(van)}</small> : null)
-export const Cifra = memo(({ v, dec = 1, u, className = '', signo, van }: { v: number | null | undefined; dec?: number; u?: string; className?: string; signo?: boolean; /** No es de todos los inversores. */ van?: Van | null }) => {
+export const Cifra = memo(({ v, dec = 1, u, className = '', signo, van, roza }: { /** De la red: lo que no llega a la última cifra se dice «<0.1», no cero. */ roza?: boolean; v: number | null | undefined; dec?: number; u?: string; className?: string; signo?: boolean; /** No es de todos los inversores. */ van?: Van | null }) => {
   const falta = v === null || v === undefined || Number.isNaN(v)
-  const n = falta ? '—' : Math.abs(+v.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }), s = !falta && signo && +v.toFixed(dec) !== 0 ? (v < 0 ? '−' : '+') : !falta && +v.toFixed(dec) < 0 ? '−' : ''
+  const casi = !falta && !!roza && Math.abs(+v.toFixed(dec)) === 0, n = falta ? '—' : casi ? `<${(10 ** -dec).toFixed(dec)}` : Math.abs(+v.toFixed(dec)).toLocaleString('es-DO', { minimumFractionDigits: dec, maximumFractionDigits: dec }), s = !falta && signo && +v.toFixed(dec) !== 0 ? (v < 0 ? '−' : '+') : !falta && +v.toFixed(dec) < 0 ? '−' : ''
   return (
     <span className={`cifra ${className}`}>
-      <span className="oculto">{falta ? 'Sin lectura' : s + n + (u ? ' ' + u : '')}{van ? `, ${deCuantos(van)} inversores` : ''}</span>
+      <span className="oculto">{falta ? 'Sin lectura' : (casi ? n.replace('<', 'Menos de ') : s + n) + (u ? ' ' + u : '')}{van ? `, ${deCuantos(van)} inversores` : ''}</span>
       <span aria-hidden style={{ display: 'inline-flex' }}>
         {falta ? <span className="ausente">—</span> : [...s + n].map((c, i, a) => /\d/.test(c)
           ? <span className="d" key={a.length - i}><i>{c}</i><span style={{ translate: `0 ${-(+c) * 10}%` }}>{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => <em key={k}>{k}</em>)}</span></span>

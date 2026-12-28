@@ -8,14 +8,14 @@ import { FLECHAS, useLienzo, type Margen } from '../diagrama/useLienzo'
 import type { Id, Instalacion } from './motor.ts'
 import type { Esquema, Grupo } from './grupos.ts'
 import { cabe, FILAS, llevaSimbolo, ordena, PASO, type Disposicion, type Forma, type Orden, type Tarjeta } from './orden.ts'
-import type { Cifra, Fila, Lente, Parte, Pintura } from './pintura.ts'
+import { escrita, type Cifra, type Fila, type Lente, type Parte, type Pintura } from './pintura.ts'
 import { CON_FOTO, letraPara, monta, type Geos, type Tendido } from './montaje.ts'
 import { Cables, COLOR, Corrientes, Equipo, Rotulos, type Marca } from './Montaje'
 import { Simbolo, SimboloPanel } from './simbolos'
 import { colorDe } from './useInstalacion'
 
 /** Una cifra con su unidad. «≈» si hubo que suponer algo; «de» si es lo que aguanta y no lo que pasa. */
-export const Valor = ({ c }: { c: Cifra }) => (c.texto !== undefined ? <b className={`dj-tx ${c.mal ? 'mal' : ''} ${c.texto.length > 9 ? 'larga' : ''}`}>{c.texto}</b> : <b className={`dj-v ${c.v === null ? 'sin-v' : ''} ${Math.abs(c.v ?? 0) >= 10000 ? 'larga' : ''} ${c.tope ? 'tope' : ''} ${c.mal ? 'mal' : ''}`}>{c.v === null ? '—' : <>{c.aprox && <i>≈</i>}{c.tope && <i>de</i>}{num(c.v, c.dec)}<small>{c.u}</small>{c.van && <small className="van">{c.van}</small>}</>}</b>)
+export const Valor = ({ c }: { c: Cifra }) => (c.texto !== undefined ? <b className={`dj-tx ${c.mal ? 'mal' : ''} ${c.texto.length > 9 ? 'larga' : ''}`}>{c.texto}</b> : <b className={`dj-v ${c.v === null ? 'sin-v' : ''} ${Math.abs(c.v ?? 0) >= 10000 ? 'larga' : ''} ${c.tope ? 'tope' : ''} ${c.mal ? 'mal' : ''}`}>{c.v === null ? '—' : <>{c.aprox && <i>≈</i>}{c.tope && <i>de</i>}{escrita(c)}<small>{c.u}</small>{c.van && <small className="van">{c.van}</small>}</>}</b>)
 /** Qué foto lleva cada tarjeta: la del equipo puesto, o la de su clase. La casa la pone quien la conoce. */
 export interface Foto { pieza?: string; estado?: string; pantalla?: boolean; luz?: 'bien' | 'aviso' | 'falla' | null; carga?: number | null; /** Una imagen propia, como la casa. */ propia?: (alto: number, ancho: number, entera?: boolean) => ReactNode; /** Cuánta luz les da a los paneles. */ brillo?: number; /** Aún no se sabe qué equipo es. */ vacia?: boolean }
 /** El inversor, según la pantalla: 160 px como mucho a 900 de alto, 200 a 1080 y 220 de ahí en adelante. */
@@ -97,7 +97,7 @@ function abre(o: Orden, h: Orden['trazos'][number]): [number, number] {
   return [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]
 }
 const nombreCorto = (o: Orden, id: Id) => o.tarjetas.find((t) => t.g.id === id)?.g.piezas[0]?.nombre.toLowerCase() ?? 'la derivación'
-const dice = (t: Tarjeta, p: Pintura['t'][string], falta: boolean) => `${t.g.piezas.length > 1 ? (p.cifra?.van ? `${p.cifra.van} inversores` : p.nombre) : t.g.piezas[0]!.nombre}${p.junto ? `, ${p.junto}` : ''}${p.modo ? `, ${p.modo}` : ''}${p.cifra ? `, ${p.cifra.texto ?? (p.cifra.v === null ? 'sin dato' : `${p.cifra.aprox ? 'más o menos ' : ''}${num(p.cifra.v, p.cifra.dec)} ${p.cifra.u}${p.cifra.van ? `, ${p.cifra.van} inversores` : ''}`)}` : ''}${falta && p.falta ? ', falta anotar' : ''}`
+const dice = (t: Tarjeta, p: Pintura['t'][string], falta: boolean) => `${t.g.piezas.length > 1 ? (p.cifra?.van ? `${p.cifra.van} inversores` : p.nombre) : t.g.piezas[0]!.nombre}${p.junto ? `, ${p.junto}` : ''}${p.modo ? `, ${p.modo}` : ''}${p.cifra ? `, ${p.cifra.texto ?? (p.cifra.v === null ? 'sin dato' : `${p.cifra.aprox ? 'más o menos ' : ''}${escrita(p.cifra)} ${p.cifra.u}${p.cifra.van ? `, ${p.cifra.van} inversores` : ''}`)}` : ''}${falta && p.falta ? ', falta anotar' : ''}`
 interface PiezaP { /** El de cada string. */ color: (id: Id) => string | null; partes?: Parte[]; /** Ancho entre alto de su foto. */ prop?: number; /** En el montaje la tarjeta crece con sus letras. */ k?: number; t: Tarjeta; p: Pintura['t'][string]; f: Foto; plano: boolean; on: boolean; falta: boolean; mira: { rot: string; peligro?: boolean } | null; mirada: Id | null; sel: Id | null; elegir: (id: Id) => void; editar: boolean; aire: { px: number; py: number; mal: boolean } | null; baja: (e: PE<HTMLElement>, t: Tarjeta) => void; mueve: (e: PE<HTMLElement>) => void; sube: (e: PE<HTMLElement>) => void; cancela: () => void }
 /** Una tarjeta: su foto o su símbolo, su nombre y una cifra. La de los paneles lleva una fila por string. */
 function Pieza({ color, k = 1, partes, prop = 1, t, p, f, plano, on, falta, mira, mirada, sel, elegir, editar, aire, baja, mueve, sube, cancela }: PiezaP) {

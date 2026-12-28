@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { usar } from '../contexto'
-import { horaDe, N, num, reloj } from '../datos/modelo.ts'
+import { horaDe, N, num, numDe, reloj } from '../datos/modelo.ts'
 import { muelles } from '../../tokens'
 import { useAncho, useMedia, useMuelle } from '../movimiento'
 import { area, Asas, escala, franja, grosor, horaEje, Limites, linea, Noches, useIds } from './comun'
@@ -50,6 +50,6 @@ export function Traza({ L, u, dec = 0, alto = 150, desde, hasta, limite, banda, 
 }
 /** Nombre, color y valor de cada línea en la hora que se mira. Es la leyenda y la lectura a la vez. */
 export function Leyenda({ L, u, dec = 0, resaltar, vista = DIA }: { vista?: Ventana; L: Linea[]; u: string; dec?: number; resaltar?: (id: string | null) => void }) {
-  const { h: hora, fin: corte } = usar(), h = esDia(vista) ? hora : leida(hora, vista, corte)
-  return <div className="leyenda">{L.map((l) => <span key={l.id} onPointerEnter={() => resaltar?.(l.id)} onPointerLeave={() => resaltar?.(null)}><svg width="18" height="10" aria-hidden><path d="M2 5h14" stroke={l.color} strokeOpacity={l.hasta ? 0.4 : 1} strokeWidth={l.hasta ? 9 : 3.5} strokeLinecap="round" strokeDasharray={l.prevista ? '.1 6' : l.punteada ? '5 5' : undefined} /></svg>{l.nombre}<b>{num(l.van ? l.van.v : h <= corte + 0.09 || l.prevista ? valorEn(l.v, l.detalle, h) : null, dec)}{l.hasta && h <= corte + 0.09 ? ` a ${num(valorEn(l.hasta, undefined, h), dec)}` : ''}{!(l.van && l.van.v === null) && <span className="u"> {u}</span>}<Faltan van={l.van} /></b></span>)}</div>
+  const { h: hora, fin: corte, dia } = usar(), h = esDia(vista) ? hora : leida(hora, vista, corte)
+  return <div className="leyenda">{L.map((l) => <span key={l.id} onPointerEnter={() => resaltar?.(l.id)} onPointerLeave={() => resaltar?.(null)}><svg width="18" height="10" aria-hidden><path d="M2 5h14" stroke={l.color} strokeOpacity={l.hasta ? 0.4 : 1} strokeWidth={l.hasta ? 9 : 3.5} strokeLinecap="round" strokeDasharray={l.prevista ? '.1 6' : l.punteada ? '5 5' : undefined} /></svg>{l.nombre}<b>{numDe(l.id, l.van ? l.van.v : h <= corte + 0.09 || l.prevista ? valorEn(l.v, l.detalle, h) : null, dec, dia.sinLuz[Math.round(h * 6)])}{l.hasta && h <= corte + 0.09 ? ` a ${num(valorEn(l.hasta, undefined, h), dec)}` : ''}{!(l.van && l.van.v === null) && <span className="u"> {u}</span>}<Faltan van={l.van} /></b></span>)}</div>
 }
