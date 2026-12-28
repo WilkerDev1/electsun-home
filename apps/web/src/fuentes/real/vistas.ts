@@ -40,19 +40,25 @@ export function envia(yo: string, vista: Vista, sistema: string | null, intento 
     else { retocar('miVista', { id: vista }, (v) => ({ ...v, todos: r })); caduca('vistaSistema') }
   }, async (e: unknown) => {
     const x = e instanceof ErrorDatos ? e : null
-    // Con otra persona dentro, preguntar «qué hay en la cuenta» traería lo suyo. Queda pendiente para cuando vuelva la dueña.
-    if (!sigue()) { yendo.delete(k); return }
+    /** Se manda lo que haya ahora. Si dentro hay otra persona no sale nada: queda pendiente para cuando vuelva la dueña. */
+    const otraVez = (n = 0) => { yendo.delete(k); envia(yo, vista, sistema, n) }
+    /** Lo de ahora ya no es lo que se mandó: se cambió después. */
+    const corregido = () => !igual(copiaDe(k)?.mio, c.mio)
+    // Con otra persona dentro, preguntar «qué hay en la cuenta» traería lo suyo.
+    if (!sigue()) return otraVez()
     try {
       if (x?.codigo === 'version_vieja' && intento < 3) {
         const hay = await enCuenta(vista, sistema), ahora = copiaDe(k)!
-        if (!sigue()) { yendo.delete(k); return }
+        if (!sigue()) return otraVez()
         pon(k, { base: hay.cambios, mio: funde(ahora.base, ahora.mio, hay.cambios), v: hay.version, p: true })
-        yendo.delete(k); return envia(yo, vista, sistema, intento + 1)
+        return otraVez(intento + 1)
       }
       // Un «no» a esto en concreto (no una caída ni la sesión): no se insiste, y vuelve a mandar la cuenta.
       if (x && !corteDe(x) && x.estado >= 400 && x.estado < 500 && ![401, 409, 429].includes(x.estado)) {
+        // El «no» era a lo de antes: lo corregido mientras tanto se manda, no se borra.
+        if (corregido()) return otraVez()
         const hay = await enCuenta(vista, sistema)
-        if (!sigue()) { yendo.delete(k); return }
+        if (!sigue() || corregido()) return otraVez()
         rechazos.set(k, x.message); pon(k, { base: hay.cambios, mio: hay.cambios, v: hay.version, p: false })
         yendo.delete(k); return
       }

@@ -14,6 +14,8 @@ import { capaDe, clave, copiaDe, deAqui, guardaCapa, rechazoDe, recuerda, sinEsp
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', CASA = '00000000-0000-4000-8000-0000000000c1'
 const filas = new Map<string, Api.CapaGuardada>()
 let senal = true, niega: ErrorDatos | null = null, mandado: string[] = [], quienEs = A, espera: Promise<void> | null = null
+/** Lo que tarda en contestar qué hay, una tarjeta que hace que se niegue y un fallo que pasa una sola vez. */
+let mirarTarda: Promise<void> | null = null, niegaSolo: string | null = null, niegaUna: ErrorDatos | null = null
 const vacia: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
 const fuente = {
   // Contesta a quien preguntó, aunque la respuesta tarde y ya haya entrado otra persona.
@@ -23,10 +25,12 @@ const fuente = {
     if (!senal) throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')
     const [sistema, vista] = p.id!.includes('/') ? p.id!.split('/') : [null, p.id!]
     const k = `${vista}:${sistema ?? 'todos'}`
+    if (n === 'vistaSistema' && mirarTarda) await mirarTarda
     if (n === 'vistaSistema') return { mio: fila(k), todos: fila(`${vista}:todos`) }
     if (n === 'miVista') return { todos: fila(k), mio: null }
     mandado.push(`${de === A ? 'a' : 'b'} ${k}`)
-    if (niega) throw niega
+    if (niegaUna) { const x = niegaUna; niegaUna = null; throw x }
+    if (niega && (!niegaSolo || p.entrada!.cambios.puestas?.some((q) => q.id === niegaSolo))) throw niega
     const hay = fila(k)
     if (p.entrada!.version !== hay.version) throw new ErrorDatos(409, 'version_vieja', 'Alguien lo cambió mientras tanto.')
     const nueva = { ...vacia, cambios: p.entrada!.cambios, version: hay.version + 1 }
@@ -45,7 +49,7 @@ beforeEach(() => {
   almacen = new Map()
   const falso = new Proxy({ getItem: (k: string) => almacen.get(k) ?? null, setItem: (k: string, v: string) => { almacen.set(k, v) }, removeItem: (k: string) => { almacen.delete(k) } }, { ownKeys: () => [...almacen.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) })
   vi.stubGlobal('localStorage', falso)
-  filas.clear(); mandado = []; senal = true; niega = null; espera = null; sinEsperar(); entra(A)
+  filas.clear(); mandado = []; senal = true; niega = null; espera = null; mirarTarda = null; niegaSolo = null; niegaUna = null; sinEsperar(); entra(A)
 })
 afterEach(() => { parar(); vi.unstubAllGlobals() })
 
@@ -120,6 +124,33 @@ describe('lo que se cambia en una vista', () => {
     expect(mandado).toHaveLength(1)
     expect(capaDe(K(), vacia)).toEqual({})
     expect(rechazoDe(K())).toBe('Como mucho 8 gráficas propias en una vista.')
+  })
+
+  it.each([['mientras el servidor contesta', 'guardar'], ['mientras se mira qué hay en la cuenta', 'vistaSistema']])('lo que se corrige %s un «no» se conserva y se manda', async (_, donde) => {
+    const muchas = pon(pon({}, 'huella'), 'records'), bien = quita(muchas, 'records')
+    filas.set(`${A}|inicio-cliente:${CASA}`, { ...vacia, cambios: { quitadas: ['dia'] }, version: 1 })
+    recuerda(K(), { ...vacia, cambios: { quitadas: ['dia'] }, version: 1 })
+    niega = new ErrorDatos(400, 'demasiadas_tarjetas', 'Como mucho 40 tarjetas en una vista.')
+    let suelta = () => {}; const cierra = new Promise<void>((ok) => { suelta = ok })
+    if (donde === 'guardar') espera = cierra; else mirarTarda = cierra
+    guardaCapa(A, 'inicio-cliente', CASA, muchas, undefined)
+    await reposa()
+    guardaCapa(A, 'inicio-cliente', CASA, bien, undefined)
+    // El segundo ya cabe.
+    niega = donde === 'guardar' ? niega : null; niegaSolo = 'records'
+    espera = null; mirarTarda = null; suelta(); await reposa()
+    expect(enServidor()).toEqual(bien)
+    expect(copiaDe(K())).toMatchObject({ mio: bien, p: false, v: 2 })
+    expect(rechazoDe(K())).toBeNull()
+  })
+
+  it('si sale y vuelve a entrar la misma persona antes de la respuesta, lo suyo acaba subiendo', async () => {
+    let suelta = () => {}; espera = new Promise((ok) => { suelta = ok })
+    guardaCapa(A, 'inicio-cliente', CASA, pon({}, 'huella'), undefined)
+    parar(); entra(A); senal = false; subePendientes(A)
+    senal = true; niegaUna = new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.'); espera = null; suelta(); await reposa()
+    expect(enServidor()).toEqual({ puestas: [{ id: 'huella' }] })
+    expect(copiaDe(K())!.p).toBe(false)
   })
 
   it('de lo que nadie tocó no se deja copia', () => {
