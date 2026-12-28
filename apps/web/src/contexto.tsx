@@ -3,7 +3,7 @@ import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNod
 import { flushSync } from 'react-dom'
 import { conocidas, paginaApagada } from './datos/funciones.ts'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
-import { balance, fraccionDia, sol, sumaEntera, type Dia } from './datos/modelo.ts'
+import { balance, fraccionDia, sumaEntera, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
 import { estadoPropio } from './datos/hogar.ts'
 import { mirando } from './ui/mirar.ts'
@@ -42,16 +42,15 @@ interface Contexto {
   ancha: boolean
 }
 const C = createContext<Contexto>(null!)
-export const usar = () => use(C)
+export const usar = () => use(C) // eslint-disable-line react/rules-of-hooks
 /** Lo que no cambia al llevar la hora con el dedo. Quien no pinta nada de la hora que se mira usa esto, y así no se vuelve a dibujar en cada paso. */
 export type Quieto = Omit<Contexto, 'mirada' | 'h' | 'm' | 'd'>
 const Q = createContext<Quieto>(null!)
-export const usarQuieto = () => use(Q)
+export const usarQuieto = () => use(Q) // eslint-disable-line react/rules-of-hooks
 function Da({ v, children }: { v: Contexto; children: ReactNode }) {
   const quieto = useMemo<Quieto>(() => v, [v.papel, v.sistema, v.ahora, v.estado, v.fin, v.dia, v.tema, v.foco, v.panel, v.ver, v.menu, v.buscador, v.aviso, v.ancha]) // eslint-disable-line -- las funciones solo miran lo de esta lista
   return <C value={v}><Q value={quieto}>{children}</Q></C>
 }
-const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
 export const HORAS = { dia: 11.6, atardecer: 17.65, noche: 20.9 }
 export { demo } from './fuentes/motor.ts'
 /** Lo que una pantalla quiere encontrar igual al volver: orden de la lista, filtro, desplazamiento. Vive lo que vive la pestaña. */
@@ -88,7 +87,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; if (esApp) document.documentElement.dataset.va = 'vuelve'; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])
   const verAhora = useRef(ver); verAhora.current = ver
-  useEffect(() => ponPantalla(ver.id === 'inicio', () => (puedeVolver() ? history.back() : ir({ id: 'inicio' }, true)))) // eslint-disable-line
+  useEffect(() => ponPantalla(ver.id === 'inicio', () => (puedeVolver() ? history.back() : ir({ id: 'inicio' }, true))))
   /** En la app, cambiar de pantalla se ve: la de antes se aparta y la nueva entra. Lo que ya venía dentro de otra transición (una casa que crece) no la repite. */
   const ir = (pedida: Ver, cambia?: boolean) => { const v = encierra(pedida); if (!v) return ponerAviso({ t: 'Solo estás viendo esta planta' }); if (!esApp || cambia || ancha) return va(v, cambia); recuerda(hondura()); if (enMedio) return va(v); document.documentElement.dataset.va = enBarra(v.id) && enBarra(ver.id) ? 'lado' : 'entra'; transita(() => va(v)) }
   const va = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
@@ -97,7 +96,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   useEffect(() => { if (!mirando) return; const f = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (verAhora.current.id !== id) irAhora.current({ id }) }; addEventListener('pantalla', f); return () => removeEventListener('pantalla', f) }, [])
   // Un enlace viejo a algo que está apagado lleva al inicio, y se dice.
   const fuera = conocidas() && paginaApagada(ver.id)
-  useEffect(() => { if (!fuera) return; va({ id: 'inicio' }, true); ponerAviso({ t: 'Eso no está disponible ahora.' }) }, [fuera]) // eslint-disable-line
+  useEffect(() => { if (!fuera) return; va({ id: 'inicio' }, true); ponerAviso({ t: 'Eso no está disponible ahora.' }) }, [fuera])
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
@@ -108,7 +107,7 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => ponerAviso(null), aviso.deshacer ? 7000 : 3200); return () => clearTimeout(x) }, [aviso])
   const sistema = (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!), est: Estado = estadoPropio(sistema, estado)
   const dia = useMemo(() => hoyDe(sistema, est, ahora), [sistema, est, ahora]), h = mirada ?? ahora
-  const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora)
+  const fino = useDetalle(sistema.id), m = useMemo(() => afina(momentoDe(dia, h, ahora, est), dia, fino, h, mirada !== null), [dia, h, ahora, est, fino, mirada === null]), fin = finDeSistema(sistema, est, ahora) // eslint-disable-line react/exhaustive-deps
   pideCadaUno(sistema, h)
   // El color de la app es el de la hora que es, nunca el de la que se mira. El cielo y la casa sí la siguen: son parte de lo que se lee.
   const tema = useTemaPuesto(ahora, `${papel}|${ver.id}|${ver.de ?? ''}`, mirada !== null, transita)
@@ -122,7 +121,7 @@ export function useResumen() {
 
 /** Pone otro sistema en el contexto para las piezas de dentro (la ficha de un sistema de la flota, o la suma de todos). */
 export function ConSistema({ sistema, dia, estado, foco: conFoco, ahora: suya, children }: { sistema: Sistema; dia: Dia; estado: Estado; foco?: boolean; /** Un día que ya pasó acaba a medianoche, no a la hora que es. */ ahora?: number; children: ReactNode }) {
-  const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), ahora = suya ?? c.ahora, h = c.mirada ?? ahora, m = useMemo(() => afina(momentoDe(dia, h, ahora, estado), dia, fino, h, c.mirada !== null), [dia, h, ahora, estado, fino, c.mirada === null])
+  const c = usar(), [foco, enfocar] = useState<Foco>(null), fino = useDetalle(sistema.id), ahora = suya ?? c.ahora, h = c.mirada ?? ahora, m = useMemo(() => afina(momentoDe(dia, h, ahora, estado), dia, fino, h, c.mirada !== null), [dia, h, ahora, estado, fino, c.mirada === null]) // eslint-disable-line react/exhaustive-deps
   // Con la hora de otro día no hay barra que llevar.
   if (suya === undefined) pideCadaUno(sistema, h)
   useEffect(() => enfocar(null), [sistema.id])

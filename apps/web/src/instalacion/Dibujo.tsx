@@ -18,10 +18,7 @@ import { colorDe } from './useInstalacion'
 export const Valor = ({ c }: { c: Cifra }) => (c.texto !== undefined ? <b className={`dj-tx ${c.mal ? 'mal' : ''} ${c.texto.length > 9 ? 'larga' : ''}`}>{c.texto}</b> : <b className={`dj-v ${c.v === null ? 'sin-v' : ''} ${Math.abs(c.v ?? 0) >= 10000 ? 'larga' : ''} ${c.tope ? 'tope' : ''} ${c.mal ? 'mal' : ''}`}>{c.v === null ? '—' : <>{c.aprox && <i>≈</i>}{c.tope && <i>de</i>}{num(c.v, c.dec)}<small>{c.u}</small>{c.van && <small className="van">{c.van}</small>}</>}</b>)
 /** Qué foto lleva cada tarjeta: la del equipo puesto, o la de su clase. La casa la pone quien la conoce. */
 export interface Foto { pieza?: string; estado?: string; pantalla?: boolean; luz?: 'bien' | 'aviso' | 'falla' | null; carga?: number | null; /** Una imagen propia, como la casa. */ propia?: (alto: number, ancho: number, entera?: boolean) => ReactNode; /** Cuánta luz les da a los paneles. */ brillo?: number; /** Aún no se sabe qué equipo es. */ vacia?: boolean }
-/** Reducido a lo alto, hacer sitio a los rótulos también lo hace más alto: hasta aquí compensa. */
-const LETRA_ALTO = 1.2
 /** El inversor, según la pantalla: 160 px como mucho a 900 de alto, 200 a 1080 y 220 de ahí en adelante. */
-const TECHO = (alto: number) => Math.min(0.92, alto * 0.0014)
 export interface Mando { encaja: () => void; acerca: (f: number) => void; centra: (id: Id) => void }
 interface Editar { /** Se soltó una tarjeta donde cabe: dónde quedan todas. */ mover: (d: Disposicion) => void; deshacer: () => void; rehacer: () => void }
 interface Props {

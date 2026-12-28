@@ -32,7 +32,7 @@ export function Pistas({ alto = 180, libre, sola }: { alto?: number; libre?: boo
       { id: 'temp', nombre: 'Inversor', u: '°C', dec: 0, color: 'var(--solTrazo)', v: L((l) => l.inversorTemp) },
       ...(s.tipo !== 'aislado' ? [{ id: 'red', nombre: 'Red', u: 'V', dec: 0, color: 'var(--calle)', v: serieCalle(s, dia) }] : [{ id: 'batv', nombre: 'Batería', u: 'V', dec: 1, color: 'var(--bateriaTrazo)', v: L((l) => l.bateriaV) }]),
     ]
-  }, [s, dia, estado]) // eslint-disable-line
+  }, [s, dia, estado])
   const cuerpo = (h: number, n: number) => <><GraficaDia alto={h} vistas={v} acercar izq={IZQ} zona={zona} ponerZona={ponerZona} ayer={conAyer ? ayer : null} />{P.slice(0, n).map((p) => <Carril key={p.id} p={p} zona={zona} alto={42} />)}</>
   return <div className="celda pistas"><div className="fila p-cabeza"><FichasDia vistas={v} poner={poner} /><span className="crece" /><BotonIcono n="comparar" chico claro nombre="Comparar con ayer" aria-pressed={conAyer} className={conAyer ? 'puesto' : ''} onClick={() => comparar(!conAyer)} /><BotonIcono n="descargar" chico claro nombre="Descargar CSV" onClick={() => bajarCsv('cliente', c)} /></div>
     {libre ? <Llena min={90}>{(h) => { const n = sola ? 0 : Math.max(0, Math.min(3, Math.floor((h - 128) / 42))); return cuerpo(h - n * 42, n) }}</Llena> : cuerpo(alto, 3)}</div>

@@ -12,7 +12,7 @@ export function useVida<T extends HTMLElement>() {
   return [ref, ve && !q] as const
 }
 export const ConVida = Vida.Provider
-export const viva = () => use(Vida)
+export const viva = () => use(Vida) // eslint-disable-line react/rules-of-hooks
 
 type P = [number, number]
 const medidos = new Map<string, { p: P[]; largo: number }>()
@@ -38,7 +38,7 @@ export function Corriente({ d, kw, color, alReves, r = 7, cada = 92, largo, anch
     const arma = () => { anim.current.forEach((a) => a.cancel()); const k = f(); anim.current = [...caja.children].map((c, i) => { const a = c.animate(k, { duration: dur, iterations: Infinity, delay: (-i / n) * dur }); a.playbackRate = ritmo.current; return a }) }
     arma(); let w = caja.offsetWidth; const o = new ResizeObserver(() => { if (Math.abs(caja.offsetWidth - w) > 2) { w = caja.offsetWidth; arma() } }); o.observe(caja)
     return () => { o.disconnect(); anim.current.forEach((a) => a.cancel()); anim.current = [] }
-  }, [d, hay, alReves, n, ancho, alto, largo, m, vida]) // eslint-disable-line
+  }, [d, hay, alReves, n, ancho, alto, largo, m, vida])
   // Otra prisa no vuelve a empezar: con una lectura cada cinco segundos las gotas darían un salto cada vez.
   useEffect(() => { anim.current.forEach((a) => a.updatePlaybackRate(prisa / 46)) }, [prisa])
   return hay && vida ? <div ref={ref} className="corriente" aria-hidden>{Array.from({ length: n }, (_, i) => <i key={i} style={{ width: `${((largo ? r * 3 : r * 2) / ancho) * 100}%`, height: `${((r * 2) / alto) * 100}%`, ['--c' as string]: color }} />)}</div> : null

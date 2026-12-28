@@ -18,7 +18,7 @@ import { DE_AQUI, NO_VALE } from '../fuentes/real/subidas.ts'
 import * as subido from '../fuentes/real/subido.ts'
 import { ahoraMs, alPublicar, caduca, enLinea, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
-import { dDe, type Trazo } from '../lapiz.ts'
+import { dDe } from '../lapiz.ts'
 import { alVolver, type Prueba } from './corte.ts'
 import { historialDe } from './ficha.ts'
 import { enlace, itemPor, SIN_ITEM, type Item, type Parada } from './flota.ts'
@@ -395,10 +395,10 @@ function reparte(id: string, a: Trabajo, b: Trabajo) {
   for (const f of b.fotos) if (!igual(f.marcas, a.fotos.find((q) => q.id === f.id)?.marcas)) D[`marcas.${f.id}`] = f.marcas ?? null
   if (Object.keys(l).length) anota(u, id, (q) => ({ ...q, ...l }))
   const lleva: Record<string, { listo: boolean }> = {}; for (const k of new Set([...a.lleva, ...b.lleva])) if (a.lleva.includes(k) !== b.lleva.includes(k)) lleva[k] = { listo: b.lleva.includes(k) }
-  if (Object.keys(r).length) contestaAhora(id, r)
+  if (Object.keys(r).length) void contestaAhora(id, r)
   repartePor(id, a.hallazgos.filter(aparte), b.hallazgos.filter(aparte))
   if (Object.keys(lleva).length) void mete({ tipo: 'preparar', visitaId: id, entrada: { llevar: lleva } })
-  if (Object.keys(D).length && a.fase !== 'enviada') apuntaCampo(id, D)
+  if (Object.keys(D).length && a.fase !== 'enviada') void apuntaCampo(id, D)
   cambio()
 }
 /** Cambia una visita. Devuelve cómo dejar esas mismas cosas igual que antes, sin tocar lo que se haya hecho después. */

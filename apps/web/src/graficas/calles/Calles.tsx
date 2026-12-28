@@ -100,7 +100,7 @@ export function Calles({ url, desde, tema, puntos, sel = null, elegir, encima, m
       datos.current = ''; da((n) => n + 1)
     }
     if (puesto.current !== tema) { puesto.current = tema; M.once('styledata', pon); M.setStyle(estilo(tema), { diff: false }) } else pon()
-  }, [vivo, tema]) // eslint-disable-line
+  }, [vivo, tema])
   useEffect(() => {
     const M = map.current, fuente = M?.getSource('sistemas') as GeoJSONSource | undefined; if (!M || !fuente) { datos.current = ''; return }
     const F = P.map(({ L, a, en }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: en }, properties: { sello: sello(M, a, tema), r: a.r, op: a.apagado, orden: -GRAVE[L[0]!.x.estado], tinta: valor(a.tinta), ...(L.length > 1 ? ve && { n: L.length } : { nombre: L[0]!.x.nombre }), ...(sel && L.some((q: Punto) => q.x.id === sel) && { on: 1, orden: 1 }) } }))
@@ -109,7 +109,7 @@ export function Calles({ url, desde, tema, puntos, sel = null, elegir, encima, m
     const N = Z.R.map((q) => de(q.g, { sello: sello2(M, q.e, tema), sitio: sitioDe(q, radio.get(q.g) ?? 5), op: q.e.op ?? 1 })), H = Z.H.map((q) => de(q.g, { r: (radio.get(q.g) ?? 5) + 13, color: valor(q.color) }))
     // Llegan lecturas cada pocos segundos: si no cambia nada de lo que se ve, no se toca.
     const k = tema + JSON.stringify([F, R, N, H]); if (k === datos.current) return; datos.current = k
-    fuente.setData({ type: 'FeatureCollection', features: F }); (M.getSource('ruta') as GeoJSONSource).setData({ type: 'FeatureCollection', features: R }); (M.getSource('etiquetas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: N }); (M.getSource('manchas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: H })
+    for (const [id, features] of [['sistemas', F], ['ruta', R], ['etiquetas', N], ['manchas', H]] as const) void (M.getSource(id) as GeoJSONSource).setData({ type: 'FeatureCollection', features })
   }, [P, Z, sel, tema, vivo, vuelta]) // eslint-disable-line
 
   useLayoutEffect(() => { if (manejo) manejo.current = { todo: () => va(pais), vista, cerca: () => kDe(map.current!.getZoom()) > pais.k * 1.06, pon: (v) => { map.current?.jumpTo({ center: enLugar(v), zoom: zoomDe(v.k) }) }, acerca: (x) => { map.current?.easeTo({ zoom: map.current.getZoom() + Math.log2(x), duration: quieto() ? 0 : 300 }) }, ocupado: () => !!map.current?.isMoving() } })

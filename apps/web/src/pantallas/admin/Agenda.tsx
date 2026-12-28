@@ -30,7 +30,7 @@ export interface Prueba { casa: string; nombre: string; o: OpcionS }
 /** Qué semana es la de un día. */
 const deDia = (d: number) => Math.round((lunesDe(d) - lunesDe(0)) / 7)
 export function Agenda() {
-  const c = usar(), { ancha, ir, avisar } = c, N = useNegocio(), [k, semana] = useState(0), S = semanaDe(k), [de, elegir] = useElegido(null), haz = useDecide(), [prueba, probando] = useState<Prueba | null>(null), cerrar = useCallback(() => { probando(null); ir({ id: 'agenda' }, true) }, [ir]) // eslint-disable-line
+  const c = usar(), { ancha, ir, avisar } = c, N = useNegocio(), [k, semana] = useState(0), S = semanaDe(k), [de, elegir] = useElegido(null), haz = useDecide(), [prueba, probando] = useState<Prueba | null>(null), cerrar = useCallback(() => { probando(null); ir({ id: 'agenda' }, true) }, [ir])
   // Se llega aquí desde otras pantallas con una visita, una solicitud, una cotización o un sistema.
   const v = de && S ? visitaEn(S, de) : null, casa = v?.casa.id ?? (de && S ? S.filas.find((f) => f.casa.id === de || f.visita === de)?.casa.id ?? cosaDe(N, de)?.sistema : undefined)
   // Su visita puede estar en otra semana: se va a ella.

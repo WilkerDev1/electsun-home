@@ -20,7 +20,7 @@ export const abreInforme = (visita: string) => pon(visita)
 export function InformeCerrado() {
   const id = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha, ver } = usar(), cerrar = () => pon(null)
   // Al cambiar de pantalla no se queda abierto encima de la nueva.
-  useEffect(() => cerrar, [ver.id, ver.de]) // eslint-disable-line
+  useEffect(() => cerrar, [ver.id, ver.de])
   return <Capa abierta={!!id} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera nombre="Informe de la visita" clase="cv-capa">{id && <Visita key={id} id={id} cerrar={cerrar} />}</Capa>
 }
 

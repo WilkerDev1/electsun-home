@@ -14,7 +14,7 @@ function celdasDe(z: Zona, perfil: Perfil | null): Celda[] {
 }
 
 const Bloque = memo(function Bloque({ z, perfil, vivo, ahora }: { z: Zona; perfil: Perfil | null; vivo: string | null; ahora: number }) {
-  const celdas = useMemo(() => celdasDe(z, perfil), [z.bloque, perfil]), edad = Math.min(1, Math.max(0, (ahora - z.t) / Math.max(20_000, (z.cadaMs ?? 0) * 2.5)))
+  const celdas = useMemo(() => celdasDe(z, perfil), [z.bloque, perfil]), edad = Math.min(1, Math.max(0, (ahora - z.t) / Math.max(20_000, (z.cadaMs ?? 0) * 2.5))) // eslint-disable-line react/exhaustive-deps
   return (
     <li data-mal={z.mal || undefined} style={{ '--fresco': 1 - edad * 0.72 } as CSSProperties}>
       <header><b>{z.direccion}</b><small>{z.cadaMs !== null && z.cadaMs > 900 ? `cada ${haceTanto(new Date(ahora - z.cadaMs).toISOString(), ahora)}` : `×${z.veces}`}</small>{z.fallos ? <em>{z.fallos}</em> : null}</header>

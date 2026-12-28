@@ -12,13 +12,13 @@ import type { NombreEquipo } from '../dibujos/equipos'
 import type { NombreIcono } from '../iconos'
 import { cuantasAlertas } from './alertas.ts'
 import { cuantoVence } from './vencer.ts'
-import { apagonesDe, averiaDe, bandaCalle, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
+import { apagonesDe, averiaDe, casoDe, historialDe, linkDatos, llegadasDe, saludDesde, type Caso } from './ficha.ts'
 import { calladoHace, DATOS, diaFlota, FLOTA, marcarLleva, SIN_ITEM, sistemaDe, vivoDe, type Item, type Parada } from './flota.ts'
 import { abiertaDe, diaVisita, hayAgenda, modelosDe, ponPuesto, porBajar, quedanHoy } from './trabajos.ts'
 import type { Instancia } from './visita.ts'
-import { duracion, irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
+import { irradianciaLimpia, num, reloj, sol, vivaDe, type Apagon, type Dia } from './modelo.ts'
 import { abre, fijo, iniciales, lee, llego, lunes, PUEDE, TECNICOS, type Cotizacion, type Visita } from './negocio.ts'
-import { caidoDe, calleDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, textoPaneles, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
+import { caidoDe, diaDeSistema, entradasDeSistema, fichaDe, finDe, limiteDe, nombresDe, panelDe, SISTEMAS, textoPaneles, ultimaDe, type Estado, type Sistema } from './sistemas.ts'
 
 // ── La fecha ──
 export const tituloDia = (mes = false) => larga(hora.dia, mes)

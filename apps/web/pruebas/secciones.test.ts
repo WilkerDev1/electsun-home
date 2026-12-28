@@ -13,14 +13,13 @@ import { ahora as calcula, lecturasDe, plantilla, type Equipo, type Pieza, type 
 import { esquema } from '../src/instalacion/grupos.ts'
 import { pinta, type Aparte } from '../src/instalacion/pintura.ts'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 // Sábado 26 de diciembre, 6:23 pm.
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, TS = FICHA.ts, FL = lee('cliente-flota') as Api.Flota, HOY = '2026-12-26'
 const muda = { pedir: () => new Promise(() => {}), escuchar: () => () => {} } as unknown as Fuente
 const flota = (alertas: object[] = [], mas: object = {}): Api.Flota => ({ ...FL, ts: TS, alertas: alertas.map((alerta) => ({ sistemaId: ID, sistema: 'Villa Naco', alerta })), sistemas: [{ ...FL.sistemas[0]!, id: ID, ultimaLectura: FICHA.lectura!.ts, estado: 'bien', ...mas }] }) as unknown as Api.Flota
 const aviso = (q: object) => ({ id: '11111111-1111-4111-8111-111111111111', codigo: 'x', asunto: 'voltaje_calle', gravedad: 'aviso', titulo: 'Tensión de red fuera de rango', detalle: '', accion: 'ninguna', tecnico: null, desde: TS, hasta: null, ...q })
-const fecha = (k: number) => new Date(Date.parse(HOY) - k * 864e5).toISOString().slice(0, 10), v = (n: number) => ({ valor: n, tipo: 'medido' }) as const
+const fecha = (k: number) => new Date(Date.parse(HOY) - k * 864e5).toISOString().slice(0, 10)
 /** `n` días que acaban hoy; `leidos`, los que tienen algo. */
 const historia = (n: number, leidos = n, x: object = {}) => ({ periodo: 'mes', desde: `${fecha(n - 1)}T04:00:00.000Z`, hasta: '2026-12-27T04:00:00.000Z', origen: 'emulado', unidad: 'kWh', cobertura: 1,
   puntos: Array.from({ length: n }, (_, i) => { const hay = n - 1 - i < leidos; return { ts: `${fecha(n - 1 - i)}T04:00:00.000Z`, pv: hay ? 40 : null, carga: hay ? 20 : null, red: hay ? -5 : null, bateria: 0, soc: null, origen: hay ? { solar: 10, bateria: 6, red: 3, sinOrigen: 1 } : null } }),

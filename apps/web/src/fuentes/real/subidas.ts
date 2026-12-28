@@ -1,7 +1,7 @@
 /** La cola de verdad: lo que el técnico hizo, guardado en el teléfono y subido cuando se puede. Base de las visitas. */
 import type { Api } from '@electsun/contratos'
 import { deNota } from '../../datos/visita.ts'
-import { corta, diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
+import { diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
 import { claseDeFallo, crearCola, fotoEn, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
@@ -89,7 +89,7 @@ export function crearSubidas(fuente: Fuente) {
     }
     return { ...v, hallazgos: L }
   }
-  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => void>(), oyeSalida = new Set<(L: Pendiente[]) => void>(), oyeChoque = new Set<(p: Pendiente) => void>()
+  const oyeEnvio = new Set<(p: Pendiente, r: unknown) => unknown>(), oyeSalida = new Set<(L: Pendiente[]) => void>(), oyeChoque = new Set<(p: Pendiente) => void>()
   /** Lo que la agenda no aceptó: se avisa para pedir de nuevo cómo quedó. */
   const choco = (p: Pendiente) => (e: unknown): never => { if (claseDeFallo(e) === 'rechazo' || claseDeFallo(e) === 'invalido') oyeChoque.forEach((f) => f(p)); throw e }
   const cola = crearCola({
@@ -142,7 +142,7 @@ export function crearSubidas(fuente: Fuente) {
   return {
     cola,
     /** Avisa de cada envío que llegó, para traer la versión del servidor antes de que lo pendiente deje de verse. */
-    alEnviar(f: (p: Pendiente, r: unknown) => void) { oyeEnvio.add(f); return () => { oyeEnvio.delete(f) } },
+    alEnviar(f: (p: Pendiente, r: unknown) => unknown) { oyeEnvio.add(f); return () => { oyeEnvio.delete(f) } },
     /** Lo que mandó otra pestaña: aquí ya no espera, y lo que se sabe del servidor es de antes. */
     alSalir(f: (L: Pendiente[]) => void) { oyeSalida.add(f); return () => { oyeSalida.delete(f) } },
     /** Cómo se llama en el servidor algo que nació en este aparato. */

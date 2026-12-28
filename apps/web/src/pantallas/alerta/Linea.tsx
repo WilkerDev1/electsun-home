@@ -36,7 +36,7 @@ export function Linea({ sistema, papeles, f, dias: DI, elegida, elegir, guarda, 
     const S: Tramo[] = []; if (T) { let x = de; for (const [p, z] of [...T.falta].sort((m, n) => m[0] - n[0])) { if (p > x) S.push([x, p]); x = Math.max(x, z) } if (a > x) S.push([x, a]) }
     const cerca = dias.filter((d) => { const x = inicioHace(d.k, sistema); return x < q.b + q.tam && (d.fin === null ? x : inicioHace(d.fin, sistema)) + D > q.a - q.tam })
     return junta(piezas(L, cerca, S, (k) => inicioHace(k, sistema)), q.tam, cero).filter((j) => j.de < q.b && Math.max(j.b, j.de + j.tam) > q.a)
-  }, [L, T, dias, q, de, a, sistema, cero]) // eslint-disable-line
+  }, [L, T, dias, q, de, a, sistema, cero])
   const marcas = useMemo(() => marcasDe(q.a, Math.min(q.b, ahora), Math.max(6, Math.floor((W / (q.k * W > 2 * D ? 72 : 82)) * 3)), zona), [q, W, zona]) // eslint-disable-line
 
   // ── Lo que se mueve sin React ──

@@ -3,7 +3,7 @@
  * (`datos/trabajos.ts`, `datos/instalacion.ts`); con ella cerrada, a las copias del teléfono (`fondo.ts`). `r`: lo que contestó.
  */
 import type { Api } from '@electsun/contratos'
-import { fechaDe, local, ZONA } from './adaptar/tiempo.ts'
+import { local, ZONA } from './adaptar/tiempo.ts'
 import { conNombres, junta, sinClaves } from './campo.ts'
 import { conPendientes, type Pendiente } from './cola.ts'
 

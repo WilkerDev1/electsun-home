@@ -80,14 +80,14 @@ export function Planta({ d, dia, cinta, perfil, cortada, aviso, mandar, pregunta
   // El panel del cable, al lado o debajo, le quita sitio a la planta: se reparte lo que queda.
   const esAncho = medidas.ancho >= 900 && medidas.escala <= 1.4 && medidas.alto >= 520, lado = esAncho && bus && sitio.donde === 'lado' ? sitio.ancho : 0, abajo = esAncho && bus && sitio.donde === 'bajo' ? sitio.alto : 0
   const r = useMemo(() => repartir({ ...medidas, ancho: medidas.ancho - lado, alto: esAncho ? Math.max(520, medidas.alto - abajo) : medidas.alto }), [medidas, esAncho, lado, abajo]), ancha = r.forma === 'ancho', k = medidas.escala, alto = Math.max(ancha ? 520 : 0, medidas.alto - abajo)
-  const plano = useMemo(() => planoSala({ ancho: r.anchoSala, alto: r.libreSala, strings: d.strings.length, bateria: d.bateria !== null, aparatos: d.casa.aparatos.length, tactil: medidas.tactil, escala: k }), [r, d.strings.length, d.bateria !== null, d.casa.aparatos.length, medidas.tactil, k])
+  const plano = useMemo(() => planoSala({ ancho: r.anchoSala, alto: r.libreSala, strings: d.strings.length, bateria: d.bateria !== null, aparatos: d.casa.aparatos.length, tactil: medidas.tactil, escala: k }), [r, d.strings.length, d.bateria !== null, d.casa.aparatos.length, medidas.tactil, k]) // eslint-disable-line react/exhaustive-deps
   const etapa = useMemo(() => etapaDe(r, alto, plano.alto, k), [r, alto, plano.alto, k]), bajita = r.forma === 'movil' && medidas.alto < 520, apartado = useApartado(bajita)
   const cielo = useCielo({ escena: d.escena, kwp: d.strings.reduce((s, x) => s + x.potenciaPico, 0) / 1000, puntos: dia?.puntos }, etapa)
 
   const [sabe, ponerSabe] = useState(() => !!localStorage.getItem('consola.arrastro'))
   useEffect(() => { if (explorando && !sabe) { ponerSabe(true); localStorage.setItem('consola.arrastro', '1') } }, [explorando, sabe])
   // En el teléfono la ficha sube desde abajo: la casa se queda a la vista para ver cómo responde.
-  useEffect(() => { if ((pieza || panel) && r.forma === 'movil' && scrollY > 0) scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }) }, [pieza, panel])
+  useEffect(() => { if ((pieza || panel) && r.forma === 'movil' && scrollY > 0) scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }) }, [pieza, panel]) // eslint-disable-line react/exhaustive-deps
 
   const pv = d.strings.reduce((s, x) => s + x.potencia, 0)
   const guarda = d.bateria ? paraLaFrase(d.bateria.soc, d.bateria.capacidad, d.bateria.minimo) : { soc: null, bateriaKwh: 0 }

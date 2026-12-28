@@ -9,6 +9,7 @@
   "scripts": {
     "test": "pnpm -r --if-present test",
     "tipos": "pnpm -r --if-present tipos",
+    "lint": "oxlint && knip",
     "lab": "apps/lab/node_modules/.bin/node apps/lab/src/index.ts",
     "link": "apps/link/node_modules/.bin/node apps/link/src/index.ts",
     "emulador": "pnpm --filter @electsun/emulador inicio",
@@ -24,6 +25,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
+    "knip": "^6.58.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "typescript": "^7.1.0",
     "vitest": "^5.1.0"
   }

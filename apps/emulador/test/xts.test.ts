@@ -230,7 +230,7 @@ describe('los modos de trabajo', () => {
   })
 
   it('automático: de noche la casa sale de la batería', () => {
-    const { p, img } = xts(20.5, con({ modo: 'auto' }))
+    const { img } = xts(20.5, con({ modo: 'auto' }))
     expect(lee(img).bateria).toBeGreaterThan(200)
     expect(u16(img, 0x2100)).toBe(0)
   })

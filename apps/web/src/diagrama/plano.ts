@@ -57,7 +57,7 @@ export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean
   const cable = (id: string, tramo: string, de: string, a: string, p: P[], et: P, grueso: number, corte?: P) => cables.push({ id, tramo, de, a, d: tubo(p, alta ? 18 : 24), pts: p, et, grueso, corte })
   /** Un borne de costado sale hacia el lado; uno de abajo, hacia abajo hasta su carril. */
   const lateral = (p: P) => p[0] > der - 14 && p[1] < bajoInv - 20
-  const sube = alta ? 14 : 22, base = bajoInv + (alta ? 22 : 34)
+  const base = bajoInv + (alta ? 22 : 34)
 
   // Strings: bajan por detrás del inversor y suben a su borne.
   const aPv = inv.ancla('paneles'), paso = Math.min(alta ? 9 : 13, (inv.w * 0.55) / k)

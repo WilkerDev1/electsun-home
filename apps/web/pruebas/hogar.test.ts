@@ -12,7 +12,6 @@ import { autonomia, calleDe, climaDe, hoyDe, linkDe, mesesDe, SISTEMAS } from '.
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, TS = FICHA.ts, FL = lee('cliente-flota') as Api.Flota
 const muda = { pedir: () => new Promise(() => {}), escuchar: () => () => {} } as unknown as Fuente

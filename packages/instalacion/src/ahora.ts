@@ -5,7 +5,7 @@ import { aguantaCable, ohmiosPorMetro } from './norma.ts'
 import type { Ahora, Cable, Con, Id, Instalacion, Lecturas, Pasa, PasaCable, Pieza, Planta, Porque, Servicio, Supuesto, Valor, Valores, Van } from './tipos.ts'
 import { cuenta, falta, igual, medido, mejor, num, redondo } from './valor.ts'
 import { cuentaSuya, deCadaUno, type Suyo } from './varios.ts'
-import { conectados, enLaEntrada, equipoDe, leido, lector, pinzaDeEntrada, stringsSueltos, tieneRespaldo, verCon, type Vista } from './vista.ts'
+import { conectados, equipoDe, leido, lector, pinzaDeEntrada, stringsSueltos, tieneRespaldo, verCon, type Vista } from './vista.ts'
 
 /** Por debajo, no hay luz. */
 const SIN_LUZ = 50
@@ -378,7 +378,7 @@ export class Momento {
 
   /** Lo que diga alguna pieza de ese hilo; si no, los del servicio. El circuito de una carga anotada puede ser de uno o de dos: hay que decirlo. */
   linea(c: Cable): Linea {
-    const { g } = this, s = g.inst.servicio, P = [...new Set(g.serie(c).cables.flatMap((x) => [x.de, x.a]))].map((x) => g.piezas.get(x)!)
+    const { g } = this, P = [...new Set(g.serie(c).cables.flatMap((x) => [x.de, x.a]))].map((x) => g.piezas.get(x)!)
     const dicho = P.find((p) => p.polos && CORTAN.has(p.clase))?.polos, circuito = P.some((p) => p.clase === 'carga' && !p.resto) && P.some((p) => p.clase === 'tablero')
     return { ...this.entrada(), circuito, ...(dicho ? { polos: dicho, supone: [] } : circuito && { polos: null }) }
   }

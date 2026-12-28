@@ -12,7 +12,7 @@ import { num } from './modelo.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { alPublicar, caduca, cambiar, enLinea, falloDe, hora, leer, mandar, quien } from '../fuentes/real/tienda.ts'
 import { apuntaVisita, huecosSinRed } from './trabajos.ts'
-import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, vivoDe, zonaDe, type Item, type Parada } from './flota.ts'
+import { DATOS, diaFlota, FLOTA, itemPor, kmEntre, SIN_ITEM, visitasDe, zonaDe, type Item, type Parada } from './flota.ts'
 
 // ── Fechas ──
 /** Con el año solo si hace falta: de otro y a meses vista, hacia atrás o hacia delante. */

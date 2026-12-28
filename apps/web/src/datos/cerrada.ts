@@ -114,5 +114,5 @@ function cerradaDe(id: string): Cerrada {
 /** Nula mientras llega. */
 export function useCerrada(id: string): Cerrada {
   const T = useTrabajos()
-  return useMemo(() => cerradaDe(id), [id, T])
+  return useMemo(() => cerradaDe(id), [id, T]) // eslint-disable-line react/exhaustive-deps
 }

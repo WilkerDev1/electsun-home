@@ -76,7 +76,7 @@ const MODELOS: Record<Tipo, Modelo[]> = {
 const GRANDES: Modelo[] = [{ marca: 'Huawei', m: 'SUN2000-20KTL-M3', kw: 20, cat: 'eq-inv-huawei-sun2000-20ktl-m3' }, { marca: 'Huawei', m: 'SUN2000-80K-MGL0', kw: 80, cat: 'eq-inv-huawei-sun2000-80k-mgl0' }]
 const modeloDe = (i: number, tipo: Tipo, kwp: number) => { const M = tipo === 'inyeccion' && kwp > 25 ? GRANDES[kwp > 60 ? 1 : 0]! : MODELOS[tipo][i % MODELOS[tipo].length]!; return { M, n: Math.max(1, Math.ceil(kwp / (M.kw * 1.5))), b: M.bat ? Math.max(1, Math.round((kwp * 2.1) / M.bat[2])) : 0 } }
 /** Los casos de la demo cambian el estado de un sistema; lo demás sale solo. */
-const delCaso = (n: string, e?: string): Partial<Item> => (CASO === 'inversor' && n === 'Taller Herrera' ? { averia: 'inversor' } : CASO === 'sinlink' && n === 'Casa Piantini' ? { sinLink: true, salud: null } : {})
+const delCaso = (n: string, _e?: string): Partial<Item> => (CASO === 'inversor' && n === 'Taller Herrera' ? { averia: 'inversor' } : CASO === 'sinlink' && n === 'Casa Piantini' ? { sinLink: true, salud: null } : {})
 const estadoCaso = (n: string, e?: string) => (CASO === 'inversor' && n === 'Taller Herrera' ? 'falla' : CASO === 'sinlink' && n === 'Casa Piantini' ? 'sindatos' : CASO === 'suelto' && n === 'Villa Naco' ? 'aviso' : CASO === 'poco' && e && n !== 'Nave Haina' && n !== 'Casa Gazcue' ? undefined : e)
 export const FLOTA: Item[] = F.map((f, i) => {
   const [nombre, sector, provincia, lat, lon, escena, tipo, kwp, cliente, e0] = f, e = estadoCaso(nombre, e0), grande = kwp > 25, propio = SISTEMAS.find((s) => s.nombre === nombre), { M, n, b } = modeloDe(i, tipo, kwp), nuevo = nombre === 'Villa Cabrera'

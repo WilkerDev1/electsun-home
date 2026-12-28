@@ -42,7 +42,7 @@ describe('para qué se usa', () => {
   })
 })
 describe('la reserva', () => {
-  const con = (pct: number | null, supuesta: boolean) => { const q = monta({}, /^$/, { autonomiaMin: { valor: 300, tipo: 'estimado' }, reserva: { pct: pct ?? 10, supuesta } }); poner('fichaSistema', { id: ID }, { ...FICHA, sistema: { ...FICHA.sistema, reservaPct: pct, situacion: { ...FICHA.sistema.situacion, reservaSupuesta: supuesta } } }); publicar(); return sistemaDe(FLOTA.find((x) => x.id === ID)!) }
+  const con = (pct: number | null, supuesta: boolean) => { monta({}, /^$/, { autonomiaMin: { valor: 300, tipo: 'estimado' }, reserva: { pct: pct ?? 10, supuesta } }); poner('fichaSistema', { id: ID }, { ...FICHA, sistema: { ...FICHA.sistema, reservaPct: pct, situacion: { ...FICHA.sistema.situacion, reservaSupuesta: supuesta } } }); publicar(); return sistemaDe(FLOTA.find((x) => x.id === ID)!) }
   it('anotada, es la de la casa y tiene su franja', () => { const s = con(20, false); expect(reservaDe(s)).toEqual({ pct: 20, supuesta: false }); expect(s.planta.reserva).toBe(20); expect(respaldoSupuesto(s)).toBe(false) })
   it('sin anotar se dice que es supuesta, y no hay franja', () => { const s = con(null, true); expect(reservaDe(s)).toEqual({ pct: 10, supuesta: true }); expect(s.planta.reserva).toBeUndefined(); expect(respaldoSupuesto(s)).toBe(true) })
   it('se anota, y si el servidor no la acepta vuelve a como estaba y se dice', async () => {

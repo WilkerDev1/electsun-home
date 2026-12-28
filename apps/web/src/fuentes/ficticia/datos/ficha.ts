@@ -123,7 +123,7 @@ export function casoEntero(x: Item, ahora: number): Caso | null {
   if (x.especial) return casoPlanta(x, ahora)
   if (s.suelto) return casoSuelto(x, ahora)
   if (x.estado === 'falla') {
-    const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0))), T = lecturas(s, d, horaTecho(ahora), 'falla'), v = Math.max(...T.strings.map((q) => q.v / q.n)) * S[c]!
+    const S = stringsDe(s), c = caidoDe(s), i0 = Math.round(9.67 * 6), perdido = suma(d.pv.map((v, k) => (k >= i0 && k <= i ? (v ?? 0) / (S.length - 1) : 0)))
     return { titulo: `String ${c + 1} sin corriente`, desde: '9:40 am', hace: duracion(Math.max(0.1, ahora - 9.67)), tono: 'mal', prueba: 'strings', datos: [dcs(num(perdido, 0), 'perdidos hoy', 'kWh'), dcs(num((S[c]! / S.reduce((a, q) => a + q, 0)) * 100, 0), 'de los paneles', '%')], antes: 'Mismo string: conector MC4 quemado, 6 may 2026',
       pasos: pasos([
         { en: `s${c}`, k: 0.97, que: `Tensión del string ${c + 1}, antes del seccionador`, espera: `${num(S[c]! * PANEL.voc * 0.99, 0)} V`, peligro: true }, ...pasosFicha(['fusible_3', 'mc4_3'], x, ENTRA),

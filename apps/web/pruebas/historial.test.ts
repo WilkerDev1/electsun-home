@@ -11,7 +11,6 @@ import { cuenta, enEje } from '../src/graficas/EntraSale.tsx'
 import { trozoBarras } from '../src/graficas/ventana.ts'
 import { aprox, recordesDe } from '../src/graficas/records.ts'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 // Sábado 26 de diciembre, 6:23 pm.
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, FL = lee('cliente-flota') as Api.Flota

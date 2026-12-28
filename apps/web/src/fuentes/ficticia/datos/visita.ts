@@ -189,7 +189,7 @@ const op = (id: string, etiqueta: string, O: string[], extra: Partial<Campo> = {
 /** Lo que toca el técnico y cómo se le cuenta al cliente. */
 type Dicho = [boton: string, cliente: string]
 interface Receta { titulo: string; antes: Campo[]; toca: Campo[]; causas: Dicho[]; hecho: Dicho[]; piezas: [string, string][]; foto: string }
-function recetaDe(x: Item, ahora: number): Receta {
+function recetaDe(x: Item, _ahora: number): Receta {
   const s = sistemaDe(x), S = stringsDe(s)
   if (x.estado === 'falla') { const v = S[2]! * PANEL.voc * 0.99; return { titulo: 'String 3 sin corriente', foto: 'Conector o fusible',
     antes: [si('polaridad', 'El seccionador DC se ve sin quemaduras', { hallazgo: { titulo: 'El seccionador DC tiene marcas de calor', tipo: 'averia', severidad: 'alta' } })],

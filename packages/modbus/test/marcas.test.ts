@@ -7,7 +7,6 @@ import { imitar } from './imitadores.ts'
 const reales = cargarPerfiles()
 /** Mismos mapas y pruebas, sin las pausas de cortesía que piden los equipos: aquí el esclavo está en memoria. */
 const perfiles = reales.map((p) => ({ ...p, comunicacion: { ...p.comunicacion, pausaMs: 0, esperaMs: 50 } }))
-const paridades = ['N', 'E', 'O'] as const
 
 describe.concurrent.each(perfiles.map((p) => [p.id, p] as const))('un %s de mentira', (id, p) => {
   const casos = [0, 1, 2].flatMap((v) => (['excepcion', 'cero', 'silencio'] as const).map((h) => [v, h] as const))

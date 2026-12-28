@@ -1,7 +1,7 @@
 import { DeElCliente, tapado } from '../../ui/DeElCliente.tsx'
 import { encendida, paginaApagada } from '../../datos/funciones.ts'
 import { segunFalla } from '../../datos/app.ts'
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
+import { useEffect, useReducer, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { usar } from '../../contexto'
 import { duracion, num } from '../../datos/modelo.ts'

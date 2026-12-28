@@ -3,10 +3,10 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ponPedido } from '../../datos/vinculo.ts'
 import { BotonGarantias } from './Garantias'
 import { usar, useResumen } from '../../contexto'
-import { cortesCalle, datosGenerador, electricoDe, enlaceDe, filasDe, haceDe, nominalTexto, numeroDe, puertoDe, rangoTemp, solDe, textoPaneles } from '../../datos/app.ts'
+import { cortesCalle, datosGenerador, electricoDe, enlaceDe, filasDe, haceDe, numeroDe, puertoDe, rangoTemp, solDe, textoPaneles } from '../../datos/app.ts'
 import { fechaHace, linkDatos, puestosDe, sucesosDe } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
-import { en, num, reloj, sol } from '../../datos/modelo.ts'
+import { num, reloj, sol } from '../../datos/modelo.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie } from '../../datos/parametros.ts'
 import { HOY, lecturas, limitesDe, topeEntrada } from '../../datos/sistemas.ts'
 import { circuito, type Tramo } from '../../diagrama/circuito'
@@ -60,7 +60,7 @@ export const Datos = ({ d }: { d: [string, ReactNode][] }) => <div className="bl
 interface InspectorP { x: Item; id: string; cerrar: () => void; elegir: (id: string) => void; abrirAnalisis: (ids: string[]) => void; sinPie?: boolean }
 export const Inspector = (p: InspectorP) => (/^i\d+$/.test(p.id) ? <FichaInversor x={p.x} k={+p.id.slice(1)} cerrar={p.cerrar} elegir={p.elegir} /> : p.id === 'panel' ? <FichaTecho cerrar={p.cerrar} elegir={p.elegir} /> : <InspectorEquipo {...p} />)
 function InspectorEquipo({ x, id, cerrar, elegir, abrirAnalisis, sinPie }: InspectorP) {
-  const c = usar(), rd = useRed(x), { sistema: s, dia, h, estado, m, ahora } = c, { b } = useResumen(), C = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), L = lecturas(s, dia, h, estado), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s), P = puestosDe(x), w = loDice(s), reserva = s.planta.reserva, g = solDe(s, L.strings.map((z) => z.a), h), kw = s.planta.inversorKw, is = /^s\d/.test(id) ? +id.slice(1) : 0, PANEL = electricoDe(s, is), filas = filasDe(s, is), topeA = topeEntrada(s, is)
+  const c = usar(), rd = useRed(x), { sistema: s, dia, h, estado, m, ahora } = c, { b } = useResumen(), C = useMemo(() => circuito(s, dia, h, estado, m), [s, dia, h, estado, m]), L = lecturas(s, dia, h, estado), sin = m.pv === null, q = (v: number | null) => (sin ? null : v), lim = limitesDe(s), P = puestosDe(x), w = loDice(s), g = solDe(s, L.strings.map((z) => z.a), h), kw = s.planta.inversorKw, is = /^s\d/.test(id) ? +id.slice(1) : 0, PANEL = electricoDe(s, is), filas = filasDe(s, is), topeA = topeEntrada(s, is)
   // «25, 15 y 15 A» cuando no todas admiten lo mismo.
   const amp = (v: number | null) => num(v, v && v % 1 ? 1 : 0), E = lim.porEntrada, porEntrada = `${lim.aMax === null && E?.length ? `${E.slice(0, -1).map(amp).join(', ')}${E.length > 1 ? ' y ' : ''}${amp(E.at(-1)!)}` : amp(lim.aMax)} A`
   const str = /^s\d/.test(id) ? C.strings[+id.slice(1)] : null, k = str ? 'string' : id.startsWith('bateria') ? 'bateria' : ['medidor', 'poste', 'calle', 'acometida'].includes(id) ? 'calle' : ['link', 'datos'].includes(id) ? 'link' : id === 'tablero' ? 'tablero' : id === 'casa' ? 'casa' : id === 'generador' ? 'generador' : 'inversor'

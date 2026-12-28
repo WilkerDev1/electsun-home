@@ -17,7 +17,7 @@ export function useVistaCliente(vista: Extract<Vista, `${string}-cliente`>, anch
     // Editando se ve lo que pone la oficina; al mirar, si se pide, con lo que cambió encima una de sus cuentas.
     const c = A.editando ? null : u.de.delCliente.find((q) => q.quien === A.con), guarda = (x: Cambios) => cambiaAjuste(vista, x)
     return { capas: { plantilla: P?.cambios ?? null, sistema: u.mio, ...(c && { todos: c.todos, mio: c.mio }) }, disponibles: undefined, mio: u.mio, rechazo: null, guarda, original: () => { guarda({}); return () => guarda(u.mio) }, oficina: true }
-  }, [u, A.elegida, A.plantillas, A.editando, A.con, suya, vista])
+  }, [u, A.elegida, A.plantillas, A.editando, A.con, suya, vista]) // eslint-disable-line react/exhaustive-deps
   const E = useEditor({ vista, casa: s.id, forma: forma(ancha), hay: hayDe(s), fuente, tiene: () => true, ...(u && { editando: A.editando && (enMarco || !A.telefono), alEditar: (v: boolean) => ponAjuste({ editando: v }) }) })
   // Con el teléfono delante, la página de detrás no cuenta.
   const cuenta = !!u && (enMarco || !A.telefono)

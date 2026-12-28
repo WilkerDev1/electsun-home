@@ -65,7 +65,7 @@ describe('una nave de dos inversores', () => {
     const [a, b] = h.inversores
     expect([en(h, a!.pv, '09:00'), en(h, b!.pv, '09:00'), en(h, a!.salida!, '09:00')]).toEqual([3600, 2000, 3500])
     expect(a!.strings!.map((x) => [x.mppt, x.nombre, x.stringIds.length])).toEqual([[1, 'S1.1', 1], [2, 'S1.2', 1]])
-    const [uno, dos] = a!.strings!
+    const [uno] = a!.strings!
     expect([en(h, uno!.tensionV, '09:00'), en(h, uno!.corrienteA, '09:00'), en(h, uno!.potenciaW, '09:00')]).toEqual([400, 5, 2000])
     expect(en(h, b!.strings![1]!.potenciaW, '09:00')).toBe(800)
     // Lo de la planta es la suma de los dos.

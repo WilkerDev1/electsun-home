@@ -2,7 +2,7 @@
  * Cotizar desde la oficina. La hoja: a quién, qué, sus líneas, la nota que lee el cliente y hasta cuándo vale; se guarda sin enviar o se envía.
  * La de una avería dice antes si la cubre el contrato o la garantía: cubierta, se agenda sin cobrar. Y lo que se puede hacer con una ya hecha, según cómo esté.
  */
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { usar } from '../../contexto'
 import { encendida } from '../../datos/funciones.ts'
 import { llego, recuerda, recuerdaA } from '../../datos/app.ts'
@@ -24,7 +24,7 @@ export const abreCotizar = (p: Pedida = {}) => pon(p)
 export function HojaCotizar() {
   const a = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha, ver } = usar(), cerrar = () => pon(null)
   // Al cambiar de pantalla no se queda abierta encima de la nueva.
-  useEffect(() => cerrar, [ver.id, ver.de]) // eslint-disable-line
+  useEffect(() => cerrar, [ver.id, ver.de])
   return <Capa abierta={!!a} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera nombre={a?.borrador ? 'Borrador de cotización' : 'Cotización nueva'} clase="cl-capa">{a && <Nueva key={a.n} a={a} cerrar={cerrar} />}</Capa>
 }
 

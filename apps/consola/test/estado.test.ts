@@ -13,8 +13,6 @@ import { lecturasDe } from '../src/bus/trama'
 import { descansa, estadoInversor, nombreEstado } from '../src/estado'
 import { bateriaAhora } from '../src/palabras'
 import { calorDe, corrientesDe } from '../src/sala/corrientes'
-import { planoSala } from '../src/sala/plano'
-import { riosDe } from '../src/sala/rios'
 import { verDetalle } from './util'
 
 const haceDias = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10), D0 = Math.floor(Date.now() / 86_400_000) * 86400 + 86400

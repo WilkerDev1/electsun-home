@@ -10,6 +10,6 @@ export function VisitaSuelta() {
   // Mientras se va, sigue enseñando la que era.
   if (id) ultima.current = id
   // Al cambiar de pantalla no se queda abierta encima de la nueva.
-  useEffect(() => cerrar, [ver.id]) // eslint-disable-line
+  useEffect(() => cerrar, [ver.id])
   return <Capa abierta={!!id} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Visita" clase="ad-capa">{ultima.current && <HojaVisita key={ultima.current} id={ultima.current} cerrar={cerrar} alAgendar={cerrar} />}</Capa>
 }

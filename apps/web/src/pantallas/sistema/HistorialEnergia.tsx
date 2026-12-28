@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usarQuieto } from '../../contexto'
 import { diasMarcados } from '../../datos/alerta.ts'
-import { historialDe, type BarraH, type HistorialE, type QueHistorial, type Sumas } from '../../datos/historial.ts'
+import { historialDe, type HistorialE, type QueHistorial, type Sumas } from '../../datos/historial.ts'
 import { num } from '../../datos/modelo.ts'
 import { MarcasDias, nuevoPeriodo, rotulos, type Rotulo } from '../../graficas/Columnas'
 import { EntraSale, type Cual } from '../../graficas/EntraSale'
@@ -29,7 +29,7 @@ const enE = (v: number | null) => (v !== null && Math.abs(v) >= 100_000 ? { v: v
 /** La energía por meses, por años y desde siempre: qué entró, adónde fue, y los récords. Lo que evitó va en «Tu huella». */
 export function HistorialEnergia({ nombre, de = 'mes', suelta }: { nombre: string; /** Por dónde empieza. */ de?: QueHistorial; /** Una tarjeta entre otras: con su nombre y sin los récords, que tienen la suya. */ suelta?: boolean }) {
   const { sistema: s } = usarQuieto(), [que, ponQue] = useState<QueHistorial>(de), [paso, ponPaso] = useState(0), [sel, elegir] = useState<number | null>(null), [sobre, mirar] = useState<number | null>(null), [ve, ver] = useState<Cual[]>(['sol', 'casa', 'bateria', 'red']), ancha = useMedia('(min-width: 900px)')
-  const h = historialDe(s, que, paso), E: HistorialE | null = typeof h === 'string' ? null : h, d = E?.d ?? [], n = d.length, [modo, ponModo] = useColumna(), lado = modo === 'lado', tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [que, paso, n, modo])
+  const h = historialDe(s, que, paso), E: HistorialE | null = typeof h === 'string' ? null : h, d = E?.d ?? [], n = d.length, [modo, ponModo] = useColumna(), lado = modo === 'lado', tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [que, paso, n, modo]) // eslint-disable-line react/exhaustive-deps
   const va = (q: QueHistorial, p: number) => { ponQue(q); ponPaso(p); elegir(null); mirar(null) }, hay = QUE.filter(([c]) => (c === 'bateria' ? s.planta.bateriaKwh > 0 : c === 'red' ? s.tipo !== 'aislado' : true)), puestas = ve.filter((c) => hay.some(([q]) => q === c))
   // La última no se quita: una gráfica sin nada no dice nada.
   const alterna = (c: Cual) => ver(ve.includes(c) ? (puestas.length > 1 ? ve.filter((q) => q !== c) : ve) : [...ve, c])

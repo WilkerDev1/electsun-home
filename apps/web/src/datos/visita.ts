@@ -1,6 +1,6 @@
 import type { Api } from '@electsun/contratos'
 import { delInversor, delString } from '../fuentes/real/lectura.ts'
-import { dondes, estadoCorte, EN_VIVO, esCero, esString, faltaDespues, impide, marca, pasosDelCorte, planDe, REVISADO, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PasoC, type PlanCorte } from './corte.ts'
+import { estadoCorte, EN_VIVO, impide, pasosDelCorte, planDe, REVISADO, tocaAlgo, type Donde, type EstadoCorte, type Hecho, type PasoC, type PlanCorte } from './corte.ts'
 import type { Trazo } from '../lapiz.ts'
 import type { Item } from './flota.ts'
 import { num } from './modelo.ts'

@@ -4,9 +4,7 @@
  */
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { alDiaDe, cuentaDe, falloFlota, hayFlota, reintentar, respaldo, segunFalla, servidorMal, sinRedDe } from '../datos/app.ts'
-import { FLOTA } from '../datos/flota.ts'
 import { usePedido } from '../datos/vinculo.ts'
-import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
 import { abrir, decir, dejarDeMirar, dejarEnlace, dirDe, entrar, entrarComo, mirarAcceso, mirarServicio, otraCuenta, ponerClave, refrescar, salir, useEntrada, useMotor, verDe, type Mal, type Papel } from '../fuentes/motor.ts'
@@ -63,7 +61,7 @@ function Formulario({ de }: { de?: string }) {
 /** La página del enlace que mandó la oficina o el técnico: una clave nueva y dentro. Antes de pedirla se mira si el enlace vale. */
 function PonerClave({ sin }: { sin: boolean }) {
   const [clave, poner] = useState(''), [ve, verla] = useState(false), [mal, fallar] = useState<Mal | null>(null), [gastado, gastar] = useState(sin), [va, ir] = useState(false), [vale, valer] = useState<{ nombre: string | null } | null>(null), [espera, esperar] = useState(false), pedida = useRef<string | null>(null), campo = useRef<HTMLInputElement>(null), E = useEntrada()
-  useEffect(() => { if (vale && !gastado) campo.current?.focus({ preventScroll: true }) }, [!!vale, gastado])
+  useEffect(() => { if (vale && !gastado) campo.current?.focus({ preventScroll: true }) }, [!!vale, gastado]) // eslint-disable-line react/exhaustive-deps
   const deja = (k: string | null) => { pedida.current = k; esperar(k !== null) }
   const guarda = useUna(async (k: string): Promise<Corte | null> => {
     ir(true); const r = await ponerClave(k); if (!r) { setTimeout(() => decir(`Listo. Para entrar: ${cuentaDe('cliente').correo}`), 400); return null }

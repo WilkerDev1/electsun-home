@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc"],
+  "categories": { "correctness": "off" },
+  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  "env": { "browser": true, "node": true, "es2024": true },
+  "ignorePatterns": ["docs/**", "**/dist*/**", "**/generado/**", "**/target/**", "apps/movil/src-tauri/gen/**", "packages/escenas/**"],
+  "rules": {
+    // Lo que sobra. Con «_» delante se dice que es a propósito.
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "destructuredArrayIgnorePattern": "^_", "ignoreRestSiblings": true }],
+    "no-unused-expressions": ["error", { "allowShortCircuit": true, "allowTernary": true }],
+    "no-unreachable": "error",
+    // Promesas que nadie espera: si fallan, no se entera nadie. Las que se dejan ir a propósito llevan `void`.
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false, "arguments": false } }],
+    "typescript/await-thenable": "error",
+    "no-async-promise-executor": "error",
+    // Ganchos de React. `usar` y `usarQuieto` solo leen el contexto con `use`, que sí puede ir detrás de una condición.
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/jsx-key": "error",
+    // Cuentas y comparaciones que no hacen lo que parece.
+    "typescript/require-array-sort-compare": "error",
+    "no-self-compare": "error", "no-dupe-keys": "error", "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-compare-neg-zero": "error", "no-constant-binary-expression": "error",
+    "no-loss-of-precision": "error", "no-unsafe-finally": "error", "no-unsafe-optional-chaining": "error", "use-isnan": "error", "valid-typeof": "error",
+    "oxc/bad-comparison-sequence": "error", "oxc/const-comparisons": "error", "oxc/double-comparisons": "error", "oxc/missing-throw": "error", "oxc/number-arg-out-of-range": "error", "oxc/only-used-in-recursion": "error", "oxc/uninvoked-array-callback": "error"
+  },
+  "overrides": [
+    { "files": ["**/test/**", "**/pruebas/**", "**/herramientas/**", "**/*.test.ts"], "rules": { "typescript/require-array-sort-compare": "off", "react/rules-of-hooks": "off" } }
+  ]
+}

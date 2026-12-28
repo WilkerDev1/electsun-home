@@ -1,5 +1,4 @@
 import { join } from 'node:path'
-import type { Perfil } from '@electsun/contratos'
 import { abridor, type AjustesPuerto, bluetoothDe, ErrorModbus, esDeRed, type Funcion, Grabador, oirCable, textoAjustes, textoAscii, type TramaVista, type Transporte, type Volcado } from '@electsun/modbus'
 import { conBluetooth } from '@electsun/modbus/bluetooth'
 import { elegirDestino, explicarApertura, guardarJson, guardarUltimo, marcaTiempo, nuevoVolcado, type Opciones } from './conexion.ts'

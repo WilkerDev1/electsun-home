@@ -31,7 +31,7 @@ export const DiaLeido = memo(function DiaLeido({ p, jornada, alto = 132 }: { p: 
     const x = (t: number) => X((t * 1000 - jornada.inicio) / 3_600_000), y = (q: number) => 6 + ((arriba - q) / (arriba + abajo)) * (alto - 12)
     const linea = (k: Serie) => trozos(p, k).map((z) => z.map((q, i) => `${i ? 'L' : 'M'}${x(q.t).toFixed(1)} ${y(q.w).toFixed(1)}`).join('') + (z.length === 1 ? 'h.01' : '')).join('')
     return { arriba, abajo, y, pv: linea('pv'), carga: linea('carga'), red: linea('red'), area: trozos(p, 'pv').filter((z) => z.length > 1).map((z) => `M${x(z[0]!.t).toFixed(1)} ${y(0).toFixed(1)}${z.map((q) => `L${x(q.t).toFixed(1)} ${y(q.w).toFixed(1)}`).join('')}L${x(z.at(-1)!.t).toFixed(1)} ${y(0).toFixed(1)}Z`).join('') }
-  }, [p, jornada, W, alto, v])
+  }, [p, jornada, W, alto, v]) // eslint-disable-line react/exhaustive-deps
   const cerca = mira === null ? null : p.reduce<Rato | null>((m, q) => (!m || Math.abs(hora(q) - mira) < Math.abs(hora(m) - mira) ? q : m), null), q = mira === null ? (u?.punta ? u : null) : cerca && Math.abs(hora(cerca) - mira) <= 8 / 60 ? cerca : null, donde = mira ?? Math.min(24, Math.max(0, u ? tope : 0))
   const dicho = (k: Serie) => { const w = q?.[k]; return w === null || w === undefined ? null : di(vatios(w)) }, paso = cadaHora(v, W || 300), horas = Array.from({ length: Math.floor(v[1] / paso) - Math.ceil(v[0] / paso) + 1 }, (_, i) => (Math.ceil(v[0] / paso) + i) * paso).filter((h) => X(h) >= 16 && X(h) <= W - (esDia(v) ? 16 : 74))
   const noche = (a: number, b: number) => { const x0 = Math.max(0, X(a)), x1 = Math.min(W, X(b)); return x1 > x0 ? <rect className="noche" x={x0} width={x1 - x0} height={alto} /> : null }

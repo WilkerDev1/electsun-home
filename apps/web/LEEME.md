@@ -45,7 +45,8 @@ prototipo.
 
 **Cómo se repinta.** `FLOTA`, `JORNADA`, `SALE` y compañía son enlaces vivos (`export let`). El motor los cambia todos a la vez y avisa a
 `contexto.tsx`; `usar()` es el gancho que suscribe a cada vista. `ahora` crece en cada publicación, así que un `useMemo` que dependa de
-`ahora` se rehace solo. Uno que lea `FLOTA` sin depender de `ahora` se queda viejo: es un error.
+`ahora` se rehace solo. Uno que lea `FLOTA` sin depender de `ahora` se queda viejo: es un error. `pnpm lint` ve ahí
+una dependencia de más: se deja, con su `// eslint-disable-line react/exhaustive-deps`.
 
 ## Red, sesión y cola
 

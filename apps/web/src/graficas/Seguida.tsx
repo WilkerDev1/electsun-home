@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { diaDeHace, fuenteDias } from '../datos/periodos.ts'
 import { num, reloj } from '../datos/modelo.ts'

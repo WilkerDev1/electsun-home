@@ -46,7 +46,6 @@ const CLAVES: Partial<Record<Api.Asunto, Api.ClaveCaso>> = {
   falla_equipo: 'falla_equipo', aviso_equipo: 'aviso_equipo',
 }
 const PESO = { critica: 0, aviso: 1, info: 2 } as const
-const DIA = 86_400_000
 
 const campos = new Map(PLANTILLA.pasos.flatMap((p) => p.campos).map((c) => [c.id, c]))
 /** Lo que la plantilla de la visita admite en ese campo. */

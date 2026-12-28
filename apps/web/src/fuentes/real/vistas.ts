@@ -3,7 +3,7 @@
  * las dos juntas (`funde`). Sin React: lo usa `datos/vistas.ts` y lo prueba `pruebas/vistas.test.ts`.
  */
 import type { Api } from '@electsun/contratos'
-import { deBloques, dePrimero, funde, papelDe, sumaAntes, type Cambios, type Vista } from '@electsun/vistas'
+import { deBloques, dePrimero, funde, papelDe, type Cambios, type Vista } from '@electsun/vistas'
 import { claves, escribe, lee, local, marca, recupera, suya, de as duenoDe } from '../../ui/copiaOrden.ts'
 import { mirando } from '../../ui/mirar.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
