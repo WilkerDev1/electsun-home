@@ -167,6 +167,12 @@ describe('lo que se acepta guardar', () => {
   it('tiene topes', () => {
     expect(excede({ puestas: Array.from({ length: 8 }, (_, i) => ({ id: `grafica:${i}`, config: G })) })).toBeNull()
     expect(excede({ puestas: Array.from({ length: 9 }, (_, i) => ({ id: `grafica:${i}`, config: G })) })?.codigo).toBe('demasiadas_graficas')
+    // Las de un solo aparato también cuentan, con las generales y sin contar dos veces la misma.
+    const nueve = Array.from({ length: 9 }, (_, i) => ({ id: `grafica:${i}`, config: G }))
+    expect(excede({ en: { movil: { puestas: nueve } } })?.codigo).toBe('demasiadas_graficas')
+    expect(excede({ puestas: nueve.slice(0, 5), en: { ancho: { puestas: nueve.slice(4) } } })?.codigo).toBe('demasiadas_graficas')
+    expect(excede({ puestas: nueve.slice(0, 8), en: { movil: { puestas: nueve.slice(0, 8) }, ancho: { puestas: nueve.slice(2, 8) } } })).toBeNull()
+    expect(excede({ puestas: nueve.slice(0, 4), en: { movil: { puestas: nueve.slice(4, 8) }, ancho: { puestas: nueve.slice(5) } } })).toBeNull()
     expect(excede({ puestas: CATALOGO.slice(0, 41).map((x) => ({ id: x.id })) })?.codigo).toBe('demasiadas_tarjetas')
   })
 

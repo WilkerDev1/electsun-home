@@ -132,11 +132,11 @@ export function conserva(nuevo: Cambios, habia: Cambios, D: ReadonlySet<string>)
   } as Cambios)
 }
 
-/** El mensaje si una capa pasa de lo que se guarda; nulo si cabe. */
+/** El mensaje si una capa pasa de lo que se guarda; nulo si cabe. Se cuenta lo que saldría en el teléfono y en la computadora, cada uno con lo suyo. */
 export function excede(c: Cambios): { codigo: 'demasiadas_tarjetas' | 'demasiadas_graficas'; mensaje: string } | null {
-  const ids = new Set((c.puestas ?? []).map((p) => p.id))
-  if ([...ids].filter((id) => tipoDe(id) === 'grafica').length > TOPE_GRAFICAS) return { codigo: 'demasiadas_graficas', mensaje: `Como mucho ${TOPE_GRAFICAS} gráficas propias en una vista.` }
-  if (ids.size > TOPE_TARJETAS) return { codigo: 'demasiadas_tarjetas', mensaje: `Como mucho ${TOPE_TARJETAS} tarjetas en una vista.` }
+  const cada = (['movil', 'ancho'] as const).map((f) => [...new Set([...(c.puestas ?? []), ...(c.en?.[f]?.puestas ?? [])].map((p) => p.id))])
+  if (cada.some((L) => L.filter((id) => tipoDe(id) === 'grafica').length > TOPE_GRAFICAS)) return { codigo: 'demasiadas_graficas', mensaje: `Como mucho ${TOPE_GRAFICAS} gráficas propias en una vista.` }
+  if (cada.some((L) => L.length > TOPE_TARJETAS)) return { codigo: 'demasiadas_tarjetas', mensaje: `Como mucho ${TOPE_TARJETAS} tarjetas en una vista.` }
   return null
 }
 
