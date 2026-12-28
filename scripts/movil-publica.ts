@@ -121,13 +121,15 @@ export function publicaPantallas(o: { dist: string; salida: string; canal: strin
   if (!existsSync(join(o.dist, 'index.html'))) throw new Error(`No hay pantallas construidas en ${o.dist}.`)
   mkdirSync(o.salida, { recursive: true })
   const capa = o.capa ?? capaActual(), nombre = `${o.canal}-pantallas-${capa}.json`, viejo = `${o.canal}-pantallas.json`, nombres = capa === CAPA_SIN_NOMBRE ? [nombre, viejo] : [nombre]
-  const antes = Math.max(...nombres.map((n) => anterior(join(o.salida, n)))), numero = numeroNuevo(antes, o.ahora), raiz = `pantallas-${o.canal}-${numero}`
+  const numeroDe = (n: string) => anterior(join(o.salida, n)), antes = Math.max(...nombres.map(numeroDe))
+  // Los paquetes no dicen su capa: el número sube sobre los de todas, o dos publicadas en el mismo segundo compartirían archivo.
+  const numero = numeroNuevo(Math.max(0, ...manifiestosDe(o.salida, o.canal).map(numeroDe)), o.ahora), raiz = `pantallas-${o.canal}-${numero}`
   const entero = empaqueta(o.dist, join(o.salida, `${raiz}.tar.gz`)), ligeros = empaquetaLigeros(o.dist, o.salida, raiz)
   const m = { tipo: 'pantallas', canal: o.canal, numero, capa, version: o.version, ...entero, ...(ligeros.length && { ligeros }) }
   for (const n of nombres) firmaManifiesto(o.salida, n, m, o.clave)
   // Se quedan los que dice algún manifiesto, sea de la capa que sea, y el de antes: puede que alguien lo esté bajando.
   const suyo = new RegExp(`^pantallas-${o.canal}-(\\d+)(-[0-9a-f]{8})?\\.tar\\.gz$`), de = (f: string) => Number(suyo.exec(f)?.[1])
-  const paquetes = readdirSync(o.salida).filter((f) => suyo.test(f)), quedan = [antes, ...manifiestosDe(o.salida, o.canal).map((f) => anterior(join(o.salida, f)))]
+  const paquetes = readdirSync(o.salida).filter((f) => suyo.test(f)), quedan = [antes, ...manifiestosDe(o.salida, o.canal).map(numeroDe)]
   for (const f of paquetes) if (!quedan.includes(de(f))) rmSync(join(o.salida, f))
   return { ...m, manifiestos: nombres }
 }

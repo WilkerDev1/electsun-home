@@ -44,6 +44,10 @@ it('cada capa tiene su manifiesto y sus paquetes; el nombre sin número es el de
   // Y otra de la 2, aunque la 3 vaya por delante.
   con(2, 60); expect([lee('pruebas-pantallas.json').numero, lee('pruebas-pantallas-3.json').numero]).toEqual([60, 50])
   expect(readdirSync(salida)).toContain(tres.archivo)
+  // En el mismo segundo, o con el reloj atrás, no comparten paquete: cada manifiesto sigue diciendo la huella del suyo.
+  con(3, 60); con(2, 5)
+  for (const n of ['pruebas-pantallas-2.json', 'pruebas-pantallas-3.json']) { const m = lee(n) as unknown as { archivo: string; sha256: string }; expect(createHash('sha256').update(readFileSync(join(salida, m.archivo))).digest('hex')).toBe(m.sha256) }
+  expect([lee('pruebas-pantallas-3.json').numero, lee('pruebas-pantallas-2.json').numero]).toEqual([61, 62])
 })
 it('la clave vive fuera del repositorio, solo la lee su dueño y no se pisa', () => {
   expect(() => nuevaClave(join(RAIZ, 'apps/movil/k'))).toThrow(/fuera del repositorio/)
