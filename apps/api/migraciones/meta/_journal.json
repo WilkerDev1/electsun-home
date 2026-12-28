@@ -274,6 +274,13 @@
       "when": 1798418753881,
       "tag": "0039_ocultas",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798440891062,
+      "tag": "0040_vistas",
+      "breakpoints": true
     }
   ]
 }

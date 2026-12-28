@@ -1,0 +1,102 @@
+# Personalizar las vistas
+
+Lo que pidió el dueño el 28-dic-2026:
+
+> Debes hacer para todas las vistas, y que se pueda personalizar de forma distinta en cada cliente, el modo personalización de tarjetas que tiene por ejemplo el dashboard, para agregar otras métricas o modificar el orden de aparición. Quiero esa misma posibilidad para la interfaz corrida de los sistemas, que en administración tienen un montón de info y en los clientes les faltan, por ejemplo, el gráfico de barras de histórico en el tiempo y otros tipos de tarjeta de info que pueden ser útiles. Se puede modificar según el tipo de cliente, su sistema y necesidades, y si el cliente quiere agregarlos también; aunque algunas ediciones solo las puede hacer el administrador, info extra, gráficos nuevos y otros parecidos en nivel me parece correcto dárselos.
+
+Hecho: el catálogo, las capas, el servidor y los datos de la web. Falta: las pantallas, que hoy siguen igual (ordenan el inicio como antes).
+
+## Capas
+
+Lo que se ve sale de sumar cambios, cada uno encima del anterior:
+
+1. **De fábrica**: según lo que tiene el sistema (batería, red, días leídos) y el aparato (`fabricaVista`). Es lo que la app ya enseñaba.
+2. **Plantilla** de la oficina, por tipo de cliente. Si se corrige, cambia en todos los que la usan.
+3. **Este sistema**: lo que la oficina ajusta para un cliente concreto.
+4. **Lo mío**: para todos los sistemas (`todos`) y para uno (`mio`). Un cliente con dos casas puede tener dos.
+
+Cada capa guarda **solo lo que cambia** (`Cambios`). Lo que la oficina añade le llega también a quien ya ordenó lo suyo, junto a su vecina de la capa de abajo y con «Nueva», sin desordenarle nada. «Original» quita solo lo propio.
+
+## Quién puede qué
+
+| | Cliente | Técnico | Oficina y administradores |
+|---|---|---|---|
+| Ordenar, quitar, recoger y añadir en lo suyo | Sí | Sí | Sí |
+| Crear gráficas propias eligiendo qué medir | Sí | Sí | Sí |
+| Cambiar lo que ve un cliente, y las plantillas | No | No | Sí |
+| Fijar una tarjeta para que no se quite | No | No | Sí |
+| Ofrecerle a un cliente una tarjeta más técnica | No | No | Sí |
+
+Cada tarjeta es **libre** (el cliente la añade solo), **de oficina** (la ve si se la ofrecen: `analisis`, `strings`, `vatios`, `llegada`) o **interna** (nunca le llega). La disposición nunca da acceso a un dato: quién ve qué lo sigue decidiendo la API en cada consulta, y «de oficina» es solo lo que la API ya le contesta al cliente.
+
+**Siempre se ven**: en la ficha de Electsun, el diagrama y «Qué pasa» (`imprescindible`: ni se quitan, ni se recogen, ni se ocultan). En lo del cliente, la falla grave y el estado del sistema van en el aviso de arriba, que no es una tarjeta: no está en el catálogo y nada puede quitarlo.
+
+## Una tarjeta está puesta, recogida o quitada
+
+**Recogida** es una fila con su título y su dato principal, que se abre ahí mismo. Lo recogido no pide sus datos hasta que se abre. De fábrica hoy no hay ninguna recogida.
+
+## Teléfono y computadora
+
+El conjunto de tarjetas es el mismo; el orden y la talla son de cada uno. Lo que se añade o se quita vale en los dos. Lo de fábrica sí cambia entre los dos (como ya pasaba), y lo que venía ordenado de antes se queda en su aparato (`en.movil`, `en.ancho`).
+
+## El catálogo (`packages/vistas`)
+
+- **Vistas**: `inicio-cliente`, `energia-cliente`, `equipos-cliente`, `inicio-tecnico`, `inicio-admin`, `sistema-tecnico`, `sistema-admin`.
+- Cada tarjeta: `id`, `nombre` (`nombreEn(tarjeta, vista)` da el del cliente, «Tus equipos»), `grupo`, `vistas`, `nivel`, `imprescindible`, `necesita` (lecturas, batería, red, Link), `repetible`, `config` y `funcion`.
+- **Nuevas, sin pantalla todavía**: `historico`, `records`, `comparar`, `huella`, `cortes`, `picos` (es el «Consumo por hora» de Energía), `autonomia` y `grafica` (repetible, `grafica:<algo>`: de 1 a 3 medidas, periodo `dia|semana|mes|anio`, forma `linea|area|barras`). Las medidas de cada papel son las que la API le contesta en las series (`veMetrica`).
+- **La ficha, en tarjetas**: `diagrama`, `diagnostico`, `analisis`, `strings`, `vatios`, `historico`, `equipos`, `historial`, `contrato`, `cliente`, `cotizaciones`, `hallazgos`, `documentos`, `link`, `llegada`, `senal`, `registros`.
+- **Funciones que se podrán apagar** (`funcion`): `cotizaciones` (`cotizaciones`, `cotizado`), `cobros` (`cobros`), `planes` (`contrato`, `contratos`), `hoja` (ninguna tarjeta hoy). `compone` recibe cuáles están encendidas; lo apagado no sale ni en la galería, y vuelve a su sitio. Mezclan varias y quedan sin marcar: `dinero` (cobros, cotizaciones y planes), `papeles`, `pendiente`, `historial`, `actividad`. El Ahorro del cliente no es de ninguna.
+
+## `compone`
+
+```ts
+compone({ vista, forma: 'movil' | 'ancho', papel, hay, capas: { plantilla, sistema, todos, mio }, disponibles?, funciones? })
+// → { cartas: [{ id, tarjeta, config?, t, recogida, capa, fija, quitable, nueva }], libres: string[] }
+```
+
+Puro. Lo que alguien no puede ver se quita desde el principio; lo que hoy no aplica, al final, así que guarda su sitio. Un id que ya no existe se ignora. Para cambiar una capa: `pon`, `quita`, `recoge`, `ordena`, `conoce` (y en la oficina `marca`).
+
+Al ordenar, pasar a `ordena` **todo lo que se ve**, en su orden. Al guardar, pasar por `conoce` los ids en pantalla: sin eso no hay «Nueva».
+
+## API
+
+| Ruta | Quién | Qué |
+|---|---|---|
+| `GET /yo/vistas/:vista` | todos | Lo mío para todos los sistemas |
+| `PUT /yo/vistas/:vista` | todos, las de su papel | `{ cambios, version }` |
+| `GET /sistemas/:id/vistas/:vista` | quien ve el sistema | Plantilla, ajuste de la oficina, `todos`, `mio`, `disponibles` y, a la oficina, `delCliente` |
+| `PUT /sistemas/:id/vistas/:vista/mia` | todos | Lo mío de ese sistema |
+| `PUT /sistemas/:id/vistas/:vista` | oficina | Lo que ve el cliente de ese sistema (solo vistas de cliente) |
+| `GET /plantillas-vista` | oficina | Plantillas con sus sistemas y cuáles tienen ajustes propios (tres consultas, sean cuantos sean) |
+| `POST /plantillas-vista` | oficina | `{ nombre, vistas }`, hasta 50 |
+| `PUT /plantillas-vista/:plantilla` | oficina | `{ nombre?, vistas?, version }` |
+| `DELETE /plantillas-vista/:plantilla` | oficina | Dice cuántos sistemas la usaban; vuelven a fábrica y conservan lo suyo |
+| `POST /plantillas-vista/asignar` | oficina | `{ plantillaId \| null, sistemas }` |
+
+- **Versiones**: se manda la que se tenía (0 si no había nada). Si no es la última, 409 `version_vieja` con lo que hay en `actual`. Repetir exactamente lo ya guardado no es un error.
+- **Al cliente** no se le nombra ninguna interna ni oculta, ni quién las tocó, ni la plantilla. Lo que hoy se le oculta se le guarda para cuando vuelva.
+- **Errores**: `tarjeta_no_disponible` (403), `medida_no_vale`, `demasiadas_tarjetas` (40), `demasiadas_graficas` (8), `vista_ajena` (400). Lo que no existe o no cabe en la vista se cae sin error.
+- Mirando como otro («Ver como») no se guarda nada ni se ve lo personal de nadie.
+
+Migración `0040_vistas`: `vistas_personales`, `vistas_sistema`, `plantillas_vista` y `plantillas_vista_sistema`. Solo añade. Al publicar hay que correr `pnpm install`: hay un paquete nuevo en el espacio de trabajo.
+
+## La web (`apps/web/src/datos/vistas.ts`)
+
+- `useVista(vista, sistema, alcance?)` → `capas`, `disponibles`, `mio`, `guarda`, `original` (con su deshacer), `cargando`, `rechazo` y, para la oficina, `plantilla`, `ajuste` y `delCliente`.
+- Guarda al momento en el aparato y sube después. Cada persona tiene sus copias. Si cambió en otro aparato, se juntan los dos gestos (`funde`).
+- La oficina: `guardaAjuste`, `usePlantillas`, `crearPlantilla`, `cambiarPlantilla`, `borrarPlantilla`, `aplicarPlantilla`. Necesitan señal.
+- Para enseñar lo que ve el cliente: `compone` con papel `cliente` y `capas: { plantilla, sistema, todos: delCliente[0], mio: delCliente[1] }`. Mientras se prueba un ajuste sin guardar, no pasar `disponibles`.
+
+## Lo que ya estaba ordenado
+
+- **`inicio-<papel>`** (preferencia, computadora): el servidor lo pasa a la forma nueva al leer, mientras sea más reciente que lo guardado con lo nuevo.
+- **`bloques-<papel>`** (teléfono) y **`primero-<papel>`** (secciones primero), que solo están en el aparato: suben la primera vez que una pantalla use `useVista`. No se borran.
+- **Cómo conviven**: la app 0.5.0 y las anteriores siguen leyendo y guardando en `/yo/preferencias`, y lo que ordenen llega a lo nuevo. Al revés no: lo ordenado con las pantallas nuevas no lo ve una app vieja.
+- **Cuándo quitarlo**: cuando las pantallas nuevas estén publicadas y no quede ningún aparato con una versión anterior. Se quitan `conInicio` en `consultas/vistas.ts`, `antes.ts`, `subeInicio` y `datos/preferencias.ts`.
+
+## De dónde sale
+
+- [Pega](https://academy.pega.com/topic/dashboards/v3): tablero de fábrica por papel, y lo que cambia la persona no se pisa al publicar otro. Aquí se va un paso más: lo nuevo sí llega, sin pisar.
+- [Nielsen Norman](https://www.nngroup.com/articles/customization-personalization/): personalizar cuesta esfuerzo y mucha gente no lo hace. Por eso lo de fábrica y la plantilla tienen que servir sin tocar nada.
+- [Home Assistant](https://www.home-assistant.io/dashboards/sections/): secciones que se arrastran y visibilidad por persona; allí solo editan los administradores.
+- En las páginas públicas de Victron VRM no aparece nada de ordenar ni añadir tarjetas.

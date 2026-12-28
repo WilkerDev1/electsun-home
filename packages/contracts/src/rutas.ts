@@ -8,6 +8,7 @@ import * as k from './campo.ts'
 import * as e from './alertas.ts'
 import * as a from './api.ts'
 import * as i from './instalacion.ts'
+import * as v from './vistas.ts'
 import { LinkId } from './mensajes.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -57,6 +58,16 @@ export const RUTAS = {
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
   preferencias: { metodo: 'GET', ruta: '/yo/preferencias', resumen: 'Todo lo que guardaron mis pantallas, por clave', roles: todos, salida: z.record(z.string(), a.Preferencia) },
   guardarPreferencia: { metodo: 'PUT', ruta: '/yo/preferencias/:clave', resumen: 'Guardar lo de una pantalla: un objeto de hasta 8 KB, que sustituye al anterior', roles: todos, entrada: a.Preferencia, salida: a.Preferencia },
+  miVista: { metodo: 'GET', ruta: '/yo/vistas/:vista', resumen: 'Cómo tengo ordenada una vista, para todos los sistemas', roles: todos, salida: v.VistaGuardada },
+  guardarMiVista: { metodo: 'PUT', ruta: '/yo/vistas/:vista', resumen: 'Guardar lo mío de una vista. 409 `version_vieja` con lo que hay si cambió desde otro aparato', roles: todos, entrada: v.EntradaCapa, salida: v.CapaGuardada },
+  vistaSistema: { metodo: 'GET', ruta: '/sistemas/:id/vistas/:vista', resumen: 'Una vista de un sistema con sus capas: plantilla, ajustes de la oficina y lo mío', roles: todos, params: ID, salida: v.VistaGuardada },
+  guardarMiVistaSistema: { metodo: 'PUT', ruta: '/sistemas/:id/vistas/:vista/mia', resumen: 'Guardar lo mío de una vista de este sistema. 409 `version_vieja`', roles: todos, params: ID, entrada: v.EntradaCapa, salida: v.CapaGuardada },
+  guardarVistaSistema: { metodo: 'PUT', ruta: '/sistemas/:id/vistas/:vista', resumen: 'Lo que ve el cliente de este sistema. 409 `version_vieja` si alguien de la oficina lo cambió antes', roles: admin, params: ID, entrada: v.EntradaCapa, salida: v.CapaGuardada },
+  plantillasVista: { metodo: 'GET', ruta: '/plantillas-vista', resumen: 'Las plantillas de vistas, qué sistemas usan cada una y cuáles tienen ajustes propios', roles: admin, salida: v.PlantillasVista },
+  crearPlantillaVista: { metodo: 'POST', ruta: '/plantillas-vista', resumen: 'Una plantilla nueva', roles: admin, entrada: v.EntradaPlantilla, salida: v.PlantillaVista },
+  editarPlantillaVista: { metodo: 'PUT', ruta: '/plantillas-vista/:plantilla', resumen: 'Corregirla: cambia en todos los que la usan. 409 `version_vieja`', roles: admin, entrada: v.EntradaPlantillaCambio, salida: v.PlantillaVista },
+  borrarPlantillaVista: { metodo: 'DELETE', ruta: '/plantillas-vista/:plantilla', resumen: 'Borrarla. Sus sistemas vuelven a fábrica y conservan lo suyo', roles: admin, salida: z.strictObject({ sistemas: z.number() }) },
+  asignarPlantillaVista: { metodo: 'POST', ruta: '/plantillas-vista/asignar', resumen: 'Ponérsela a uno o varios sistemas, o quitarles la que tengan con `plantillaId: null`', roles: admin, entrada: v.EntradaAsignar, salida: z.strictObject({ sistemas: z.number() }) },
   avisosLeidos: { metodo: 'POST', ruta: '/yo/avisos/leidos', resumen: 'Dar por vistos los avisos de la campana', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) }), salida: z.strictObject({ marcados: z.number() }) },
   ocultarAvisos: { metodo: 'POST', ruta: '/yo/avisos/ocultos', resumen: 'Quitar alertas de mis vistas previas, o devolverlas con `ocultas: false`. No se cierran ni se le quitan a nadie más; ocultarlas las da por vistas', roles: todos, entrada: z.strictObject({ ids: z.array(z.uuid()).min(1).max(200), ocultas: z.boolean() }), salida: z.strictObject({ marcados: z.number() }) },
   registrarAparato: { metodo: 'POST', ruta: '/yo/aparatos', resumen: 'Apuntar este teléfono para avisarle. Vale mientras viva la sesión; la ficha pasa a quien entró el último', roles: todos, entrada: a.EntradaAparato, salida: nada },

@@ -33,7 +33,7 @@ const esquema = (s: z.ZodType, io: 'input' | 'output') => {
 const paths: Record<string, Record<string, unknown>> = {}
 for (const [nombre, r] of Object.entries(RUTAS) as [string, Ruta][]) {
   const camino = r.ruta.replace(/:(\w+)/g, '{$1}')
-  const params = [...r.ruta.matchAll(/:(\w+)/g)].map((m) => ({ name: m[1], in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }))
+  const params = [...r.ruta.matchAll(/:(\w+)/g)].map((m) => ({ name: m[1], in: 'path', required: true, schema: m[1] === 'vista' ? { type: 'string' } : { type: 'string', format: 'uuid' } }))
   const consulta = r.consulta ? (esquema(r.consulta, 'input') as { properties?: Record<string, unknown>; required?: string[] }) : undefined
   ;(paths[camino] ??= {})[r.metodo.toLowerCase()] = {
     operationId: nombre,

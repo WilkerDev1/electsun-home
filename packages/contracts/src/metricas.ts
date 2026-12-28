@@ -25,6 +25,9 @@ export interface Metrica {
   max?: number
 }
 
+/** Si ese papel puede mirar esa medida: lo que la API le contesta en las series, y lo que puede poner en una gráfica suya. */
+export const veMetrica = (clave: string, rol: 'cliente' | 'tecnico' | 'administrador'): boolean => { const x = metricaDe(clave); return !!x && (rol !== 'cliente' || x.cliente) }
+
 const m = (
   clave: string, grupo: Grupo, etiqueta: string, unidad: Unidad, decimales: number, cliente: boolean, min?: number, max?: number,
 ): Metrica => ({ clave, grupo, etiqueta, unidad, decimales, cliente, min, max })

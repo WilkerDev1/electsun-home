@@ -29,6 +29,7 @@
     "@electsun/contratos": "workspace:*",
     "@electsun/instalacion": "workspace:*",
     "@electsun/sol": "workspace:*",
+    "@electsun/vistas": "workspace:*",
     "maplibre-gl": "^6.23.1",
     "motion": "^12.43.0",
     "pmtiles": "^4.5.0",

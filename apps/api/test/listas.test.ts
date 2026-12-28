@@ -430,7 +430,7 @@ describe('el cliente ve su sistema a fondo', () => {
       const tipo = r.ruta.split('/')[1]
       const ids = !r.ruta.includes(':id') ? [''] : tipo === 'sistemas' ? [casa] : tipo === 'equipos' ? deEquipos : tipo === 'visitas' ? deVisitas : []
       if (r.ruta.includes(':id') && !['sistemas', 'equipos', 'visitas'].includes(tipo!)) continue
-      const base = ids.flatMap((i) => (r.ruta.includes(':alerta') ? suyas : ['']).map((a) => r.ruta.replace(':id', i).replace(':alerta', a)))
+      const base = ids.flatMap((i) => (r.ruta.includes(':alerta') ? suyas : ['']).map((a) => r.ruta.replace(':id', i).replace(':vista', 'inicio-cliente').replace(':alerta', a)))
       for (const ruta of base) {
         const consultas = nombre === 'historia' ? ['periodo=dia', 'periodo=anio'] : nombre === 'buscar' ? ['q=demo&limite=20', 'q=de&limite=20'] : nombre === 'detalleSeries' ? [`claves=pv.potencia,carga.potencia&desde=${new Date(e.ctx.ahora().getTime() - 3_600_000).toISOString()}`]
           : nombre === 'eventos' ? [`desde=${new Date(e.ctx.ahora().getTime() - 399 * 86_400_000).toISOString()}&hasta=${e.ctx.ahora().toISOString()}`] : r.ruta.startsWith('/listas') ? ['porPagina=200'] : ['']

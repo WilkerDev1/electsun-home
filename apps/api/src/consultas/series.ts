@@ -1,6 +1,6 @@
 /** Cualquier parámetro en el tiempo y el mapa de calor. El servidor elige el intervalo: nunca manda más de lo que se ve. */
 import { and, asc, eq, gte, isNotNull, lt, sql } from 'drizzle-orm'
-import { metricaDe, type Api } from '@electsun/contratos'
+import { metricaDe, veMetrica as visible, type Api } from '@electsun/contratos'
 import { crudo, crudoInversor, cubos, cubosInversor, ultimos, ultimosInversor } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { ErrorHttp } from '../contexto.ts'
@@ -23,7 +23,6 @@ const MAX_DIAS = 400
 const ENERGIAS = ['pv', 'carga', 'importada', 'exportada', 'cargaBateria', 'descargaBateria'] as const
 const energiaDe = (clave: string) => ENERGIAS.find((e) => clave === `energia.hoy.${e}`)
 
-const visible = (clave: string, rol: Api.Rol) => { const m = metricaDe(clave); return !!m && (rol !== 'cliente' || m.cliente) }
 
 function etiquetaDe(clave: string) {
   const m = metricaDe(clave)!
