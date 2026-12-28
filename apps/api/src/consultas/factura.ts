@@ -108,11 +108,14 @@ function creditoDe(s: Sistema, v: Valoracion, hoy: string): Api.FacturaLuz['cred
 function pruebaDe(s: Sistema, historia: DiaGuardado[], hoy: string, precio: number | null): Api.FacturaLuz['prueba'] {
   const este = hoy.slice(0, 7), pasado = sumarMeses(`${este}-01`, -1).slice(0, 7), enteros = (mes: string) => historia.filter((d) => d.dia.startsWith(mes) && d.dia < hoy && diaFactura(d, true)).length
   const mes = enteros(pasado) >= 20 ? pasado : este, dias = historia.filter((d) => d.dia.startsWith(mes) && (d.dia < hoy || mes === este))
-  if (!dias.some((d) => diaFactura(d, false))) return null
-  const con = (c: { distribuidora: Api.Distribuidora; codigo: string }, neta: boolean) => redondo(facturar(dias.flatMap((d) => diaFactura(d, neta) ?? []), reglasDe(TARIFAS, s, c, neta)!.reglas)[0]?.ahorro ?? 0, 0)
+  const leidos = (neta: boolean) => dias.flatMap((d) => diaFactura(d, neta) ?? []), sinNeta = leidos(false), conNeta = leidos(true)
+  if (!sinNeta.length) return null
+  // Sin saber cuánto mandó a la red, o sabiéndolo de unos pocos días, no hay con qué comparar: no es un ahorro de cero.
+  const sabeManda = conNeta.length >= sinNeta.length * 0.9
+  const con = (c: { distribuidora: Api.Distribuidora; codigo: string }, neta: boolean) => redondo(facturar(neta ? conNeta : sinNeta, reglasDe(TARIFAS, s, c, neta)!.reglas)[0]!.ahorro, 0)
   return {
-    mes, entero: mes === pasado, precio: precio === null ? null : redondo(dias.reduce((a, d) => a + (propioDelDia(d) ?? 0), 0) * precio, 0), mandaKwh: Math.round(dias.reduce((a, d) => a + (d.exportada ?? 0), 0)),
-    opciones: elegibles(TARIFAS).map((c) => ({ distribuidora: c.distribuidora, codigo: c.codigo, clase: c.clase, sin: con(c, false), con: con(c, true) })),
+    mes, entero: mes === pasado, precio: precio === null ? null : redondo(dias.reduce((a, d) => a + (propioDelDia(d) ?? 0), 0) * precio, 0), mandaKwh: sabeManda ? Math.round(dias.reduce((a, d) => a + (d.exportada ?? 0), 0)) : null,
+    opciones: elegibles(TARIFAS).map((c) => ({ distribuidora: c.distribuidora, codigo: c.codigo, clase: c.clase, sin: con(c, false), con: sabeManda ? con(c, true) : null })),
   }
 }
 

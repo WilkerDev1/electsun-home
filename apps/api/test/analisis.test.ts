@@ -11,6 +11,9 @@ import * as t from '../src/bd/esquema.ts'
 import { fijarUltimo, importarHistoria } from '../src/datos/historico.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { rangoDias } from '../src/dominio/tiempo.ts'
+import { facturaLuzDe } from '../src/consultas/factura.ts'
+import type { Sistema } from '../src/consultas/sistemas.ts'
+import type { DiaGuardado } from '../src/dominio/energia.ts'
 import { crearEntorno, local, vaciar, type Entorno } from './ayuda.ts'
 
 let e: Entorno
@@ -140,6 +143,16 @@ describe('el ahorro con los tramos de la distribuidora', () => {
     const sur = f.prueba!.opciones.find((o) => o.distribuidora === 'EDESUR' && o.codigo === 'BTS1')!
     expect(sur.con).toBeGreaterThan(sur.sin)
     expect(f.prueba!.precio).toBeGreaterThan(0)
+  })
+  it('sin saber cuánto mandó a la red, la medición neta no sale como un ahorro de cero', () => {
+    const dias = Array.from({ length: 10 }, (_, i) => ({ dia: `2026-12-${String(i + 1).padStart(2, '0')}`, carga: 12, importada: 4, exportada: null as number | null, origenSolar: 6, origenBateria: 2, origenRed: 4, origenGenerador: 0, generador: 0, bateriaAjena: 0, bateriaSinSaber: 0 })) as unknown as DiaGuardado[]
+    const s = { tipo: 'hibrido', provincia: 'Distrito Nacional', sector: 'Naco', longitud: -69.93, instalado: '2024-01-01', zonaHoraria: 'America/Santo_Domingo', tarifaKwh: null, tarifaFuente: null, facturaLuz: null } as unknown as Sistema
+    const v = { modo: null, precio: null, neta: true, meses: [], comoHoy: [], cargo: null, de: () => ({ ahorro: null, pagado: null }) }
+    const p = (h: DiaGuardado[]) => facturaLuzDe(e.ctx, s, v, h).prueba!, sur = (x: ReturnType<typeof p>) => x.opciones.find((o) => o.distribuidora === 'EDESUR' && o.codigo === 'BTS1')!
+    expect(p(dias).mandaKwh).toBeNull(); expect(sur(p(dias)).con).toBeNull(); expect(sur(p(dias)).sin).toBeGreaterThan(0)
+    // Leído de un par de días tampoco alcanza; leído de verdad y en cero, sí.
+    expect(sur(p(dias.map((d, i) => ({ ...d, exportada: i < 2 ? 1 : null })))).con).toBeNull()
+    const cero = p(dias.map((d) => ({ ...d, exportada: 0 }))); expect([cero.mandaKwh, sur(cero).con]).toEqual([0, sur(cero).sin])
   })
   it('al elegirla, el ahorro es la diferencia entre las dos facturas, y todos los sitios dicen lo mismo', async () => {
     const d = await pon({ factura: { distribuidora: 'EDESUR', codigo: 'BTS1' } }), a = await pedir<Api.Ahorro>('ahorro'), [m] = d.factura!.meses

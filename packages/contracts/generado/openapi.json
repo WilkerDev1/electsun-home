@@ -118583,7 +118583,10 @@
                                           ]
                                         },
                                         "mandaKwh": {
-                                          "type": "number"
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
                                         },
                                         "opciones": {
                                           "type": "array",
@@ -118614,7 +118617,10 @@
                                                 "type": "number"
                                               },
                                               "con": {
-                                                "type": "number"
+                                                "type": [
+                                                  "number",
+                                                  "null"
+                                                ]
                                               }
                                             },
                                             "required": [
@@ -130634,7 +130640,10 @@
                                   ]
                                 },
                                 "mandaKwh": {
-                                  "type": "number"
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
                                 },
                                 "opciones": {
                                   "type": "array",
@@ -130665,7 +130674,10 @@
                                         "type": "number"
                                       },
                                       "con": {
-                                        "type": "number"
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
                                       }
                                     },
                                     "required": [

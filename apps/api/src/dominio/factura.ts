@@ -97,8 +97,10 @@ export function facturar(dias: DiaFactura[], r: Reglas): MesFactura[] {
     const evitados = Math.max(0, gasto - compra) + con.descontado, total = sin.total - con.total, vale = evitados > 0 ? (total + con.usoDeRed) / evitados : 0
     const red = manda > 0 ? (vale * con.descontado - con.usoDeRed) / manda : null
     // Lo que no cuelga de ningún kWh de este mes: un cargo fijo distinto, el crédito de antes y lo que la factura redondea. Así los días de un mes entero suman su cuenta al céntimo.
-    const resto = (total - vale * (crudo('gasto') - crudo('compra')) - (r.neta ? (red ?? 0) * crudo('manda') : 0)) / de, porGasto = crudo('gasto') > 0 ? sin.total / crudo('gasto') : 0
-    const delDia: MesFactura['delDia'] = (d) => { const ahorro = vale * (d.gasto - d.compra) + (r.neta ? (red ?? 0) * d.manda : 0) + resto * d.parte; return { ahorro, pagado: porGasto * d.gasto - ahorro } }
+    const resto = (total - vale * (crudo('gasto') - crudo('compra')) - (r.neta ? (red ?? 0) * crudo('manda') : 0)) / de
+    // Lo que habría costado un día va con lo que gastó; en un mes sin gastar nada queda el cargo fijo, igual cada día.
+    const sinDe = (d: Pick<DiaFactura, 'gasto' | 'parte'>) => (crudo('gasto') > 0 ? (sin.total / crudo('gasto')) * d.gasto : (sin.total / de) * d.parte)
+    const delDia: MesFactura['delDia'] = (d) => { const ahorro = vale * (d.gasto - d.compra) + (r.neta ? (red ?? 0) * d.manda : 0) + resto * d.parte; return { ahorro, pagado: sinDe(d) - ahorro } }
     const cada = suyos.map(delDia), antes = credito
     // El primer mes, antes de encenderse no se mandaba nada: ese rato no deja crédito.
     const vivos = mes === primero.slice(0, 7) ? Math.max(0, faltan - (Number(primero.slice(8)) - 1)) : faltan

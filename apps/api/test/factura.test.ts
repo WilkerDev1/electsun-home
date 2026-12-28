@@ -48,8 +48,8 @@ describe('el ahorro es la diferencia entre las dos', () => {
     const dias = mes('2026-09', 300, 100, 400).slice(20), [sep, nov] = facturar([...dias, ...mes('2026-11', 300, 200, 0)], reglas()); expect(sep!.creditoDespues).toBe(100); expect(nov!.creditoAntes).toBe(0)
   })
   it('los días de un mes entero suman lo mismo que su cuenta, aunque la factura redondee los kWh', () => { const [x] = facturar(mes('2026-11', 830.31, 287.62, 610.77), reglas({ cargo: () => 3.78 })); expect(x!.gasto).toBe(830); expect(x!.ahorro).toBeCloseTo(x!.sin.total - x!.con.total, 6); expect(x!.pagado).toBeCloseTo(x!.con.total, 6) })
-  it('sin gastar nada no hay ahorro inventado', () => { const [x] = facturar(mes('2026-11', 0, 0, 0), reglas()); expect([x!.ahorro, x!.casa, x!.red]).toEqual([0, null, null]) })
-  it('mandar mucho y gastar nada puede costar', () => { const [x] = facturar(mes('2026-11', 0, 0, 300), reglas({ cargo: () => 3.78 })); expect(x!.ahorro).toBeCloseTo(-1134, 1) })
+  it('sin gastar nada no hay ahorro inventado', () => { const [x] = facturar(mes('2026-11', 0, 0, 0), reglas()); expect([x!.ahorro, x!.casa, x!.red]).toEqual([0, null, null]); expect(x!.con.total).toBe(42.1); expect(x!.pagado).toBeCloseTo(42.1, 6) })
+  it('mandar mucho y gastar nada puede costar', () => { const [x] = facturar(mes('2026-11', 0, 0, 300), reglas({ cargo: () => 3.78 })); expect(x!.ahorro).toBeCloseTo(-1134, 1); expect(x!.pagado).toBeCloseTo(x!.con.total, 1) })
 })
 
 describe('los cuadros', () => {

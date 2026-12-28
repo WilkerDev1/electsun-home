@@ -288,9 +288,9 @@ export const FacturaLuz = z.strictObject({
   /** Lo que habría ahorrado en `mes` con cada una, sin medición neta y con ella, y con el precio que tiene escrito. */
   prueba: z.strictObject({
     mes: z.string().regex(/^\d{4}-\d{2}$/), entero: z.boolean(), precio: numero,
-    /** Lo que mandó a la red ese mes: sin nada, la medición neta no cambia la cuenta. */
-    mandaKwh: z.number(),
-    opciones: z.array(z.strictObject({ distribuidora: Distribuidora, codigo: z.string(), clase: z.enum(['casa', 'negocio', 'potencia']), sin: z.number(), con: z.number() })),
+    /** Lo que mandó a la red ese mes: sin nada, la medición neta no cambia la cuenta. Nulo: no se leyó, y entonces tampoco hay `con`. */
+    mandaKwh: numero,
+    opciones: z.array(z.strictObject({ distribuidora: Distribuidora, codigo: z.string(), clase: z.enum(['casa', 'negocio', 'potencia']), sin: z.number(), con: numero })),
   }).nullable(),
   /** Los últimos trece meses con datos. Vacío sin `tarifa`. */
   meses: z.array(CuentaMes),
