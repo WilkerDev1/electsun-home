@@ -369,7 +369,7 @@ async function datosCortos(ctx: Ctx, s: Sistema, rol: Api.Rol, veces: Vez[]): Pr
     const entera = (hasta ?? ahora).getTime() - desde.getTime() <= 2 * RATOS.dentroMs || ahora.getTime() - desde.getTime() < ctx.config.retencionCrudoDias * DIA
     const regla = REGLAS.find((q) => q.codigo === a.asunto)
     // Los saltos y lo que pierde un string se guardan una sola vez por alerta: son los de la última.
-    if (a.golpe) di(!ultima ? null : a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, hasta ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
+    if (a.golpe) di(!ultima ? null : a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
     else if (a.asunto === 'voltaje_calle' && x && entera) {
       const Q = ([[x.v1, x.V1], [x.v2, x.V2], [x.v3, x.V3]] as const).flatMap(([bajo, alto]) => (bajo === null || alto === null ? [] : [{ bajo, alto, b: bandaDe(s, [{ t: 0, v: bajo }, { t: 0, v: alto }]) }]))
       const q = Q.find(({ bajo, alto, b }) => b && (bajo < b.min || alto > b.max)) ?? Q[0]
