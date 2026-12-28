@@ -26,6 +26,10 @@ describe('la tira', () => {
     const tam = casilla(30 * D, 340, 42), todo = junta(piezas(T, cuenta(T), [[0, Infinity]], noche), tam, CERO), nada = junta(piezas([], cuenta(T), [], noche), tam, CERO), medio = junta(piezas(T.filter((e) => e.desde >= noche(28) || e.id.endsWith('7')), cuenta(T), [[noche(28), Infinity]], noche), tam, CERO)
     const N = (J: Junto[]) => Object.fromEntries(J.map((j) => [j.id, j.n]).sort()); expect(N(nada)).toEqual(N(todo)); expect(N(medio)).toEqual(N(todo)); expect(todo.reduce((n, j) => n + j.n, 0)).toBe(T.length)
   })
+  it('de un día del que solo llegó la mañana se siguen contando todas', () => {
+    const L = Array.from({ length: 22 }, (_, i) => ev(500 + i, 3, i)), J = (llegan: number, sabe: Tramo[]) => junta(piezas(L.slice(0, llegan), cuenta(L), sabe, noche), D, CERO)
+    const media = noche(3) + 12 * H; expect(J(12, [[noche(5), media], [noche(2), noche(0)]])).toMatchObject([{ n: 22, sabe: false }]); expect(J(22, [[noche(5), noche(0)]])).toMatchObject([{ n: 22, sabe: true }])
+  })
   it('dos marcas de un carril nunca se pisan, y una larga acaba donde empieza la siguiente', () => {
     const L = [...T, ev(900, 40, 3, { hasta: AHORA, abierto: true })].sort((a, b) => a.desde - b.desde)
     for (const largo of [D, 7 * D, 30 * D, 365 * D]) { const k = largo / 340, tam = casilla(largo, 340, 42), J = junta(piezas(L, [], [[0, Infinity]], noche), tam, CERO); for (const c of new Set(C)) { const R = sitios(J.filter((j) => j.c === c), (ms) => (ms - CERO) / k, (AHORA - CERO) / k + 15); expect(R.at(-1)!.x + R.at(-1)!.w).toBeLessThanOrEqual((AHORA - CERO) / k + 15.01); R.forEach((r, i) => { const z = R[i + 1]; if (z) expect(r.x + r.w + r.cola).toBeLessThanOrEqual(z.x + 0.01); expect(r.w).toBeGreaterThanOrEqual(UNA - 0.01) }) } }
