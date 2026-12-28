@@ -21,6 +21,7 @@
     "electsun:allow-archivo-comparte",
     "electsun:allow-camara-estado",
     "electsun:allow-camara-ajustes",
-    "electsun:allow-enlace-toma"
+    "electsun:allow-enlace-toma",
+    "electsun:allow-subida-pendiente"
   ]
 }

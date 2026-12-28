@@ -29,6 +29,8 @@
       }),
       /** La ruta del enlace con el que se abrió o se llamó a la app, una sola vez. */
       enlace: Object.freeze({ toma: function () { return pide('enlace_toma') } }),
+      /** Queda algo por subir, o ya no: el binario lo sube con la app cerrada (`subir.html`). */
+      subida: Object.freeze({ pendiente: function (si) { return pide('subida_pendiente', { si: si }) } }),
       /** `abre`: un documento del servidor, por su ruta. `comparte`: algo hecho en las pantallas, en base64. */
       archivos: Object.freeze({
         abre: function (o) { return pide('archivo_abre', { ruta: o.ruta, para: o.para }) },

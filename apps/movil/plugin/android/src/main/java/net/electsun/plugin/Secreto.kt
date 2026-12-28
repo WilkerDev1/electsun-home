@@ -67,6 +67,8 @@ class Secreto(context: Context) {
         }
     }
 
+    fun tiene(clave: String) = guardado.contains(clave)
+
     fun borra(clave: String) {
         guardado.edit().remove(clave).commit()
     }

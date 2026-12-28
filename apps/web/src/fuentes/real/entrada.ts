@@ -15,6 +15,7 @@ import { crearSubidas } from './subidas.ts'
 import { ponPedido } from './vinculo.ts'
 import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 import { conArchivos } from '../../nativo/archivos.ts'
+import { quedaPorSubir, subeCerrada } from '../../nativo/puente.ts'
 
 // Antes que nada: la dirección dice si se está mirando como otro, y de eso depende lo que se lea y se guarde.
 alCargar()
@@ -38,6 +39,18 @@ if (typeof addEventListener === 'function') addEventListener('online', vaciaAvis
 // En cuanto se vuelve a hablar con el servidor sale lo que esperaba: no a la siguiente vuelta del reintento, que puede tardar un minuto.
 let estabaSin = false
 alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin) { if (subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); vaciaAvisos() } estabaSin = sin })
+
+// La app de Android sube lo que quede con ella cerrada (`subir.ts`). Se le dice en cuanto cambia y no al ocultarse: Android no avisa antes de cerrar.
+if (subeCerrada && !mirando) {
+  const L = [subidas.cola, avisos.cola]; let dicho: boolean | null = null, fila: Promise<unknown> = Promise.resolve()
+  const di = () => {
+    if (!L.every((c) => c.leida())) return
+    // Con la sesión vencida no hay nada que intentar hasta que se dé la clave.
+    const queda = L.some((c) => { const e = c.estado(); return e.pendientes.length > 0 && !e.vencida }); if (queda === dicho) return
+    dicho = queda; fila = fila.then(() => quedaPorSubir(queda))
+  }
+  for (const c of L) c.escuchar(di)
+}
 
 export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** El WhatsApp de la empresa, si lo hay y ya se sabe. */ whatsapp: string | null; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null; /** Cuántos enlaces de clave llegaron con la app abierta. */ vez?: number; /** Mirando como otro y sin poder preguntar. */ sinMirar?: boolean }
 // Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.

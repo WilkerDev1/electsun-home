@@ -24,6 +24,8 @@ interface Nativo {
   /** Desde la app 0.4.0: con un binario de antes no están. */
   camara?: { estado: () => Promise<PermisoCamara>; ajustes: () => Promise<unknown> }
   enlace?: { toma: () => Promise<string | null> }
+  /** Desde la 0.5.0. */
+  subida?: { pendiente: (si: boolean) => Promise<unknown> }
   capa: () => Promise<Capa>; listo: () => Promise<unknown>; barras: (o: { fondo: Fondo }) => Promise<unknown>; vibra: (o: { tipo: Vibra }) => Promise<unknown>; atras: (o: { atiende: boolean }) => Promise<unknown>
   secreto: { lee: (clave: string) => Promise<string | null>; guarda: (clave: string, valor: string) => Promise<unknown>; borra: (clave: string) => Promise<unknown> }
   actualiza: { mira: () => Promise<Novedad>; instala: () => Promise<{ que: 'apk' | 'pantallas' | 'nada' }> }
@@ -67,6 +69,10 @@ export const camara = {
 }
 /** La ruta del enlace de fuera con el que se abrió o se llamó a la app; se da una sola vez. Ya viene comprobada por el binario. */
 export const tomaEnlace = () => pide<string | null>((n) => n.enlace!.toma(), null)
+/** El binario sabe subir lo pendiente con la app cerrada. */
+export const subeCerrada = !!N?.subida
+/** Queda algo por subir de quien está dentro, o ya no. */
+export const quedaPorSubir = (si: boolean) => pide<unknown>((n) => n.subida!.pendiente(si), null)
 export const alEnlace = (f: () => void) => oye('enlace', f)
 export const actualiza = {
   /** Lo nuevo que hay, o nulo. En el navegador se actualiza solo al recargar. */

@@ -26,8 +26,10 @@ macro_rules! registra {
 }
 
 mod pantallas;
+mod segundo;
 
 use pantallas::{Pantallas, Sirviendo};
+pub use segundo::Paginas;
 
 const PUENTE: &str = include_str!("puente.js");
 /// Cada cuánto se mira si hay algo nuevo mientras la app sigue en memoria.
@@ -79,7 +81,7 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
         .js_init_script(guion)
         .invoke_handler(tauri::generate_handler![
             capa, listo, barras, tema, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
-            archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma
+            archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma, subida_pendiente
         ])
         .on_navigation(|webview, url| {
             if de_la_app(url) {
@@ -294,6 +296,12 @@ async fn enlace_toma<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, St
     let servidor = app.state::<Electsun<R>>().servidor;
     let r = en_android(app, "enlaceToma", json!({})).await?;
     Ok(r.get("url").and_then(Value::as_str).and_then(|u| enlace::ruta(u, servidor)))
+}
+
+/// Queda (o ya no) algo por subir de quien está dentro: con algo, se sube también con la app cerrada, en cuanto haya red.
+#[tauri::command]
+async fn subida_pendiente<R: Runtime>(app: AppHandle<R>, si: bool) -> Result<(), String> {
+    en_android(app, "subidaPendiente", json!({ "si": si })).await.map(drop)
 }
 
 /// Nombres cortos y valores chicos: es para la sesión, no un almacén.

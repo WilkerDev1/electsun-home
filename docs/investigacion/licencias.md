@@ -41,7 +41,8 @@ Revisado el 27 de diciembre de 2026 sobre `apps/movil/Cargo.lock` (`cargo metada
 | `ureq` 3, `rustls`, `tar`, `flate2`, `sha2`, `serde` | MIT o Apache-2.0 | Bajar y abrir los paquetes |
 | `ring` | Apache-2.0 e ISC | El cifrado de `rustls` |
 | `webpki-roots` | CDLA-Permissive-2.0 | Los certificados raíz de Mozilla |
-| AndroidX, Material y Kotlin | Apache-2.0 | El lado de Android |
+| AndroidX, Material y Kotlin | Apache-2.0 | El lado de Android. WorkManager (`androidx.work`) sube lo pendiente con la app cerrada; no usa los servicios de Google Play |
+| [jni](https://github.com/jni-rs/jni-rs) 0.21 | MIT o Apache-2.0 | `apps/movil/src-tauri`: Kotlin pide a Rust la página de subir. Ya venía con Tauri |
 
 **No son permisivas del todo**: `cssparser`, `cssparser-macros`, `selectors`, `dtoa-short` y `option-ext` son MPL-2.0 y vienen dentro de Tauri; no se pueden quitar. Usadas sin modificar no obligan a abrir lo nuestro: solo a decir que están y de dónde salen.
 

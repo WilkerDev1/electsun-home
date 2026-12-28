@@ -67,6 +67,7 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `camara.estado()` | `'dado'`, `'no'` (Android todavía pregunta) o `'nunca'` (solo se cambia en los ajustes) |
 | `camara.ajustes()` | Abre los ajustes de la app, para dar el permiso |
 | `enlace.toma()` | La pantalla del enlace que abrió la app (`/agenda`, `/vincular?l=…#c=…`), una sola vez, o nulo |
+| `subida.pendiente(si)` | Desde la 0.5.0. Queda algo por subir de quien está dentro, o ya no: con algo, sube también con la app cerrada |
 | aviso `enlace` | Llegó un enlace con la app abierta: hay que recogerlo con `toma()` |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
@@ -93,6 +94,21 @@ Desde la 0.4.0, sin subir `capa`: las pantallas miran si el binario lo tiene.
 2. Por HTTPS y sin desvíos, en el mismo nombre que `ELECTSUN_SERVIDOR` (y que `URL_APP`, que es el de los enlaces que manda).
 
 **Si cambia la clave de firma**, añade la huella nueva **antes** de repartir el APK, y deja la vieja mientras quede alguien con él. Android lo comprueba al instalar y al actualizar.
+
+## Lo pendiente, con la app cerrada
+
+Desde la 0.5.0, sin subir `capa`. Es una ayuda: si no corre, todo sigue guardado y sube al abrir la app.
+
+- **Quién avisa**: las pantallas, cuando la cola pasa de vacía a no y al revés. Sin nada por subir no hay trabajo, y no hay nada periódico.
+- **Quién sube**: la cola de siempre, y cada cosa deja al día las copias del teléfono antes de salir de ella: sin red, lo hecho se sigue viendo. Un trabajo de WorkManager espera a que haya red y abre un WebView sin pantalla con `subir.html`: la cola y la sesión, sin React. La página contesta `listo`, `queda` (otra vez más tarde) o `para` (esa sesión no vale: hasta que alguien entre).
+- **Cuándo**: en cuanto hay red. Desde Android 12 va como trabajo urgente, sin aviso fijo; uno normal puede quedarse esperando media hora a juntarse con otros. En Android 10 y 11 es normal.
+- **Si no entra**: con el servidor caído, el segundo intento es al minuto y cada espera suma otro; Android puede alargarlas. Si se va la red a mitad, empieza de cero en cuanto vuelve.
+- **Con la app abierta** sube ella y el trabajo espera. Si coinciden, `navigator.locks` deja enviar a uno solo, y la app relee lo guardado: no repite lo que el otro ya mandó.
+- **Qué puede esa página**: cargar sus guiones, del paquete confirmado y nunca de uno a prueba, y hablar con la API. La sesión se le da solo a `https://tauri.localhost`.
+- **Tras reiniciar** hay un receptor propio (`AlArrancar`): el de WorkManager se enciende y se apaga, y ese cambio se pierde si el teléfono se apaga de golpe a los pocos segundos.
+
+**Si a un técnico no le sube solo** (Samsung duerme las apps que se usan poco): Ajustes → Batería → Límites de uso en segundo plano → «Apps que nunca se suspenden» → añadir Electsun Home.
+Y en Ajustes → Aplicaciones → Electsun Home → Batería, «Sin restricciones». Los nombres cambian algo según la versión.
 
 ## Fotos, documentos y descargas
 

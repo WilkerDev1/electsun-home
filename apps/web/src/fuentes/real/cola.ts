@@ -123,7 +123,7 @@ export function crearCola(c: Correo) {
   let todos: readonly Pendiente[] = [], malos: readonly Rechazo[] = [], dueno: string | null = null, turno = 0
   let e: EstadoCola = { pendientes: [], enviando: false, sinInternet: false, rechazos: [], vencida: false, sinDisco: false }
   let saliendo: Pendiente | null = null, reloj: ReturnType<typeof setTimeout> | undefined, espera = 2000, cerrada = false
-  let leido = false, lectura: Promise<void> | null = null, escritura: Promise<void> = Promise.resolve(), falloAlEscribir = false
+  let aLaVista = false, leido = false, lectura: Promise<void> | null = null, escritura: Promise<void> = Promise.resolve(), falloAlEscribir = false
   /** Lo que había escrito la última vez que se miró. */
   let habia: ReadonlySet<string> = new Set(), habiaMalos: ReadonlySet<string> = new Set()
   /** Fotos cuyo archivo no se pudo guardar: mientras no suban, solo viven en la memoria. */
@@ -166,10 +166,12 @@ export function crearCola(c: Correo) {
     leido = true; todos = [...P, ...todos]; malos = [...d.rechazos, ...malos]; habia = new Set(d.pendientes.map(nombreDe)); habiaMalos = new Set(d.rechazos.map(deRechazo)); reclamar()
     const L = [...P, ...d.rechazos.map((r) => r.que)]; for (const p of L) abiertos.add(p.n!)
     return c.abrir ? Promise.all(L.map((p) => c.abrir!(p).then((q) => { if (q !== p) cambiaDe(p, q) }, () => {}))).then(() => {}) : undefined
-  }).then(() => poner(), () => { lectura = null; falloAlEscribir = true; poner() }))
+  }).then(() => { aLaVista = true; poner() }, () => { lectura = null; falloAlEscribir = true; poner() }))
   // Lo que dejó una versión anterior no tenía dueño: es de quien estaba.
   const reclamar = () => { if (dueno) todos = todos.map((p) => (p.de ? p : { ...p, de: dueno! })) }
-  c.alCambiar?.(() => { if (!leido || cerrada) return; escritura = escritura.then(() => enTurno(async () => junta(await lee()))).then(() => { poner(); if (e.pendientes.length && !e.sinInternet) void vaciar() }, () => {}) })
+  /** Lo escrito ahora mismo, junto con lo de aquí. */
+  const relee = () => (escritura = escritura.then(() => (leido ? enTurno(async () => junta(await lee())) : undefined)).then(() => poner(), () => {}))
+  c.alCambiar?.(() => { if (!leido || cerrada) return; void relee().then(() => { if (e.pendientes.length && !e.sinInternet) void vaciar() }) })
 
   /** El envío, con su tope. Al cumplirse se corta y cuenta como no haber llegado. */
   const conTope = (p: Pendiente) => new Promise<void>((si, no) => {
@@ -183,6 +185,9 @@ export function crearCola(c: Correo) {
     await cargar()
     if (e.enviando) return
     if (!c.solo) return manda()
+    // Otra pudo mandar algo sin que se supiera aquí: `storage` no siempre llega, y en Android la otra es un WebView sin pantalla.
+    await relee()
+    if (e.enviando) return
     // Otra pestaña está enviando: lo de aquí ya lo tiene, está en el mismo sitio. Se mira más tarde por si se cerró.
     if (!(await c.solo('enviar', manda)) && !e.enviando && todos.some(mio)) luego(2000)
   }
@@ -226,6 +231,8 @@ export function crearCola(c: Correo) {
 
   return {
     estado: () => e,
+    /** Lo que había guardado ya está en `estado()`: antes de eso, vacía no quiere decir nada. */
+    leida: () => aLaVista,
     escuchar: (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } },
     /**
      * Quién está dentro. `null` al salir: lo suyo se queda guardado, sin enseñarse, hasta que vuelva.

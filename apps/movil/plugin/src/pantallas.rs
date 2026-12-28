@@ -45,7 +45,7 @@ pub struct Pantallas<R: Runtime> {
 }
 
 /// Dentro de la carpeta y nada más. Las claves llegan con `/` delante.
-fn archivo(carpeta: &Path, clave: &str) -> Option<PathBuf> {
+pub(crate) fn archivo(carpeta: &Path, clave: &str) -> Option<PathBuf> {
     let resto = Path::new(clave.trim_start_matches('/'));
     resto.components().all(|c| matches!(c, Component::Normal(_))).then(|| carpeta.join(resto))
 }

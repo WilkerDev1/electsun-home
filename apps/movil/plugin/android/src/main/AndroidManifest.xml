@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Lo pendiente se sube también tras reiniciar el teléfono. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- WorkManager lo trae para trabajos con aviso fijo. Aquí no hay ninguno. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <!-- Fotos y códigos QR. Sin micrófono. Hay tabletas sin cámara: ninguna de sus partes es obligatoria. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -27,5 +31,15 @@
         </provider>
         <!-- Al amanecer y al anochecer, con el tema según la hora. Solo lo llama nuestra alarma. -->
         <receiver android:name="net.electsun.plugin.CambiaTema" android:exported="false" />
+        <!-- Vuelve a poner el trabajo de subir lo pendiente. Estos dos avisos solo los manda el sistema. -->
+        <receiver android:name="net.electsun.plugin.AlArrancar" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:node="remove" />
     </application>
 </manifest>

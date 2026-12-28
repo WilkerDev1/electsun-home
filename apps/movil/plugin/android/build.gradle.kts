@@ -30,5 +30,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.11.0")
+    // Subir lo pendiente con la app cerrada. AndroidX, Apache-2.0; no usa los servicios de Google Play.
+    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.webkit:webkit:1.14.0")
     implementation(project(":tauri-android"))
 }
