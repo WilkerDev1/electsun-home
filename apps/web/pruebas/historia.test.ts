@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Carril, DiaL, EventoL, Gravedad } from '../src/datos/alerta.ts'
 import { diceTramo, msDe } from '../src/fuentes/real/adaptar/tiempo.ts'
-import { cuandoFila, cuentaDe, diasPara, filasDe, pasa, porDia, SIN_FILTRO, tandas } from '../src/pantallas/alerta/historia.ts'
+import { cuandoFila, cuentaDe, diasPara, filasDe, pasa, porDia, reparte, SIN_FILTRO, tandas } from '../src/pantallas/alerta/historia.ts'
 import { abreEn, acercaEn, alcanceDe, ALCANCES, casilla, CERCA, D, dentro, desgoma, entero, entre, goma, H, junta, LEJOS, M, pellizca, piezas, rueda, sitios, topes, UNA, type Junto, type Tramo } from '../src/pantallas/alerta/tira.ts'
 import { diceElegido } from '../src/ui/Elige.tsx'
 import { seccionVista } from '../src/pantallas/sistema/Sistema.tsx'
@@ -64,6 +64,14 @@ describe('la lista', () => {
     const larga = ev(1, 40, 15, { hasta: noche(0) + H }), M = porDia([{ L: [larga, ev(3, 0, 2)] }, { L: [ev(2, 40, 10), larga] }], [{ k: 0 }, { k: 40 }], () => true)
     expect([M.get(0)!.map((e) => e.id), M.get(40)!.map((e) => e.id)]).toEqual([['e3'], ['e2', 'e1']]); expect(filasDe(M.get(40)!)[0]!.E).toHaveLength(2)
     expect(porDia([{ L: [larga] }], [{ k: 0 }], () => true).get(0)).toEqual([])
+  })
+  it('lo que sigue pasando no desaparece mientras no llega lo de ahora, y al llegar sale una sola vez', () => {
+    const abierta = ev(1, 40, 15, { hasta: noche(0) + H, abierto: true }), vieja = ev(2, 40, 10), K = [{ k: 40 }], ids = (r: ReturnType<typeof reparte>) => [r.arriba.map((e) => e.id), r.M.get(40)!.map((e) => e.id)]
+    expect(ids(reparte([{ L: [vieja, abierta] }], { L: [] }, K, () => true))).toEqual([[], [vieja.id, abierta.id]])
+    expect(ids(reparte([{ L: [vieja, abierta] }], { L: [abierta] }, K, () => true))).toEqual([[abierta.id], [vieja.id]])
+    // Lo último que se sabe manda: si ya terminó, vuelve a su día terminada. Y desde otra fecha no hay «Ahora».
+    const cerrada = { ...abierta, abierto: false }, r = reparte([{ L: [vieja, abierta] }], { L: [cerrada] }, K, () => true); expect(ids(r)).toEqual([[], [vieja.id, abierta.id]]); expect(r.M.get(40)![1]!.abierto).toBe(false)
+    expect(ids(reparte([{ L: [vieja, abierta] }], null, K, () => true))).toEqual([[], [vieja.id, abierta.id]])
   })
   it('al llegar otra igual, la tarjeta es la misma', () => { const a = [ev(1, 0, 1), ev(2, 0, 2)]; expect(filasDe([...a, ev(3, 0, 3)])[0]!.id).toBe(filasDe(a)[0]!.id) })
   it('por trozos salen todas, una vez cada una y en su orden: lo mismo que en la línea', () => {

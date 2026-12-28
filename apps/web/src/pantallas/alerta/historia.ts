@@ -32,6 +32,15 @@ export function porDia(tandas: { L: EventoL[] }[], K: { k: number }[], vale: (e:
   return M
 }
 
+/**
+ * Lo que sigue pasando va arriba y lo demás en su día. `ahora`: el tramo de ahora mismo; nulo si la lista empieza en otra fecha. Mientras
+ * no llega, o si falla, lo abierto que ya se sabía se queda en su día: solo sale de ahí cuando está arriba.
+ */
+export function reparte(tandas: { L: EventoL[] }[], ahora: { L: EventoL[] } | null, K: { k: number }[], vale: (e: EventoL) => boolean): { arriba: EventoL[]; M: Map<number, EventoL[]> } {
+  const arriba = (ahora?.L ?? []).filter((e) => e.abierto && vale(e)), ya = new Set(arriba.map((e) => e.id))
+  return { arriba, M: porDia(ahora ? [...tandas, ahora] : tandas, K, (e) => vale(e) && !ya.has(e.id)) }
+}
+
 /** Una tarjeta: una cosa, o varias iguales y seguidas. */
 export interface Fila { id: string; e: EventoL; /** De la más reciente a la más antigua. */ E: EventoL[]; g: Gravedad | null }
 /** Del más reciente al más antiguo, con las iguales y seguidas en una. Las visitas, los cambios y los papeles nunca se juntan: cada uno lleva lo suyo. */
