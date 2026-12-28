@@ -22,7 +22,7 @@ export function Instrumento({ cinta: viva, perfil, real = false, formas, nadie }
 
   const base = quieta ?? viva, cinta = useMemo(() => (quieta && n !== null ? comoEn(quieta, n) : base), [quieta, base, n])
   const fijas = suyas ?? DE_ENTRADA.flatMap((x) => x.find((k) => cinta.seguidos.has(k)) ?? [])
-  const fijar = useCallback((k: string) => { const s = fijas.includes(k) ? fijas.filter((x) => x !== k) : [...fijas, k]; ponerSuyas(s); localStorage.setItem(llave, JSON.stringify(s)) }, [fijas.join(), llave])
+  const fijar = useCallback((k: string) => { const s = fijas.includes(k) ? fijas.filter((x) => x !== k) : [...fijas, k]; ponerSuyas(s); localStorage.setItem(llave, JSON.stringify(s)) }, [fijas.join(), llave]) // eslint-disable-line react/exhaustive-deps
   const atras = useCallback((x: number) => { congelar((q) => q ?? viva); elegir(x) }, [viva])
   const seguir = () => { congelar(null); elegir(null) }
 

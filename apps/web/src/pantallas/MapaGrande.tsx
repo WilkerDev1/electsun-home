@@ -44,7 +44,7 @@ export function MapaGrande({ de, clave, cerrar: cierra }: PropsGrande) {
     const trae = async () => { if (hecho) return; hecho = true; const url = await callesDe(), M = url ? await import('../graficas/calles/Calles').catch(() => null) : null; if (fuera) return; if (M && url) ponC({ C: M.Calles, url, desde: silueta.current!.vista() }); else hecho = false }
     void trae(); const otra = () => void trae(); addEventListener('online', otra)
     return () => { fuera = true; clearTimeout(espera.current); removeEventListener('online', otra) }
-  }, []) // eslint-disable-line
+  }, [])
   /** Se cambia cuando los dedos están quietos, y en el mismo sitio. */
   const listo = () => { clearTimeout(espera.current); if (silueta.current?.ocupado()) { espera.current = window.setTimeout(listo, 120); return } if (silueta.current) calles.current?.pon(silueta.current.vista()); ponFase('cambia'); espera.current = window.setTimeout(() => { ponFase('calles'); if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true }) }, 320) }
   const falla = () => { clearTimeout(espera.current); ponC(null); ponFase('silueta') }

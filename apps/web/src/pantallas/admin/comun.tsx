@@ -32,7 +32,7 @@ export function useOficina() {
     comprobante: (id: string, v: string) => { const d = ponerComprobante(id, v); if (d) avisar(v.trim() ? 'Comprobante anotado' : 'Comprobante quitado', d); return d },
     pagar: (id: string, dia: number, forma: Forma) => { const f = lee().facturas.find((q) => q.id === id)!, d = pagar(id, dia, forma); if (d) avisar(`${rd(f.total, f.moneda)} cobrados`, seDeshace(d)); return d },
     renovar: (s: string) => avisar(`${itemDe(s).nombre}, renovado por un año`, seDeshace(renovar(s))),
-  }), [ahora, avisar]) // eslint-disable-line
+  }), [ahora, avisar])
 }
 /** Cada técnico tiene su forma y sus iniciales: se le reconoce sin gastar un color. */
 export function Avatar({ id, t = 40, activo }: { id: string; t?: number; activo?: boolean }) { const q = tecnico(id); return <span className="avatar" style={{ width: t, height: t, fontSize: fijo(Math.max(12, t * 0.34)) }}><svg viewBox="-50 -50 100 100" aria-hidden><path d={trazo(q.forma, q.forma, 0, 50)} fill={activo ? 'var(--sol)' : 'var(--celda3)'} /></svg><b style={activo ? { color: '#2B1700' } : undefined}>{q.ini}</b></span> }

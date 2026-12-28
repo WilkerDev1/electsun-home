@@ -118,7 +118,7 @@ export function monta(inst: Instalacion, disp: Disposicion, geos: Geos, letra = 
   pon(la('calle'), W - 192 - hueco, 0); pon(la('medidor'), W - 68, 148); pon(la('transferencia'), W - 344 - hueco, yTr); pon(la('generador'), conPlanta ? W - 336 - hueco : W - 144, conPlanta ? 8 : 88)
   for (const t of M.values()) if (!en.has(t.g.id)) { const v = e.hilos.flatMap((h) => (h.de === t.g.id ? [en.get(h.a)] : h.a === t.g.id ? [en.get(h.de)] : [])).find(Boolean) ?? [W / 2, suelo]; en.set(t.g.id, [v[0], v[1]]) }
   // Lo que sobre a la izquierda se quita del lienzo, y todo lo demás sale más grande. Si la batería tiene su borna de ese lado, por ahí baja su cable con su breaker.
-  const margen = bat?.m?.que === 'foto' && (geos(bat.g)?.anclas.inversor?.[0] ?? 1) <= 0.06 ? 16 + arriba((SIMBOLO / 2) * letra) : 16, sobra = en.size ? Math.max(0, alPaso(Math.min(...[...en].map(([id, p]) => p[0])) - margen)) : 0; if (sobra) { W -= sobra; for (const p of en.values()) p[0] -= sobra }
+  const margen = bat?.m?.que === 'foto' && (geos(bat.g)?.anclas.inversor?.[0] ?? 1) <= 0.06 ? 16 + arriba((SIMBOLO / 2) * letra) : 16, sobra = en.size ? Math.max(0, alPaso(Math.min(...[...en].map(([, p]) => p[0])) - margen)) : 0; if (sobra) { W -= sobra; for (const p of en.values()) p[0] -= sobra }
   const derecha = en.size ? Math.max(...[...en].map(([id, p]) => p[0] + M.get(id)!.w)) + 16 : W; if (derecha < W - 40) W = alPaso(derecha)
   const O = [...M.values()], P0: Tarjeta[] = []
   /** Por donde bajan los strings no se pone nada, que el mazo es ancho, ni debajo del inversor, donde están sus bornas. */

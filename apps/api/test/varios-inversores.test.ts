@@ -5,7 +5,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
 import { gemelo } from '../src/consultas/equipos.ts'
-import { idDemo } from '../src/datos/sembrar.ts'
 import { crearEntorno, linkDePrueba, type Entorno } from './ayuda.ts'
 
 const INV = 'eq-inv-huawei-sun2000-20ktl-m3'

@@ -2,7 +2,7 @@
  * La oficina, dentro de la pantalla de un cliente: un borrador de lo que él verá en sus tres vistas. Nada le llega hasta «Guardar».
  * Con la vista de teléfono en un marco, el marco trabaja sobre el mismo borrador que la página que lo abrió.
  */
-import { funde, tarjetaDe, tipoDe, CATALOGO, type Cambios, type Vista } from '@electsun/vistas'
+import { funde, tarjetaDe, tipoDe, CATALOGO, type Cambios } from '@electsun/vistas'
 import { useSyncExternalStore } from 'react'
 import { aplicarPlantilla, borrarPlantilla, cambiarPlantilla, crearPlantilla, guardaAjuste, puedeAjustar, traeParaAjustar, traePlantillas, type ParaAjustar, type PlantillasVista, type VistasDePlantilla } from '../datos/vistas.ts'
 import { mirando } from '../ui/mirar.ts'

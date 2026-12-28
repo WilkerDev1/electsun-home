@@ -29,7 +29,7 @@ export function useCielo({ escena, kwp, puntos = NADA }: { escena: Api.Escena; k
     // En escritorio los mandos están arriba a la derecha: ni el sol ni la luna se meten debajo.
     const orilla = e.sol / 2 + 4 // a medianoche la luna sigue entera en la pantalla
     return e.dos ? { ...p, marco: { ...p.marco, alto: Math.max(40, Math.min(p.marco.alto, p.marco.base - 80 - e.sol / 2)), baseLuna: Math.max(p.marco.baseLuna, 84 + e.sol / 2) } } : { ...p, marco: { ...p.marco, x: Math.max(p.marco.x, orilla), ancho: Math.min(p.marco.ancho, e.ancho - 2 * orilla) } }
-  }, [ed, e.x, e.anchoCasa, e.dos, e.desde, e.alto, e.sol])
+  }, [ed, e.x, e.anchoCasa, e.dos, e.desde, e.alto, e.sol]) // eslint-disable-line react/exhaustive-deps
   const curvas = useMemo(() => curvasDe(puntos.map((q) => ({ ts: new Date(q.t * 1000).toISOString(), pv: q.pv, carga: q.carga, soc: q.soc }) as Api.Punto), jornada, kwp), [puntos, jornada, kwp])
   return { plano, curvas, astros: useAstros(plano.marco, curvas) }
 }

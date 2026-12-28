@@ -1,6 +1,4 @@
 /** Lo que se cambia aquí se ve igual que cuando lo devuelva el servidor: se compara con su propia cuenta, no con una copia. */
-import fs from 'node:fs'
-import path from 'node:path'
 import { Api } from '@electsun/contratos'
 import type { Equipo, Pieza, StringPV } from '@electsun/instalacion'
 import { describe, expect, it } from 'vitest'

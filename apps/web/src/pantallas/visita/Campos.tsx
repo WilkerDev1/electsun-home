@@ -50,7 +50,7 @@ export function Frases({ L, v, poner, nombre }: { L: readonly string[]; v: strin
 // ── Lo que no se pudo mirar ──
 const PORQUES = ['Sin acceso', 'No era seguro', 'Faltó el equipo', 'No aplica'], CON_TENSION = ['No se cortó la corriente', ...PORQUES]
 /** No es ni bien ni mal: se dice por qué. Solo donde la hoja lo admite. */
-function usarPorque({ h, d, hacer }: Pick<Vis, 'd' | 'hacer'> & { h: Hueco }) {
+function usePorque({ h, d, hacer }: Pick<Vis, 'd' | 'hacer'> & { h: Hueco }) {
   const [ve, ver] = useState(false), v = d.t.r[h.clave], no = noMedido(v) ? v.noMedido : null
   if (!h.campo.noRevisado) return { no, boton: null, lista: null }
   return {
@@ -61,11 +61,11 @@ function usarPorque({ h, d, hacer }: Pick<Vis, 'd' | 'hacer'> & { h: Hueco }) {
 
 // ── Cada tipo de respuesta ──
 function SiNo({ h, ...o }: Vis & { h: Hueco }) {
-  const { no, boton, lista } = usarPorque({ h, ...o }), { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), cerrado = bloqueado(h.campo, d.P, d.t), pon = (x: boolean) => { hacer.responde(h.clave, v === x ? null : x); if (v !== x && h.campo.fallaCon?.includes(x ? 'si' : 'no') && h.campo.siFalla?.includes('hallazgo') && !d.t.hallazgos.some((z) => z.campo === h.clave)) abre({ q: 'averia', h: averiaNueva(h), nueva: true }) }
+  const { no, boton, lista } = usePorque({ h, ...o }), { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), cerrado = bloqueado(h.campo, d.P, d.t), pon = (x: boolean) => { hacer.responde(h.clave, v === x ? null : x); if (v !== x && h.campo.fallaCon?.includes(x ? 'si' : 'no') && h.campo.siFalla?.includes('hallazgo') && !d.t.hallazgos.some((z) => z.campo === h.clave)) abre({ q: 'averia', h: averiaNueva(h), nueva: true }) }
   return <div className={`celda vi-si ${mala ? 'mala' : ''}`} data-clave={h.clave}><div className="vi-si-f"><span className="vi-p">{h.campo.peligro && <Icono n="peligro" t={20} style={{ color: 'var(--sol)', verticalAlign: '-4px', marginRight: 6 }} />}{h.etiqueta}{no !== null ? <small>{no}</small> : !h.campo.obligatorio && <small>Opcional</small>}</span>{boton}<button type="button" className="vi-no" aria-label={`${h.etiqueta}: no`} disabled={cerrado} aria-pressed={v === false} onClick={() => pon(false)}><Icono n="cerrar" t={28} /></button><button type="button" className="vi-ok" aria-label={`${h.etiqueta}: sí`} disabled={cerrado} aria-pressed={v === true} onClick={() => pon(true)}><Icono n="hecho" t={30} /></button></div>{lista}{mala && <SiSale h={h} {...o} />}</div>
 }
 function Opcion({ h, ...o }: Vis & { h: Hueco }) {
-  const { no, boton, lista } = usarPorque({ h, ...o }), { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), L = h.campo.opciones ?? [], dib = L.some((q) => conDibujo(q.valor))
+  const { no, boton, lista } = usePorque({ h, ...o }), { d, hacer, abre } = o, v = d.t.r[h.clave], mala = esMala(h.campo, v), L = h.campo.opciones ?? [], dib = L.some((q) => conDibujo(q.valor))
   const pon = (x: string) => { hacer.responde(h.clave, v === x ? null : x); if (v !== x && h.campo.fallaCon?.includes(x) && h.campo.siFalla?.includes('hallazgo') && !d.t.hallazgos.some((z) => z.campo === h.clave)) abre({ q: 'averia', h: averiaNueva(h), nueva: true }) }
   return <section className="bloque" data-clave={h.clave}><div className="celda vi-op-t"><h2 className="vi-p">{h.etiqueta}{no !== null && <small>{no}</small>}</h2>{boton}</div>{lista && <div className="celda">{lista}</div>}<div className={`vi-op ${dib ? 'dib' : ''} ${L.length === 3 ? 'tres-o' : ''}`} role="group" aria-label={h.etiqueta}>{L.map((q) => <button type="button" key={q.valor} className="celda" aria-pressed={v === q.valor} onClick={() => pon(q.valor)}>{conDibujo(q.valor) && <DibujoOpcion v={q.valor} t={50} />}<span>{q.etiqueta}</span>{v === q.valor && <i><Icono n="hecho" t={18} /></i>}</button>)}</div>{mala && h.campo.siFalla!.some((f) => f !== 'nota' || h.campo.tipo === 'opcion') && <div className="celda mala"><SiSale h={h} {...o} /></div>}</section>
 }
@@ -89,7 +89,7 @@ function Desparejo({ H, d, abre, esp }: Vis & { H: Hueco[]; esp: number }) {
   return <div className="celda mala">{z ? <FilaAveria z={z} abre={abre} /> : <div className="fila entre"><b className="vi-p">{t}</b><button type="button" className="bt mal" onClick={() => abre({ q: 'averia', nueva: true, h: { ...averiaNueva(), campo: 'flojo', titulo: t, eq: 'paneles', severidad: w < esp * 0.1 ? 'alta' : 'media' } })}><Icono n="mas" t={22} />Anotar</button></div>}</div>
 }
 /** Una foto que no se pudo hacer. Con la foto hecha no sale. */
-function SinFoto({ h, ...o }: Vis & { h: Hueco }) { const { no, boton, lista } = usarPorque({ h, ...o }); return boton && <div className="celda vi-si"><div className="vi-si-f"><span className="vi-p">{no ?? 'No se pudo'}<small>{h.etiqueta}, foto</small></span>{boton}</div>{lista}</div> }
+function SinFoto({ h, ...o }: Vis & { h: Hueco }) { const { no, boton, lista } = usePorque({ h, ...o }); return boton && <div className="celda vi-si"><div className="vi-si-f"><span className="vi-p">{no ?? 'No se pudo'}<small>{h.etiqueta}, foto</small></span>{boton}</div>{lista}</div> }
 function Fotos({ H, d, abre, ...o }: Vis & { H: Hueco[] }) {
   const faltan = H.filter((h) => h.campo.noRevisado && !d.t.fotos.some((f) => f.campo === h.clave))
   return <><section className={`vi-fotos ${H.length === 1 ? 'una' : ''}`}>{H.map((h) => { const F = d.t.fotos.filter((f) => f.campo === h.clave), n = F.length; return <button type="button" key={h.clave} data-clave={h.clave} className={n ? 'ya' : ''} onClick={() => abre({ q: 'camara', campo: h.clave })} aria-label={`${h.etiqueta}: ${n ? `${n} foto${n > 1 ? 's' : ''}` : 'falta la foto'}`}><span className="vi-f-i"><Marco campo={h.clave} x={d.item} equipos={d.equipos} n={F.at(-1)?.n ?? 0} hora={F.at(-1)?.h ?? d.ahora} url={F.at(-1)?.url} marcas={F.at(-1)?.marcas} tapa={56} /></span><span className="vi-f-p"><b>{h.etiqueta}</b>{n ? <i className="ok"><Icono n="hecho" t={20} />{n > 1 && n}</i> : <i><Icono n="foto" t={24} /></i>}</span></button> })}</section>{faltan.length > 0 && <section className="bloque">{faltan.map((h) => <SinFoto key={h.clave} h={h} d={d} abre={abre} {...o} />)}</section>}</>

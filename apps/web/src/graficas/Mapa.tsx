@@ -3,7 +3,7 @@ import { enMapa, PROVINCIAS } from '../datos/mapa.ts'
 import { type Fuente, type Item } from '../datos/flota.ts'
 import { trazo, type Forma } from '../formas'
 import { useAncho } from '../movimiento'
-import { agrupa, alcance, diceGrupo, encuadra, escalon, GRAVE, JUNTOS, TOPE, type Caja, type Grupo, type Vista } from './grupos.ts'
+import { agrupa, alcance, diceGrupo, encuadra, escalon, GRAVE, TOPE, type Caja, type Grupo, type Vista } from './grupos.ts'
 import type { Mando, Rotulado } from './mando.ts'
 import type { Armado, Encima } from './encima.ts'
 

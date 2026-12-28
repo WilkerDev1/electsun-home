@@ -6,7 +6,7 @@ import { enLinea, falloDe, hora, leer } from '../fuentes/real/tienda.ts'
 import { diasLeidos, SEMANA_LEIDA } from './inicio.ts'
 import { loDice, propiaDe, type Parte } from './equipo.ts'
 import { abiertas, diaAtras, haLeido, hayClima, rangoRed, tramosDe } from './hogar.ts'
-import { balance, N, num, PONE, reloj, SALE, suma, sumaEntera, type Dia, type Van } from './modelo.ts'
+import { balance, N, num, PONE, reloj, SALE, sumaEntera, type Dia, type Van } from './modelo.ts'
 import { calleDe, cieloDe, climaDe, diaDeSistema, fichaDe, lecturasDe, sueltoDesde, type Cielo, type Estado, type Sistema } from './sistemas.ts'
 
 /**

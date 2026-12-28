@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { encendida } from '../../datos/funciones.ts'
 import { falloFichaCliente, fichaDeCliente, mesDe, paraLlamar, refresca, type Contacto, type Cuenta, type FichaCliente, type Marca, type SistemaCliente } from '../../datos/clientes.ts'
@@ -38,12 +38,12 @@ function Cuerpo({ F }: { F: FichaCliente }) {
   const alto = Math.max(1, F.cuentas.length) * 334 + papel(F.sistemas.length)
   // Las columnas con algo que enseñar. Sin nada de negocio, las visitas y las solicitudes se reparten las dos.
   const cobros = encendida('cobros'), cotiza = encendida('cotizaciones'), planes = encendida('planes')
-  const visitas = <Visitas F={F} tope={Math.max(6, caben(alto - (cotiza ? 12 + papel(Math.max(1, Math.min(5, F.cotizaciones.length)), F.cotizaciones.length > 5) : 0)))} />
+  const visitas = <Visitas key="visitas" F={F} tope={Math.max(6, caben(alto - (cotiza ? 12 + papel(Math.max(1, Math.min(5, F.cotizaciones.length)), F.cotizaciones.length > 5) : 0)))} />
   const dinero = [...(cobros ? F.cuentas.map((k) => <CuentaC key={k.moneda} k={k} />) : []), ...(hay && planes ? [<Planes key="planes" F={F} />] : [])]
   const columnas = [
     ...(dinero.length ? [dinero] : []),
-    ...(cobros ? [<Facturas F={F} tope={Math.max(6, caben(alto))} />] : []),
-    ...(cotiza || cobros || planes ? [<>{cotiza && <Cotizaciones F={F} />}{visitas}<Solicitudes F={F} /></>] : [visitas, <Solicitudes F={F} />]),
+    ...(cobros ? [<Facturas key="facturas" F={F} tope={Math.max(6, caben(alto))} />] : []),
+    ...(cotiza || cobros || planes ? [<Fragment key="papeles">{cotiza && <Cotizaciones F={F} />}{visitas}<Solicitudes F={F} /></Fragment>] : [visitas, <Solicitudes key="solicitudes" F={F} />]),
   ]
   return <div className="cl-f" data-n={Math.min(5, F.sistemas.length)}>
     <Sistemas F={F} /><Contactos F={F} />

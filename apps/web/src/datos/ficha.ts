@@ -6,7 +6,7 @@ import { garantiaDe, hablaDe, idDe, placaDe } from '../fuentes/real/adaptar/sist
 import { conHora, corta, cuandoFue, deTs, diaDe, fechaDe, medianoche, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { falloDe, hora, leer, visto } from '../fuentes/real/tienda.ts'
 import { redDe, type Red } from './red.ts'
-import { balance, num, sol, suma, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
+import { balance, num, sol, sumaEntera, type Curva, type Dia, type Van } from './modelo.ts'
 import { diaFlota, estadoDe, FLOTA, hace, itemPor, linkDeItem, rindeHasta, sistemaDe, type Item } from './flota.ts'
 import { claveDe } from './parametros.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, finDe, lecturas, limiteDe, limitesDe, nombresDe, ultimaDe, type Equipo, type L, type Sistema } from './sistemas.ts'

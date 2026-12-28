@@ -36,7 +36,7 @@ export function Consola() {
     elegir(n); avisar(false)
     if (combinacion) void fetch(`/plantas/${n}`, { method: 'POST', body: JSON.stringify({ combinacion }) }).then(() => verLugares()).then(poner).catch(() => {})
   }, [])
-  useEffect(() => { document.title = elegida === REAL ? lugares?.real?.nombre ?? 'Inversor real' : d ? `${EDIFICIOS[d.escena].nombre} simulada` : 'Consola' }, [d?.escena, d === null, elegida, lugares?.real?.nombre])
+  useEffect(() => { document.title = elegida === REAL ? lugares?.real?.nombre ?? 'Inversor real' : d ? `${EDIFICIOS[d.escena].nombre} simulada` : 'Consola' }, [d?.escena, d === null, elegida, lugares?.real?.nombre]) // eslint-disable-line react/exhaustive-deps
   if (lugares && elegida === REAL) return <Real lugares={lugares} m={m} alIr={ir} />
   if (!lugares || !d) return <main className="espera"><span className="cargando" data-mal={error || undefined} role="status">{error ? 'El emulador no responde' : <span className="solo-voz">Abriendo la planta</span>}</span></main>
   return <RelojEmulado key={d.nombre} detalle={d} alMover={mover}><Planta {...planta} d={d} dia={dia} lugares={lugares} m={m} alIr={ir} sinReal={sinReal} /></RelojEmulado>

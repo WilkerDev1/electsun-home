@@ -49,7 +49,7 @@ export function Pulso({ cinta, elegido, quieta, alElegir }: { cinta: Cinta; eleg
     const cuadro = () => { if (++n % 2) pintar.current(); p = requestAnimationFrame(cuadro) }
     p = requestAnimationFrame(cuadro)
     return () => cancelAnimationFrame(p)
-  }, [quieta, parado, caja.ancho, ...(quieta || parado ? [cinta, elegido] : [])])
+  }, [quieta, parado, caja.ancho, ...(quieta || parado ? [cinta, elegido] : [])]) // eslint-disable-line react/exhaustive-deps
 
   const cerca = (t: number) => { let m: Intercambio | undefined; for (const x of cinta.lista) if (x.cerrado && (!m || Math.abs(x.t - t) < Math.abs(m.t - t))) m = x; return m }
   const en = (e: PointerEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); return fin.current - ((r.right - e.clientX) / r.width) * VENTANA }

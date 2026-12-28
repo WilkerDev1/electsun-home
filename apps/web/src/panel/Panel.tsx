@@ -87,7 +87,7 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
   const apunta = useCallback((id: string, m: Mando | null) => { m ? mandos.current.set(id, m) : mandos.current.delete(id) }, [])
 
   const ensena = (id: string) => requestAnimationFrame(() => { const n = document.querySelector<HTMLElement>(`[data-tj="${id}"] .tj-m`); n?.focus({ preventScroll: true }); setTimeout(() => n?.closest('.tj')?.scrollIntoView({ block: 'nearest', behavior: quieto() ? 'auto' : 'smooth' }), 60) })
-  const quitar = useCallback((id: string) => { const P = vivo.current.p, i = P.L.findIndex((q) => q.id === id), sig = P.L[i + 1] ?? P.L[i - 1], teclado = document.activeElement?.closest(`[data-tj="${id}"]`); P.quitar(id); decir(`${P.T.get(id)!.nombre}, quitada`); if (sig && teclado) ensena(sig.id) }, []) // eslint-disable-line
+  const quitar = useCallback((id: string) => { const P = vivo.current.p, i = P.L.findIndex((q) => q.id === id), sig = P.L[i + 1] ?? P.L[i - 1], teclado = document.activeElement?.closest(`[data-tj="${id}"]`); P.quitar(id); decir(`${P.T.get(id)!.nombre}, quitada`); if (sig && teclado) ensena(sig.id) }, [])
   const talla = useCallback((id: string, t: number) => { const P = vivo.current.p, q = P.T.get(id)!; if (t < 0 || t >= q.tallas.length) return; P.talla(id, t); decir(`${q.nombre}, talla ${nombreTalla(t, q.tallas.length)}`) }, [])
   const tecla = useCallback((id: string, e: KeyboardEvent) => {
     const { p: P, pieza: Z } = vivo.current, q = P.L.find((k) => k.id === id)!, r = ({ ArrowUp: 'arriba', ArrowDown: 'abajo', ArrowLeft: 'izquierda', ArrowRight: 'derecha' } as Record<string, Rumbo>)[e.key], n = P.T.get(id)!.tallas.length
@@ -95,7 +95,7 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
     if (r) { e.preventDefault(); const i = puestoHacia(P.L.map((k) => Z(k.id, k.t)), id, r); if (i === null) return decir('Ya está en el borde'); P.poner(id, i, q.t); const s = acomoda(mete(P.L.filter((k) => k.id !== id), i, q).map((k) => Z(k.id, k.t))).find((k) => k.id === id)!; decir(`${P.T.get(id)!.nombre}, fila ${s.y + 1}, columna ${s.x + 1}`); return ensena(id) }
     if (e.key === '+' || e.key === '-') { e.preventDefault(); return talla(id, Math.min(n - 1, Math.max(0, q.t + (e.key === '+' ? 1 : -1)))) }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitar(id) }
-  }, [talla, quitar]) // eslint-disable-line
+  }, [talla, quitar])
   /** Al pulsarla en la galería entra donde se está mirando, no al final de la página. */
   const anadir = useCallback((id: string, t: number) => { const v = vivo.current, y = Math.max(0, -(ref.current!.getBoundingClientRect().top - 90) / v.pasoY), resto = v.p.L.map((k) => v.pieza(k.id, k.t)), i = puestoPara(resto, v.pieza(id, t), { x: 0, y }, null); const n = v.p.poner(id, i, t); decir(`${v.p.T.get(id)!.nombre}, añadida`); ensena(n) }, []) // eslint-disable-line
 

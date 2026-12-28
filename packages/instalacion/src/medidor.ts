@@ -99,7 +99,7 @@ export function debeMarcar(inst: Instalacion, lecturas: readonly LecturaMedidor[
     if (dos) otra = u.entregado == null ? falta('falta_lectura') : falla ?? (vendido ? cuenta(u.entregado + vendido.valor / por, [vendido], ['cuentan_igual', ...ve]) : falta('sin_lectura'))
   } else {
     // Lo que no ve, al ritmo que llevaba entre las dos últimas lecturas. Si entrega, no se sabe cuánto se queda en lo que no ve.
-    const antes = L.at(-2), r = antes && comparar(inst, antes, u, historia), dias = (hoy - u.ts) / DIA, siempre = r && r.visto.valor === null === (c.comprado === null)
+    const antes = L.at(-2), r = antes && comparar(inst, antes, u, historia), dias = (hoy - u.ts) / DIA, siempre = r && (r.visto.valor === null) === (c.comprado === null)
     const sirve = r && siempre && r.fueraAlDia.valor !== null && (neto || !vende) && (!poca || c.comprado === null)
     debe = sirve && r.fueraAlDia.valor !== null ? marca((c.comprado ?? 0) - (neto ? c.vendido ?? 0 : 0) + r.fueraAlDia.valor * dias, [r.fueraAlDia, ...(comprado ? [comprado] : [])], ['sigue_igual']) : falta(ve)
     if (dos) otra = falta(ve)

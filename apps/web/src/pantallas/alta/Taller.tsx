@@ -100,8 +100,8 @@ function TallerAncho({ T }: { T: DatosTaller }) {
 function TallerMovil({ T }: { T: DatosTaller }) {
   const { Q, sel, elegir } = T, volver = useVolver(T.x), mando = useRef<Mando | null>(null), [lista, abrir] = useState(false), [tapa, medir] = useState(0), abierta = !!sel || lista, baja = () => (sel ? elegir(null) : abrir(false)), p = T.P[0]
   useAtras(!!Q.pone, () => Q.poner(null))
-  useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => { if (e.key === 'Escape' && !Q.anade && !document.querySelector('.sobre')) { if (Q.pone) Q.poner(null); else baja() } }; addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } }) // eslint-disable-line
-  useEffect(() => { const t = setTimeout(() => (Q.id ? mando.current?.centra(Q.id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [Q.id, tapa]) // eslint-disable-line
+  useEffect(() => { document.documentElement.style.overflow = 'hidden'; const t = (e: KeyboardEvent) => { if (e.key === 'Escape' && !Q.anade && !document.querySelector('.sobre')) { if (Q.pone) Q.poner(null); else baja() } }; addEventListener('keydown', t); return () => { document.documentElement.style.overflow = ''; removeEventListener('keydown', t) } })
+  useEffect(() => { const t = setTimeout(() => (Q.id ? mando.current?.centra(Q.id) : mando.current?.encaja()), 60); return () => clearTimeout(t) }, [Q.id, tapa])
   return <div className="dg-todo dj-todo al-movil" data-edita><Lienzo T={T} mando={mando} margen={{ t: 80, r: 8, b: abierta && tapa ? tapa : 164, l: 8 }} />
     <div className="dg-arriba al-arriba">{Q.pone ? <><b className="subtitulo dj-dice" role="status">{Q.dice}</b><button type="button" className="bt chico en-sol" onClick={() => Q.poner(null)}>Cancelar</button></> : <><BotonIcono n="izquierda" nombre="Volver" onClick={volver} /><span className="al-tit"><b className="subtitulo corta">{T.x.nombre}</b></span><Guardado siempre /><BotonProblema /></>}</div>
     {!abierta && <div className="al-herr">{Q.herramientas}</div>}

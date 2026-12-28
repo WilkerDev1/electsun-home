@@ -29,10 +29,10 @@ import type { Pieza } from '../sala/Sala'
 import { Hoja } from '../ui/Hoja'
 import { Cifra, DeVerdad } from '../ui/piezas'
 import { Signo } from '../ui/Signo'
-import { Banco, Dial, medirBanco, type Paso } from './Banco'
+import { Banco, Dial, type Paso } from './Banco'
 import { DiaLeido, Totales } from './Dia'
 import { FichaReal } from './FichasReal'
-import { dicho, entradas, hoyDe, leer, paciencia, probadas, ratos, usada } from './leido'
+import { entradas, hoyDe, leer, paciencia, probadas, ratos, usada } from './leido'
 import { SalaReal } from './SalaReal'
 
 const TITULO: Record<Paso, string> = {
@@ -77,7 +77,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   // Si el Link se apaga, lo último que dijo sigue a la vista, con su hora y apagado.
   const previa = useRef<Vista | null>(null)
   if (v) previa.current = v
-  const u = v ?? previa.current, ahora = Date.now() - desfase.current, l = useMemo(() => leer(u, perfil, ahora), [u, perfil, Math.floor(ahora / 1000)])
+  const u = v ?? previa.current, ahora = Date.now() - desfase.current, l = useMemo(() => leer(u, perfil, ahora), [u, perfil, Math.floor(ahora / 1000)]) // eslint-disable-line react/exhaustive-deps
   const ultima = u?.ultima?.ts ?? (l.todos.length ? new Date(Math.max(...l.todos.map((d) => d.ts))).toISOString() : null), ritmoS = u?.ritmoS ?? 5, mudo = !!ultima && (!v || ahora - Date.parse(ultima) > paciencia(ritmoS)), hay = l.todos.length > 0
   const radio = v?.enlace?.via === 'bluetooth' || v?.adaptador?.ruta === 'bluetooth'
 
@@ -110,7 +110,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   }, [r, cuantas, hayBateria, ancha, medidas.tactil, k])
 
   // ── El día y el cielo ──
-  const puntos = useMemo(() => ratos(dia, l, jornada), [dia, u, mudo, jornada]), enElCielo = useMemo(() => puntos.map((q) => ({ t: q.t, pv: null, carga: null, soc: q.soc })), [puntos]), hoy = hoyDe(l, lugar.zonaHoraria, hayBateria)
+  const puntos = useMemo(() => ratos(dia, l, jornada), [dia, u, mudo, jornada]), enElCielo = useMemo(() => puntos.map((q) => ({ t: q.t, pv: null, carga: null, soc: q.soc })), [puntos]), hoy = hoyDe(l, lugar.zonaHoraria, hayBateria) // eslint-disable-line react/exhaustive-deps
   const ya = (clave: string) => { const d = l.de(clave); return d && !d.viejo && !mudo && typeof d.valor === 'number' ? d.valor : null }
   const pv = ya('pv.potencia'), carga = ya('carga.potencia'), red = ya('red.potencia'), bateria = ya('bateria.potencia'), soc = ya('bateria.soc'), volt = ya('red.tension') ?? ya('red.1.tension'), sinLuz = volt !== null && volt < 50
   const mayor = Math.max(3000, (dia?.mayor ?? 0) * 1.05, pv ?? 0), etapa = useMemo(() => etapaDe(r, alto, plano.alto, k), [r, alto, plano.alto, k]), cielo = useCielo({ escena, kwp: 1, puntos: enElCielo }, etapa) // el sol va a su hora; lo que dan los paneles lo dice la curva
@@ -120,7 +120,7 @@ function Dentro({ lugares, m, alIr, vista, cinta, perfil, cortada }: Fuera & { v
   const sit = situar({ pv, carga, red, bateria, soc: guarda.soc }, { tipo, sinLuz, bateriaKwh: hayBateria ? guarda.bateriaKwh : 0, nube: null, minuto, escena, falla: estado?.valor === 'falla' })
 
   // Sin una sola lectura no hay casa que dibujar: se ve qué está haciendo el Link.
-  const H = etapa.alto, W = etapa.ancho, x0 = etapa.dos ? etapa.x : 0, pisa = H - (ancha ? 54 : r.forma === 'acostado' ? 176 : 112), sitioBanco = { x: x0, ancho: W - x0, alto: pisa - (ancha ? 40 : 62), suelo: pisa }, cajas = hay ? null : medirBanco({ m, pieza: foto, ...sitioBanco })
+  const H = etapa.alto, W = etapa.ancho, x0 = etapa.dos ? etapa.x : 0, pisa = H - (ancha ? 54 : r.forma === 'acostado' ? 176 : 112), sitioBanco = { x: x0, ancho: W - x0, alto: pisa - (ancha ? 40 : 62), suelo: pisa }
   const dial = useMemo(() => (v && !radio && (paso === 'buscando' || paso === 'no_contesta') ? probadas(cinta.lista, paso === 'buscando' ? Date.parse(v.desde) : Date.parse(v.desde) - 40_000) : []), [v, radio, paso, cinta])
   const lee = paso === 'leyendo' && hay, titulo = vista === undefined ? '' : lee ? (mudo ? 'Sin lecturas nuevas' : sit.fraseCampo) : (radio && POR_RADIO[paso]) || TITULO[paso]
 

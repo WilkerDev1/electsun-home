@@ -315,8 +315,6 @@ describe('Link contra un broker real y un inversor por pty', () => {
   }, 20_000)
 
   const eventos = (codigo: string) => b.de('evento').filter((x) => x.codigo === codigo)
-  /** Para el Link y arranca otro con la misma carpeta, como tras un reinicio de la máquina. */
-  const reiniciar = async () => { await agente.parar(); agente = crear(); agente.arrancar() }
 
   it('tras reiniciar cuenta también el fin de lo que dejó de estar (apagón y comunicación)', async () => {
     const tension = [150, 151].map((d) => e.o.registros[3]![d]!)

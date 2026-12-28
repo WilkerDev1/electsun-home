@@ -1,0 +1,80 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "ignore": [
+    "docs/**",
+    "packages/escenas/**"
+  ],
+  "ignoreBinaries": [
+    "socat",
+    "newgrp",
+    "tailscale",
+    "dbus-daemon",
+    "rsvg-convert",
+    "magick"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.ts"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "src/main.tsx",
+        "herramientas/*.mjs",
+        "pruebas/*.ts",
+        "src/cerrado/*",
+        "src/fuentes/ficticia/**/*.ts"
+      ]
+    },
+    "apps/consola": {
+      "entry": [
+        "herramientas/*.mjs",
+        "test/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "@phosphor-icons/core"
+      ]
+    },
+    "apps/api": {
+      "entry": [
+        "test/**/*.ts"
+      ]
+    },
+    "apps/banco": {
+      "entry": [
+        "pantalla/*.{js,html}",
+        "herramientas/*.mjs"
+      ]
+    },
+    "apps/emulador": {
+      "entry": [
+        "src/{index,historico,sembrar}.ts",
+        "herramientas/*.mjs"
+      ]
+    },
+    "apps/movil": {
+      "entry": [
+        "icono/genera.ts",
+        "plugin/src/puente.js"
+      ]
+    },
+    "packages/modbus": {
+      "entry": [
+        "test/**/*.ts"
+      ]
+    },
+    "packages/profiles": {
+      "entry": [
+        "historia.ts"
+      ]
+    }
+  },
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "enumMembers": "off",
+    "namespaceMembers": "off",
+    "duplicates": "off"
+  }
+}

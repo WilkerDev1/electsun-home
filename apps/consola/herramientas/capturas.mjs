@@ -37,9 +37,9 @@ for (const t of ['movil', 'portatil', 'acostado']) {
   caso(`cable-${t}`, t, 'dia', { antes: cable }); caso(`cable-noche-${t}`, t, 'noche', { antes: cable })
   if (t === 'movil') caso(`cable-mapa-${t}`, t, 'dia', { antes: async (p) => { await cable(p); await p.getByRole('radio', { name: 'Mapa' }).click(); await dormir(900) } })
 }
-for (const m of ['dia', 'noche']) caso(`bajando-${m}-movil`, 'movil', m, { antes: abajo(260) }), caso(`entera-${m}-movil`, 'movil', m, { entera: true })
+for (const m of ['dia', 'noche']) { caso(`bajando-${m}-movil`, 'movil', m, { antes: abajo(260) }); caso(`entera-${m}-movil`, 'movil', m, { entera: true }) }
 caso('hora-movil', 'movil', 'dia', { antes: async (p) => { await p.locator('.muelle .hora').click(); await dormir(1300) } })
-for (const [t, letra] of [['movil', 130], ['movil', 200], ['portatil', 130], ['portatil', 200]]) caso(`letra-${letra}-${t}`, t, 'dia', { letra, entera: true }), caso(`letra-${letra}-ficha-${t}`, t, 'dia', { letra, antes: pieza('inversor') }), caso(`letra-${letra}-cable-${t}`, t, 'dia', { letra, antes: cable })
+for (const [t, letra] of [['movil', 130], ['movil', 200], ['portatil', 130], ['portatil', 200]]) { caso(`letra-${letra}-${t}`, t, 'dia', { letra, entera: true }); caso(`letra-${letra}-ficha-${t}`, t, 'dia', { letra, antes: pieza('inversor') }); caso(`letra-${letra}-cable-${t}`, t, 'dia', { letra, antes: cable }) }
 const REAL = ['sin_adaptador', 'oyendo', 'cable_ocupado', 'buscando', 'no_contesta', 'desconocido', 'leyendo', 'dormido', 'viejo']
 
 mkdirSync(salida, { recursive: true })

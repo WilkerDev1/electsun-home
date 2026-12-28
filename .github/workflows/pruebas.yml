@@ -28,7 +28,7 @@ jobs:
           - { nombre: Link, sistema: socat dbus, orden: pnpm --filter @electsun/link test }
           - { nombre: Laboratorio y Modbus, sistema: socat dbus, orden: pnpm --workspace-concurrency=1 --no-bail --filter @electsun/lab --filter @electsun/modbus test }
           - { nombre: Pantallas y paquetes, sistema: socat dbus, orden: "pnpm --workspace-concurrency=1 --no-bail --filter '!@electsun/api' --filter '!@electsun/emulador' --filter '!@electsun/link' --filter '!@electsun/lab' --filter '!@electsun/modbus' -r --if-present test && cd scripts && pnpm exec vitest run" }
-          - { nombre: Tipos y contratos generados, orden: pnpm -r --if-present tipos && pnpm contratos && git diff --exit-code packages/contracts/generado }
+          - { nombre: "Tipos, lo que sobra y contratos", orden: pnpm lint && pnpm -r --if-present tipos && pnpm contratos && git diff --exit-code packages/contracts/generado }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -6,12 +6,12 @@ import { Capa } from '../../ui/Navegacion'
 import { llama, VistaItem } from '../tecnico'
 import { usePausadas } from './almacen.ts'
 import type { Hoja } from './Campos'
-import { usarVisita } from './datos.ts'
+import { useVisita } from './datos.ts'
 import { Problema } from './Hojas'
 
 /** Un solo botón por momento: salgo, llegué o seguir. Al lado, cómo llegar mientras haga falta; debajo, «Tengo un problema». */
 export function BotonVisita({ id, manana, corto, mapa = true }: { id: string; manana?: boolean; corto?: boolean; /** Sin él cuando «Cómo llegar» ya está al lado. */ mapa?: boolean }) {
-  const { ir, avisar } = usar(), V = usarVisita(id), [hoja, abre] = useState<Hoja | null>(null); if (!V) return null
+  const { ir, avisar } = usar(), V = useVisita(id), [hoja, abre] = useState<Hoja | null>(null); if (!V) return null
   const { d, hacer } = V, f = d.t.fase, entra = () => ir({ id: 'visita', de: id }), llamar = () => llama(d.item, avisar), falta = d.faltan.length, donde = d.t.en && f === 'sitio' ? `, en ${d.t.en === 'teléfono' ? 'el' : 'la'} ${d.t.en}` : ''
   return <div className="vi-bot" data-fase={f}><div className="vi-bot-f">
     {f === 'enviada' ? <button type="button" className="bt tono" onClick={entra}><Icono n="documento" t={22} />Ver el informe</button>
@@ -28,7 +28,7 @@ export function EnPausa() {
   return P.length ? <section className="bloque" aria-label="En pausa">{P.map((id) => <Pausada key={id} id={id} />)}</section> : null
 }
 function Pausada({ id }: { id: string }) {
-  const { ir } = usar(), V = usarVisita(id); if (!V) return null
+  const { ir } = usar(), V = useVisita(id); if (!V) return null
   const { d } = V, n = d.faltan.length
   return <button type="button" className="celda vi-pau" onClick={() => ir({ id: 'visita', de: id })}><span className="vi-pau-e"><VistaItem x={d.item} zoom={1.35} ancho={360} /></span><span className="crece"><b className="subtitulo corta">{d.item.nombre}</b><small className="tinta2">{d.tipo === 'Preventiva' ? 'Mantenimiento' : d.tipo}{d.t.en ? `, en ${d.t.en === 'teléfono' ? 'el' : 'la'} ${d.t.en}` : ''}</small><span className="vi-celdas" aria-hidden>{d.L.map((q) => { const c = d.cuentas[q.id]!; return <i key={q.id} style={{ flexGrow: Math.max(2, c.de), ['--v' as string]: c.F.length ? (c.de ? c.hecho / c.de : 0) : 1 }} /> })}</span></span><span className="vi-pau-n"><b>{n || <Icono n="hecho" t={22} />}</b><small className="tinta2">{n === 1 ? 'falta' : n ? 'faltan' : 'lista'}</small></span></button>
 }

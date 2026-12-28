@@ -1,7 +1,7 @@
 /** La salud del sistema, calculada en un solo sitio. */
-import { and, asc, between, desc, eq, gt, gte, isNotNull, isNull, lt, lte, ne, or } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { alertas, diarios, hallazgos, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
+import { alertas, hallazgos, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
 import { porRehacer, type Ctx } from '../contexto.ts'
 import { DE_CAMPO } from '../dominio/entradas.ts'
@@ -12,7 +12,7 @@ import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses, ZONA } from '../domin
 import { diasParados } from './averias.ts'
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
 import { enlaceDe } from './enlaces.ts'
-import { duerme, situacionDe } from './situacion.ts'
+import { situacionDe } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
 import { armarPerfil, gruposDe, perfilDe, type Perfil } from './equipos.ts'
 import { contextoDe } from './visitas.ts'

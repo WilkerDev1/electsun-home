@@ -7,7 +7,6 @@ import { anota, caminoDe, fechaEn, leePesos, origenDe, verDinero, type VistaDine
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, FL = lee('cliente-flota') as Api.Flota, AH = lee('cliente-ahorro') as Api.Ahorro
 const no = (motivo: string) => ({ valor: null, motivo }) as Api.Dato, si = (valor: number) => ({ valor, tipo: 'estimado' }) as Api.Dato

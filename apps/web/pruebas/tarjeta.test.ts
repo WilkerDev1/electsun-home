@@ -50,7 +50,7 @@ describe('de dónde sale', () => {
     expect(con(() => ({ consumoW: { valor: 900, tipo: 'calculado' } })).v).toMatchObject({ casa: 0.9, casaCalculada: true }); expect(con(() => ({ consumoW: { valor: 900, tipo: 'medido' } })).v.casaCalculada).toBe(false)
   })
   it('cada aviso, con su propia hora', () => {
-    expect(con((s) => ({ estado: 'sin_conexion', ...sit({}), ultimaLectura: hace(3) }), [{ asunto: 'sin_conexion', titulo: 'x', desde: hace(3) }])).toMatchObject({ x: { asunto: 'Sin conexión' }, h: expect.closeTo(3, 1), v: { fuente: null, dura: null, pv: null, casa: null, soc: null } })
+    expect(con(() => ({ estado: 'sin_conexion', ...sit({}), ultimaLectura: hace(3) }), [{ asunto: 'sin_conexion', titulo: 'x', desde: hace(3) }])).toMatchObject({ x: { asunto: 'Sin conexión' }, h: expect.closeTo(3, 1), v: { fuente: null, dura: null, pv: null, casa: null, soc: null } })
     expect(con(() => ({ estado: 'sin_conexion', ultimaLectura: hace(5) })).h).toBeCloseTo(5, 1)
     expect(con(() => ({ estado: 'aviso' }), [{ asunto: 'suelto_de_calle', titulo: 'Inversor desconectado de la red', desde: hace(2) }])).toMatchObject({ x: { asunto: 'Desconectado de la red' }, h: expect.closeTo(2, 1) })
     expect(con(() => ({ estado: 'falla', averiado: { motivo: 'x', desde: hace(30) } }))).toMatchObject({ x: { asunto: 'Marcado como averiado' }, h: expect.closeTo(30, 1) })

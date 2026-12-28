@@ -87,7 +87,7 @@ enlace.jornada = (ahora) => {
 /** Los próximos días de trabajo, cada uno con su lista en orden. El domingo solo sale si tiene algo. */
 export function useDias(ahora: number, cuantos = 5) {
   const t = useTrabajos(), n = useSyncExternalStore(oyeNegocio, negocio)
-  return useMemo(() => { const L = []; for (let d = 0; L.length < cuantos && d < 12; d++) { const paradas = diaDe(d, ahora); if (domingo(d) && !paradas.length) continue; L.push({ dia: d, nombre: cuando(d), fecha: `${sem(d)} ${diaMes(d)}`, km: paradas.reduce((a, p) => a + p.km, 0), paradas, toca: d === 0 ? (tocaDe(paradas)?.id ?? null) : null }) } return L }, [t, n, ahora, cuantos])
+  return useMemo(() => { const L = []; for (let d = 0; L.length < cuantos && d < 12; d++) { const paradas = diaDe(d, ahora); if (domingo(d) && !paradas.length) continue; L.push({ dia: d, nombre: cuando(d), fecha: `${sem(d)} ${diaMes(d)}`, km: paradas.reduce((a, p) => a + p.km, 0), paradas, toca: d === 0 ? (tocaDe(paradas)?.id ?? null) : null }) } return L }, [t, n, ahora, cuantos]) // eslint-disable-line react/exhaustive-deps
 }
 /** Visitas empezadas y sin cerrar que no son la que toca hoy. */
 export function usePausadas(ahora: number): string[] { const t = useTrabajos(), hoy = tocaDe(diaDe(0, ahora))?.id; return Object.values(t).filter((q) => q.fase === 'sitio' && q.termino === undefined && !q.problema && q.id !== hoy).map((q) => q.id) }

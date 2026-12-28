@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { muelles } from '../../../tokens'
 import { ConSistema, recordado, transita, usar, usarQuieto, useResumen } from '../../contexto'
-import { AGENDA, averiadoDe, correctivaDe, encargadoDe, esNueva, fichaLista, marcarAveria, numeroDe, saludDesde, SIN_ITEM, yoId } from '../../datos/app.ts'
+import { AGENDA, averiadoDe, correctivaDe, encargadoDe, esNueva, fichaLista, marcarAveria, saludDesde, SIN_ITEM, yoId } from '../../datos/app.ts'
 import { instalacionLista } from '../../datos/instalacion.ts'
 import { casoDe, corteDe, historialDe, partesDe } from '../../datos/ficha.ts'
 import { diaFlota, estadoDe, FLOTA, NOMBRE_ESTADO, sistemaDe, type Item } from '../../datos/flota.ts'
@@ -70,7 +70,7 @@ export function Panorama({ x, alto, ancho: parte, techo = 30 }: { x: Item; alto:
 const QUE_VISITA: [TipoVisita, string][] = [['Puesta en marcha', 'Puesta en marcha'], ['Preventiva', 'Mantenimiento'], ['Correctiva', 'Reparación']]
 /** Los huecos libres de la agenda, para poner la visita sin salir de aquí. */
 export function Agendar({ x, cerrar, agendar }: { x: Item; cerrar: () => void; agendar: Acciones['agendar'] }) {
-  const { papel, ahora, avisar, ir } = usarQuieto(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), [dicho, elegir] = useState<TipoVisita | null>(null), [todos, verTodos] = useState(false)
+  const { papel, ahora, ir } = usarQuieto(), admin = papel === 'admin', S = useNegocio(), v = visitaAbierta(S, x.id, ahora), [dicho, elegir] = useState<TipoVisita | null>(null), [todos, verTodos] = useState(false)
   // Lo más lógico, marcado: dejarlo andando si está recién instalado y nunca se hizo; si no, el mantenimiento.
   const que: TipoVisita = dicho ?? (x.desde !== undefined && !historialDe(x).some((h) => h.que === 'puesta') ? 'Puesta en marcha' : 'Preventiva'), dura = DURA_VISITA[que], H = useMemo(() => huecosPara(S.visitas, x.id, dura, ahora, todos ? 12 : 3, undefined, admin ? undefined : yoId()), [S.visitas, x.id, dura, ahora, admin, todos]), abre = (de: string) => { cerrar(); admin && !AGENDA ? v && verVisita({ ir }, v.id) : ir({ id: 'agenda', de: admin ? de : undefined }) }
   return <div className="agendar"><div className="ad-chips" role="radiogroup" aria-label="Qué visita">{QUE_VISITA.map(([k, t]) => <button type="button" role="radio" key={k} aria-checked={que === k} onClick={() => elegir(k)}>{t}</button>)}</div>
@@ -116,7 +116,7 @@ const ANCHA = '(min-width: 1720px)'
 /** Con menos alto que este, la barra del día va estrecha y lo que ahorra es para el dibujo. */
 const CORTA = '(max-height: 1000px)'
 function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTMLElement | null> }) {
-  const { m, h, estado, papel } = usar(), { b } = useResumen(), v = a.visita, P = partesDe(x), /** La cabecera entera es la escena: va con la hora que se mira, no con el tema. */ noche = esNoche(h), baja = useMedia(BAJA), le = leidosDe(usarQuieto().sistema, h)
+  const { m, h, } = usar(), { b } = useResumen(), v = a.visita, P = partesDe(x), /** La cabecera entera es la escena: va con la hora que se mira, no con el tema. */ noche = esNoche(h), baja = useMedia(BAJA), le = leidosDe(usarQuieto().sistema, h)
   return <header ref={marca} className="s-cab" data-noche={noche} data-tema={temaDe(h)}><div className="s-pano"><Panorama x={x} alto={baja ? 124 : 184} ancho={baja ? 0.23 : undefined} /></div>
     <div className="s-t"><div className="fila" style={{ gap: 10 }}>{a.averiado ? <span className="pildora mal"><Icono n="alerta" t={14} />Averiado</span> : x.desde ? <span className="pildora bien"><Icono n="link" t={14} />Recién instalado</span> : <PildoraEstado x={x} corta />}</div><h1 className="s-n" data-largo={x.nombre.length > 22 || undefined} title={x.nombre}>{x.nombre}</h1><p title={[x.cliente, x.sector].filter(Boolean).join(', ')}>{[x.cliente, x.sector].filter(Boolean).join(', ')}</p>
       <div className="s-acc"><Visitar x={x} /><button type="button" className="bt chico blanco" onClick={a.llamar}><Icono n="telefono" t={18} />Llamar</button><button type="button" className="bt chico blanco" onClick={a.escanear}><Icono n="escanear" t={18} />Escanear</button><Burbuja nombre="Averiado" boton={(p) => <BotonIcono n="alerta" nombre={a.averiado ? 'Quitar la marca de averiado' : 'Marcar averiado'} chico className={a.averiado ? 'puesto-m' : ''} aria-expanded={p.abierta} onClick={p.alternar} />}>{(c) => <Averiar a={a} cerrar={c} />}</Burbuja></div></div>
@@ -127,7 +127,7 @@ function Cabecera({ x, a, marca }: { x: Item; a: Acciones; marca: RefObject<HTML
 }
 /** El puesto de diagnóstico: el circuito al centro y a su lado lo que pasa o lo que se tocó. */
 function Puesto({ x, f, verHistoria }: { x: Item; f: ReturnType<typeof useFicha>; verHistoria: () => void }) {
-  const { avisar } = usarQuieto(), /** Una pantalla baja: la barra del día se encoge para dejarle sitio al dibujo. */ baja = useMedia('(max-height: 820px)'), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), ancha = useMedia(ANCHA) && !llena, corta = useMedia(CORTA) && !llena, { sel, elegir, paso, pisar } = f
+  const { avisar } = usarQuieto(), Q = useMesa(x, f, 'montaje', new URLSearchParams(location.search).get('editar') === '1', 'ancha'), { D, id, vieja, edita, pone, modo } = Q, [llena, llenar] = useState(false), svg = useRef<SVGSVGElement>(null), lado = useRef<HTMLDivElement>(null), ancha = useMedia(ANCHA) && !llena, corta = useMedia(CORTA) && !llena, { sel, elegir, paso, pisar } = f
   const den = Q.dentro !== null, sube = den ? Q.sube : () => elegir(null)
   useAtras(llena || edita || den, () => (pone ? Q.poner(null) : edita ? Q.termina() : den ? Q.sube() : transita(() => llenar(false))))
   useEffect(() => { lado.current?.scrollTo(0, 0) }, [sel, x.id])
@@ -158,12 +158,11 @@ import { Parejos } from './Inspector'
 import { circuito } from '../../diagrama/circuito'
 import { enDibujo, esString } from '../../instalacion/useInstalacion'
 import { otroDia } from '../../datos/ficha.ts'
-import { parametrosDe } from '../../datos/parametros.ts'
 import { bajado } from '../../ui/descarga.ts'
 /** Los strings entre sí, cada hora del día. */
 export function Strings({ x, f, tocar }: { x: Item; f: Pick<ReturnType<typeof useFicha>, 'sel' | 'tramo'>; tocar: (id: string) => void }) {
   const { dia } = usarQuieto(), [cual, ver] = useState<'hoy' | 'ayer' | 'mejor'>('hoy')
-  return <div className="bloque llena"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings x={x} sel={f.sel} elegir={tocar} d={cual === 'hoy' ? dia : otroDia(x, cual)} clave={cual} tramo={f.tramo} /></div></div>
+  return <div className="bloque llena"><div className="celda pru"><div className="fila entre"><h3 className="subtitulo">Strings, hora a hora</h3>{!x.desde && <Grupo bajo nombre="Día" v={cual} poner={ver} de={[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['mejor', 'Mejor día']]} />}</div><MapaStrings sel={f.sel} elegir={tocar} d={cual === 'hoy' ? dia : otroDia(x, cual)} clave={cual} tramo={f.tramo} /></div></div>
 }
 /** Lo que da ahora cada panel de cada string. */
 export function Vatios({ f, tocar }: { f: Pick<ReturnType<typeof useFicha>, 'sel'>; tocar: (id: string) => void }) {
@@ -175,7 +174,7 @@ export const pestana = (E: Editor, id: string) => E.nombre(id).split(',')[0]!
 export function SistemaEscritorio() {
   const c = usarQuieto(), { ver, ir } = c, x = FLOTA.find((q) => q.id === ver.de) ?? SIN_ITEM, V = useVecinos(x.id), cab = useRef<HTMLElement>(null), [baja, bajar] = useState(false), { papel } = c, E = useVistaFicha(papel === 'admin' ? 'sistema-admin' : 'sistema-tecnico', x, true), nada = sinNada(x, sistemaDe(x), estadoDe(x)), N = E.cartas.filter((q) => !q.recogida && !nada[q.tarjeta]).map((q) => q.id), mas = E.cartas.some((q) => q.recogida), s = useSeccion(instalacionLista(x) && fichaLista(x) === true && !E.editando && x.id, N, 96)
   // La sección que se ve y la barra cambian al desplazar; el contenido no tiene por qué volver a dibujarse con ellas.
-  const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} E={E} /></ConItem>, [x, E.clave])
+  const cuerpo = useMemo(() => <ConItem x={x}><Cuerpo key={x.id} x={x} cab={cab} E={E} /></ConItem>, [x, E.clave]) // eslint-disable-line react/exhaustive-deps
   const pasa = (id: string) => ir({ id: 'sistema', de: id }, true), volver = () => (history.length < 2 ? ir({ id: 'inicio' }) : history.length > 1 ? history.back() : ir({ id: 'inicio' }))
   useEffect(() => { const n = cab.current; if (!n) return; const o = new IntersectionObserver(([e]) => bajar(!e!.isIntersecting), { rootMargin: '-70px 0px 0px 0px' }); o.observe(n); return () => o.disconnect() }, [x.id])
   useEffect(() => { const t = (e: KeyboardEvent) => { if ((e.target as Element).matches('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'j' || e.key === 'k') pasa(e.key === 'j' ? V.luego : V.antes) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [x.id]) // eslint-disable-line

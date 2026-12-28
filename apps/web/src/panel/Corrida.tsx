@@ -4,7 +4,7 @@
  * las mismas tarjetas se encogen para poder llevarlas: se empieza manteniendo una pulsada o con «Personalizar».
  */
 import { tarjetaDe } from '@electsun/vistas'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as Puntero} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as Puntero} from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { usarQuieto } from '../contexto'
 import { Icono } from '../iconos'

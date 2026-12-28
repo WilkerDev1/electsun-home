@@ -9,7 +9,7 @@ import { Capa } from '../../ui/Navegacion'
 import { llama } from '../tecnico'
 import type { Hoja } from './Campos'
 import { Enviada } from './Cierre'
-import { usarVisita } from './datos.ts'
+import { useVisita } from './datos.ts'
 import { useSenal } from './almacen.ts'
 import { Problema } from './Hojas'
 import { Modo } from './Modo'
@@ -17,7 +17,7 @@ import { Salida } from './Salida'
 
 /** La visita, de «Salgo» a «Enviada». Esta es la única pieza que sabe de dónde salen los datos: todo lo de dentro recibe `d` y `hacer`. */
 export function Visita() {
-  const c = usar(), { ver, ir, avisar, verSistema } = c, id = ver.de ?? '', V = usarVisita(id), [hoja, abre] = useState<Hoja | null>(null)
+  const c = usar(), { ver, ir, avisar, verSistema } = c, id = ver.de ?? '', V = useVisita(id), [hoja, abre] = useState<Hoja | null>(null)
   const informe = useMemo(() => { if (!V) return null; const { d } = V; return informeDe({ t: d.t, P: d.P, c: d.c, item: d.item, equipos: d.equipos, tipo: d.tipo, fecha: fechaVisita(id), tecnico: { nombre: d.tecnico, ini: cuentaDe('tecnico').ini }, resumen: d.t.resumen ?? d.borrador, piezas: d.piezas, proxima: proximaEn, aplazado: d.aplazado }) }, [V?.d.t, V?.d.borrador]) // eslint-disable-line
   const falta = porBajar(id); if (falta) return <SinBajar {...falta} volver={() => ir({ id: 'inicio' })} llamar={() => llama(falta.x, avisar)} />
   if (!V || !informe) return <Espera t={sinVisitaDe(id)} volver={() => ir({ id: 'inicio' })} />

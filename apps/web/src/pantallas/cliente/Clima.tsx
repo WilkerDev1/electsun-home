@@ -40,6 +40,6 @@ export function ClimaVista({ d, falta, h, ancha }: { d: VistaClima | null; falta
   return <Seccion titulo="Clima" clase="sc-clima">{!d ? <Hueco f={falta ?? 'cargando'} alto={420} que="El clima" nada="No hay clima de tu zona" /> : <><Ahora d={d} h={h} /><div className="bloque sc-cl-b"><Horas d={d} ancha={ancha} /></div><Dias d={d} ancha={ancha} /></>}</Seccion>
 }
 export function Clima() {
-  const { ancha, sistema: s, dia, ahora, estado } = usar(), { senal } = useSenal(), falta = faltaClima(s), d = useMemo(() => vistaClima(s, dia, ahora, estado, senal), [s, dia, ahora, estado, senal, falta])
+  const { ancha, sistema: s, dia, ahora, estado } = usar(), { senal } = useSenal(), falta = faltaClima(s), d = useMemo(() => vistaClima(s, dia, ahora, estado, senal), [s, dia, ahora, estado, senal, falta]) // eslint-disable-line react/exhaustive-deps
   return <ClimaVista d={d} falta={falta} h={ahora} ancha={ancha} />
 }

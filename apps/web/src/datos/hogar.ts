@@ -3,11 +3,11 @@ import { mirando } from '../ui/mirar.ts'
 import type { Api } from '@electsun/contratos'
 import type { NombreIcono } from '../iconos'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
-import { conHora, deTs, diaDe, partes, cuandoFue } from '../fuentes/real/adaptar/tiempo.ts'
+import { conHora, deTs, diaDe, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { caduca, hora, leer, mandar } from '../fuentes/real/tienda.ts'
 import { DATOS, estadoDe, itemPor } from './flota.ts'
 import { bandaCalle, fechaHace } from './ficha.ts'
-import { duracion, N, num, reloj, sol, type Apagon, type Dia, type Van } from './modelo.ts'
+import { N, num, reloj, sol, type Apagon, type Dia, type Van } from './modelo.ts'
 import { caidoDe, calleDe, diaDeSistema, diasDeEnergia, fichaDe, limiteDe, mesesDe, panelDe, stringsDe, ultimaDe, variosInversores, type Equipo, type Estado, type Sistema } from './sistemas.ts'
 
 const SEM = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], RATO = 30 * 60_000

@@ -1,6 +1,6 @@
 /** Lo que hay que atender, con lo que lo prueba, lo que se mide y lo que hay que llevar. Puro. */
 import type { Api } from '@electsun/contratos'
-import { duracion, num, reloj, sol } from '../../../datos/modelo.ts'
+import { duracion, num, sol } from '../../../datos/modelo.ts'
 import type { Caso, Medir } from '../../../datos/ficha.ts'
 import { corto, type EstadoFlota } from './flota.ts'
 import { llevarDe } from './llevar.ts'

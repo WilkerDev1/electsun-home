@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usar } from '../contexto'
-import { fraccionDia, horaDe, N, reloj, sol } from '../datos/modelo.ts'
+import { fraccionDia, horaDe, reloj, sol } from '../datos/modelo.ts'
 import { trazo } from '../formas'
 import { area, linea, Noches, useIds } from '../graficas/comun'
 import { quieto, useAncho } from '../movimiento'

@@ -77,7 +77,7 @@ function anteriores(a: Abierta): Record<string, { v: number; t: string }> {
 /** Por qué aún no se puede enseñar una visita: falta que llegue, o no se pudo. */
 export function esperaDe(id: string): { t: string } | null { if (!id) return { t: 'Esa visita no está en tu agenda.' }; const e = falloDe('visita', { id }); return e ? { t: e.estado === 0 ? 'Sin señal, y esta visita no se había abierto en este aparato.' : e.message } : null }
 
-export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
+export function useVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
   const { ahora: cada, avisar } = usar(), T = useTrabajos(), S = useSenal(), [leyendo, lee] = useState(false), a = abiertaDe(id), t = trabajoDe(id), ahora = ahoraMismo().h
   const fijo = useMemo(() => { if (!a) return null; const { x, P, c, titulo, aplazado } = a, k = diasDeEnergia(x.id).find((q) => q.k === 0); const L = puestosCon(P, c, aplazado); return { c, P, L, titulo, aplazado, caso: casoDe(x, cada), sabe: conPendiente(sabeDe(a, cada), a, L), equipos: sistemaDe(x).equipos, propuestas: propuestasPara(x, { solCalle: k?.entregada ?? null, comprada: k?.comprada ?? null }), antes: anteriores(a), piezas: piezasDe(a) } }, [a, cada])
   const cuentas = useMemo(() => (fijo && t ? Object.fromEntries(fijo.L.map((q) => [q.id, q.id === 'corte' && fijo.aplazado ? { hecho: 0, de: 1, ojo: false, candado: true, F: [] } : cuentaDe(q, fijo.P, t)])) : {}), [fijo, t])

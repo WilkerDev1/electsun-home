@@ -9,7 +9,6 @@ import { hayDe, pendientesDe } from '../src/datos/inicio.ts'
 import { SISTEMAS } from '../src/datos/sistemas.ts'
 import { arrancar, hora, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const lee = (n: string): any => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const FICHA = Api.FichaSistema.parse(lee('cliente-ficha')), ID = FICHA.sistema.id, FL = lee('cliente-flota') as Api.Flota, u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 let mandado: [string, unknown, unknown][] = [], mal: Error | null = null

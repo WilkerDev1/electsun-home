@@ -1,14 +1,14 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { colorString } from '../../../tokens'
 import { usar, usarQuieto } from '../../contexto'
 import { diasConEventos, eventosDe, horaEnFila } from '../../datos/alerta.ts'
-import { nombresDe, numeroDe, sinLecturas } from '../../datos/app.ts'
-import { energiaDe, extremosDe, otroDia, stringsPorDia, sucesosDe, type Suceso } from '../../datos/ficha.ts'
+import { nombresDe, numeroDe } from '../../datos/app.ts'
+import { energiaDe, extremosDe, otroDia, stringsPorDia, sucesosDe } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
-import { en, horaDe, num, PONE, reloj, SALE, type Dia } from '../../datos/modelo.ts'
+import { en, horaDe, num, reloj, type Dia } from '../../datos/modelo.ts'
 import { nombreDe } from '../../datos/periodos.ts'
 import { lecturasDia, parametrosDe, pistaDe, serie, type Param } from '../../datos/parametros.ts'
-import { deInversor, HOY, stringsDe } from '../../datos/sistemas.ts'
+import { deInversor, HOY } from '../../datos/sistemas.ts'
 import { filasMapa, TOPE_FILAS, type FilaM } from '../../graficas/filas.ts'
 import { resume, TOPE_LINEAS } from '../../graficas/muchos.ts'
 import { guardarImagen } from '../../diagrama/Unifilar'
@@ -19,7 +19,7 @@ import { SinDias } from '../../graficas/DiasCliente'
 import { leidaEn, Seguida, useJuntas, useSeguidas, type CurvaS, type MarcaS, type Seguidas } from '../../graficas/Seguida'
 import { Leyenda, Traza, type Linea } from '../../graficas/Traza'
 import { useFinas, useTramo, useZoom, type Tramo } from '../../graficas/useZoom'
-import { BARRA, cadaHora, conPuntos, corre, DIA, esDia, valorSuelto, type Fina, type Ventana } from '../../graficas/ventana.ts'
+import { BARRA, cadaHora, conPuntos, DIA, valorSuelto, type Fina } from '../../graficas/ventana.ts'
 import { BotonGrande } from '../../graficas/Zoom'
 import { Icono } from '../../iconos'
 import { abreAlerta } from '../alerta/abre.ts'
@@ -89,7 +89,7 @@ function StringsDias({ n, D, ...c }: { n: number; D: ReturnType<typeof stringsPo
     barras: F.map((q, f) => D.slice(m.de, m.hasta + 1).map((d, z) => { const k = m.de + z, v = de(d, q.js), mal = v !== null && v < 0.75, X = m.x(k), Y = y0 + f * alto; return <g key={`${q.id}${k}`}><rect x={X + 1.5} y={Y + 1.5} width={Math.max(2, cw - 3)} height={alto - 3} rx={mal ? 6 : Math.min(9, cw / 3)} fill={v === null ? 'currentColor' : mal ? 'var(--fallaCaja)' : 'var(--sol)'} opacity={v === null ? 0.06 : mal ? 1 : 0.2 + 0.7 * d.luz} stroke={mal ? 'var(--fallaViva)' : cual === k && fila === f ? 'var(--tinta)' : 'none'} strokeWidth="2" />{letra && v !== null && <text x={X + cw / 2} y={Y + alto / 2 + 4.5} textAnchor="middle" className="eje" style={{ fill: mal ? 'var(--falla)' : d.luz > 0.45 ? '#2B1700' : 'var(--tinta)', opacity: 1 }} fontWeight={mal ? 700 : 500}>{pct(v)}</text>}</g> })) } }}</Columnas></div><Todas hay={hay} todas={todas} poner={ponTodas} /></div>
 }
 /** Cada string, hora a hora, contra lo que dan los demás. Lleno: parejo. Vacío y en rojo: no da nada con sol. */
-export function MapaStrings({ x, sel, elegir, d, clave, tramo }: { /** El que se ve en las demás gráficas: acercada, cada cuadro es de diez minutos. */ tramo: Tramo; x: Item; sel: string | null; elegir: (id: string) => void; d: Dia; clave: string }) {
+export function MapaStrings({ sel, elegir, d, clave, tramo }: { /** El que se ve en las demás gráficas: acercada, cada cuadro es de diez minutos. */ tramo: Tramo; sel: string | null; elegir: (id: string) => void; d: Dia; clave: string }) {
   const [vista, acercar] = useTramo(tramo), { sistema: s, estado, h, mirar, mirada, ahora, fin: corte } = usar(), N = nombresDe(s), [todas, ponTodas] = useState(false), [abierto, abre] = useState<number | null>(null), e = clave === 'hoy' ? estado : 'normal', L = lecturasDia(s, d, e, clave === 'hoy' ? `hoy${ahora}` : clave), [ref, { w }] = useAncho<HTMLDivElement>(560)
   /** Lo que se vio de cada string hasta ahora: los que menos, arriba en la fila de los que piden ojo. */
   const suma = useMemo(() => { const k = Math.round(Math.min(ahora, 24) * 6); return L[0]!.strings.map((_, j) => L.slice(0, clave === 'hoy' ? k : 144).reduce((a, l) => a + (l.strings[j]!.a ?? 0), 0)) }, [L, ahora, clave]), { F, hay } = filasMapa(N.map(numeroDe), deInversor(s), abierto, todas, (js) => -Math.min(...js.map((j) => suma[j]!)))
@@ -140,7 +140,7 @@ export function Analisis({ x, ve, poner, movil, abrirLista, tramo, sel }: { /** 
     return pistas.flatMap((q): Tira[] => { const Q = pick.filter((p) => p.pista === q); if (q === 'A strings' && Q.length > 1) return [{ id: 'strings', nombre: '', color: '', t: pistaDe(s, q), d: [], lee: () => '', strings: stringsPorDia(x, ahora, n) }]; if (q === 'V strings') return [rango(Q, Q.length > 1 ? 'Tensión de los strings' : Q[0]!.nombre)]; if (q !== 'kW') return Q.map((p) => rango([p], p.id.startsWith('t') ? `${p.nombre}, ${p.id === 'tbat' ? 'batería' : 'inversor'}` : p.nombre))
       return Q.map((p) => (p.id === 'pv' ? barra(p, (e) => e.pv) : p.id === 'casa' ? barra(p, (e) => e.casa) : p.id === 'bat' ? barra(p, (e) => e.saca, (e) => e.entra, (a, b) => `descargó ${a}, cargó ${b} kWh`) : barra(p, (e) => e.compra, (e) => e.sale, (a, b) => `importó ${a}, exportó ${b} kWh`))) }) }, [per, n, x, ahora, estado, corte, s, D, pick.map((p) => p.id).join()]) // eslint-disable-line
   // Los días que se ven: los mismos en barras y en línea, y el mismo trozo.
-  const E = per === 'dia' ? [] : energiaDe(x, ahora, n), nd = E.length, k0 = E[0]?.k ?? 0, periodoT = useMemo(() => nuevoPeriodo(Math.max(1, nd)), [per, nd, x.id]), seguidos = per !== 'dia' && forma === 'lineas', fin = (nd - 1) * BARRA + corte, idsL = pick.map((p) => p.id), SD = useSeguidas(x.id, idsL, k0, nd, periodoT, corte, seguidos, idsL.length > TOPE_LINEAS), J = useJuntas(SD)
+  const E = per === 'dia' ? [] : energiaDe(x, ahora, n), nd = E.length, k0 = E[0]?.k ?? 0, periodoT = useMemo(() => nuevoPeriodo(Math.max(1, nd)), [per, nd, x.id]), seguidos = per !== 'dia' && forma === 'lineas', fin = (nd - 1) * BARRA + corte, idsL = pick.map((p) => p.id), SD = useSeguidas(x.id, idsL, k0, nd, periodoT, corte, seguidos, idsL.length > TOPE_LINEAS), J = useJuntas(SD) // eslint-disable-line react/exhaustive-deps
   const eventos = seguidos ? eventosDe(x.id, k0, nd) : null, marcas = useMemo(() => (eventos && typeof eventos === 'object' ? eventos.L : []).flatMap((e): MarcaS[] => (e.g ? [{ id: e.id, t: e.t, alerta: e.alerta, a: horaEnFila(e.desde, k0, x.id), b: horaEnFila(e.hasta, k0, x.id), g: e.g }] : [])).filter((q) => q.a >= 0), [eventos && typeof eventos === 'object' ? eventos.L.map((e) => e.id).join() : '', k0, nd]) // eslint-disable-line
   const dias = per !== 'dia' && !seguidos && nd ? diasConEventos(x.id, k0, nd) : null, enDia = useCallback((i: number) => dias?.get(E[i]?.k ?? -1), [dias && [...dias].map(([k, q]) => `${k}${q.g}${q.n}`).join(), k0]) // eslint-disable-line
   const sel2 = !seguidos && abierto && abierto.i < nd ? abierto.i : null, quieta = useQuieta(caja, `${abierto?.en}`), elige = (en: string) => (i: number | null) => { if (i !== null && abierto?.en !== en && !ancho) quieta(en); abrir(i === null ? null : { i, en }) }, pasa = (d: number) => abrir((a) => a && { ...a, i: a.i + d })

@@ -6,7 +6,7 @@
  * app abierta lo atiende `pantallas/Enlaces.tsx`, que mira primero si hay algo a medias.
  */
 import { FLOTA } from '../datos/flota.ts'
-import { atiendeEnlace, demo, verDe, type Papel, type Ver } from '../fuentes/motor.ts'
+import { atiendeEnlace, demo, type Papel, type Ver } from '../fuentes/motor.ts'
 import { alEnlace, esApp, tomaEnlace } from '../nativo/puente.ts'
 import { RUTAS } from '../ui/Navegacion'
 

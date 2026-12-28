@@ -53,7 +53,7 @@ function VerFoto({ url, nombre }: { url: string; nombre: string }) {
     const antes = document.activeElement as HTMLElement | null, tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }
     document.addEventListener('keydown', tecla, true); ref.current?.focus({ preventScroll: true })
     return () => { document.removeEventListener('keydown', tecla, true); antes?.focus?.({ preventScroll: true }) }
-  }, []) // eslint-disable-line
+  }, [])
   return <div ref={ref} className="ver-foto" role="dialog" aria-modal="true" aria-label={nombre} tabIndex={-1} data-cerca={cerca}>
     <button type="button" className="ic" aria-label="Cerrar" onClick={cerrar}><Icono n="cerrar" /></button>
     <div className="ver-foto-d"><FotoApi src={url} alt={nombre} draggable={false} onClick={() => acerca((v) => !v)} /></div></div>

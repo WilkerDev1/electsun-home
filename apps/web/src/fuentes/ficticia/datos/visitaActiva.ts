@@ -63,7 +63,7 @@ export interface AccionesVisita {
 const uno = (() => { let n = 0; return (p: string) => `${p}${Date.now().toString(36)}${n++}` })()
 export const nuevoId = uno
 
-export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
+export function useVisita(id: string): { d: DatosVisita; hacer: AccionesVisita } | null {
   const { ahora, avisar } = usar(), T = useTrabajos(), S = useSenal(), [leyendo, lee] = useState(false)
   const v = negocio().visitas.find((q) => q.id === id), item = v ? itemDe(v.sistema) : undefined
   const t = useMemo(() => trabajoDe(id, ahora), [id, ahora, T]) // eslint-disable-line
@@ -72,7 +72,7 @@ export function usarVisita(id: string): { d: DatosVisita; hacer: AccionesVisita 
   const fijo = useMemo(() => (entero && aplazado ? { ...entero, L: entero.L.map((q) => (q.id === 'corte' ? { ...q, H: [], V: [], K: [] } : { ...q, K: [] })) } : entero), [entero, aplazado])
   const plan = fijo && corteDePlantilla(fijo.P)?.plan, espera = !!plan && corteEn(corteDePlantilla(fijo!.P), t) === 'espera', [, tic] = useState(0)
   // Se mira la hora de verdad cada segundo: un temporizador largo se para si la tableta se duerme.
-  useEffect(() => { if (!espera || !plan) return; const r = setInterval(() => { if (quedaEspera(plan, t, Date.now()) === 0) tic((n) => n + 1) }, 1000); return () => clearInterval(r) }, [espera, plan, t]) // eslint-disable-line
+  useEffect(() => { if (!espera || !plan) return; const r = setInterval(() => { if (quedaEspera(plan, t, Date.now()) === 0) tic((n) => n + 1) }, 1000); return () => clearInterval(r) }, [espera, plan, t])
   if (!v || !item || !fijo) return null
   const dia = diaDe(diaVisita(v), ahora), yo = dia.find((p) => p.id === id) ?? null, toca = tocaDe(dia), i = yo ? dia.indexOf(yo) : -1, sigue = dia.slice(i + 1).find((p) => p.estado === 'falta') ?? null
   const corte = corteDePlantilla(fijo.P), cuentas = Object.fromEntries(fijo.L.map((q) => [q.id, q.id === 'corte' && aplazado ? { hecho: 0, de: 1, ojo: false, candado: true, F: [] } : cuentaDe(q, fijo.P, t)])), puesto = fijo.L.find((q) => q.id === t.paso) ?? fijo.L[0]!, conLink = item.estado !== 'sindatos' || t.lecturas.length > 0
