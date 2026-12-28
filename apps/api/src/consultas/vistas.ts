@@ -2,12 +2,12 @@
  * Las capas de las vistas: leer las que tocan a quien pide y guardar la suya sin pisar la de otro. Quién ve qué dato no se
  * decide aquí: eso lo sigue haciendo cada ruta. Aquí, qué se le nombra a cada quien. Diseño en `docs/personalizar.md`.
  */
-import { and, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { conInicio, disponiblesDe, esDeCliente, recorta, type Papel } from '@electsun/vistas'
 import { plantillas, plantillasDeSistema, preferencias, usuarios, vistasPersonales, vistasSistema } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
-import type { Quien, Sistema } from './sistemas.ts'
+import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 
 export const papelDeRol = (rol: Api.Rol): Papel => (rol === 'administrador' ? 'admin' : rol)
 export const SIN_CAPA: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
@@ -43,6 +43,21 @@ export async function deLaPersona(ctx: Ctx, usuario: Pick<Quien, 'id' | 'rol'>, 
   return { todos, mio: sistemaId ? capa(filas.find((f) => f.sistemaId === sistemaId)) : null }
 }
 
+/**
+ * Lo que un cliente puede poner «para todos sus sistemas»: lo que se le deja ver en alguno. Lo que la oficina ofrece solo en una
+ * casa se guarda, y cada casa enseña luego lo que tiene permitido.
+ */
+export async function disponiblesEnAlguno(ctx: Ctx, u: Quien, vista: Api.NombreVista): Promise<Set<string>> {
+  const suyos = (await sistemasDe(ctx, u)).map((s) => s.id)
+  if (!suyos.length) return disponiblesDe(vista, 'cliente')
+  const [conPlantilla, ajustados] = await Promise.all([
+    ctx.bd.select({ id: plantillasDeSistema.sistemaId, vistas: plantillas.vistas }).from(plantillasDeSistema).innerJoin(plantillas, eq(plantillasDeSistema.plantillaId, plantillas.id)).where(inArray(plantillasDeSistema.sistemaId, suyos)),
+    ctx.bd.select({ id: vistasSistema.sistemaId, cambios: vistasSistema.cambios }).from(vistasSistema).where(and(inArray(vistasSistema.sistemaId, suyos), eq(vistasSistema.vista, vista))),
+  ])
+  const P = new Map(conPlantilla.map((x) => [x.id, x.vistas[vista as keyof Api.VistasDePlantilla]])), S = new Map(ajustados.map((x) => [x.id, x.cambios]))
+  return new Set(suyos.flatMap((id) => [...disponiblesDe(vista, 'cliente', [P.get(id), S.get(id)])]))
+}
+
 /** Lo que las cuentas de ese cliente cambiaron en esa vista: la oficina lo tiene que saber antes de tocarla. */
 async function delCliente(ctx: Ctx, vista: Api.NombreVista, s: Sistema): Promise<Api.Cambios[]> {
   const cuentas = await ctx.bd.select({ id: usuarios.id, rol: usuarios.rol }).from(usuarios).where(and(eq(usuarios.clienteId, s.clienteId), eq(usuarios.rol, 'cliente')))
@@ -53,17 +68,19 @@ async function delCliente(ctx: Ctx, vista: Api.NombreVista, s: Sistema): Promise
 export async function vistaGuardada(ctx: Ctx, u: Quien, vista: Api.NombreVista, s: Sistema | null): Promise<Api.VistaGuardada> {
   const oficina = await deLaOficina(ctx, vista, s?.id ?? null), persona = await deLaPersona(ctx, u, vista, s?.id ?? null)
   // En una vista de cliente, lo que puede ver su cliente; en las demás, lo de quien pide.
-  const D = disponiblesDe(vista, esDeCliente(vista) ? 'cliente' : papelDeRol(u.rol), [oficina.plantilla?.cambios, oficina.sistema?.cambios])
+  const T = u.rol === 'cliente' ? await disponiblesEnAlguno(ctx, u, vista) : null
+  const D = !s && T ? T : disponiblesDe(vista, esDeCliente(vista) ? 'cliente' : papelDeRol(u.rol), [oficina.plantilla?.cambios, oficina.sistema?.cambios])
   const comun = { vista, sistemaId: s?.id ?? null, disponibles: [...D] }
   if (u.rol !== 'cliente') return { ...comun, ...oficina, ...persona, delCliente: u.rol === 'administrador' && s && esDeCliente(vista) ? await delCliente(ctx, vista, s) : null }
   // Al cliente no se le nombra lo que no puede ver, ni la plantilla, ni quién la tocó.
-  const tapada = (c: Api.CapaGuardada): Api.CapaGuardada => ({ cambios: recorta(c.cambios, D), version: c.version, quien: null, cuando: c.cuando })
+  const tapada = (c: Api.CapaGuardada, de: Set<string>): Api.CapaGuardada => ({ cambios: recorta(c.cambios, de), version: c.version, quien: null, cuando: c.cuando })
   const deOficina = (c: Api.CapaGuardada): Api.CapaGuardada => ({ cambios: recorta(c.cambios, D), version: 0, quien: null, cuando: null })
   return {
     ...comun,
     plantilla: oficina.plantilla && { ...deOficina(oficina.plantilla), id: null, nombre: null },
     sistema: oficina.sistema && deOficina(oficina.sistema),
-    todos: tapada(persona.todos), mio: persona.mio && tapada(persona.mio), delCliente: null,
+    // Lo de todas sus casas va entero: si aquí faltara lo que solo ve en otra, al guardarlo desde esta se perdería.
+    todos: tapada(persona.todos, T!), mio: persona.mio && tapada(persona.mio, D), delCliente: null,
   }
 }
 

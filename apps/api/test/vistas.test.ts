@@ -132,6 +132,45 @@ describe('lo que se le manda a cada quien', () => {
   })
 })
 
+describe('un cliente con dos casas', () => {
+  // La oficina le ofrece «Análisis» solo en la segunda, y en la primera le oculta «Este mes».
+  const otra = idDemo('casa-deye')
+  let duena: string
+  beforeAll(async () => {
+    const [antes] = await e.ctx.bd.select({ de: t.sistemas.clienteId }).from(t.sistemas).where(eq(t.sistemas.id, otra)); duena = antes!.de
+    const [mia] = await e.ctx.bd.select({ de: t.sistemas.clienteId }).from(t.sistemas).where(eq(t.sistemas.id, casa))
+    await e.ctx.bd.update(t.sistemas).set({ clienteId: mia!.de }).where(eq(t.sistemas.id, otra))
+  })
+  afterAll(async () => { await e.ctx.bd.update(t.sistemas).set({ clienteId: duena }).where(eq(t.sistemas.id, otra)) })
+
+  it('lo que solo se le ofrece en una se guarda para todas y sale solo en esa', async () => {
+    await guardaOficina({ ofrecidas: ['analisis'] }, 'energia-cliente', 0, admin, otra)
+    await guardaOficina({ ocultas: ['mes'] })
+    const r = await guardaMia(cliente, 'energia-cliente', { puestas: [{ id: 'analisis' }], recogidas: ['mes'] }, 0, null)
+    expect(r.cuerpo.cambios).toEqual({ puestas: [{ id: 'analisis' }], recogidas: ['mes'] })
+    const [aqui, alli, general] = [await ver(cliente, 'energia-cliente'), await ver(cliente, 'energia-cliente', otra), await ver(cliente, 'energia-cliente', null)]
+    expect(compuesta(alli)).toContain('analisis'); expect(compuesta(aqui)).not.toContain('analisis')
+    expect(aqui.disponibles).not.toContain('analisis'); expect(aqui.disponibles).not.toContain('mes')
+    expect(general.disponibles).toEqual(expect.arrayContaining(['analisis', 'mes']))
+    // Desde la casa donde no sale, otro cambio para todas no la borra.
+    expect((await guardaMia(cliente, 'energia-cliente', { ...aqui.todos.cambios, quitadas: ['calor'] }, aqui.todos.version, null)).estado).toBe(200)
+    expect(compuesta(await ver(cliente, 'energia-cliente', otra))).toContain('analisis')
+    // Si la oficina la retira, deja de nombrarse; si vuelve a ofrecerla, está donde estaba.
+    await guardaOficina({}, 'energia-cliente', 1, admin, otra)
+    const sin = await ver(cliente, 'energia-cliente', null)
+    expect(JSON.stringify(sin)).not.toContain('analisis')
+    await guardaMia(cliente, 'energia-cliente', { ...sin.todos.cambios, quitadas: [] }, sin.todos.version, null)
+    await guardaOficina({ ofrecidas: ['analisis'] }, 'energia-cliente', 2, admin, otra)
+    expect(compuesta(await ver(cliente, 'energia-cliente', otra))).toContain('analisis')
+  })
+
+  it('para una casa solo vale lo de esa casa, y lo que no se le ofrece en ninguna no entra', async () => {
+    await guardaOficina({ ofrecidas: ['analisis'] }, 'energia-cliente', 0, admin, otra)
+    expect((await guardaMia(cliente, 'energia-cliente', { puestas: [{ id: 'analisis' }] })).cuerpo.cambios).toEqual({})
+    expect((await guardaMia(cliente, 'energia-cliente', { puestas: [{ id: 'strings' }] }, 0, null)).cuerpo.cambios).toEqual({})
+  })
+})
+
 describe('nadie pisa a nadie', () => {
   it('dos de la oficina: la segunda recibe 409 con lo de la primera', async () => {
     expect((await guardaOficina({ quitadas: ['calor'] })).cuerpo.version).toBe(1)

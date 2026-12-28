@@ -13,7 +13,7 @@ Lo que se ve sale de sumar cambios, cada uno encima del anterior:
 1. **De fábrica**: según lo que tiene el sistema (batería, red, días leídos) y el aparato (`fabricaVista`). Es lo que la app ya enseñaba.
 2. **Plantilla** de la oficina, por tipo de cliente. Si se corrige, cambia en todos los que la usan.
 3. **Este sistema**: lo que la oficina ajusta para un cliente concreto.
-4. **Lo mío**: para todos los sistemas (`todos`) y para uno (`mio`). Un cliente con dos casas puede tener dos.
+4. **Lo mío**: para todos los sistemas (`todos`) y para uno (`mio`). Un cliente con dos casas puede tener dos: para todas vale lo que se le deja ver en alguna, y cada casa enseña solo lo que tiene permitido.
 
 Cada capa guarda **solo lo que cambia** (`Cambios`). Lo que la oficina añade le llega también a quien ya ordenó lo suyo, junto a su vecina de la capa de abajo y con «Nueva», sin desordenarle nada. «Original» quita solo lo propio.
 

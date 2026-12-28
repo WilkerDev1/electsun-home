@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Api } from '@electsun/contratos'
 import { conserva, disponiblesDe, esDeCliente, esDeSistema, excede, limpia, papelDe, recorta, VISTAS_CLIENTE } from '@electsun/vistas'
 import { plantillas, plantillasDeSistema, sistemas, vistasSistema } from '../bd/esquema.ts'
-import { deLaOficina, deLaPersona, guardaDeSistema, guardaPersonal, papelDeRol, vistaGuardada } from '../consultas/vistas.ts'
+import { deLaOficina, deLaPersona, disponiblesEnAlguno, guardaDeSistema, guardaPersonal, papelDeRol, vistaGuardada } from '../consultas/vistas.ts'
 import { ErrorHttp, noExiste } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
 
@@ -34,7 +34,8 @@ async function guardaMia(p: Pick<Cualquiera, 'ctx' | 'u' | 'req'>, entrada: { ca
   const vista = pedida(p), papel = papelDeRol(p.u.rol)
   if (papelDe(vista) !== papel) throw new ErrorHttp(400, 'vista_ajena', 'Esa vista no es tuya: lo que ve un cliente se ajusta aparte.')
   if (sistemaId && !esDeSistema(vista)) throw noExiste()
-  const oficina = await deLaOficina(p.ctx, vista, sistemaId), D = disponiblesDe(vista, papel, [oficina.plantilla?.cambios, oficina.sistema?.cambios])
+  const oficina = await deLaOficina(p.ctx, vista, sistemaId)
+  const D = papel === 'cliente' && !sistemaId ? await disponiblesEnAlguno(p.ctx, p.u, vista) : disponiblesDe(vista, papel, [oficina.plantilla?.cambios, oficina.sistema?.cambios])
   let cambios = aceptada(entrada.cambios, { vista, papel, disponibles: D })
   if (papel === 'cliente') {
     // Lo que hoy no ve no le llegó, así que no lo manda de vuelta: se le guarda.
