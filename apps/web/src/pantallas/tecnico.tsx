@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ponPedido } from '../datos/vinculo.ts'
 import { muelles } from '../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
-import { aguanta, calorDe, dabaAntes, dibujoDe, fechaEn, garantiasCerca, hayFlota, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, porQueNoRinde, rangoV, SIN_ITEM, sinTelefono, telefonoDe } from '../datos/app.ts'
+import { aguanta, calorDe, dabaAntes, dibujoDe, fechaEn, garantiasCerca, hayFlota, kmTexto, marcarLleva, mesesPorVenir, nDe, necesidad, necesitan, porQueNoRinde, rangoV, SIN_ITEM, sinTelefono, telefonoDe } from '../datos/app.ts'
 import { actividadDe, agendaDe, avisoHace, calladoHace, diaFlota, estadoDe, FLOTA, comoLlegar, fuenteDe, linkDeItem, NOMBRE_ESTADO, nombreEstado, proximaDe, sistemaDe, enlace, totalFlota, vivoDe, type EstadoFlota, type Fuente, type Item, type Parada } from '../datos/flota.ts'
 import { azar, duracion, en, num, PONE, reloj, SALE, sol, vanEn, type Van } from '../datos/modelo.ts'
 import { lineaDe, porLinea, redDe } from '../datos/red.ts'
@@ -67,6 +67,8 @@ export function CeldasVisita({ p, faltan, enCurso, manana, cuando, sola, boton }
   return <><div className="celda vis-c"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h2 className="titular" data-largo={p.item.nombre.length > 22 || undefined}>{p.item.nombre}</h2><p className="tinta2 etiqueta">{[p.item.sector, p.item.cliente].filter(Boolean).join(', ')}</p></div><span className="vis-h"><b>{horaParada(p.hora, p.real)}</b><small className="tinta2">{enCurso ? 'llegaste' : p.estado === 'camino' ? 'llegas' : manana ? cuando ?? 'mañana' : sola && faltan > 0 ? `en ${duracion(Math.round(faltan * 12) / 12)}` : 'hoy'}</small></span></div>{(sola || !!p.tarde) && <div className="fila" style={{ marginTop: 10 }}>{sola && <PildoraEstado x={p.item} />}{!!p.tarde && <span className="pildora mal"><Icono n="reloj" t={14} />Se le dijo {enPalabras(p.dicho!)}</span>}</div>}</div>
     {boton}<div className="dos"><a className="celda dato toca" href={comoLlegar(p.item)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} /><span className="cifra-s junto">{p.km === null ? '' : '≈'}<Cifra v={p.km} dec={0} u="km" /></span><span className="etiqueta tinta2">Cómo llegar</span></a><div className="celda dato"><Icono n="reloj" t={20} /><span className="cifra-s">{duracion(p.dura)}</span><span className="etiqueta tinta2">{p.tipo}</span></div></div></>
 }
+/** Lo que se recorre en el día, sumado; vacío si de ninguna parada se sabe. */
+export const kmRuta = (lista: Parada[]) => kmTexto(lista.some((p) => p.km !== null) ? lista.reduce((a, p) => a + (p.km ?? 0), 0) : null)
 /** La ruta del día: carretera de puntos, con lo hecho, lo que toca y lo que falta. */
 export function Ruta({ compacta }: { compacta?: boolean }) {
   const { ahora, tocarSistema, ancha, papel, ir } = usar(), { lista, k, manana, enCurso } = agendaDe(ahora)

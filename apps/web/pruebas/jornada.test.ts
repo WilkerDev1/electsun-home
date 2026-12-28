@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Agenda, Motivo } from '@electsun/agenda'
+import type { Parada } from '../src/datos/flota.ts'
 import { jornadaDe } from '../src/datos/jornada.ts'
+import { kmRuta } from '../src/pantallas/tecnico.tsx'
 
 const motivo = (id: string, texto: string): Motivo => ({ id, casa: 'c', tipo: 'averia', texto, desde: 0, grave: false, minutos: 60, techo: false, resuelto: false })
 const agenda: Agenda = {
@@ -15,5 +17,10 @@ describe('el día del técnico', () => {
     const [p] = jornadaDe(agenda, 't', '2026-03-02', (id) => ({ id, motivo: 'Protector quemado' }) as never)
     expect(p!.motivo).toBe('Protector quemado. Cable suelto')
     expect(p!.dura).toBe(2)
+  })
+  it('los kilómetros de la ruta son estimados y lo dicen; si no se sabe ninguno, no se ponen', () => {
+    const paradas = (...km: (number | null)[]) => km.map((x) => ({ km: x }) as Parada)
+    expect(kmRuta(paradas(12.4, null, 8))).toBe('≈ 20 km')
+    expect(kmRuta(paradas(null, null))).toBe('')
   })
 })

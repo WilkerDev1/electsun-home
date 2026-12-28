@@ -18,6 +18,10 @@ it('ninguna clase se define en dos hojas', () => {
   for (const [f, css] of HOJAS) if (!RETOCAN.has(f)) for (const m of css.matchAll(/([^{};]*)\{/g)) for (const x of sueltas(m[1]!)) if (/^\.[A-Za-z][\w-]*$/.test(x)) donde.set(x, (donde.get(x) ?? new Set()).add(f))
   expect([...donde].filter(([, F]) => F.size > 1).map(([c, F]) => `${c}: ${[...F].sort().join(', ')}`).sort()).toEqual([])
 })
+it('ni dos animaciones llevan el mismo nombre', () => {
+  const N = HOJAS.flatMap(([f, css]) => [...css.matchAll(/@keyframes ([\w-]+)/g)].map((m) => [m[1]!, f] as const))
+  expect(N.filter(([n], i) => N.findIndex(([q]) => q === n) !== i).map(([n, f]) => `${n}: ${f}`)).toEqual([])
+})
 it('no queda ninguna clase que las pantallas ya no usen', () => {
   const C = new Set(HOJAS.flatMap(([, css]) => [...css.replace(/url\([^)]*\)|"[^"]*"|'[^']*'/g, '').matchAll(/\.([A-Za-z][\w-]*)(?=[^{};]*\{)/g)].map((m) => m[1]!)))
   expect([...C].filter((c) => !vive(c)).sort()).toEqual([])
