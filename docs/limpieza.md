@@ -9,6 +9,7 @@
 | Consultas de `GET /sistemas`, con 13 sistemas | 356 | 45 (163 la vez que además calcula la salud del día) |
 | Consultas de `GET /visitas/pendientes`, oficina y técnico | 171 y 124 | 21 y 21 |
 | Consultas de `GET /agenda/mia` | 122 | 24 |
+| Consultas de `GET /flota` | 44 | 47: tres más, y sirve también a `GET /sistemas` |
 | Consultas de la ficha, administrador y cliente | 99 y 82 | 72 y 53 |
 | Lo que tarda `GET /visitas/pendientes`, oficina | 101 ms | 18 ms |
 | Lo que tarda `GET /agenda/mia` | 73 ms | 21 ms |
@@ -45,35 +46,35 @@ Cada uno va encima del anterior.
 | #70 | El servidor, repartido |
 | El siguiente | Este cierre |
 
-## Punto de partida, en detalle
+## Punto de partida y después, en detalle
 
-Sobre 246178d6 (PR 60). «Código» no cuenta lo generado, las migraciones ni las pruebas; «letras», en miles.
+El antes, sobre 246178d6 (PR 60); el después, sobre #70. «Código» no cuenta lo generado, las migraciones ni las pruebas; «letras», en miles.
 
-| Paquete | Líneas | Letras | Letras por línea | Líneas de prueba |
-| --- | --- | --- | --- | --- |
-| `apps/web` | 31.445 | 4.052 | 129 | 8.652 |
-| `apps/api` | 21.630 | 1.402 | 65 | 19.218 |
-| `packages/escenas` (Blender) | 10.206 | 576 | 56 | 0 |
-| `apps/consola` | 5.861 | 535 | 91 | 1.753 |
-| `packages/contracts` | 4.781 | 288 | 60 | 106 |
-| `apps/movil` | 4.004 | 161 | 40 | 22 |
-| `apps/emulador` | 3.760 | 204 | 54 | 2.277 |
-| `packages/instalacion` | 2.325 | 166 | 72 | 2.479 |
-| `packages/modbus` | 1.948 | 97 | 50 | 1.499 |
-| `apps/link` | 1.844 | 96 | 52 | 1.309 |
-| `apps/lab` | 1.680 | 104 | 62 | 870 |
-| Lo demás | 4.443 | 264 | 59 | 2.355 |
-| **Total** | **93.927** | **7.945** | **85** | **40.540** |
+| Paquete | Líneas | Después | Letras | Después | Líneas de prueba | Después |
+| --- | --- | --- | --- | --- | --- | --- |
+| `apps/web` | 31.445 | 31.303 | 4.052 | 4.013 | 8.652 | 8.657 |
+| `apps/api` | 21.630 | 21.713 | 1.402 | 1.406 | 19.218 | 19.284 |
+| `packages/escenas` (Blender) | 10.206 | 10.206 | 576 | 576 | 0 | 0 |
+| `apps/consola` | 5.861 | 5.854 | 535 | 535 | 1.753 | 1.751 |
+| `packages/contracts` | 4.781 | 4.781 | 288 | 288 | 106 | 106 |
+| `apps/movil` | 4.004 | 4.004 | 161 | 161 | 22 | 22 |
+| `apps/emulador` | 3.760 | 3.735 | 204 | 202 | 2.277 | 2.278 |
+| `packages/instalacion` | 2.325 | 2.325 | 166 | 166 | 2.479 | 2.479 |
+| `packages/modbus` | 1.948 | 1.948 | 97 | 97 | 1.499 | 1.498 |
+| `apps/link` | 1.844 | 1.844 | 96 | 96 | 1.309 | 1.307 |
+| `apps/lab` | 1.680 | 1.678 | 104 | 103 | 870 | 870 |
+| Lo demás | 4.443 | 4.443 | 264 | 264 | 2.355 | 2.355 |
+| **Total** | **93.927** | **93.834** | **7.945** | **7.907** | **40.540** | **40.607** |
 
-| Otras medidas | |
-| --- | --- |
-| Archivos de más de 600 líneas | 15: 11 de código y 4 de pruebas. El mayor, `packages/escenas/fuente/estudio.py` (1.505) |
-| Líneas de más de 200 letras | 7.583 de código y 2.419 de pruebas |
-| Generado en git | 153.263 líneas de `openapi.json` (6,8 MB) y 190.000 de los `snapshot` de las migraciones (4,7 MB) |
-| Lo que baja un teléfono al entrar | Cliente 1,5 MB; técnico 1,9 MB; oficina 2,0 MB. De eso, 647 KB de guion y 78 KB de estilos, iguales para los tres |
-| Arranque de la API | 3 s con la base embebida ya sembrada; 429 MB, con PostgreSQL dentro |
-| Consultas por petición, con 13 sistemas | `GET /sistemas` 356 · `GET /visitas/pendientes` 171 · `GET /agenda/mia` 122 · la ficha 99 · `GET /flota` 44 |
-| Pruebas en GitHub | API 183, 185 y 255 s · Link 185 · Laboratorio y Modbus 153 · Pantallas 140 · Emulador 62 · Tipos 31. En total, 4 min 25 s |
+| Otras medidas | Antes | Después |
+| --- | --- | --- |
+| Archivos de más de 600 líneas | 15: 11 de código y 4 de pruebas. El mayor, `packages/escenas/fuente/estudio.py` (1.505) | Los mismos 15: son datos, contratos o escenas, o tienen un solo oficio |
+| Líneas de más de 200 letras | 7.583 de código y 2.419 de pruebas | 7.523 y 2.423 |
+| Generado en git | 153.263 líneas de `openapi.json` (6,8 MB) y 190.000 de los `snapshot` de las migraciones (4,7 MB) | Solo los `snapshot` |
+| Lo que baja un teléfono al entrar | Cliente 1,5 MB; técnico 1,9 MB; oficina 2,0 MB. De eso, 647 KB de guion y 78 KB de estilos, iguales para los tres | 5 KB menos de guion y estilos, ya comprimidos. No se nota |
+| Arranque de la API | 3 s con la base embebida ya sembrada; 429 MB, con PostgreSQL dentro | No se tocó |
+| Consultas por petición, con 13 sistemas | `GET /sistemas` 356 · `GET /visitas/pendientes` 171 · `GET /agenda/mia` 122 · la ficha 99 · `GET /flota` 44 | 45 · 21 · 24 · 72 · 47 |
+| Pruebas en GitHub | API 183, 185 y 255 s · Link 185 · Laboratorio y Modbus 153 · Pantallas 140 · Emulador 62 · Tipos 31. En total, 4 min 25 s | API 222, 233 y 205 s · Link 186 · Laboratorio y Modbus 166 · Pantallas 132 · Emulador 72 · Tipos 52. En total, 4 min 2 s |
 
 ## La lista
 
