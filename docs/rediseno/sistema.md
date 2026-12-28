@@ -139,7 +139,22 @@ Todo aviso dice **a qué hora empezó y cuánto duró**, en su propia fila, sin 
 - Nunca «Hoy» solo, ni «hace 2 h», ni una fecha sin hora. Lo de segundos es «menos de 1 min», no «0 min».
 - Vale para la tarjeta del caso, «Último aviso», el historial, «Te necesitan», la tabla de sistemas, la ficha rápida, el cliente en la oficina, el buscador, la salida del técnico y el CSV (`aviso_desde`, `aviso_lleva`). La campana, cuando tenga su pantalla, también.
 - La tabla lleva la columna «Aviso», que se ordena por lo que lleva. Con el filtro «Avisos» sale siempre; si no cabe, la hora va bajo el nombre.
+- En la tarjeta de un sistema en la lista solo cabe una cosa: el asunto y cuánto hace («Sin conexión, hace 3 h»). La hora entera está al tocarla.
 - Sale de `cuandoCaso`, `avisoDe` y `hechosDe` (`datos/ficha.ts`). En un `Hecho`: `cuando`, `hasta` y `lapso`, los mismos nombres que en la app.
+
+## La tarjeta de un sistema
+
+Cuatro renglones a la altura de la foto (100 px): nombre, dónde está o qué le pasa, la cifra que manda y las otras. Lo decide `queEnsena` (`ui/tarjeta.ts`).
+
+| Cuándo | Manda | Debajo | A la derecha |
+|---|---|---|---|
+| Hay sol | Lo que da el sol, kW | Casa y batería | El día del sol y sus kWh |
+| De noche, o el sol ya no da nada | Lo que gasta la casa, kW | De dónde sale: batería con «≈ 6 h», o red | Igual |
+| De noche y sin saber lo que gasta | Los kWh de hoy | Casa «—» y de dónde sale | La gráfica |
+| Callado, o con la lista vieja | «—» | Nada | La gráfica en gris, hasta donde llegó |
+| Sin Electsun Link | Nada | Dónde está | Nada |
+
+Un cero con el sol alto sí se enseña. Lo que va mal lleva la forma y el color que tiene en el mapa. Si no cabe, se va la gráfica antes que una cifra.
 
 ## La ficha de un sistema
 

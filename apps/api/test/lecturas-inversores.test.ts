@@ -106,6 +106,11 @@ describe('lo de ahora', () => {
     await manda(s, 0, lee(3000, { 'pv.potencia': 12_000, 'inversor.potencia': 11_800 })); await manda(s, 1, lee(3000))
     const l = await lectura(s)
     expect(l).toMatchObject({ valores: { 'pv.potencia': 12_000, 'carga.potencia': 12_700 }, cargaCalculada: true })
+    // En la lista también: ahí la tarjeta le pone «≈».
+    const enLista = async (id: string) => (await e.ok<Api.Flota>('GET', '/flota', { token: admin })).sistemas.find((x) => x.id === id)!.consumoW
+    expect(await enLista(s.id)).toEqual({ valor: 12_700, tipo: 'calculado' })
+    const medida = await nave(3); await vuelta(medida)
+    expect(await enLista(medida.id)).toMatchObject({ tipo: 'medido' })
     expect(l.porInversor![s.I[0]!]).toMatchObject({ pvPropio: 6000, valores: { 'pv.potencia': 12_000 } })
     expect(l.porInversor![s.I[1]!]).not.toHaveProperty('pvPropio')
   })

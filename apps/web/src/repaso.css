@@ -46,6 +46,11 @@ select.vi-in.vi-in.vi-in { appearance: none; padding-right: 48px; background-ima
 .e-barra > .migas { flex: 1 1 0; min-width: 0; } .e-barra > .migas .al-tit { min-width: 0; } .e-barra > .migas h1.corta { margin: 0; max-width: 100%; }
 .t-cuenta > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tar-t > .fila > .corta { flex: 0 1 auto; min-width: 0; } .tar-t > .fila > svg { flex: none; } .tar-t { grid-template-columns: minmax(0, 1fr); }
+/* La tarjeta de un sistema: cuatro renglones a la altura de su foto. Lo que no cabe se quita antes de partirse. */
+.tar-t { container-type: inline-size; align-content: center; } .tar-s { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: -3px -4px -3px 0; } .tar-s > svg { grid-area: 1 / 1; } .tar-s > svg:first-child { width: 100%; height: 100%; }
+.tar-a { display: flex; color: var(--tinta2); } .tar-a > :last-child:not(:first-child) { flex: none; white-space: pre; } @container (max-width: 205px) { .tar-a[data-largo] i { display: none; } .tar-p { gap: 6px !important; } } .tar-a i { font-style: normal; } .tar[data-estado=falla] .tar-a, .tar[data-estado=sinluz] .tar-a { color: var(--falla); } .tar[data-estado=aviso] .tar-a { color: var(--tinta); } .tar-n { color: var(--tinta2); margin-top: 4px; }
+.tar-c { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; height: 26px; overflow: hidden; } .tar-m { display: flex; align-items: center; gap: 5px; flex: none; } .tar-m > svg { flex: none; } /* Con menos de 44 px la gráfica no dice nada: salta de renglón y no se ve. */ .tar-m .u { padding-right: 1px; } .tar-t .tar-g { flex: 1 0 44px; max-width: 74px; margin-left: auto; }
+.tar-p { display: flex; align-items: center; gap: 10px; min-height: 18px; white-space: nowrap; font: 500 13px/18px 'Electsun Sans'; } .tar-d { display: inline-flex; align-items: center; gap: 3px; } .tar-d > svg { flex: none; } .tar-d[data-fuerte] { font-weight: 650; } .tar-d > span:not(.oculto) { margin-left: 3px; } .tar-d small.van { margin-left: 4px; font-size: 12px; } .tar-h { display: flex; margin-left: auto; color: var(--tinta2); }
 .ad-r3 .celda { container-type: inline-size; } .ad-r3 .cifra-l { font-size: min(44px, 23cqi); }
 
 /* ── Dedo y teclado ── */
