@@ -1,30 +1,15 @@
-import type { Perfil } from '@electsun/contratos'
+import type { EnlaceLink as Enlace, MaquinaLink as Maquina, Perfil, VistaLink as Vista } from '@electsun/contratos'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Achaque, Detalle, Dia, DiaReal, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico } from '../../emulador/src/detalle.ts'
 import type { Entrada } from '../../emulador/src/servidor.ts'
-import type { Vista as VistaDelLink } from '../../link/src/ventana.ts'
 import { anotar, CINTA_VACIA, type Cinta, type Trama } from './bus/cinta'
 
 export type { Achaque, Detalle, Dia, DiaReal, Entrada, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico }
-/** Cómo se lleva el Link con su inversor. Un Link de antes no lo cuenta. */
-export interface Enlace {
-  via: 'bluetooth' | 'cable' | 'red'; desde: string | null; cortes: number; senal: { dbm: number; ts: string } | null
-  preguntas: { hechas: number; contestadas: number; ilegibles: number }
-  /** De los últimos cinco minutos. */
-  msPregunta: { ultimo: number; media: number; peor: number } | null
-  /** Las últimas vueltas, de la más vieja a la más nueva. */
-  reciente: { ts: string; ms: number; hechas: number; contestadas: number }[]
-}
-/** El aparato que hace de Link. Lo que no puede medir viene nulo. */
-export interface Maquina {
-  arranque: string; cpuPct: number | null; tempC: number | null; memoria: { usadaMb: number; totalMb: number } | null; discoLibreGb: number | null
-  bateria: { pct: number; enchufada: boolean } | null; red: { via: 'wifi' | 'cable'; dbm: number | null } | null
-}
-export type Vista = VistaDelLink & { enlace?: Enlace; maquina?: Maquina }
+export type { Enlace, Maquina, Vista }
 /** La planta que se lee de un inversor de verdad. */
 export const REAL = 'real'
 
-const pedir = async <T,>(ruta: string, cuerpo?: unknown): Promise<T> => {
+export const pedir = async <T,>(ruta: string, cuerpo?: unknown): Promise<T> => {
   const r = await fetch(ruta, cuerpo === undefined ? undefined : { method: 'POST', body: JSON.stringify(cuerpo) })
   const x = (await r.json()) as T & { mensaje?: string }
   if (!r.ok) throw new Error(x.mensaje ?? `Error ${r.status}`)
@@ -36,7 +21,7 @@ export const verLugares = () => pedir<Lugares>('/lugares')
  * Escucha una dirección en vivo. Con la pantalla apagada se cuelga y al volver llama otra vez, sin fiarse de la conexión vieja:
  * en el teléfono suele quedar abierta y muda. Por lo mismo, si pasa `paciencia` sin oír nada, vuelve a llamar.
  */
-function escuchar(url: string, oidos: Record<string, (x: never) => void>, alCortarse: (si: boolean) => void, paciencia: number): () => void {
+export function escuchar(url: string, oidos: Record<string, (x: never) => void>, alCortarse: (si: boolean) => void, paciencia: number): () => void {
   let fuente: EventSource | null = null, otra: ReturnType<typeof setTimeout> | undefined, guardia: ReturnType<typeof setTimeout> | undefined, vivo = true, fallos = 0
   const colgar = () => { fuente?.close(); fuente = null; clearTimeout(otra); clearTimeout(guardia) }
   const velar = () => { clearTimeout(guardia); guardia = setTimeout(() => { alCortarse(true); abrir() }, paciencia) }

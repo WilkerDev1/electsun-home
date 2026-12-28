@@ -1,0 +1,59 @@
+/* La app de los Links: los mismos colores y piezas de la consola, sin la casa. */
+.app-links { height: 100svh; display: grid; grid-template-columns: 96px minmax(0, 1fr); background: var(--fondo) }
+.app-links > nav { display: flex; flex-direction: column; gap: 10px; padding: 20px 0; background: var(--celda2) }
+.app-links > nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--tinta2); font: 600 .75rem/1rem 'Electsun Sans'; text-decoration: none }
+.app-links > nav a span { display: grid; place-items: center; width: 60px; height: 36px; border-radius: 18px; transition: background-color var(--efecto), border-radius var(--espacioRapido) }
+.app-links > nav a:hover span { background: var(--celda3) }
+.app-links > nav a[aria-current] { color: var(--tinta) } .app-links > nav a[aria-current] span { background: var(--primario); color: var(--sobrePrimario) }
+.app-links > iframe { width: 100%; height: 100%; border: 0; background: var(--hondo) }
+.hoja-app { height: 100svh; overflow: auto; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: thin }
+.hoja-app > * { flex: none; width: 100%; max-width: 1360px } .hoja-app a:not([class]) { color: inherit; text-underline-offset: 3px }
+.hoja-app a.bt, .hoja-app a.ic { text-decoration: none }
+.cabeza { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 48px } .cabeza h1 { font: 650 1.75rem/2.25rem var(--cifra); letter-spacing: -.02em } .cabeza > .bt { margin-left: auto }
+.principal { background: var(--primario); color: var(--sobrePrimario) }
+.fase { display: flex; align-items: center; gap: 6px; font-weight: 600 } p.fase[data-tono=bien], [data-tono=bien] > .fase { color: var(--bien) } p.fase[data-tono=mal], [data-tono=mal] > .fase { color: var(--falla) } p.fase[data-tono=aviso], [data-tono=aviso] > .fase { color: var(--aviso) }
+.mal { display: flex; align-items: center; gap: 8px; color: var(--falla); font-weight: 600 } .nada { padding: 28px 0; color: var(--tinta2) }
+
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px }
+.tarjeta-link { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 28px; background: var(--celda); color: inherit; text-decoration: none; transition: border-radius var(--espacioRapido) } .tarjeta-link:hover { border-radius: 20px }
+.tarjeta-link header { display: flex; align-items: center; justify-content: space-between; gap: 10px } .tarjeta-link h2 { font: 650 1.3125rem/1.625rem var(--cifra) } .tarjeta-link .latidos { height: 30px; width: 100% } .tarjeta-link .latidos i { max-width: none }
+
+.anadir { width: min(480px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 28px; background: var(--celda2); color: var(--tinta) } .anadir::backdrop { background: var(--velo) }
+.anadir form { display: flex; flex-direction: column; gap: 18px } .anadir header { display: flex; align-items: center; justify-content: space-between } .anadir h2 { font: 650 1.3125rem/1.625rem var(--cifra) }
+.anadir fieldset { margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: 110px 1fr; gap: 12px } .anadir legend { padding: 0 0 8px; font-weight: 600 } .anadir fieldset .bt { grid-column: 1 / -1; padding: 0 20px }
+.anadir label { display: flex; flex-direction: column; gap: 4px; font: 500 .8125rem/1.125rem 'Electsun Sans'; color: var(--tinta2) }
+.anadir input, .buscar { min-height: 48px; padding: 0 14px; border: 1.5px solid var(--celda4); border-radius: 14px; background: var(--celda); color: var(--tinta); font: 500 1rem/1.5rem 'Electsun Sans' } .anadir input { width: 100% }
+.otros-caminos { display: flex; flex-direction: column; gap: 3px; border-radius: 18px; overflow: hidden } .otros-caminos li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--celda3); color: var(--tinta2) } .otros-caminos small { margin-left: auto }
+
+.partes { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none } .partes a { flex: none; min-height: 44px; display: grid; place-items: center; padding: 0 18px; border-radius: 8px; background: var(--celda3); color: var(--tinta); font: 600 .875rem/1.125rem 'Electsun Sans'; text-decoration: none; transition: border-radius var(--espacioRapido), background-color var(--efecto) }
+.partes a:first-child { border-radius: 22px 8px 8px 22px } .partes a:last-child { border-radius: 8px 22px 22px 8px } .partes a[aria-current] { background: var(--primario); color: var(--sobrePrimario); border-radius: 22px }
+.partes a:focus-visible, .app-links > nav a:focus-visible { outline-offset: -3px }
+
+.celda-app { min-width: 0; padding: 20px; border-radius: 28px; background: var(--celda); display: flex; flex-direction: column; gap: 14px } .celda-app h2 { font: 650 1.1875rem/1.5rem var(--cifra) } .celda-app h2 small { margin-left: 8px } .celda-app h3 { margin: 0; font-weight: 600 }
+.celda-app > header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px } .celda-app .contesta { padding: 0; background: none } .celda-app .maquina dl > div { background: var(--celda3) } .celda-app .maquina h3 { margin-top: 6px }
+.celda-app .dato dd small { display: block } .contenido[data-vieja] { opacity: .55 }
+.celdas-app { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start } .celdas-app.tres { grid-template-columns: repeat(3, minmax(0, 1fr)) } .celdas-app:has(> :only-child) { grid-template-columns: minmax(0, 660px) } .celdas-app:has(> .grupos) { grid-template-columns: 340px minmax(0, 1fr) }
+.grupos { columns: 2 300px; column-gap: 12px } .grupos .celda-app { break-inside: avoid; margin-bottom: 12px } .dato[data-viejo] dd { color: var(--tinta2) }
+.busqueda { display: flex; flex-wrap: wrap; gap: 4px } .busqueda li { padding: 4px 10px; border-radius: 10px; background: var(--celda3); font-weight: 600; font-size: .8125rem } .busqueda small { margin-left: 5px } .busqueda [data-hecho] { opacity: .5 } .busqueda [data-ahora] { background: var(--primario); color: var(--sobrePrimario) } .busqueda [data-ahora] small { color: inherit }
+.avisos-app { display: flex; flex-direction: column; gap: 3px; border-radius: 18px; overflow: hidden } .avisos-app li { display: flex; gap: 10px; padding: 10px 12px; background: var(--solCaja); color: var(--sobreSol) } .avisos-app li[data-grave=critica] { background: var(--fallaCaja); color: var(--sobreFalla) } .avisos-app small { display: block; color: inherit }
+
+.hoja-app[data-parte=cable] { overflow: hidden; padding-bottom: 0 } .hoja-app[data-parte=cable] > .contenido { flex: 1; min-height: 0; max-width: none } .cable-app { height: 100% } .cable-app > .instrumento { height: 100%; padding: 0 } .cable-app[data-forma=pila] { overflow: auto } .cable-app[data-forma=pila] > .instrumento { height: auto }
+
+.registro ol { display: flex; flex-direction: column } .registro li { display: grid; grid-template-columns: 84px 18px 1fr; align-items: start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--linea); overflow-wrap: anywhere } .registro li:first-child { border: 0 } .registro time { color: var(--tinta2); font-variant-numeric: tabular-nums } .registro li[data-mal] { color: var(--falla) } .registro svg { margin-top: 2px }
+.pruebas { max-width: 760px !important } .pruebas li { display: grid; grid-template-columns: 20px 200px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--linea) } .pruebas li:first-child { border: 0 } .pruebas [data-bien=true] svg { color: var(--bien) } .pruebas [data-bien=false] { color: var(--falla) } .pruebas .nota { color: var(--tinta2) }
+.en-curso i { width: 18px; height: 18px; border-radius: 6px; background: var(--astro); animation: gira 1.4s cubic-bezier(.4, 0, .2, 1) infinite }
+
+.tabla-app { overflow: auto; margin: 0 -20px -20px; border-radius: 0 0 28px 28px } .tabla-app.alta { max-height: 68svh } .tabla-app table { width: 100%; border-collapse: collapse } .tabla-app :is(th, td) { padding: 10px 12px; text-align: left; vertical-align: top } .tabla-app :is(th, td):first-child { padding-left: 20px } .tabla-app :is(th, td):last-child { padding-right: 20px }
+.tabla-app th { position: sticky; top: 0; z-index: 1; background: var(--celda); color: var(--tinta2); font: 600 .75rem/1rem 'Electsun Sans'; white-space: nowrap } .tabla-app td { border-top: 1px solid var(--linea) } .tabla-app td small { display: block } .tabla-app td a { font-weight: 600 } .tabla-app .num { font-variant-numeric: tabular-nums; white-space: nowrap } .tabla-app .nota { max-width: 60ch; margin-top: 4px }
+.visto { display: inline-grid; grid-template-columns: 64px auto; align-items: center; gap: 2px 8px; font-weight: 500; text-align: left } .visto i { height: 8px; border-radius: 4px; background: var(--celda3); overflow: hidden } .visto i b { display: block; height: 100%; background: var(--bien) } .visto small { grid-column: 2 } .visto:not([data-n]) { color: var(--tinta2) }
+.certeza { display: inline-block; padding: 1px 9px; border-radius: 10px; background: var(--celda3); font: 600 .75rem/1.25rem 'Electsun Sans'; white-space: nowrap } .certeza[data-c=equipo_real] { background: var(--bienCaja); color: var(--sobreBien) } .certeza[data-c=dudosa] { background: var(--solCaja); color: var(--sobreSol) }
+.buscar { display: flex; align-items: center; gap: 8px; min-height: 42px } .buscar input { width: 210px; border: 0; background: none } .buscar input:focus { outline: none } .buscar:focus-within { outline: 3px solid var(--foco); outline-offset: 2px }
+.celda-app .filtros { margin: 0; padding: 0; flex-wrap: wrap }
+:is(.emular, .fuentes) li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--linea) } :is(.emular, .fuentes) li:first-child { border: 0 } :is(.emular, .fuentes) span { min-width: 0; flex: 1; overflow-wrap: anywhere } :is(.emular, .fuentes) small { display: block }
+.versiones li { display: grid; grid-template-columns: 60px 110px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--linea) } .versiones li:first-child { border: 0 } .versiones time { color: var(--tinta2) } .versiones summary { cursor: pointer } .versiones code { display: block; max-height: 260px; overflow: auto; margin-top: 8px; padding: 12px; border-radius: 14px; background: var(--celda3); font: 400 .8125rem/1.25rem ui-monospace, monospace; white-space: pre-wrap }
+
+@media (max-width: 1100px) { .celdas-app.tres { grid-template-columns: 1fr 1fr } .celdas-app:has(> .grupos) { grid-template-columns: 1fr } }
+@media (max-width: 760px) {
+  .app-links { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto } .app-links > nav { order: 1; flex-direction: row; justify-content: space-around; padding: 8px 0 calc(8px + var(--pie)) } .app-links > iframe, .hoja-app { height: 100% }
+  .hoja-app { padding: 16px 14px 24px } .celdas-app, .celdas-app.tres, .celdas-app:has(> .grupos) { grid-template-columns: minmax(0, 1fr) } .pruebas li { grid-template-columns: 20px 1fr } .pruebas li span { grid-column: 2 } .versiones li { grid-template-columns: 60px 1fr } .versiones li > :last-child { grid-column: 1 / -1 }
+}

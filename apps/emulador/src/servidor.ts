@@ -52,9 +52,12 @@ const JUNTAR = 40
 /** Sin nadie mirando, el lector de prueba calla solo. */
 const GRACIA = 8000
 
+/** Verdadero si la ruta era suya y ya contestó. */
+export type Rutas = (camino: readonly string[], req: IncomingMessage, res: ServerResponse) => boolean | Promise<boolean>
+
 const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
-export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = null, listo: () => boolean = () => true): Server {
+export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = null, listo: () => boolean = () => true, rutas?: Rutas): Server {
   /** Quien esté mirando una planta ve cada cambio al momento, sin esperar al siguiente envío. */
   const miradas = new Map<Puesto, Set<() => void>>()
   const avisar = (p: Puesto) => { for (const f of miradas.get(p) ?? []) f() }
@@ -75,6 +78,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
     const { pathname } = new URL(req.url ?? '/', 'http://local')
     const [raiz, nombre, vista, ...resto] = pathname.split('/').filter(Boolean)
     const lee = req.method === 'GET'
+    if (await rutas?.(pathname.split('/').filter(Boolean), req, res)) return
     if (raiz === 'estado' && !nombre && lee) {
       return json(res, 200, { memoriaMb: Math.round(process.memoryUsage.rss() / 1048576), plantas: Object.fromEntries([...puestos].map(([n, p]) => [n, p.puerto?.cuentas ?? null])) })
     }
@@ -173,14 +177,14 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
   return servidor
 }
 
-function json(res: ServerResponse, codigo: number, x: unknown): void {
+export function json(res: ServerResponse, codigo: number, x: unknown): void {
   const texto = JSON.stringify(x), cabeza = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
   // Un perfil son 50 KB; comprimido, seis.
   if (texto.length > 2000 && acepta(res.req)) res.writeHead(codigo, { ...cabeza, 'content-encoding': 'gzip' }).end(gzipSync(texto, { level: 3 }))
   else res.writeHead(codigo, cabeza).end(texto)
 }
 
-async function cuerpo(req: IncomingMessage): Promise<unknown> {
+export async function cuerpo(req: IncomingMessage): Promise<unknown> {
   let s = ''
   for await (const d of req) { s += d; if (s.length > 10_000) return null }
   try { return JSON.parse(s) } catch { return null }

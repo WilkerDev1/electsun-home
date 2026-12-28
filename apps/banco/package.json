@@ -1,0 +1,18 @@
+{
+  "name": "@electsun/banco",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "inicio": "cd src-tauri && cargo run --release",
+    "navegador": "node --max-semi-space-size=2 --max-old-space-size=96 src/index.ts",
+    "test": "vitest run",
+    "tipos": "tsc -p ."
+  },
+  "dependencies": {
+    "@electsun/contratos": "workspace:*",
+    "@electsun/modbus": "workspace:*",
+    "@electsun/perfiles": "workspace:*",
+    "zod": "^4.6.0"
+  }
+}

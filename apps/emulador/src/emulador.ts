@@ -6,7 +6,7 @@ import { tomarTurno } from '../../link/src/identidad.ts'
 import type { ConfigPlanta } from './config.ts'
 import { LinkVisto, Real, Salida } from './enlace.ts'
 import { Puesto, recuerdo } from './puesto.ts'
-import { crearServidor } from './servidor.ts'
+import { crearServidor, type Rutas } from './servidor.ts'
 
 export { elegirPerfil } from './puesto.ts'
 export interface Opciones {
@@ -25,10 +25,12 @@ export interface Opciones {
   realEscena?: Api.Escena
   realBateriaKwh?: number | null
   realBateriaReserva?: number | null
+  /** Rutas de quien lo lleva dentro (`apps/banco`), con las mismas comprobaciones que las demás. */
+  rutas?: Rutas
 }
 export interface Emulador { puestos: Map<string, Puesto>; puerto: number; parar: () => Promise<void> }
 
-export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena, realBateriaKwh, realBateriaReserva }: Opciones): Promise<Emulador> {
+export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena, realBateriaKwh, realBateriaReserva, rutas }: Opciones): Promise<Emulador> {
   // Dos con la misma carpeta se quitarían los puertos virtuales uno a otro.
   const turno = join(datos, 'emulador', 'turno')
   if (!tomarTurno(turno)) throw new Error(`Ya hay otro emulador en marcha con la carpeta ${datos}. Ciérralo, o usa otra con DATOS_DIR.`)
@@ -43,7 +45,7 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     rmSync(turno, { force: true })
   }
   const elReal = real ? new Real(real, { nombre: realNombre, escena: realEscena, bateriaKwh: realBateriaKwh, bateriaReserva: realBateriaReserva, archivo: join(datos, 'inversor-real.json') }) : null
-  const servidor = crearServidor(puestos, elReal, () => listo)
+  const servidor = crearServidor(puestos, elReal, () => listo, rutas)
   const memoria = recuerdo(datos)
   const lista = plantas.map((x, i) => {
     const combinaciones = [x].flat(), { nombre } = combinaciones[0]!

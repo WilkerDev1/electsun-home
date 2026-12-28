@@ -2,7 +2,8 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import type { Astros } from '@/cielo/tipos'
 import { energia, porciento } from '@/formato'
 import { useReducedMotion, type SharedValue } from '../base/animado'
-import { dormido, type Cinta } from '../bus/cinta'
+import type { Cinta } from '../bus/cinta'
+import { Latidos } from '../bus/Latidos'
 import type { Detalle, Entrada } from '../datos'
 import { Equipo, estadoDe, Medidor, modulosDe, piezaDe, Rosa, type Manifiesto } from '../equipos/Equipo'
 import { Marcado } from '../equipos/Avisos'
@@ -18,13 +19,6 @@ import { Rios } from './Rios'
 
 export type Pieza = `string${number}` | 'inversor' | 'bateria' | 'calle' | 'link' | 'casa'
 export const en = (c: Caja): CSSProperties => ({ left: c.x, top: c.y, width: c.ancho, height: c.alto })
-
-/** Los últimos intercambios, uno por barra: lo alto, lo que tardó; en rojo, el que falló. */
-export function Latidos({ cinta, cuantos = 14, vueltas }: { cinta: Cinta; cuantos?: number; /** Las que cuenta el propio Link: están desde antes de abrir la consola. */ vueltas?: readonly { ts: string; ms: number; hechas: number; contestadas: number }[] | undefined }) {
-  if (vueltas?.length) { const v = vueltas.slice(-cuantos), tope = Math.max(400, ...v.map((x) => x.ms)); return <span className="latidos" aria-hidden>{Array.from({ length: cuantos }, (_, k) => { const x = v[k - (cuantos - v.length)]; return <i key={x?.ts ?? `v${k}`} data-mal={(x && x.contestadas < x.hechas) || undefined} data-nada={!x || undefined} style={{ '--h': x ? 0.2 + (x.ms / tope) * 0.8 : 0.5 } as CSSProperties} /> })}</span> }
-  const l = cinta.lista.filter((i) => i.cerrado).slice(0, cuantos).reverse()
-  return <span className="latidos" aria-hidden>{Array.from({ length: cuantos }, (_, k) => { const i = l[k - (cuantos - l.length)]; return <i key={i?.n ?? `v${k}`} data-mal={(i?.fallo && !dormido(i)) || undefined} data-nada={!i || dormido(i) || undefined} style={{ '--h': i?.ms != null ? Math.min(1, 0.2 + i.ms / 420) : 0.5 } as CSSProperties} /> })}</span>
-}
 
 /** El par RS485, del inversor al Link: una luz por cada trama que pasa, de ida o de vuelta. */
 export function HiloDatos({ de, a, cinta, suelto = false, camino, radio = false }: { /** Hablan por Bluetooth: no hay cable que pintar. */ radio?: boolean; de: readonly [number, number]; a: readonly [number, number]; cinta: Cinta; suelto?: boolean; /** Por dónde va, si no es derecho. */ camino?: string }) {

@@ -6,7 +6,7 @@ import { di, vatios } from '../palabras'
 
 const SENTIDOS: Record<string, readonly [string, string]> = { 'bateria.potencia': ['entregando', 'cargando'], 'red.potencia': ['importando', 'exportando'] }
 
-export interface Dato { clave: string; valor: number | string; ts: number; /** Hace rato que no se lee: ya no vale como «ahora». */ viejo: boolean; /** Comprobado contra un equipo de verdad, no solo sacado de un manual. */ verificado: boolean }
+export interface Dato { clave: string; valor: number | string; ts: number; /** Hace rato que no se lee: ya no vale como «ahora». */ viejo: boolean; /** Comprobado contra un equipo de verdad, no solo sacado de un manual. */ verificado: boolean; /** No lo dice el equipo: sale de juntar otras cosas, y lleva «≈». */ deducido: boolean }
 export interface Leido { de: (clave: string) => Dato | null; n: (clave: string) => number | null; todos: Dato[]; /** Hora del Link, no la del teléfono. */ ahora: number }
 
 /** Lo que se espera a la siguiente vuelta antes de dar lo leído por viejo, en ms: dos vueltas y media, y nunca menos de veinte segundos. */
@@ -19,17 +19,21 @@ export function leer(v: Vista | null | undefined, perfil: Perfil | null, ahora: 
   const derivado = new Map(perfil?.derivados.map((d) => [d.clave, d.terminos.map((t) => t.clave)]))
   const bueno = (k: string, hondo = 0): boolean => { const r = registro.get(k); return r ? r.confianza === 'equipo_real' : hondo < 4 && !!derivado.get(k)?.every((x) => bueno(x, hondo + 1)) }
   const lento = (k: string, hondo = 0): boolean => { const r = registro.get(k); return r ? r.ritmo !== 'rapida' : hondo < 4 && !!derivado.get(k)?.some((x) => lento(x, hondo + 1)) }
+  // Sumar las fases o las entradas de lo mismo sigue siendo leerlo; sacar el consumo del inversor y la red, no. Lo que sale por el respaldo se mide y es de los dos.
+  const de = (k: string) => k.replace(/^crudo\./, '').split('.')[0]!
+  const deducido = (k: string) => { const r = registro.get(k); return r ? !!r.calculada : !!derivado.get(k)?.some((x) => de(x) !== de(k) && de(x) !== 'respaldo') }
   const todos = Object.entries(v?.valores ?? {}).flatMap(([clave, x]): Dato[] => {
     if (typeof x.valor !== 'number' && typeof x.valor !== 'string') return []
     const ts = Date.parse(x.ts)
-    return [{ clave, valor: x.valor, ts, viejo: ahora - ts > Math.max(lento(clave) ? 180_000 : 0, paciencia(ritmo)), verificado: bueno(clave) }]
+    return [{ clave, valor: x.valor, ts, viejo: ahora - ts > Math.max(lento(clave) ? 180_000 : 0, paciencia(ritmo)), verificado: bueno(clave), deducido: deducido(clave) }]
   })
   const m = new Map(todos.map((d) => [d.clave, d]))
   return { todos, ahora, de: (k) => m.get(k) ?? null, n: (k) => { const x = m.get(k)?.valor; return typeof x === 'number' ? x : null } }
 }
 
-/** Un valor como se lee, con los decimales que le tocan. `largo`: con el sentido en palabras. */
-export function dicho(d: Dato, largo = false): string {
+/** Un valor como se lee, con los decimales que le tocan, y «≈» si se deduce. `largo`: con el sentido en palabras. */
+export const dicho = (d: Dato, largo = false): string => (d.deducido ? '≈ ' : '') + tal(d, largo)
+function tal(d: Dato, largo: boolean): string {
   const m = metricaDe(d.clave)
   if (typeof d.valor === 'number' && m?.unidad === 'W') { const s = SENTIDOS[d.clave], w = d.valor; return di(vatios(w)) + (largo && s && Math.abs(w) >= 20 ? ` ${s[w > 0 ? 0 : 1]}` : '') }
   if (typeof d.valor === 'string') return d.clave === 'inversor.estado' && esEstado(d.valor) ? nombreEstado(d.valor) : d.valor
@@ -68,7 +72,7 @@ export function hoyDe(l: Leido, zona: string, hayBateria: boolean): Hoy {
   const partes: [Dato | null, 1 | -1][] = [[producido, 1], [comprado, 1], [vendido, -1], ...(hayBateria ? [[cargado, -1], [usado, 1]] as [Dato | null, 1 | -1][] : [])]
   // Si falta una parte, no hay cuenta: sin ella el gasto saldría mal sin que se notara.
   const hay = partes.every(([d]) => d), suma = partes.reduce((s, [d, signo]) => s + signo * Number(d?.valor ?? 0), 0)
-  const cuenta: Dato | null = hay && suma > -0.05 ? { clave: 'energia.hoy.carga', valor: Math.max(0, suma), ts: Math.min(...partes.map(([d]) => d!.ts)), viejo: partes.some(([d]) => d!.viejo), verificado: true } : null
+  const cuenta: Dato | null = hay && suma > -0.05 ? { clave: 'energia.hoy.carga', valor: Math.max(0, suma), ts: Math.min(...partes.map(([d]) => d!.ts)), viejo: partes.some(([d]) => d!.viejo), verificado: true, deducido: true } : null
   return { producido, comprado, vendido, cargado, usado, gastado: leido ?? cuenta, deducido: !leido }
 }
 

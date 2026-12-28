@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import { METRICAS } from './metricas.ts'
+import { TramaLink, VistaLink } from './link.ts'
 import * as msg from './mensajes.ts'
 import { Perfil } from './perfil.ts'
 import * as api from './api.ts'
@@ -19,6 +20,10 @@ escribe('mensajes.schema.json', {
   $defs: Object.fromEntries(
     (['MsgEstado', 'MsgEquipo', 'MsgTelemetria', 'MsgEvento', 'MsgOrden', 'MsgRespuesta'] as const).map((n) => [n, z.toJSONSchema(msg[n], { io: 'input' })]),
   ),
+})
+escribe('link.schema.json', {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $defs: { VistaLink: z.toJSONSchema(VistaLink, { io: 'input' }), TramaLink: z.toJSONSchema(TramaLink, { io: 'input' }) },
 })
 
 const esquema = (s: z.ZodType, io: 'input' | 'output') => {

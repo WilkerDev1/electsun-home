@@ -71,6 +71,8 @@ En `http://127.0.0.1:8091` (`EMULADOR_PUERTO`), solo desde esta máquina y, si e
 | `LINK_REAL_BATERIA_RESERVA` | Hasta qué % baja su batería en un apagón: `10`. Se descuenta de cuánto dura. Vacío es que no se sabe, y entonces no se dice cuánto dura |
 | `LINK_REAL_ESCENA` | El edificio con que se dibuja: `casa` si no se dice |
 
+La app de los Link (`apps/banco`) lleva el emulador dentro: `arrancar({ rutas })` le deja contestar antes que él a sus propias direcciones, con el mismo control de quién pregunta. Las páginas solo se dejan meter en un marco del mismo origen.
+
 **El emulador no abre nunca el puerto del adaptador real.** El único que habla con ese inversor es el Link; aquí solo se mira por su ventana.
 
 ## Como un equipo real

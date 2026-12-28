@@ -4,7 +4,8 @@ import { Cola, type Pendiente } from './cola.ts'
 import type { Identidad } from './identidad.ts'
 
 export interface OpcionesServidor {
-  url: string; identidad: Identidad; cola: Cola; estado: () => object; alOrdenar: (o: MsgOrden) => void; aviso: (t: string) => void
+  /** Nulo: este Link no tiene servidor. Nada sale y nada se guarda. */
+  url: string | null; identidad: Identidad; cola: Cola; estado: () => object; alOrdenar: (o: MsgOrden) => void; aviso: (t: string) => void
   alConectar: () => void
   /** Conectado y con lo atrasado ya entregado. */
   alDia: () => void
@@ -16,7 +17,7 @@ export interface OpcionesServidor {
  */
 export class Servidor {
   readonly #o: OpcionesServidor
-  readonly #cliente: MqttClient
+  readonly #cliente: MqttClient | null
   /** Publicaciones sin acuse todavía; al cortarse la conexión se dan por no entregadas. */
   readonly #pendientes = new Set<(ok: boolean) => void>()
   readonly #enviando = new Set<Promise<void>>()
@@ -27,30 +28,31 @@ export class Servidor {
   constructor(o: OpcionesServidor) {
     this.#o = o
     const { linkId, clave } = o.identidad
-    this.#cliente = mqtt.connect(o.url, {
+    if (o.url === null) { this.#cliente = null; return }
+    const cliente = this.#cliente = mqtt.connect(o.url, {
       clientId: linkId, username: linkId, password: clave, clean: true, keepalive: 15, reconnectPeriod: 3000, connectTimeout: 10_000, queueQoSZero: false,
       // El primer intento suele llegar antes que el alta: que lo rechacen no es motivo para rendirse.
       reconnectOnConnackError: true, will: this.#voluntad(),
     })
-    this.#cliente.on('connect', () => {
+    cliente.on('connect', () => {
       // Hasta que el servidor acusa la suscripción, una orden se perdería: antes de eso no se dice «en línea».
-      this.#cliente.subscribe(tema(linkId, 'orden'), { qos: 1 }, (e) => {
-        if (!this.#cliente.connected) return
+      cliente.subscribe(tema(linkId, 'orden'), { qos: 1 }, (e) => {
+        if (!cliente.connected) return
         if (e) o.aviso(`No pude suscribirme a las órdenes: ${e.message}`)
         this.anunciarEstado()
         o.alConectar()
         void this.#vaciar().then(() => o.alDia())
       })
     })
-    this.#cliente.on('close', () => {
-      this.#cliente.options.will = this.#voluntad()
+    cliente.on('close', () => {
+      cliente.options.will = this.#voluntad()
       this.#soltar()
     })
     let ultimo = ''
-    this.#cliente.on('error', (e) => { if (e.message !== ultimo) o.aviso(`MQTT: ${(ultimo = e.message)}`) })
-    this.#cliente.on('message', (_, carga) => this.#orden(carga.toString()))
+    cliente.on('error', (e) => { if (e.message !== ultimo) o.aviso(`MQTT: ${(ultimo = e.message)}`) })
+    cliente.on('message', (_, carga) => this.#orden(carga.toString()))
   }
-  get conectado() { return this.#cliente.connected }
+  get conectado() { return this.#cliente?.connected ?? false }
   #soltar() { for (const f of this.#pendientes) f(false) }
   #voluntad() {
     return { topic: tema(this.#o.identidad.linkId, 'estado'), payload: Buffer.from(JSON.stringify({ v: 1, ts: new Date().toISOString(), enLinea: false })), qos: 1 as const, retain: true }
@@ -68,12 +70,13 @@ export class Servidor {
 
   /** Verdadero solo si el servidor lo confirmó. */
   #publicar(canal: Parameters<typeof tema>[1], carga: string, retain = false): Promise<boolean> {
-    if (!this.conectado) return Promise.resolve(false)
+    const cliente = this.#cliente
+    if (!cliente?.connected) return Promise.resolve(false)
     return new Promise((ok) => {
       const fin = (entregado: boolean) => { clearTimeout(reloj); this.#pendientes.delete(fin); ok(entregado) }
       const reloj = setTimeout(fin, 15_000, false)
       this.#pendientes.add(fin)
-      this.#cliente.publish(tema(this.#o.identidad.linkId, canal), carga, { qos: 1, retain }, (e) => fin(!e))
+      cliente.publish(tema(this.#o.identidad.linkId, canal), carga, { qos: 1, retain }, (e) => fin(!e))
     })
   }
 
@@ -97,6 +100,7 @@ export class Servidor {
   }
   /** Un disco lleno o roto no puede tumbar al Link: se dice una vez, se pierde ese mensaje y se sigue leyendo. */
   #guardar(p: Pendiente) {
+    if (!this.#cliente) return
     try { this.#o.cola.meter(p); this.#discoMal = false } catch (e) {
       if (!this.#discoMal) this.#o.aviso(`No puedo guardar en el disco: ${(e as Error).message}. Lo que no llegue al servidor se pierde.`)
       this.#discoMal = true
@@ -113,7 +117,7 @@ export class Servidor {
 
   async cerrar() {
     if (this.conectado) await this.#publicar('estado', JSON.stringify({ v: 1, ts: new Date().toISOString(), enLinea: false }), true)
-    this.#cliente.end(true)
+    this.#cliente?.end(true)
     this.#soltar()
     await Promise.all(this.#enviando)
   }

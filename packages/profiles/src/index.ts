@@ -2,11 +2,13 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Perfil, type Registro } from '@electsun/contratos'
 
+export * from './fuentes.ts'
+
 const carpeta = fileURLToPath(new URL('../perfiles/', import.meta.url))
 
 type Variante = NonNullable<Perfil['variantes']>[number]
 type Bloque = Perfil['bloques'][number]
-type Crudo = Record<string, unknown> & { hereda?: string; sin?: string[]; registros?: { clave: string }[]; bloques?: Bloque[]; identificacion?: { umbral?: number; pruebas?: unknown[] }; notas?: string[] }
+export type Crudo = Record<string, unknown> & { hereda?: string; sin?: string[]; registros?: { clave: string }[]; bloques?: Bloque[]; identificacion?: { umbral?: number; pruebas?: unknown[] }; notas?: string[] }
 
 /** Quita unas claves y todo lo que solo servía para ellas: sumandos, sumas vacías y bloques que ya no llevan nada. */
 function quitar<T extends Pick<Perfil, 'registros' | 'derivados' | 'bloques'>>(p: T, sin: readonly string[]): T {
