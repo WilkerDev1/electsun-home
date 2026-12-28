@@ -7,7 +7,7 @@
 | `GET /sistemas/:id/eventos/dias?papeles` | Cuánto pasó cada día desde el principio, por carril y gravedad: `{primero, dias: [{dia, carril, gravedad, n, hasta}]}`. Con esto se sabe adónde ir sin bajarlo todo |
 | `GET /sistemas/:id/eventos?desde&hasta&papeles` | Como antes. Con `papeles=true` trae también las cotizaciones y lo que está por vencer, en el carril nuevo `papeles` |
 
-`Evento.dato` es nuevo: lo que lo explica en pocas letras («3 saltos, hasta 6.2 V», «bajó a 10 %», «Salud 96»). Nulo si no hay lecturas de las que sacarlo; nunca se inventa.
+`Evento.dato` es nuevo: lo que lo explica en pocas letras («3 saltos, hasta 6.2 V», «bajó a 10 %», «Salud 96»). Es el de esa vez, no el de toda la alerta. Con «≈» si sale de medias; nulo si no hay de dónde sacarlo.
 
 **Se publica primero el servidor y después la app**: uno viejo no conoce la ruta ni `papeles`, y el Historial diría que no se pudo cargar.
 

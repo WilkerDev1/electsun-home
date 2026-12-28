@@ -341,43 +341,48 @@ const VENCE: readonly Api.Asunto[] = ['garantia', 'contrato']
 const minimo = (c: Column, k: string) => sql<number | null>`min(case when jsonb_typeof(${c} -> ${k}) = 'number' then (${c} ->> ${k})::float end)`
 const maximo = (c: Column, k: string) => sql<number | null>`max(case when jsonb_typeof(${c} -> ${k}) = 'number' then (${c} ->> ${k})::float end)`
 
+/** Una de las veces que pasó algo: `clave` es la de su suceso, y `ultima`, si no volvió a pasar después dentro de la misma alerta. */
+interface Vez { clave: string; a: Alerta; desde: Date; hasta: Date | null; ultima: boolean }
+
 /**
- * El dato corto de cada alerta. Los de la tensión, la batería y el calor salen de sus lecturas, con las mismas reglas que la
- * ficha: si de ese rato no queda lo bastante para asegurarlo, no se dice. El cliente no recibe el texto del fabricante.
+ * El dato corto de cada vez. Los de la tensión, la batería y el calor salen de las lecturas de ese rato, con las mismas reglas que
+ * la ficha: si no queda lo bastante para asegurarlo, no se dice. El cliente no recibe el texto del fabricante.
  */
-async function datosCortos(ctx: Ctx, s: Sistema, rol: Api.Rol, A: Alerta[]): Promise<Map<string, string>> {
+async function datosCortos(ctx: Ctx, s: Sistema, rol: Api.Rol, veces: Vez[]): Promise<Map<string, string>> {
   const r = new Map<string, string>(), ahora = ctx.ahora(), umbral = ctx.config.socBajo
-  const deLecturas = A.filter((a) => (a.asunto === 'voltaje_calle' && !a.golpe) || a.asunto === 'bateria_baja' || REGLAS.some((q) => q.codigo === a.asunto)), ids = deLecturas.map((a) => a.id)
-  const origen = ids.length ? await origenActual(ctx, s.id) : null
+  const deLecturas = veces.filter(({ a }) => (a.asunto === 'voltaje_calle' && !a.golpe) || a.asunto === 'bateria_baja' || REGLAS.some((q) => q.codigo === a.asunto))
+  const origen = deLecturas.length ? await origenActual(ctx, s.id) : null
+  /** Los ratos de esas veces, como tabla: cada una mira solo sus lecturas. */
+  const ratos = (V: Vez[]) => sql`jsonb_to_recordset(${JSON.stringify(V.map((v) => ({ clave: v.clave, desde: v.desde, hasta: v.hasta ?? ahora })))}::jsonb) as rato(clave text, desde timestamptz, hasta timestamptz)`, clave = sql<string>`rato.clave`
   const L = new Map(origen === null ? [] : (await ctx.bd.select({
-    id: alertas.id, v1: minimo(crudo.valores, 'red.tension'), V1: maximo(crudo.valores, 'red.tension'), v2: minimo(crudo.valores, 'red.2.tension'), V2: maximo(crudo.valores, 'red.2.tension'),
+    clave, v1: minimo(crudo.valores, 'red.tension'), V1: maximo(crudo.valores, 'red.tension'), v2: minimo(crudo.valores, 'red.2.tension'), V2: maximo(crudo.valores, 'red.2.tension'),
     v3: minimo(crudo.valores, 'red.3.tension'), V3: maximo(crudo.valores, 'red.3.tension'), soc: minimo(crudo.valores, 'bateria.soc'),
     bateria_caliente: maximo(crudo.valores, 'bateria.temperatura'), inversor_caliente: maximo(crudo.valores, 'inversor.temperatura'),
-  }).from(alertas).innerJoin(crudo, and(eq(crudo.sistemaId, s.id), eq(crudo.origen, origen), gte(crudo.ts, alertas.desde), sql`${crudo.ts} <= coalesce(${alertas.hasta}, ${ahora.toISOString()}::timestamptz)`))
-    .where(and(eq(alertas.sistemaId, s.id), inArray(alertas.id, ids))).groupBy(alertas.id)).map((x) => [x.id, x]))
-  const bajas = deLecturas.filter((a) => a.asunto === 'bateria_baja').map((a) => a.id)
-  const M = new Map(origen === null || !bajas.length ? [] : (await ctx.bd.select({ id: alertas.id, soc: sql<number | null>`min(${cubos.soc})` }).from(alertas)
-    .innerJoin(cubos, and(eq(cubos.sistemaId, s.id), eq(cubos.origen, origen), gte(cubos.ts, alertas.desde), sql`${cubos.ts} <= coalesce(${alertas.hasta}, ${ahora.toISOString()}::timestamptz)`))
-    .where(and(eq(alertas.sistemaId, s.id), inArray(alertas.id, bajas))).groupBy(alertas.id)).map((x) => [x.id, x.soc]))
+  }).from(ratos(deLecturas)).innerJoin(crudo, and(eq(crudo.sistemaId, s.id), eq(crudo.origen, origen), sql`${crudo.ts} between rato.desde and rato.hasta`)).groupBy(clave)).map((x) => [x.clave, x]))
+  const bajas = deLecturas.filter(({ a }) => a.asunto === 'bateria_baja')
+  const M = new Map(origen === null || !bajas.length ? [] : (await ctx.bd.select({ clave, soc: sql<number | null>`min(${cubos.soc})` })
+    .from(ratos(bajas)).innerJoin(cubos, and(eq(cubos.sistemaId, s.id), eq(cubos.origen, origen), sql`${cubos.ts} between rato.desde and rato.hasta`)).groupBy(clave)).map((x) => [x.clave, x.soc]))
 
-  for (const a of A) {
-    const x = L.get(a.id), di = (t: string | null | undefined) => { if (t) r.set(a.id, t) }
+  for (const { clave: k, a, desde, hasta, ultima } of veces) {
+    const x = L.get(k), di = (t: string | null | undefined) => { if (t) r.set(k, t) }
     // De una larga y vieja solo se guardan el principio y el final: ahí no se sabe hasta dónde llegó.
-    const entera = (a.hasta ?? ahora).getTime() - a.desde.getTime() <= 2 * RATOS.dentroMs || ahora.getTime() - a.desde.getTime() < ctx.config.retencionCrudoDias * DIA
+    const entera = (hasta ?? ahora).getTime() - desde.getTime() <= 2 * RATOS.dentroMs || ahora.getTime() - desde.getTime() < ctx.config.retencionCrudoDias * DIA
     const regla = REGLAS.find((q) => q.codigo === a.asunto)
-    if (a.golpe) di(a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, hasta ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
+    // Los saltos y lo que pierde un string se guardan una sola vez por alerta: son los de la última.
+    if (a.golpe) di(!ultima ? null : a.golpe.saltos > 1 ? `${a.golpe.saltos} saltos, hasta ${uno(a.golpe.mayorV)} V` : `saltó ${uno(a.golpe.mayorV)} V`)
     else if (a.asunto === 'voltaje_calle' && x && entera) {
       const Q = ([[x.v1, x.V1], [x.v2, x.V2], [x.v3, x.V3]] as const).flatMap(([bajo, alto]) => (bajo === null || alto === null ? [] : [{ bajo, alto, b: bandaDe(s, [{ t: 0, v: bajo }, { t: 0, v: alto }]) }]))
       const q = Q.find(({ bajo, alto, b }) => b && (bajo < b.min || alto > b.max)) ?? Q[0]
       if (q) di(uno(q.bajo) === uno(q.alto) ? `${uno(q.alto)} V` : `${uno(q.bajo)} a ${uno(q.alto)} V`)
     } else if (a.asunto === 'bateria_baja') {
-      const V = [x?.soc, M.get(a.id)].filter((v) => typeof v === 'number'), bajo = V.length ? Math.min(...V) : null
-      if (bajo !== null && (bajo <= umbral || (entera && x?.soc != null))) di(`bajó a ${entero(bajo)} %`)
+      // Los cubos guardan medias de cinco minutos: lo que solo sale de ellos, o de un rato con huecos, no es el mínimo leído.
+      const leido = x?.soc ?? null, media = M.get(k) ?? null, exacto = leido !== null && entera && (media === null || leido <= media), bajo = leido === null ? media : media === null ? leido : Math.min(leido, media)
+      if (bajo !== null && (exacto || bajo <= umbral)) di(`bajó a ${exacto ? '' : '≈ '}${entero(bajo)} %`)
     } else if (regla) {
       const alto = x?.[a.asunto as 'bateria_caliente' | 'inversor_caliente'] ?? null
       if (alto !== null && alto >= regla.abre) di(`llegó a ${uno(alto)} °C`)
     } else if (rol !== 'cliente' && (a.asunto === 'falla_equipo' || a.asunto === 'aviso_equipo')) di(a.tecnico?.split(SIN_CORRIENTE)[0])
-    else if (a.afectados?.some((q) => (q.diferencia ?? 0) < 0)) di(`${Math.round(-Math.min(...a.afectados.map((q) => q.diferencia ?? 0)) * 100)} % menos`)
+    else if (ultima && a.afectados?.some((q) => (q.diferencia ?? 0) < 0)) di(`${Math.round(-Math.min(...a.afectados.map((q) => q.diferencia ?? 0)) * 100)} % menos`)
   }
   return r
 }
@@ -396,18 +401,18 @@ async function sucesosDe(ctx: Ctx, u: Quien, s: Sistema, papeles: boolean, entre
     ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)),
     papeles ? deCotizaciones(ctx, u, s) : [],
   ])
-  const enteras = new Map<string, Alerta>(), datos = new Map<string, string>()
+  const enteras = new Map<string, Alerta>(), datos = new Map<string, string>(), ratos = new Map<string, Omit<Vez, 'clave' | 'a'>>()
   for (const { id, ...a } of horas) {
     if (!leToca(a, rol)) continue
     const vence = VENCE.includes(a.asunto), de = { carril: vence ? 'papeles' as const : carrilDe(a), gravedad: a.gravedad }
     const que = () => {
       const x = enteras.get(id)!, api = alertaApi({ ...x, veces: 1 }, rol, momento)
-      return { titulo: x.asunto === 'apagon' ? 'Corte de red' : api.titulo, alertaId: id, visitaId: null, dato: vence ? api.detalle || null : datos.get(id) ?? null }
+      return { titulo: x.asunto === 'apagon' ? 'Corte de red' : api.titulo, alertaId: id, visitaId: null, dato: vence ? api.detalle || null : null }
     }
     // Lo que vence es de un día: el aviso sigue abierto, pero no está pasando nada.
     if (vence) pon({ id: `alerta:${id}:0`, desde: a.desde, hasta: null, abierto: false, ...de, que })
     // Cada vez que pasó, en su sitio.
-    else episodiosDe(a).forEach((e, i) => pon({ id: `alerta:${id}:${i}`, ...e, abierto: !e.hasta, ...de, que }))
+    else episodiosDe(a).forEach((e, i, E) => { const clave = `alerta:${id}:${i}`; ratos.set(clave, { ...e, ultima: i === E.length - 1 }); pon({ id: clave, ...e, abierto: !e.hasta, ...de, que: () => ({ ...que(), dato: datos.get(clave) ?? null }) }) })
   }
   // El silencio que ya cuenta su alerta no se pinta dos veces.
   const callado = horas.filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
@@ -429,7 +434,8 @@ async function sucesosDe(ctx: Ctx, u: Quien, s: Sistema, papeles: boolean, entre
     if (!ids.length) return
     const A = await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))
     for (const a of A) enteras.set(a.id, a)
-    for (const [id, d] of await datosCortos(ctx, s, rol, A)) datos.set(id, d)
+    const veces = L.flatMap((e): Vez[] => { const v = ratos.get(e.id), a = v && enteras.get(e.id.split(':')[1]!); return v && a ? [{ clave: e.id, a, ...v }] : [] })
+    for (const [clave, d] of await datosCortos(ctx, s, rol, veces)) datos.set(clave, d)
   }
   return { E, enteras, llena }
 }

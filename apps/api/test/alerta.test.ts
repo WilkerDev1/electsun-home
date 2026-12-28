@@ -220,6 +220,21 @@ describe('los eventos de un rato', () => {
     expect(await de(tecnico)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', '3 saltos, hasta 6.2 V', 'llegó a 51.4 °C', 'F12 Texto del fabricante'])
     expect(await de(cliente)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', 'llegó a 51.4 °C', null])
   })
+  it('la que volvió a pasar lleva en cada vez lo suyo, y lo que sale de medias va con ≈', async () => {
+    await lee(CASA)
+    const d = (min: number) => hace(min * MIN), soc = (desde: number, V: number[]) => e.ctx.bd.insert(t.crudo).values(V.map((v, i) => ({ sistemaId: casa, ts: new Date(d(desde).getTime() + i * MIN), origen: 'emulado' as const, valores: { ...CASA, 'bateria.soc': v }, fallidas: [] })))
+    await soc(300, [14, 10, 12]); await soc(200, [19, 18, 19])
+    await pon({ desde: d(300), hasta: d(198), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja', veces: 2, episodios: [[d(300).toISOString(), d(298).toISOString()], [d(200).toISOString(), null]] })
+    await pon({ desde: d(150), hasta: d(120), codigo: 'red.golpe', clase: 'red', gravedad: 'info', asunto: 'voltaje_calle', titulo: 'Inestabilidad en la red', veces: 2, golpe: { saltos: 3, mayorV: 6.2 } as Fila['golpe'], episodios: [[d(150).toISOString(), d(149).toISOString()], [d(121).toISOString(), null]] })
+    // De hace un mes solo queda el cubo, que es una media: 15 puede haber sido 10 y 20.
+    const viejo = new Date(Math.floor(d(30 * 24 * 60).getTime() / (5 * MIN)) * 5 * MIN)
+    await e.ctx.bd.insert(t.cubos).values({ ...(await e.ctx.bd.select().from(t.cubos).where(eq(t.cubos.sistemaId, casa)).limit(1))[0]!, ts: viejo, soc: 15, origen: 'emulado' })
+    await pon({ desde: viejo, hasta: new Date(viejo.getTime() + 10 * MIN), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
+    const datos = async (a: Date, b: Date) => (await eventos(a, b)).eventos.filter((x) => x.alertaId).map((x) => x.dato)
+    expect(await datos(hace(40 * DIA), hace(0))).toEqual(['bajó a ≈ 15 %', 'bajó a 10 %', 'bajó a 18 %', null, '3 saltos, hasta 6.2 V'])
+    // Pidiendo solo la segunda, lo suyo.
+    expect(await datos(d(210), d(190))).toEqual(['bajó a 18 %'])
+  })
   it('la cuenta por días dice lo mismo que los eventos, con lo que cada quien ve, y cuánto llegó a durar', async () => {
     const dias = (token: string, papeles = '') => e.ok<Api.DiasEventos>('GET', `/sistemas/${casa}/eventos/dias${papeles}`, { token }), d = (h: number) => hace(h * HORA)
     await pon({ desde: d(24 * 200), hasta: d(24 * 190), gravedad: 'critica' })
