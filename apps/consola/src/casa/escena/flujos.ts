@@ -14,14 +14,10 @@ export interface Flujos {
 export type Tramo = keyof Flujos
 export const TRAMOS = ['paneles', 'bateria', 'casa', 'calle'] as const satisfies readonly Tramo[]
 /** Por debajo de esto es ruido del medidor, no un flujo. */
-export const UMBRAL_W = 50
+const UMBRAL_W = 50
 
 type Medidas = { pv: number | null; bateria: number | null; carga: number | null; red: number | null }
 
-export const medidasDe = (l: Api.Lectura | null | undefined): Medidas => {
-  const n = (k: string) => { const v = l?.valores[k]; return typeof v === 'number' ? v : null }
-  return { pv: n('pv.potencia'), bateria: n('bateria.potencia'), carga: n('carga.potencia'), red: n('red.potencia') }
-}
 
 /** Del signo de los contratos (batería positiva al descargar, red positiva al importar) al sentido de cada cable. */
 export function flujosDe(m: Medidas, tipo: Api.TipoSistema): Flujos {

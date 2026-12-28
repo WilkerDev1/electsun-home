@@ -3,7 +3,7 @@ import { muelles } from '../../../tokens'
 import type { CasoProblema } from '../../datos/jornada.ts'
 import { ordenDe } from '../../datos/app.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { bloqueado, esMala, FRASES, noMedido, vacia, visible, type Campo, type HallazgoV, type Hueco, type Respuesta } from '../../datos/visita.ts'
+import { bloqueado, esMala, noMedido, vacia, visible, type Campo, type HallazgoV, type Hueco, type Respuesta } from '../../datos/visita.ts'
 import { Icono } from '../../iconos'
 import { useMuelle } from '../../movimiento'
 import { Insignia } from '../../ui/base'
@@ -108,7 +108,7 @@ export function Piezas({ d, hacer, titulo = 'Piezas usadas' }: Vis & { titulo?: 
 type Junta = { q: 'si' | 'med' | 'foto'; H: Hueco[] } | { q: 'str'; H: Hueco[] } | { q: 'op' | 'txt' | 'pz'; H: [Hueco] }
 /** Ya tienen su sitio en el cierre. */
 const APARTE = new Set(['resumen_cliente', 'recomendacion'])
-export function juntas(H: Hueco[]): Junta[] {
+function juntas(H: Hueco[]): Junta[] {
   const r: Junta[] = []
   for (const h of H) {
     if (APARTE.has(h.campo.id)) continue
@@ -122,4 +122,3 @@ export function Campos({ H: todos, ...o }: Vis & { H: Hueco[] }) {
   const pinta = (L: Hueco[]): ReactNode[] => juntas(L).map((j) => { const k = j.H[0]!.clave; return j.q === 'si' ? <section key={k} className="bloque">{j.H.map((h) => <SiNo key={h.clave} h={h} {...o} />)}</section> : j.q === 'med' ? <section key={k} className={`bloque vi-meds ${j.H.length % 2 ? 'impar' : ''}`}>{j.H.map((h) => <Medida key={h.clave} h={h} {...o} />)}</section> : j.q === 'str' ? <PorString key={k} H={j.H} {...o} /> : j.q === 'foto' ? <Fotos key={k} H={j.H} {...o} /> : j.q === 'op' ? <Opcion key={k} h={j.H[0]!} {...o} /> : j.q === 'pz' ? <Piezas key={k} {...o} /> : <Texto key={k} h={j.H[0]!} {...o} /> })
   return <>{pinta(pide)}{resto.length > 0 && (todas ? pinta(resto) : <button type="button" className="bt tono vi-ancho" onClick={() => ver(true)}><Icono n="mas" t={22} />Opcional: {resto.filter((h, i) => resto.findIndex((q) => q.campo.id === h.campo.id) === i).map((h) => h.campo.etiqueta.toLowerCase()).slice(0, 3).join(', ')}{new Set(resto.map((h) => h.campo.id)).size > 3 ? '…' : ''}</button>)}</>
 }
-export { FRASES }

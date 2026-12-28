@@ -12,7 +12,7 @@ import { cieloClaro, enPlano, posicionSolar, turbidez, type Irradiancia, type So
 import { deFecha, diaLocal, fechaLocal, horaLocal, mesDecimal } from './tiempo.ts'
 import { enMarca, SALTO_S } from './xts.ts'
 
-export const FALLAS = ['string_caido', 'aislamiento', 'sobretemperatura', 'bms_sin_comunicacion', 'panel_sucio'] as const
+const FALLAS = ['string_caido', 'aislamiento', 'sobretemperatura', 'bms_sin_comunicacion', 'panel_sucio'] as const
 export type Falla = (typeof FALLAS)[number]
 /** Lo que el inversor puede avisar por sus registros. */
 export type Alarma = Falla | 'red_ausente' | 'bateria_baja' | 'bateria_caliente' | 'celda_floja' | 'sobrecarga'
@@ -61,7 +61,7 @@ export interface Estado {
   cortes: { ini: number; fin: number | null }[]
 }
 
-export interface FotoString extends PuntoPv {
+interface FotoString extends PuntoPv {
   directa: number
   difusa: number
   celda: number

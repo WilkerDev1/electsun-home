@@ -128,7 +128,7 @@ export function avisos(inst: Instalacion, momentos: readonly Momento[]): Aviso[]
   return A
 }
 /** Los strings que cuelgan de una entrada del inversor. */
-export const stringsDe = (g: Grafo, u: string): Pieza[] => {
+const stringsDe = (g: Grafo, u: string): Pieza[] => {
   const visto = new Set<string>([u]), cola = [u], S = new Map<Id, Pieza>()
   for (let x = cola.pop(); x; x = cola.pop()) for (const c of g.en(x)) for (const p of [c.de, c.a]) {
     const w = g.union(p, c), z = g.piezas.get(p)!

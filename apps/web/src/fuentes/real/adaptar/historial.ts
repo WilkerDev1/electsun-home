@@ -2,7 +2,7 @@
 import type { Api } from '@electsun/contratos'
 import type { Foto, Hallazgo, Hecho } from '../../../datos/ficha.ts'
 import { duracion, num } from '../../../datos/modelo.ts'
-import { conHora, deTs, diaDe, relojDe } from './tiempo.ts'
+import { conHora, deTs, relojDe } from './tiempo.ts'
 
 /** Sin las alertas: con cientos en un mes, las visitas no cabían en la primera página. Esas van por `eventos`. */
 export const TIPOS = 'visita,cambio,hallazgo,cotizacion'
@@ -12,7 +12,7 @@ export const fotoDe = (f: Api.PaginaFotos['filas'][number]): Foto => ({ t: f.rot
 const conAlgo = <T,>(L: T[]) => (L.length ? L : undefined)
 const RUMBO = ['Norte', 'Noreste', 'Este', 'Sureste', 'Sur', 'Suroeste', 'Oeste', 'Noroeste']
 /** Hacia dónde mira cada string, si está anotado en todos y no miran todos igual. */
-export function carasDe(S: readonly { azimut?: number | null }[]): string[] | undefined { if (S.some((s) => s.azimut == null)) return undefined; const L = S.map((s) => RUMBO[Math.round(s.azimut! / 45) % 8]!); return new Set(L).size > 1 ? L : undefined }
+function carasDe(S: readonly { azimut?: number | null }[]): string[] | undefined { if (S.some((s) => s.azimut == null)) return undefined; const L = S.map((s) => RUMBO[Math.round(s.azimut! / 45) % 8]!); return new Set(L).size > 1 ? L : undefined }
 /** Las dos fotos del mismo sitio, para compararlas. Las demás van en fila. */
 export function hechosDe(filas: readonly Api.PaginaHistorial['filas'][number][], fotos: readonly Api.PaginaFotos['filas'][number][], strings: readonly { id: string; azimut?: number | null }[], zona: string, hoy: number, equipo: (id: string | null) => string | undefined, ms?: number): Hecho[] {
   const V = new Map<string, Hallazgo[]>(), hace = (ts: string) => Math.max(0, hoy - deTs(ts, zona).dia)
@@ -33,4 +33,3 @@ export function hechosDe(filas: readonly Api.PaginaHistorial['filas'][number][],
 }
 /** Lo que duró algo, en palabras. Lo de segundos no es «0 min». */
 export const rato = (ms: number) => (ms < 60_000 ? 'menos de 1 min' : duracion(ms / 36e5))
-export const vigencia = (vence: string, hoy: number) => diaDe(vence) - hoy

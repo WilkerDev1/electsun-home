@@ -19,7 +19,7 @@ const cieloDicho = (n: number) => (n < 0.15 ? 'Despejado' : n < 0.45 ? 'Algunas 
 export const Nubes = ({ d, mandar }: { d: Detalle; mandar: Manda }) => <Barra clase="nubes" nombre="Nubes" valor={Math.round(d.clima.nubes * 100)} paso={5} voz={cieloDicho(d.clima.nubes)} antes={<Signo n="sol" />} despues={<Signo n="nubes" />} alCambiar={(n) => mandar({ nubes: n / 100 })} />
 
 /** El día entero en una tira: lo que dieron los paneles y lo que gastó la casa. Se recorre con el dedo. */
-export function DiaEnTira({ dia, alto = 84 }: { dia: Dia | null; alto?: number }) {
+function DiaEnTira({ dia, alto = 84 }: { dia: Dia | null; alto?: number }) {
   const { jornada, lugar, minuto, explorar, soltar } = useReloj(), W = 288
   const g = useMemo(() => {
     const p = (dia?.puntos ?? []).map((q) => ({ i: (q.t * 1000 - jornada.inicio) / 300_000, pv: q.pv, carga: q.carga })).filter((q) => q.i >= 0 && q.i <= W), tope = Math.max(1500, ...p.map((q) => Math.max(q.pv, q.carga))) * 1.12

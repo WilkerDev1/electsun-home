@@ -1,19 +1,4 @@
-/**
- * Valores del sistema visual de Electsun Home. Fuente única: el prototipo los convierte en variables CSS y la app los leerá tal cual.
- * Color: paletas tonales HCT sacadas de la marca (`npm run color` en prototipo/). Movimiento, esquinas y medidas: Material 3 Expressive,
- * androidx.compose.material3 (ExpressiveMotionTokens, ShapeTokens, ButtonMediumTokens…), Apache-2.0.
- */
 
-export const marca = { marino: '#0F2C64', celeste: '#31B6EF', sol: '#F7A230' } as const
-
-/** Tonos por paleta. El rol dice cuál usar; ninguna pantalla coge un tono suelto. */
-export const paletas = {
-  marino: { 10: '#001B3F', 20: '#0F2C64', 30: '#164686', 40: '#345E9F', 60: '#6A91D6', 80: '#ABC7FF', 90: '#D7E3FF' },
-  celeste: { 10: '#001E2C', 20: '#003549', 30: '#004C69', 40: '#00668A', 50: '#0080AC', 60: '#009BD0', 70: '#31B6EF', 80: '#7AD0FF', 90: '#C3E8FF', 95: '#E3F3FF' },
-  sol: { 10: '#2B1700', 20: '#482900', 30: '#673D00', 40: '#875200', 50: '#A96800', 60: '#CD7F00', 73: '#F7A230', 80: '#FFB865', 90: '#FFDDBA', 95: '#FFEEDF' },
-  bien: { 20: '#003920', 40: '#116C43', 80: '#85D8A6', 90: '#C4F0D6' },
-  falla: { 20: '#690001', 30: '#920503', 40: '#B5251A', 55: '#EA4C3A', 80: '#FFB4A8', 90: '#FFDAD5' },
-} as const
 
 type Tema = Record<
   | 'fondo' | 'celda' | 'celda2' | 'celda3' | 'celda4' | 'tinta' | 'tinta2' | 'linea' | 'rejilla'
@@ -65,10 +50,6 @@ export const cielos = [
   { altura: 90, colores: ['#69BDF0', '#B2DDF6', '#E3F0F8'] },
 ] as const
 
-/** Escala de esquinas de M3 (dp). */
-export const esquina = { nada: 0, xs: 4, s: 8, m: 12, l: 16, lMas: 20, xl: 28, xlMas: 32, xxl: 48, llena: 999 } as const
-/** Bloque de celdas conectadas: junta y esquinas de fuera y de dentro. */
-export const bloque = { junta: 3, fuera: 32, dentro: 8, relleno: 20 } as const
 
 /** Muelles «expressive» de M3. `z` es la razón de amortiguación; `damping` = 2·z·√stiffness con masa 1, lo que piden Reanimated y motion. */
 const muelle = (z: number, stiffness: number) => ({ z, stiffness, damping: +(2 * z * Math.sqrt(stiffness)).toFixed(2), mass: 1 })
@@ -100,6 +81,3 @@ export const tipografia = {
   mini: { familia: 'Texto', tamano: 12, linea: 16, peso: 500, tracking: 0.1 },
 } as const
 
-export const medida = { toque: 48, boton: 56, botonGrande: 96, barraFlotante: 64, carril: 76, carrilAbierto: 252, margenMovil: 12, margenAncho: 24 } as const
-export const elevacion = { nada: 'none', flotante: '0 6px 20px -4px var(--sombra), 0 2px 6px -2px var(--sombra)' } as const
-export const cortes = { movil: 0, tableta: 720, escritorio: 1120 } as const

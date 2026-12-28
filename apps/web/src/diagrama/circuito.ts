@@ -3,7 +3,6 @@ import { calleDe, lecturas, limitesDe, linkDe, type Estado, type Momento, type S
 import type { Dia } from '../datos/modelo.ts'
 
 /** Conductor y protección. Solo lo anotado: lo que nadie anotó va nulo, y no se deduce de la potencia. Lo de cada pieza está en `instalacion/`. */
-export type { Conductor }
 export interface Tramo { id: string; nombre: string; kw: number | null; v: number | null; a: number | null; /** Los amperios son una cuenta, no una medida. */ calc?: boolean; hz?: number | null; conductor: Conductor | null; ca: boolean; string?: StringL }
 
 /** Todo lo eléctrico de una hora: un tramo por cable. Lo que no se lee va nulo. */

@@ -5,7 +5,7 @@ import { cotizaciones, registro } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import type { Quien } from './sistemas.ts'
 
-export const PLAZO_MS = 24 * 3_600_000
+const PLAZO_MS = 24 * 3_600_000
 type Que = (typeof registro.$inferSelect)['que']
 const CONTRARIO = { cobro: 'cobro_deshecho', atendida: 'atendida_deshecha', enviada: 'envio_deshecho', respuesta: 'respuesta_deshecha' } as const satisfies Partial<Record<Que, Que>>
 
@@ -59,7 +59,7 @@ export async function anotarEntregas(ctx: Ctx, u: Quien, filas: Pick<typeof coti
 export const deOficina = (c: typeof cotizaciones.$inferSelect) => ({ seguimiento: seguimientoDe(c), ...(c.anotada && { anotada: c.anotada }) })
 
 /** Para la oficina. De las enviadas antes de anotarlo solo se dice algo cuando consta. */
-export function seguimientoDe(c: Pick<typeof cotizaciones.$inferSelect, 'estado' | 'seguida' | 'entregada' | 'vista'>): Api.Seguimiento | null {
+function seguimientoDe(c: Pick<typeof cotizaciones.$inferSelect, 'estado' | 'seguida' | 'entregada' | 'vista'>): Api.Seguimiento | null {
   if (c.estado === 'borrador' || !(c.seguida || c.entregada || c.vista)) return null
   return { entregada: c.entregada?.toISOString() ?? null, vista: c.vista?.toISOString() ?? null }
 }

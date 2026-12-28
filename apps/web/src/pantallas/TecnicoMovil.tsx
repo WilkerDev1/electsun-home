@@ -26,7 +26,7 @@ import { useBajado, Velo } from '../ui/Velo'
 import { aumento } from '../nativo/letra.ts'
 
 /** Cielo, jornada y el edificio de la visita que toca, con el problema señalado donde está. */
-export function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
+function HeroeTecnico({ alto, compacto }: { alto: number; compacto?: boolean }) {
   const { ahora, tocarSistema } = usar(), [ref, { w }] = useAncho<HTMLDivElement>(390), { p: toca, faltan, enCurso, manana, cuando, lista, nada } = agendaDe(ahora), p = toca ?? sinVisita(), pq = usePaquete(p.item.escena), noche = sol(ahora).altura < -0.6
   const c = pq?.caja ?? [0.15, 0.3, 0.92, 0.85], arco = compacto ? 176 : 204, arriba = compacto ? 62 : 140, altoA = compacto ? 130 : 142, Wtope = Math.min((w * 0.99) / (c[2]! - c[0]!), ((alto - arco - (compacto ? 20 : 78)) * 1.2) / (c[3]! - c[1]!)), pone = (W: number) => { const H = (W * 1250) / 1500; return { W, H, ox: w / 2 - ((c[0]! + c[2]!) / 2) * W, oy: alto - 16 - c[3]! * H } }, choca = (q: ReturnType<typeof pone>) => lista.some((v) => { const a = enArco(v.hora, w, altoA); return q.oy + copa(p.item.escena, (a.x - 26 - q.ox) / q.W, (a.x + 26 - q.ox) / q.W) * q.H < arriba + a.y + 20 }), { W, H, ox, oy } = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.66].map((k) => pone(Wtope * k)).find((q) => !choca(q)) ?? pone(Wtope * 0.66), d = donde(p.item), a = d && pq ? pq.anclajes[d[0]] : null, ax = a ? ox + a.x * W : 0, ay = a ? oy + a.y * H : 0, izq = ax > w / 2 && p.hora > 11, techo = oy + c[1]! * H, tono = p.item.estado === 'aviso' ? 'var(--sol)' : 'var(--fallaViva)'
   const dice = p.item.sinLink ? 'Sin Electsun Link' : p.item.estado === 'sindatos' ? 'Link sin respuesta' : (p.item.asunto ?? '')

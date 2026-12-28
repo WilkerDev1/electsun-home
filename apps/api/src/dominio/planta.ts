@@ -110,7 +110,7 @@ export function repartirBaterias(filas: (Valores | null)[][], cuantos: number): 
 /** Dos contadores de la misma batería que marcan lo mismo son el mismo; si no, cada inversor cuenta lo que pasa por él. */
 const repetido = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.2, Math.max(a, b) * 0.02)
 /** Quita lo que ya dijo otro de la misma batería. */
-export const sinRepetir = (v: (number | null)[], de: number[] | undefined, contador: boolean): (number | null)[] =>
+const sinRepetir = (v: (number | null)[], de: number[] | undefined, contador: boolean): (number | null)[] =>
   !de ? v : v.map((x, i) => (x !== null && v.some((y, k) => k < i && y !== null && de[k] === de[i] && (!contador || repetido(x, y))) ? null : x))
 
 const SUMAN = [

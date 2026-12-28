@@ -50,7 +50,7 @@ export function pistaDe(s: Sistema, k: string, curvas: string[] = []): Pista {
   } as Record<string, Pista>)[k]!
 }
 /** La ventana de una batería de 48 V; en las demás, la que dé su curva. */
-export const bateriaV = (s: Sistema): Pick<Pista, 'desde' | 'hasta' | 'banda'> => { const v = lecturasDe(s, diaDeSistema(s.id)).map((l) => l.bateriaV).filter((q): q is number => q !== null); const m = v.length ? Math.max(...v) : null; return m === null || (m > 40 && m < 62) ? { desde: 46, hasta: 57, banda: [48, 56] } : {} }
+const bateriaV = (s: Sistema): Pick<Pista, 'desde' | 'hasta' | 'banda'> => { const v = lecturasDe(s, diaDeSistema(s.id)).map((l) => l.bateriaV).filter((q): q is number => q !== null); const m = v.length ? Math.max(...v) : null; return m === null || (m > 40 && m < 62) ? { desde: 46, hasta: 57, banda: [48, 56] } : {} }
 export const lecturasDia = (s: Sistema, d: Dia, _estado: Estado, _clave: string): L[] => lecturasDe(s, d)
 /** Hoy, el último punto es la lectura de ahora mismo, no la media de su tramo. */
 export const serie = (p: Param, l: L[], d: Dia): Curva => { const c = l.map((q, i) => p.f(q, d, i / 6, i)), v = vivaDe(d.pv); if (v) ponerViva(c, v.h, c[Math.min(c.length - 1, Math.ceil(v.h * 6))] ?? null); return c }

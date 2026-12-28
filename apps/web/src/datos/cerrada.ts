@@ -15,8 +15,8 @@ import { abiertaDe, cambioV, campoDe, SIN, SUMADO, useTrabajos, type Abierta } f
 import { COMUNES } from './visitaActiva.ts'
 import { camposDe, deNota, esMala, noMedido, nuevo, puestosDe, vacia, type Campo, type FotoV, type HallazgoV, type Respuesta, type Trabajo } from './visita.ts'
 
-export interface DatoCerrado { k: string; t: string; v: string | null; mal: boolean; nota: string | null }
-export interface DichoCerrado { /** Falso: nadie lo dijo, y se supone que quedó todo aquello por lo que se iba. */ dicho: boolean; quien: string | null; resueltos: { t: string }[]; pendientes: { t: string; porque: string | null }[]; nota: string | null }
+interface DatoCerrado { k: string; t: string; v: string | null; mal: boolean; nota: string | null }
+interface DichoCerrado { /** Falso: nadie lo dijo, y se supone que quedó todo aquello por lo que se iba. */ dicho: boolean; quien: string | null; resueltos: { t: string }[]; pendientes: { t: string; porque: string | null }[]; nota: string | null }
 export interface DatosCerrada {
   id: string
   sistema: { id: string; nombre: string }

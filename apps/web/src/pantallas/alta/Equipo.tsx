@@ -45,7 +45,7 @@ const Que = ({ t, de, v, poner, puede, nombre }: { t: string; de: [string, strin
 
 // ── La ficha ──
 /** Qué equipo es lo que se tocó en el dibujo: el inversor de esa pieza o los paneles de ese string. */
-export const equipoEn = (D: Datos, id: string | null): string | null => (!id ? null : id.startsWith('string:') ? D.p.inst.strings.find((s) => s.id === id.slice(7))?.panelId ?? null : D.p.inst.piezas.find((q) => q.id === id)?.equipo ?? null)
+const equipoEn = (D: Datos, id: string | null): string | null => (!id ? null : id.startsWith('string:') ? D.p.inst.strings.find((s) => s.id === id.slice(7))?.panelId ?? null : D.p.inst.piezas.find((q) => q.id === id)?.equipo ?? null)
 /** Los inversores de un sistema, los de un techo de dos modelos, las baterías: cuáles son, cuántos, su serie y su placa. Sin modelo abre directo el catálogo. */
 export function FichaEquipo({ q, en, x, D, A, elegir, cerrar }: { q: QueEquipo; /** La pieza que se tocó. */ en: string | null; x: Item; D: Datos; A: Acciones; elegir: (id: string) => void; cerrar: () => void }) {
   const { avisar, sistema: s } = usar(), p = D.p, E = equiposDe(p, q), toco = equipoEn(D, en), [cual, ver] = useState(toco), [pone, poner] = useState<'este' | 'otro' | null>(null), [lee, leer] = useState(false)

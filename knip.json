@@ -71,8 +71,6 @@
     }
   },
   "rules": {
-    "exports": "off",
-    "types": "off",
     "enumMembers": "off",
     "namespaceMembers": "off",
     "duplicates": "off"

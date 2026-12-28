@@ -28,7 +28,7 @@ export type Cobrado = { desde: string | null; hasta: string | null }
 const PASO: Record<Api.Cuota['cada'], number> = { mes: 1, trimestre: 3, semestre: 6, anio: 12 }
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 /** Lo más atrás que se apunta a mano: antes de eso no se sabe qué se cobró fuera. */
-export const MESES_ATRAS = 12
+const MESES_ATRAS = 12
 
 const mes = (dia: string) => MESES[Number(dia.slice(5, 7)) - 1]!
 /** «enero 2027», «enero–marzo 2027», «noviembre 2026–enero 2027». */
@@ -39,7 +39,7 @@ export function nombrePeriodo(desde: string, cada: Api.Cuota['cada']): string {
 }
 
 /** Desde cuándo rige: sin anotarlo, el año que termina al vencer. */
-export const inicioDe = (c: Pick<Api.Contrato, 'desde' | 'vence'>) => c.desde ?? sumarMeses(c.vence, -12)
+const inicioDe = (c: Pick<Api.Contrato, 'desde' | 'vence'>) => c.desde ?? sumarMeses(c.vence, -12)
 
 /** Los períodos del contrato, en orden, mientras `sigue` los quiera. Lo de antes del contrato no se debe. */
 function periodos(c: Api.Contrato, sigue: (desde: string) => boolean): Periodo[] {

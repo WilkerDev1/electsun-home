@@ -1,6 +1,6 @@
 import { Api } from '@electsun/contratos'
 /** Cifras y horas como se leen aquí. Lo que no se ha leído es «—», nunca cero. */
-export const AUSENTE = '—'
+const AUSENTE = '—'
 export interface Cifra { valor: string; unidad: string }
 const NADA: Cifra = { valor: AUSENTE, unidad: '' }
 

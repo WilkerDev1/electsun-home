@@ -41,7 +41,7 @@ export function useMedidas(): Medidas {
 }
 
 export type Forma = 'movil' | 'acostado' | 'ancho'
-export const MUELLE = 84
+const MUELLE = 84
 export function repartir({ ancho: W, alto: H, escala: k }: Medidas): { forma: Forma; heroe: number; anchoSala: number; libreSala: number } {
   if (W >= 640 && H < 520 && W > H * 1.4 && k <= 1.2) { const h = Math.round(Math.min(W * 0.47, 460)); return { forma: 'acostado', heroe: h, anchoSala: W - h, libreSala: H - 8 } }
   if (W >= 900 && k <= 1.4) return { forma: 'ancho', heroe: 0, anchoSala: W, libreSala: Math.min(480 * k, H * 0.44) }

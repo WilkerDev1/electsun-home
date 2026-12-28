@@ -33,7 +33,7 @@ import { exigirTecnico } from './sistemas.ts'
 import type { Manejadores } from './tipos.ts'
 
 /** Cerrada no se toca. Enviada, solo el administrador mientras la valida. */
-export function editable(v: Visita, rol: Api.Rol) {
+function editable(v: Visita, rol: Api.Rol) {
   if (v.estado === 'cerrada' || v.estado === 'cancelada') throw new ErrorHttp(409, 'bloqueada', 'La visita ya está cerrada y no admite cambios.')
   if (v.estado === 'pendiente_validacion' && rol !== 'administrador') throw new ErrorHttp(409, 'enviada', 'Ya se envió: espera la validación.')
 }

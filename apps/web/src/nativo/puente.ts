@@ -55,13 +55,6 @@ export const alAtras = (f: (g: GestoAtras) => void) => oye('atras', f)
 /** Al empezar a oírlo y cuando cambian. Desde que se oye, el binario deja de apartar las pantallas: van de borde a borde y el teclado las tapa. */
 export const alBordes = (f: (b: Bordes) => void) => oye('bordes', f)
 
-const almacen = () => { try { return globalThis.localStorage ?? null } catch { return null } }
-/** La sesión. En el teléfono, cifrada con su llave; en el navegador, donde siempre. */
-export const secreto = {
-  lee: (clave: string): Promise<string | null> => (N ? pide((n) => n.secreto.lee(clave), null) : Promise.resolve(almacen()?.getItem(clave) ?? null)),
-  guarda: async (clave: string, valor: string) => { if (N) await pide<unknown>((n) => n.secreto.guarda(clave, valor), null); else try { almacen()?.setItem(clave, valor) } catch { /* lleno o cerrado: vale mientras esté abierta */ } },
-  borra: async (clave: string) => { if (N) await pide<unknown>((n) => n.secreto.borra(clave), null); else try { almacen()?.removeItem(clave) } catch { /* igual */ } },
-}
 export const camara = {
   /** Nulo en el navegador y en una app que no lo diga. */
   estado: () => pide<PermisoCamara | null>((n) => n.camara!.estado(), null),

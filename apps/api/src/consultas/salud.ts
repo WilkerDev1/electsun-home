@@ -73,7 +73,7 @@ function segunAhora(
 }
 
 /** La última visita cerrada y cuándo toca la siguiente, según las periódicas. */
-export async function mantenimientoDe(ctx: Ctx, s: Sistema, momento = ctx.ahora()) {
+async function mantenimientoDe(ctx: Ctx, s: Sistema, momento = ctx.ahora()) {
   const [ultima] = await ctx.bd.select().from(visitas)
     .where(and(eq(visitas.sistemaId, s.id), eq(visitas.estado, 'cerrada'), lte(visitas.cerrada, momento))).orderBy(desc(visitas.cerrada)).limit(1)
   // El calendario de mantenimiento lo marcan la instalación y las periódicas: una reparación no lo mueve.

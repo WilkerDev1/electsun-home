@@ -7,7 +7,7 @@ import { reloj } from './modelo.ts'
 import { cuando } from './negocio.ts'
 
 export const HAY_CUENTAS = true
-export type Rol = 'tecnico' | 'administrador'
+type Rol = 'tecnico' | 'administrador'
 /** Lo que se elige y se enseña. La oficina y el administrador son el mismo rol: cambia quién da y quita accesos. */
 export type Clase = 'tecnico' | 'oficina' | 'administrador'
 export interface Cuenta {

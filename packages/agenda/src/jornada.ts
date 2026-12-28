@@ -22,7 +22,7 @@ export const viaje = (km: number): Minuto => Math.ceil((Math.min(km, CIUDAD_KM) 
 
 /** Una visita en su día. Con hora, en cuanto se recorre. */
 export interface Paso { v: Visita; estado: Estado; motivos: Motivo[]; minutos: number }
-export interface Hora extends Paso { llega: Minuto; termina: Minuto; km: number | null }
+interface Hora extends Paso { llega: Minuto; termina: Minuto; km: number | null }
 export interface DiaDe { horas: Hora[]; km: number; /** Minutos de carretera, tramo a tramo. */ camino: number }
 
 const falta = (p: Paso) => p.estado === 'puesta'

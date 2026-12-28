@@ -10,7 +10,7 @@ export type Paso = Vista['fase'] | 'sin_link'
 interface Props { /** El Link habla con el inversor por Bluetooth. */ radio: boolean; fase: Paso; m: Manifiesto | null; /** La imagen del reconocido; sin reconocer, una silueta. */ pieza: string | null; luz: string | null; luzLink: LuzLink; cinta: Cinta; x: number; ancho: number; alto: number; /** Dónde pisa. */ suelo: number; vieja: boolean }
 
 /** Dónde queda cada cosa, según lo que mida la imagen de cada una. */
-export function medirBanco({ m, pieza, x, ancho: W, alto: H, suelo }: Pick<Props, 'm' | 'pieza' | 'x' | 'ancho' | 'alto' | 'suelo'>) {
+function medirBanco({ m, pieza, x, ancho: W, alto: H, suelo }: Pick<Props, 'm' | 'pieza' | 'x' | 'ancho' | 'alto' | 'suelo'>) {
   const inv = pieza ?? 'inversor-hibrido', vi = vistaDe(m, inv), vl = vistaDe(m, 'electsun-link')
   if (!vi || !vl) return null
   const ar = (v: typeof vi) => (v.ancho * (v.caja[2] - v.caja[0])) / (v.alto * (v.caja[3] - v.caja[1]))

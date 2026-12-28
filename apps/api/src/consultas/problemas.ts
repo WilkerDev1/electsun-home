@@ -9,7 +9,7 @@ import { guardarFoto } from '../fotos.ts'
 import type { Quien } from './sistemas.ts'
 
 /** Los que caben en una hora, por persona. */
-export const POR_HORA = 20
+const POR_HORA = 20
 
 const yaEsta = async (ctx: Ctx, u: Quien, id: string) => {
   const [p] = await ctx.bd.select({ de: problemas.usuarioId }).from(problemas).where(eq(problemas.id, id))

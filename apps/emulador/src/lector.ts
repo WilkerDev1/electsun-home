@@ -33,7 +33,7 @@ export class Lector {
   }
 }
 
-export interface Encargo { ruta: string; baudios: number; paridad: 'N' | 'E' | 'O'; id: number; perfil: string }
+interface Encargo { ruta: string; baudios: number; paridad: 'N' | 'E' | 'O'; id: number; perfil: string }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { abrirSerie, LectorPerfil, Maestro } = await import('@electsun/modbus')

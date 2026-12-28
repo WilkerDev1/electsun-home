@@ -6,7 +6,7 @@ import { deTs } from './tiempo.ts'
 
 /** Lo que marcaba el medidor. No se corrige: se añade otra. `hace`: días. */
 export interface Lectura { hace: number; kwh: number; entregado: number | null; quien: string }
-export type Como = Pick<Modelo, 'tipo' | 'casa' | 'generador' | 'bypass' | 'pinza' | 'monitoreo'>
+type Como = Pick<Modelo, 'tipo' | 'casa' | 'generador' | 'bypass' | 'pinza' | 'monitoreo'>
 export interface Leida { como: Como; inst: Instalacion; lecturas: Lectura[]; /** Lo que debería marcar el medidor, según el servidor. Nulo: nadie ha anotado ninguna lectura. */ marca: Valor | null; disp: Record<Forma, Disposicion> }
 
 const SUELTAS: Record<Forma, Disposicion> = { alta: {}, ancha: {}, montaje: {} }

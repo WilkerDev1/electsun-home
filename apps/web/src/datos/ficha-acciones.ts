@@ -95,7 +95,6 @@ export function garantiasDeEquipos(sistema: string, ids: readonly string[]): Equ
   const E = fichaDe(sistema)?.sistema.equipos ?? []
   return ids.flatMap((id) => { const e = E.find((q) => q.id === id); return e ? [{ id, serie: e.serie, instalado: e.instalado, garantias: e.garantias.map((g) => ({ concepto: g.concepto, vence: g.vence, condiciones: g.condiciones, da: g.da ?? null })) }] : [] })
 }
-export const hoyIso = () => fechaDe(hora.dia)
 export const fechaCorta = (iso: string) => cuando(diaDe(iso) - hora.dia)
 /** Tantos años después de ese día, o de hoy si no se sabe. */
 export const masAnios = (iso: string | null, n: number) => { const p = partes(iso ? diaDe(iso) : hora.dia); return fechaDe(Math.round(Date.UTC(p.anio + n, p.mes, p.n) / 864e5)) }

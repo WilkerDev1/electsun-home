@@ -16,7 +16,7 @@ const hora = (iso: string) => horaEn(iso, SANTO_DOMINGO.zonaHoraria), miles = (n
 /** Desde cuántos dBm es buena, regular y justa. El Bluetooth aguanta con menos que la Wi-Fi. */
 const TRAMOS = { bluetooth: [-70, -85, -93], wifi: [-60, -70, -80] } as const, COMO = ['Buena', 'Regular', 'Justa', 'A punto de cortarse'] as const
 export function calidad(por: keyof typeof TRAMOS, dbm: number): { barras: 1 | 2 | 3 | 4; dicho: string } { const i = TRAMOS[por].findIndex((x) => dbm >= x), k = i < 0 ? 3 : i; return { barras: (4 - k) as 1, dicho: COMO[k]! } }
-export const Barras = ({ n, t = 40 }: { n: number; t?: number }) => <svg className="barras-senal" data-n={n} width={t} height={t * 0.8} viewBox="0 0 40 32" aria-hidden>{[0, 1, 2, 3].map((i) => <rect key={i} x={i * 10.4} y={24 - i * 8} width="8" height={8 + i * 8} rx="2.6" data-si={i < n || undefined} />)}</svg>
+const Barras = ({ n, t = 40 }: { n: number; t?: number }) => <svg className="barras-senal" data-n={n} width={t} height={t * 0.8} viewBox="0 0 40 32" aria-hidden>{[0, 1, 2, 3].map((i) => <rect key={i} x={i * 10.4} y={24 - i * 8} width="8" height={8 + i * 8} rx="2.6" data-si={i < n || undefined} />)}</svg>
 
 /** La señal con el inversor, para saber dónde colocar el aparato. Solo se puede medir al conectar: pasado un rato, se dice que es de entonces. */
 export function Senal({ e, ahora }: { e: Enlace; ahora: number }) {

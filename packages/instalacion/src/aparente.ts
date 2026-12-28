@@ -5,7 +5,7 @@
 import type { Instante, Valores } from './tipos.ts'
 import { num } from './valor.ts'
 
-export const LINEAS = [1, 2, 3] as const
+const LINEAS = [1, 2, 3] as const
 /** Pasado esto no se sabe qué hay encendido. Menos que los diez minutos de un aviso: ninguno sale con una sola lectura. */
 const VIGENCIA_S = 360
 /** Los vatios pueden moverse esto sin que haya entrado o salido otro motor. */

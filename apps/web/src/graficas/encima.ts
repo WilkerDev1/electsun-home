@@ -8,9 +8,9 @@ import { traza, type Paso } from './ruta.ts'
 /** Una etiqueta pequeña. La silueta la hace en SVG y las calles, en un lienzo; las medidas son estas. */
 export interface Etiqueta { forma: 'pildora' | 'hoja'; t: string; fondo: string; borde: string; grueso: number; tinta: string; raya?: boolean; /** Un trazo en 24 × 24, delante del texto. */ icono?: string; op?: number }
 export interface Ruta { id: string; pasos: Paso[]; color: string; /** Las iniciales. Sin ellas, es la de quien mira. */ ini?: string; nombre?: string }
-export interface Marca { /** El sistema. */ id: string; /** Lo que dice cuando está sola. */ t: string; hueca?: boolean; /** Lo mismo, con palabras. */ dice: string }
+interface Marca { /** El sistema. */ id: string; /** Lo que dice cuando está sola. */ t: string; hueca?: boolean; /** Lo mismo, con palabras. */ dice: string }
 /** A qué lado del punto. Las rutas van arriba a la derecha: cada capa tiene su sitio y no se pisan. */
-export type Lado = 'ne' | 'se' | 'no'
+type Lado = 'ne' | 'se' | 'no'
 export interface Marcas { id: string; lado: Lado; /** Mancha alrededor, para ver la zona de lejos. */ halo?: string; M: Marca[]; /** Varias en un punto, con palabras. */ varias: (n: number) => string; pinta: (t: string, hueca: boolean) => Etiqueta }
 export interface Encima { /** Se ven los propios sistemas. Si no, solo un punto donde haya algo de otra capa. */ sistemas: boolean; rutas: Ruta[]; marcas: Marcas[] }
 
@@ -23,7 +23,7 @@ export function sitioDe({ lado, piso, e }: Pick<Rotulo, 'lado' | 'piso' | 'e'>, 
 }
 /** Lo que ocupa, para que los nombres no le caigan encima. */
 export const cajaDeRotulo = (q: Rotulo, r: number): [number, number, number, number] => { const [x, y] = sitioDe(q, r), a = anDe(q.e) / 2 + 1; return [x - a, y - 11, x + a, y + 10] }
-export interface Tramo { a: Grupo; b: Grupo; pasada: boolean; color: string; /** Lo que se aparta a su derecha, en px: dos técnicos por el mismo camino son dos líneas. */ aparta: number }
+interface Tramo { a: Grupo; b: Grupo; pasada: boolean; color: string; /** Lo que se aparta a su derecha, en px: dos técnicos por el mismo camino son dos líneas. */ aparta: number }
 export interface Armado { T: Tramo[]; R: Rotulo[]; H: { g: Grupo; color: string }[]; /** Dónde hay algo, y cómo se dice: «parada 2, visita mañana». */ dice: Map<Grupo, string> }
 
 const NADA: Armado = { T: [], R: [], H: [], dice: new Map() }

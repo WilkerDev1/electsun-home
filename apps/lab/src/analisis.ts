@@ -35,8 +35,8 @@ export function leerRango(t: string): Rango {
 }
 
 type Clave = `${number}:${number}`
-export const palabra = (v: Volcado, f: number, d: number): number | undefined => v.registros[f]?.[d]
-export function* registrosDe(v: Volcado): Generator<{ funcion: number; direccion: number; valor: number }> {
+const palabra = (v: Volcado, f: number, d: number): number | undefined => v.registros[f]?.[d]
+function* registrosDe(v: Volcado): Generator<{ funcion: number; direccion: number; valor: number }> {
   for (const [f, regs] of Object.entries(v.registros)) for (const [d, valor] of Object.entries(regs)) yield { funcion: Number(f), direccion: Number(d), valor }
 }
 /** Cómo llama el perfil a cada palabra. */

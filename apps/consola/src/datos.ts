@@ -1,10 +1,10 @@
 import type { EnlaceLink as Enlace, MaquinaLink as Maquina, Perfil, VistaLink as Vista } from '@electsun/contratos'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Achaque, Detalle, Dia, DiaReal, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico } from '../../emulador/src/detalle.ts'
+import type { Achaque, Detalle, Dia, DiaReal, Lugares, Modo, PuntoReal } from '../../emulador/src/detalle.ts'
 import type { Entrada } from '../../emulador/src/servidor.ts'
 import { anotar, CINTA_VACIA, type Cinta, type Trama } from './bus/cinta'
 
-export type { Achaque, Detalle, Dia, DiaReal, Entrada, EquipoVisto, Lugares, Modo, PuntoReal, RealVisto, Trafico }
+export type { Achaque, Detalle, Dia, DiaReal, Entrada, Lugares, Modo, PuntoReal }
 export type { Enlace, Maquina, Vista }
 /** La planta que se lee de un inversor de verdad. */
 export const REAL = 'real'

@@ -85,7 +85,7 @@ const esDeFicha = (p: Pieza) => !!p.equipo || !!p.string || p.clase === 'monitor
 const clavesMal = (inst: Instalacion) => new Set(revisar(inst).map((x) => `${x.donde}|${x.que}`))
 
 /** Pone y quita sin más. Nulo si lo que queda no se puede leer. */
-export function armar(inst: Instalacion, x: { piezas: Pieza[]; cables: Cable[]; quita: Id[] }): Instalacion | null {
+function armar(inst: Instalacion, x: { piezas: Pieza[]; cables: Cable[]; quita: Id[] }): Instalacion | null {
   const fuera = new Set(x.quita), mezcla = <T extends { id: Id }>(hay: T[], nuevas: T[]): T[] => {
     const N = new Map(nuevas.map((n) => [n.id, n])), quedan = hay.filter((h) => !fuera.has(h.id)).map((h) => { const n = N.get(h.id); N.delete(h.id); return n ? { ...h, ...n } : h })
     return [...quedan, ...N.values()]

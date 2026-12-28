@@ -24,7 +24,7 @@ export function useReintento(prueba: () => Promise<Corte | null>) {
   return { ...E, ya: () => void R.current?.ya(), falla: (c: Corte) => R.current?.falla(c), corta: () => R.current?.corta(), bien: () => R.current?.bien() }
 }
 /** Lo que falta, contando. Cada segundo solo cambia para quien mira: un lector de pantalla no lo oye. */
-export function useFalta(hasta: number | null | undefined): number {
+function useFalta(hasta: number | null | undefined): number {
   const [, otra] = useState(0), falta = hasta ? Math.max(0, Math.ceil((hasta - Date.now()) / 1000)) : 0
   useEffect(() => { if (!hasta || hasta <= Date.now()) return; const t = setInterval(() => { otra((n) => n + 1); if (Date.now() >= hasta) clearInterval(t) }, 1000); return () => clearInterval(t) }, [hasta])
   return falta

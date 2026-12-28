@@ -7,7 +7,7 @@ import type { Vivo } from '../vivo.ts'
 import { leerInstalacion } from './instalacion.ts'
 
 /** `enBorne`: los inversores, por su equipo, a los que llega la planta eléctrica. `suelto`: la casa toma de ella sin pasar por un inversor, y nadie lo mide. */
-export interface Generador { enBorne: string[]; suelto: boolean }
+interface Generador { enBorne: string[]; suelto: boolean }
 /** `pinza`: hay una dibujada, se sepa o no qué inversor la lee. `cuelgaAntes`: algo toma corriente entre el medidor y el inversor, y él no lo ve. */
 export interface Anotado extends Generador { pinza: boolean; cuelgaAntes: boolean }
 
@@ -15,7 +15,7 @@ export interface Anotado extends Generador { pinza: boolean; cuelgaAntes: boolea
  * Con una transferencia, solo si alguien anotó que está puesta en la planta: sin decirlo se supone que toma de la calle, como hace el
  * paquete. Sin calle, lo que ella dé siempre entra sin medir.
  */
-export function porDondeEntra(inst: Pick<Instalacion, 'piezas' | 'cables'>, tipo: 'hibrido' | 'inyeccion' | 'aislado'): Generador {
+function porDondeEntra(inst: Pick<Instalacion, 'piezas' | 'cables'>, tipo: 'hibrido' | 'inyeccion' | 'aislado'): Generador {
   const clase = new Map(inst.piezas.map((p) => [p.id, p])), genera = inst.piezas.filter((p) => p.clase === 'generador')
   if (!genera.length) return { enBorne: [], suelto: false }
   /** Hasta dónde se llega desde ahí sin pasar por una transferencia ni por un inversor. */

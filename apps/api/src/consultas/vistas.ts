@@ -12,7 +12,7 @@ import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 export const papelDeRol = (rol: Api.Rol): Papel => (rol === 'administrador' ? 'admin' : rol)
 /** Sin las tarjetas de lo que está apagado. Lo guardado de ellas no se toca: vuelve al encenderlo. */
 export const sinApagadas = (ctx: Ctx, D: Set<string>) => new Set([...D].filter((id) => !tarjetaApagada(id, ctx.funciones.apagadas)))
-export const SIN_CAPA: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
+const SIN_CAPA: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
 
 /** La plantilla del sistema y lo que la oficina ajustó, en esa vista. Solo las vistas de cliente las tienen. */
 export async function deLaOficina(ctx: Ctx, vista: Api.NombreVista, sistemaId: string | null): Promise<{ plantilla: Api.VistaGuardada['plantilla']; sistema: Api.CapaGuardada | null }> {

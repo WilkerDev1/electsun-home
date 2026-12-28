@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Api } from '@electsun/contratos'
 import { fuenteApi } from '../src/fuentes/real/api.ts'
-import { borradorDe } from '../src/fuentes/real/borrador.ts'
 import { crearCola, type Rechazo } from '../src/fuentes/real/cola.ts'
 import { borrarCopias, escribir, guardarCopia, leerCopia, purgarCopias } from '../src/fuentes/real/copias.ts'
 import { correoAjeno, ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
@@ -206,26 +205,6 @@ describe('I8: el correo de un cliente ajeno', () => {
   it('es el único 409 que va junto al correo, con el mensaje del servidor', () => {
     expect(correoAjeno(new ErrorDatos(409, 'correo_con_cuenta', 'Ese correo ya tiene cuenta.'))).toBe('Ese correo ya tiene cuenta.')
     expect(correoAjeno(new ErrorDatos(409, 'otro', 'x'))).toBeNull(); expect(correoAjeno(new Error('x'))).toBeNull()
-  })
-})
-
-describe('I7: el alta a medias es de quien la escribe', () => {
-  it('otra cuenta ni la ve ni la pisa', async () => {
-    await borradorDe('alta', 'ana').guardar({ cliente: 'Cliente Ejemplo' })
-    expect(await borradorDe('alta', 'beto').leer()).toBeNull()
-    await borradorDe('alta', 'beto').guardar({ cliente: 'Otra Persona' })
-    await borradorDe('alta', 'beto').borrar()
-    expect(await borradorDe('alta', 'ana').leer()).toEqual({ cliente: 'Cliente Ejemplo' })
-  })
-  it('el de una versión anterior, sin dueño, lo recoge quien esté', async () => {
-    tel.m.set('electsun.alta', JSON.stringify({ paso: 2 }))
-    expect(await borradorDe('alta', 'ana').leer()).toEqual({ paso: 2 })
-    expect(tel.m.has('electsun.alta')).toBe(false)
-    expect(await borradorDe('alta', 'beto').leer()).toBeNull()
-  })
-  it('si no cabe, lo dice en vez de callar', async () => {
-    tel.tope = 10
-    await expect(borradorDe('alta', 'ana').guardar({ nota: 'x'.repeat(50) })).rejects.toThrow()
   })
 })
 

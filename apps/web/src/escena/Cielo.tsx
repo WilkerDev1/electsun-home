@@ -4,7 +4,7 @@ import { trazo } from '../formas'
 const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
 const mezcla = (a: string, b: string, k: number) => { const p = hex(a), q = hex(b); return `rgb(${p.map((v, i) => Math.round(v + (q[i]! - v) * k)).join(',')})` }
 /** Cuánto ha oscurecido abajo, de 0 a 1. Va y viene alrededor del momento en que la escena pasa a ser de noche, para que al arrastrar la hora no salte. */
-export const oscuridad = (h: number) => Math.min(1, Math.max(0, (1 - sol(h).altura) / 3.2))
+const oscuridad = (h: number) => Math.min(1, Math.max(0, (1 - sol(h).altura) / 3.2))
 /** El suelo de una escena en tarjeta: de la hora que se mira, como el cielo, no del tema de la app. */
 export const suelo = (h: number) => mezcla('#DCE9F2', '#0C1626', oscuridad(h))
 /** El de una escena a todo el ancho: si la hora y el tema van juntos, es el propio fondo de la página y no se nota dónde acaba. */

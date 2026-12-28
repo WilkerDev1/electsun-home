@@ -12,12 +12,12 @@ export function useVida<T extends HTMLElement>() {
   return [ref, ve && !q] as const
 }
 export const ConVida = Vida.Provider
-export const viva = () => use(Vida) // eslint-disable-line react/rules-of-hooks
+const viva = () => use(Vida) // eslint-disable-line react/rules-of-hooks
 
 type P = [number, number]
 const medidos = new Map<string, { p: P[]; largo: number }>()
 /** Puntos a lo largo de un trazo, cada `paso` unidades. Se miden una vez. */
-export function recorrer(d: string, paso = 9) {
+function recorrer(d: string, paso = 9) {
   let r = medidos.get(d)
   if (!r) { const e = document.createElementNS('http://www.w3.org/2000/svg', 'path'); e.setAttribute('d', d); const largo = e.getTotalLength(), n = Math.max(2, Math.min(90, Math.ceil(largo / paso))); r = { largo, p: Array.from({ length: n + 1 }, (_, i) => { const q = e.getPointAtLength((i / n) * largo); return [q.x, q.y] as P }) }; if (medidos.size > 400) medidos.clear(); medidos.set(d, r) }
   return r

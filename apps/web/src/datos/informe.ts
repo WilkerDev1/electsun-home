@@ -6,7 +6,7 @@ import { camposDe, noMedido, puestosDe, type Contexto, type FotoV, type Hallazgo
 
 /** Un grupo de paneles que da menos que esto, contra el mejor, da menos: ni la gráfica ni el resumen del informe lo dan por bueno. */
 export const FLOJO = 0.8
-export interface RevisadoI { id: string; nombre: string; dice: string; nota: 'bien' | 'aviso' | 'mal' | 'sin' }
+interface RevisadoI { id: string; nombre: string; dice: string; nota: 'bien' | 'aviso' | 'mal' | 'sin' }
 export interface DatosInforme {
   titulo: string; fecha: string; tecnico: { nombre: string; ini: string }; item: Item; equipos: Equipo[]; dura: number | null
   /** De un vistazo: `bien`, o cuántas cosas quedan. */

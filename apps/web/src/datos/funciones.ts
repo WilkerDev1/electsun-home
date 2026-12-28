@@ -3,7 +3,7 @@
  * preguntan aquí antes de enseñar algo de una; la API ya no manda sus datos. Lo último sabido se recuerda en el aparato, para que sin
  * señal se vea igual. Sin haber preguntado nunca, apagadas: así vienen.
  */
-import { encendida as deRegistro, paginaApagada as pagina, tarjetaApagada as tarjeta, EN_PRUEBA, type Api, type Funcion } from '@electsun/contratos'
+import { encendida as deRegistro, paginaApagada as pagina, EN_PRUEBA, type Api, type Funcion } from '@electsun/contratos'
 import { leer, mandar, recibir, refrescar } from '../fuentes/real/tienda.ts'
 
 export type { Funcion }
@@ -27,7 +27,6 @@ export function apagadas(): readonly Funcion[] {
 export const conocidas = () => leer('funciones', {}, 10_000) !== undefined
 export const encendida = (f: Funcion) => deRegistro(f, apagadas())
 export const paginaApagada = (id: string) => pagina(id, apagadas())
-export const tarjetaApagada = (id: string) => tarjeta(id, apagadas())
 
 export type Interruptor = Api.AjusteFuncion
 /** Solo para quien da accesos; los demás reciben un 403 y no lo piden. */

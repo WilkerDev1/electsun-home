@@ -6,7 +6,7 @@ import { mirando } from '../../ui/mirar.ts'
 import { disco } from './disco.ts'
 
 export const COPIA_VISITA = 'electsun.visita.', COPIA_DATO = 'electsun.copia.'
-export const DIAS_COPIA = 14
+const DIAS_COPIA = 14
 const esCopia = (k: string) => k.startsWith(COPIA_VISITA) || k.startsWith(COPIA_DATO)
 
 interface Guardada { guardada: number; dato: unknown }

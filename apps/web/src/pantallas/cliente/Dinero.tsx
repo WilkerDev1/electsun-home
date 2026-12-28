@@ -19,19 +19,20 @@ import { Hueco, Lee, Seccion } from './comun'
 import { ALaRed, Cuenta, Ofrece, PonLuz, type Eleccion } from './Luz'
 
 const rd = (v: number | null | undefined, aprox = true) => (v === null || v === undefined ? '—' : `${aprox ? '≈ ' : ''}${dinero(Math.round(v))}`)
-export const enKwh = (v: number | null) => (v === null ? '— kWh' : `≈ ${num(v, v && v < 10 ? 1 : 0)} kWh`), hay = (v: number | null): v is number => v !== null && v >= 0.05
+export const enKwh = (v: number | null) => (v === null ? '— kWh' : `≈ ${num(v, v && v < 10 ? 1 : 0)} kWh`)
+const hay = (v: number | null): v is number => v !== null && v >= 0.05
 /** Lo del mes que no es ahorro: la calle (o la planta) que pasó por la batería, y lo que no se sabe de dónde salió. Sin nada de eso, no está. */
 export function Aparte({ o, planta }: { o: { enBateria: number | null; sinSaber: number | null }; planta: boolean }) {
   return <>{hay(o.enBateria) && <span className="fila entre dn-ap"><span className="etiqueta tinta2">De la {planta ? 'planta' : 'calle'}, por la batería</span><b>{enKwh(o.enBateria)}</b></span>}{hay(o.sinSaber) && <span className="fila entre dn-ap"><span className="etiqueta tinta2">Sin saber de dónde</span><b>{enKwh(o.sinSaber)}</b></span>}</>
 }
 /** Un importe grande: el signo de pesos, chico. */
-export const Pesos = ({ v, dec = 0, clase = 'cifra-l', aprox = true }: { v: number | null; dec?: number; clase?: string; aprox?: boolean }) => <span className={`${clase} junto`}>{v === null ? '—' : <>{aprox && <span className="rd">≈</span>}<span className="rd">RD$</span><Cifra v={v} dec={dec} /></>}</span>
+const Pesos = ({ v, dec = 0, clase = 'cifra-l', aprox = true }: { v: number | null; dec?: number; clase?: string; aprox?: boolean }) => <span className={`${clase} junto`}>{v === null ? '—' : <>{aprox && <span className="rd">≈</span>}<span className="rd">RD$</span><Cifra v={v} dec={dec} /></>}</span>
 /** Un campo de dinero o de kWh, del tamaño de lo que pide. */
 function Campo({ t, v, poner, antes, detras, grande, mal, foco }: { t: string; v: string; poner: (v: string) => void; antes?: string; detras?: string; grande?: boolean; mal?: boolean; foco?: boolean }) {
   const id = useId(); return <div className={`dn-c ${grande ? 'grande' : ''}`}><label htmlFor={id}>{t}</label><span data-mal={mal || undefined}>{antes && <i>{antes}</i>}<input id={id} autoFocus={foco} inputMode="decimal" autoComplete="off" value={v} aria-invalid={mal || undefined} onChange={(e) => poner(e.target.value.replace(/[^\d.,]/g, '').slice(0, 13))} />{detras && <i>{detras}</i>}</span></div>
 }
 /** A cuánto sale el kWh, para quien tiene otra tarifa o prefiere su precio. `vivo` recibe lo que se va escribiendo, para que las cifras respondan. */
-export function PonTarifa({ actual, antigua, guarda, vivo, foco, senal = true }: { senal?: boolean; actual: number | null; antigua: number | null; guarda: (v: number, nota: string | null) => void; vivo?: (v: number | null) => void; foco?: boolean }) {
+function PonTarifa({ actual, antigua, guarda, vivo, foco, senal = true }: { senal?: boolean; actual: number | null; antigua: number | null; guarda: (v: number, nota: string | null) => void; vivo?: (v: number | null) => void; foco?: boolean }) {
   const [t, escribe] = useState(actual ? String(actual) : ''), v = leePesos(t), alta = v !== null && v > 150, bien = v !== null && v <= TOPE_TARIFA
   return <form className="dn-f" onSubmit={(e) => { e.preventDefault(); if (bien && senal) guarda(v, null) }}>
     <Campo grande foco={foco} t="Precio de un kWh" antes="RD$" v={t} mal={alta} poner={(x) => { escribe(x); const n = leePesos(x); vivo?.(n !== null && n <= TOPE_TARIFA ? n : null) }} />
@@ -39,7 +40,7 @@ export function PonTarifa({ actual, antigua, guarda, vivo, foco, senal = true }:
     {antigua !== null && actual === null && !t && <button type="button" className="bt chico tono" disabled={!senal} onClick={() => guarda(antigua, null)}>Sigue en RD$ {num(antigua, 2)}</button>}
     <button type="submit" className="bt en-sol" disabled={!senal || !bien || v === actual}>{senal ? 'Guardar' : segunFalla('Sin conexión')}</button></form>
 }
-export function PonCosto({ actual, guarda, foco, senal = true }: { senal?: boolean; actual: number | null; guarda: (v: number | null) => void; foco?: boolean }) {
+function PonCosto({ actual, guarda, foco, senal = true }: { senal?: boolean; actual: number | null; guarda: (v: number | null) => void; foco?: boolean }) {
   const [t, escribe] = useState(actual ? num(actual, 0) : ''), v = leePesos(t)
   return <form className="dn-f" onSubmit={(e) => { e.preventDefault(); if (v && senal) guarda(v) }}><Campo grande foco={foco} t="Todo lo que pagaste por el sistema" antes="RD$" v={t} poner={escribe} /><button type="submit" className="bt en-sol" disabled={!senal || !v || v === actual}>{senal ? 'Guardar' : segunFalla('Sin conexión')}</button>{actual !== null && <button type="button" className="bt chico tono" disabled={!senal} onClick={() => guarda(null)}>Quitarlo</button>}</form>
 }
@@ -76,8 +77,8 @@ function LaTarifa({ d, cambia }: { d: VistaDinero; cambia: () => void }) {
 }
 const Dato = ({ t, children }: { t: string; children: ReactNode }) => <div className="celda sc-g"><span className="etiqueta tinta2 corta">{t}</span>{children}</div>
 
-export interface DineroP { d: VistaDinero; ancha: boolean; /** Sin conexión se mira todo, pero no se anota. */ senal: boolean; negocio: boolean; ponTarifa: (v: number, nota: string | null) => void; ponLuz: (e: Eleccion) => void; ponNeta: (neta: boolean) => void; ponCosto: (v: number | null) => void }
-export function DineroVista({ d, ancha, senal, negocio, ponTarifa, ponLuz, ponNeta, ponCosto }: DineroP) {
+interface DineroP { d: VistaDinero; ancha: boolean; /** Sin conexión se mira todo, pero no se anota. */ senal: boolean; negocio: boolean; ponTarifa: (v: number, nota: string | null) => void; ponLuz: (e: Eleccion) => void; ponNeta: (neta: boolean) => void; ponCosto: (v: number | null) => void }
+function DineroVista({ d, ancha, senal, negocio, ponTarifa, ponLuz, ponNeta, ponCosto }: DineroP) {
   const [hoja, abrir] = useState<'tarifa' | 'costo' | 'cuenta' | null>(null), [mes, verMes] = useState(''), [precio, aPrecio] = useState(false), [vivo, ponVivo] = useState<number | null>(null), c = useMemo(() => caminoDe(d), [d]), cierra = () => abrir(null), cambia = () => { aPrecio(false); abrir('tarifa') }, porLuz = !!d.luz?.prueba && !precio, laCuenta = (m: string) => { verMes(m); abrir('cuenta') }, cuentas = d.luz?.cuentas ?? [], deAhora = cuentas.at(-1), titulo = hoja === 'costo' ? 'Costo del sistema' : hoja === 'cuenta' ? 'La cuenta' : porLuz ? '¿Quién te cobra la luz?' : 'Precio del kWh', gr = ancha ? 'cifra-l' : 'cifra-m'
   const cambio = createPortal(<Capa abierta={!!hoja} cerrar={cierra} lado={ancha ? 'der' : 'abajo'} entera nombre={titulo} clase={`dn-capa ${hoja === 'cuenta' ? 'lz-capa' : ''}`}><div className="dn-hoja">{hoja !== 'cuenta' && <h2 className="titular">{titulo}</h2>}{hoja === 'costo' ? <PonCosto senal={senal} foco={ancha} actual={d.costo} guarda={(v) => { ponCosto(v); cierra() }} /> : hoja === 'cuenta' ? <Cuenta luz={d.luz!} mes={mes} ir={verMes} /> : hoja && porLuz ? <PonLuz luz={d.luz!} negocio={negocio} senal={senal} otra={() => aPrecio(true)} guarda={(e) => { ponLuz(e); cierra() }} /> : hoja && <PonTarifa senal={senal} foco={ancha} actual={d.luz?.tarifa ? null : d.tarifa?.v ?? null} antigua={d.antigua} guarda={(v, n) => { ponTarifa(v, n); cierra() }} />}</div></Capa>, document.body)
   // Sin tarifa, anotarla es la pantalla. Al escribirla, lo de al lado ya responde en pesos.

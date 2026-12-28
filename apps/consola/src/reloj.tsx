@@ -12,7 +12,7 @@ const curva = Easing.bezier(...(mov.curvaRegreso as [number, number, number, num
 const CADA = 110
 
 /** Cada cuánto se mueve el sol: lo justo para que avance un píxel, así una planta a velocidad normal casi no dibuja. */
-export const pasoReloj = (velocidad: number, ancho = 1440) => Math.min(1000, Math.max(33, (60_000 * 1440) / (velocidad * ancho)))
+const pasoReloj = (velocidad: number, ancho = 1440) => Math.min(1000, Math.max(33, (60_000 * 1440) / (velocidad * ancho)))
 
 /**
  * El reloj de la planta emulada: de él beben el cielo, la casa y la curva del día.

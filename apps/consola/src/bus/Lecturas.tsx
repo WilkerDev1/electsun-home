@@ -7,7 +7,7 @@ import { APODO, type Senal } from './Trama'
 
 export type Filtro = Grupo | 'todo'
 /** Cómo ha ido un valor en sus últimas lecturas. */
-export function Trazo({ s, ancho = 72, alto = 24 }: { s: Seguido; ancho?: number; alto?: number }) {
+function Trazo({ s, ancho = 72, alto = 24 }: { s: Seguido; ancho?: number; alto?: number }) {
   const p = s.serie
   if (p.length < 2) return <svg className="trazo" width={ancho} height={alto} aria-hidden>{p.length ? <><path d={`M1 ${alto / 2}H${ancho - 5}`} className="espera" /><circle cx={ancho - 5} cy={alto / 2} r="2.6" /></> : null}</svg>
   let min = Math.min(...p.map((x) => x.v)), max = Math.max(...p.map((x) => x.v))
@@ -18,7 +18,7 @@ export function Trazo({ s, ancho = 72, alto = 24 }: { s: Seguido; ancho?: number
   return <svg className="trazo" width={ancho} height={alto} aria-hidden>{plano ? null : <path d={`${d}L${x(p.length - 1)} ${alto}L1 ${alto}Z`} className="bajo" />}<path d={d} /><circle cx={x(p.length - 1)} cy={y(p.at(-1)!.v)} r="2.6" /></svg>
 }
 
-export const lista = (c: Cinta, f: Filtro): Seguido[] => [...c.seguidos.values()].filter((s) => s.lectura.clave !== APODO && (f === 'todo' || grupoDe(s.lectura.clave) === f))
+const lista = (c: Cinta, f: Filtro): Seguido[] => [...c.seguidos.values()].filter((s) => s.lectura.clave !== APODO && (f === 'todo' || grupoDe(s.lectura.clave) === f))
   .sort((a, b) => Number(averia(b.lectura)) - Number(averia(a.lectura)) || ORDEN.indexOf(grupoDe(a.lectura.clave)) - ORDEN.indexOf(grupoDe(b.lectura.clave)) || a.lectura.direccion - b.lectura.direccion)
 /** Un valor cuyo registro sale de un manual y nadie ha comprobado aún contra un equipo: va subrayado de puntos. */
 export const Dudoso = ({ si, children }: { si: boolean; children: ReactNode }) => (si ? <span className="dudoso" title="Sin verificar">{children}<span className="solo-voz">, sin verificar</span></span> : <>{children}</>)

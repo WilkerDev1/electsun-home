@@ -5,10 +5,10 @@
 import type { Clase, Id, Instalacion } from './motor.ts'
 import { esquema, type Esquema, type Grupo, type Hilo } from './grupos.ts'
 import { escalonDe, suyosDe, type Escalon, type Suyo } from './planta.ts'
-import { acomoda, alPaso, ANCHO, choca, EN_MEDIO, llevaSimbolo, medida, MUCHOS, PASO, pisa, SIMBOLO, traza, type Bloque, type Borne, type Caja, type Cuerda, type Disposicion, type Montado, type Orden, type P, type Tarjeta } from './orden.ts'
+import { acomoda, alPaso, ANCHO, EN_MEDIO, llevaSimbolo, medida, MUCHOS, PASO, pisa, SIMBOLO, traza, type Bloque, type Borne, type Caja, type Cuerda, type Disposicion, type Orden, type P, type Tarjeta } from './orden.ts'
 
 /** Lo que se sabe de la foto de una pieza. `anclas`: sus bornas, de 0 a 1 dentro del equipo. */
-export interface Geo { /** Ancho entre alto. */ prop: number; anclas: Readonly<Record<string, P>>; /** Alto de verdad: un equipo chico se ve chico. */ mm?: number }
+interface Geo { /** Ancho entre alto. */ prop: number; anclas: Readonly<Record<string, P>>; /** Alto de verdad: un equipo chico se ve chico. */ mm?: number }
 /** Nulo: no hay foto, va en tarjeta. */
 export type Geos = (g: Grupo) => Geo | null
 
@@ -39,7 +39,7 @@ const AIRE_B = 7
 /** Hasta cuántos strings llevan su número y se tocan de uno en uno en el dibujo. Con más, se toca el bloque y se elige en la lista. */
 export const SUELTOS = 12
 /** Cuántas columnas lleva la cuadrícula: apaisada, que el lienzo lo es. */
-export const cuadros = (n: number) => Math.min(8, Math.max(3, Math.ceil(Math.sqrt(n * 2.6))))
+const cuadros = (n: number) => Math.min(8, Math.max(3, Math.ceil(Math.sqrt(n * 2.6))))
 /** El campo por bloques: uno solo, uno por inversor en fila, o una cuadrícula. Encima de cada bloque cabe su rótulo. */
 function campo(g: Grupo, serie: (id: Id) => number, esc: Escalon, suyos: Suyo[] | null, ancho: number, z: number): Tarjeta {
   const numeros = esc === 'bloque' && g.piezas.length <= SUELTOS
@@ -83,7 +83,7 @@ const PUERTO: Record<string, string> = { red: 'calle', respaldo: 'casa', generad
 const DE_TABLERO: P[] = [[0.2, 1], [0.59, 1], [0.92, 1]]
 
 /** Los puntos de un cable corridos a un lado: los de un mazo van parejos y no se cruzan al doblar. */
-export function corrido(p: P[], o: number): P[] {
+function corrido(p: P[], o: number): P[] {
   if (!o) return p; const N = p.slice(1).map((b, i): P => { const a = p[i]!, l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] })
   return p.map((q, i): P => { const a = N[i - 1] ?? N[i]!, b = N[i] ?? a, recto = a[0] === b[0] && a[1] === b[1]; return [q[0] + o * (recto ? a[0] : a[0] + b[0]), q[1] + o * (recto ? a[1] : a[1] + b[1])] })
 }
@@ -227,5 +227,5 @@ export function tramos(e: Esquema): Hilo[][] {
 /** Lo que ocupa cada equipo, sin el aire de su tarjeta. */
 export const cuerposDe = (o: Orden): Caja[] => o.tarjetas.flatMap((t) => (t.g.union ? [] : t.m!.que === 'carta' ? [t] : t.m!.que === 'campo' ? t.m!.bloques!.map((c) => ({ x: t.x + c.x, y: t.y + c.y, w: c.w, h: c.h })) : t.m!.que === 'strings' ? t.m!.cuerdas!.map((c) => ({ x: t.x + c.x, y: t.y + c.y, w: c.w, h: c.h })) : [...t.m!.unidades, ...(t.m!.bandeja ? [t.m!.bandeja] : [])].map((u) => ({ x: t.x + u.x, y: t.y + u.y, w: u.w, h: u.h }))))
 export const simbolosDe = (o: Tendido, letra: number): Aviso[] => o.trazos.flatMap((t) => (t.simbolo && llevaSimbolo(t.h) ? [{ id: t.h.id, x: t.simbolo[0], y: t.simbolo[1], w: (t.h.de === 'panel' && !o.tarjetas.some((q) => q.m?.que === 'campo') ? Math.max(SIMBOLO, o.mazo.length > 1 ? o.mazo.length * separa(o.mazo.length) + 12 : 0) : SIMBOLO) * letra, h: SIMBOLO * letra }] : []))
-export { choca, MUCHOS, type Montado }
+export { MUCHOS }
 export const CON_FOTO: Partial<Record<Clase, string>> = { calle: 'poste', medidor: 'medidor', tablero: 'tablero', generador: 'generador', monitoreo: 'electsun-link', inversor: 'inversor-hibrido', bateria: 'bateria-pared' }

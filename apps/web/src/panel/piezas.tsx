@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { NombreIcono } from '../iconos'
 import type { Tarjeta } from './usePanel'
 
-export interface PiezaC {
+interface PiezaC {
   ve: (q: { id: string; config?: ConfigGrafica | undefined }) => ReactNode
   /** Lo que dice recogida, sin pedir nada nuevo. */ dato?: () => ReactNode
   /** Cuánto ocupa en la computadora, de doce. */ w?: number
@@ -14,7 +14,7 @@ export interface PiezaC {
   /** Al personalizar, solo su nombre: pesa demasiado para pintarla en pequeño. */ sinMuestra?: boolean
 }
 export type Piezas = Record<string, PiezaC>
-export const ICONOS: Record<string, NombreIcono> = {
+const ICONOS: Record<string, NombreIcono> = {
   casa: 'casa', ahora: 'pulso', bateria: 'bateria', batdatos: 'grafica', balance: 'equipos', energia: 'grafica', dia: 'grafica', mes: 'calendario', generacion: 'sol', calor: 'reloj', independencia: 'escudo', propia: 'escudo', calle: 'poste', hoy: 'rayo', mejor: 'sol',
   historico: 'calendario', records: 'sol', comparar: 'comparar', huella: 'hoja', cortes: 'sinluz', picos: 'reloj', autonomia: 'bateria', grafica: 'curva',
   ahorro: 'billete', retorno: 'hoja', co2: 'hoja', equipos: 'equipos', salud: 'corazon', link: 'link', pendiente: 'campana', visita: 'visita', contrato: 'documento', papeles: 'factura', clima: 'nube', semana: 'sol', horas: 'termometro',

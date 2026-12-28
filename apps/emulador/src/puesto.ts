@@ -24,7 +24,7 @@ export interface AjustesCable { baudios?: number | undefined; id?: number | unde
 /** `senal`, en dBm. `cortar`: se cae ahora, y el Link lo vuelve a buscar. */
 export interface AjustesRadio { activa?: boolean | undefined; senal?: number | undefined; cortar?: true | undefined }
 /** `tipo` y `categoria`, los del catálogo: dicen qué imagen le toca. */
-export interface EquipoVisto { id: string; tipo: 'panel' | 'inverter' | 'battery'; categoria: string; marca: string; nombre: string; datos: Record<string, number | string> }
+interface EquipoVisto { id: string; tipo: 'panel' | 'inverter' | 'battery'; categoria: string; marca: string; nombre: string; datos: Record<string, number | string> }
 export interface EquiposPuestos { inversor: EquipoVisto; bateria: (EquipoVisto & { cantidad: number }) | null; /** El de cada string. */ paneles: EquipoVisto[] }
 /** Unos equipos posibles para el sitio, con lo que hace falta para enseñarlos y cómo quedaron la última vez. */
 export interface Combinacion {

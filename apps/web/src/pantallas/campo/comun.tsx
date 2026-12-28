@@ -11,7 +11,7 @@ import { Escritorio } from '../../ui/Escritorio'
 import { verVisita } from '../admin/comun'
 import { llama, VistaItem, Visitar } from '../tecnico'
 
-export const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 /** Todas las palabras, en cualquier orden. */
 export const casa = (q: string, ...t: (string | null | undefined)[]) => { const T = llano(t.filter(Boolean).join(' ')); return llano(q).split(/\s+/).filter(Boolean).every((w) => T.includes(w)) }
 /** Lo que se escribe, cuando se deja de escribir: para lo que busca el servidor. */
@@ -19,7 +19,7 @@ export function useReposo<T>(v: T, ms = 350): T { const [r, poner] = useState(v)
 
 export const Busca = ({ v, poner, que }: { v: string; poner: (v: string) => void; que: string }) => <label className="cl-bus"><Icono n="buscar" t={18} /><input type="search" value={v} placeholder={que} aria-label={`Buscar: ${que.toLowerCase()}`} onChange={(e) => poner(e.target.value)} /></label>
 export { Elige } from '../../ui/Elige'
-export const TONO = { mal: { fondo: 'var(--fallaCaja)', tinta: 'var(--sobreFalla)' }, sol: { fondo: 'var(--solCaja)', tinta: 'var(--sobreSol)' }, cal: { fondo: 'var(--celda3)', tinta: 'var(--tinta)' }, bien: { fondo: 'var(--bienCaja)', tinta: 'var(--sobreBien)' }, bat: { fondo: 'var(--bateriaCaja)', tinta: 'var(--sobreBateria)' } } as const
+const TONO = { mal: { fondo: 'var(--fallaCaja)', tinta: 'var(--sobreFalla)' }, sol: { fondo: 'var(--solCaja)', tinta: 'var(--sobreSol)' }, cal: { fondo: 'var(--celda3)', tinta: 'var(--tinta)' }, bien: { fondo: 'var(--bienCaja)', tinta: 'var(--sobreBien)' }, bat: { fondo: 'var(--bateriaCaja)', tinta: 'var(--sobreBateria)' } } as const
 export type Tono = keyof typeof TONO
 const VIVO: Partial<Record<Tono, string>> = { mal: 'var(--fallaViva)', sol: 'var(--sol)' }
 /** `viva`: encima de una celda de su mismo color. */

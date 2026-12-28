@@ -5,7 +5,7 @@ import type { Combinacion } from '../../emulador/src/puesto.ts'
 
 /** Por dónde se le habla. El perfil aún no lo dice todo (`docs/banco-link.md`, fase 2): el Bluetooth de la familia Senergy vive en código. */
 export type Via = 'rs485' | 'bluetooth' | 'propia'
-export interface EnPlanta { planta: string; escena: string; combinacion: string; modelo: string; puesta: boolean }
+interface EnPlanta { planta: string; escena: string; combinacion: string; modelo: string; puesta: boolean }
 export interface ResumenProtocolo {
   id: string; marca: string; familia: string; modelos: string[]; version: string; tipoSistema: Perfil['tipoSistema']; estado: Perfil['estado']; hereda: string | null; vias: Via[]
   registros: number

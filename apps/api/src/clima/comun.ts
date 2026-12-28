@@ -25,7 +25,7 @@ export interface Tiempo {
 }
 export interface Tramo extends Tiempo { ts: number; /** Cuántas horas cubre. */ horas: number }
 
-export interface DatosClima {
+interface DatosClima {
   fuente: Api.FuenteDeClima
   /** Cuándo llegó de la fuente. Nulo: nunca. */
   obtenido: number | null
@@ -61,7 +61,7 @@ export function condicionDe(nubes: number, lluviaPorHora: number): Api.Condicion
 }
 
 /** W/m² en horizontal, media del tramo. Sin nubes conocidas no se estima. */
-export function irradiancia(t: Pick<Tramo, 'ts' | 'horas' | 'nubes'>, zona: Zona): number | null {
+function irradiancia(t: Pick<Tramo, 'ts' | 'horas' | 'nubes'>, zona: Zona): number | null {
   if (t.nubes === null) return null
   let suma = 0
   for (let h = 0; h < t.horas; h++) suma += bajoNubes(irradianciaClara(posicionSol(t.ts + (h + 0.5) * HORA, zona.latitud, zona.longitud)), t.nubes)

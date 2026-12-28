@@ -1,6 +1,6 @@
 /** Santo Domingo no cambia de hora: siempre UTC-4. Los tiempos son segundos Unix. */
-export const DESFASE = -4 * 3600
-export const DIA = 86400
+const DESFASE = -4 * 3600
+const DIA = 86400
 export const diaLocal = (t: number) => Math.floor((t + DESFASE) / DIA)
 export const horaLocal = (t: number) => (((t + DESFASE) % DIA) + DIA) % DIA / 3600
 export const inicioDia = (dia: number) => dia * DIA - DESFASE

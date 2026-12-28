@@ -2,7 +2,7 @@
 import type { Api } from '@electsun/contratos'
 
 type Componente = Api.Salud['componentes'][number]
-export const PESOS = { produccion: 40, equipos: 25, bateria: 15, mantenimiento: 20 } as const
+const PESOS = { produccion: 40, equipos: 25, bateria: 15, mantenimiento: 20 } as const
 const ETIQUETAS = { produccion: 'Producción', equipos: 'Equipos y alarmas', bateria: 'Batería', mantenimiento: 'Mantenimiento' } as const
 
 const componente = (clave: Componente['clave'], puntaje: number | null, explicacion: string): Componente =>

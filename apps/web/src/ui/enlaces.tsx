@@ -25,7 +25,7 @@ const oyen = new Set<() => void>(), pon = (q: Partial<Visto>) => { estado = { ..
 export const loVisto = () => estado
 
 /** Un documento del servidor, por el binario. Tocar dos veces no lo baja dos veces. */
-export async function documento(ruta: string, para: Para) {
+async function documento(ruta: string, para: Para) {
   if (estado.abriendo === ruta) return
   const mio = ++turno
   clearTimeout(quita); pon({ abriendo: ruta, fallo: null })

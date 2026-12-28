@@ -29,4 +29,3 @@ export function coloresFlujo(f: Flujos | null): Record<Tramo, RGB> {
   // Lo que entra a la batería o sale a la calle viene de los paneles; lo que sale de ellas lleva su propio color.
   return { paneles: n(LUZ.paneles), bateria: n((f?.bateria ?? 0) < 0 ? LUZ.bateria : LUZ.paneles), calle: n((f?.calle ?? 0) < 0 ? LUZ.calle : LUZ.paneles), casa: n(LUZ[casa ?? 'paneles']) }
 }
-export const colorCss = (c: RGB) => `rgb(${c.map((x) => Math.round(x * 255)).join(',')})`

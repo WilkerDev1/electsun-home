@@ -6,7 +6,7 @@ import { encendida, paginaApagada } from '../../datos/funciones.ts'
 import { conQueCompara, esNuevo, huecoDe, kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
 import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { num, reloj } from '../../datos/modelo.ts'
-import { ABRE, caminoDe, CIERRA, cuando, deQuien, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, sem, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Moneda, type Visita } from '../../datos/negocio.ts'
+import { ABRE, caminoDe, CIERRA, deQuien, deTecnico, domingo, estadoVisita, fecha, horasDe, itemDe, kmHasta, llevaEsperando, mediaRinde, mesesDinero, NOMBRE_MES, perdidoHoy, porCobrar, rindeDe, SEMANA_H, sumaDe, TECNICOS, tramoDe, TRAMOS, type Contrato, type Moneda } from '../../datos/negocio.ts'
 import { Trama, useIds } from '../../graficas/comun'
 import { Enjambre, type Grano } from '../../graficas/Enjambre'
 import { Icono } from '../../iconos'
@@ -148,4 +148,3 @@ export function CeldaCargaEquipo({ abrir }: { abrir: (id: string) => void }) {
 }
 export const DIAS_SEMANA = (s: number) => [0, 1, 2, 3, 4, 5].map((d) => d + lunes() + s * 7)
 export const proximosDias = (n = 7) => { const r: number[] = []; for (let d = 0; r.length < n; d++) if (!domingo(d)) r.push(d); return r }
-export { cuando, sem, type Visita }

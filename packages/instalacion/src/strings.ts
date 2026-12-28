@@ -2,9 +2,9 @@
 import type { Id, Tecnica } from './tipos.ts'
 
 /** El catálogo no trae el coeficiente de Voc: se supone el típico de módulos de silicio, en % por grado. */
-export const COEF_VOC = -0.27
+const COEF_VOC = -0.27
 /** La mañana más fría con la que se cuenta, en grados. */
-export const T_FRIA = 10
+const T_FRIA = 10
 /** Lo que da un string en vacío la mañana más fría. */
 export const vocEnFrio = (voc: number, enSerie: number) => voc * enSerie * (1 + (COEF_VOC / 100) * (T_FRIA - 25))
 /** Lo usual es un máximo de dos en la misma entrada. */

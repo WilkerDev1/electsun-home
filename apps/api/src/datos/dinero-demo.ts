@@ -23,7 +23,7 @@ interface Plan {
 }
 
 const PLAN = 'Plan Cuidado (demo)'
-export const PLANES: Plan[] = [
+const PLANES: Plan[] = [
   { clave: 'casa-hibrida', cuota: ['DOP', 1850, 'mes'] },
   { clave: 'casa-deye', cuota: ['DOP', 1850, 'mes'], debe: [0] },
   { clave: 'flota:santiago', contrato: { nombre: PLAN, dias: 23 }, cuota: ['DOP', 5200, 'mes'], debe: [0, 1] },

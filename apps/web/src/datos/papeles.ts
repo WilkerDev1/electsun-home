@@ -34,7 +34,7 @@ const fecha = (d: number) => corta(hora.dia + d, partes(hora.dia + d).anio !== p
 export const elDia = (d: number) => (d === 0 ? 'hoy' : d === 1 ? 'mañana' : d === -1 ? 'ayer' : `el ${fecha(d)}`)
 /** «3 días», «2 meses», «8 años»: lo que falta, sin decimales que nadie usa. */
 export const queda = (d: number) => { const n = Math.abs(Math.round(d)); return n < 60 ? `${n} ${n === 1 ? 'día' : 'días'}` : n < 720 ? `${Math.round(n / 30.4)} meses` : `${Math.floor(n / 365.25 + 0.1)} años` }
-export const largoDe = (d: number) => { const t = larga(hora.dia + d, true), p = partes(hora.dia + d); return Math.abs(d) < 2 ? `${['Ayer', 'Hoy', 'Mañana'][d + 1]}, ${t.replace(/^\S+ /, '')}` : `${t}${p.anio === partes(hora.dia).anio || (d > 0 && d < 300) ? '' : ` de ${p.anio}`}` }
+const largoDe = (d: number) => { const t = larga(hora.dia + d, true), p = partes(hora.dia + d); return Math.abs(d) < 2 ? `${['Ayer', 'Hoy', 'Mañana'][d + 1]}, ${t.replace(/^\S+ /, '')}` : `${t}${p.anio === partes(hora.dia).anio || (d > 0 && d < 300) ? '' : ` de ${p.anio}`}` }
 export const pesa = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} kB`)
 /** El año que será dentro de esos días. */
 export const anioEn = (d: number) => partes(Math.round(hora.dia + d)).anio
@@ -42,7 +42,7 @@ const iniciales = (n: string) => n.split(/\s+/).map((p) => p[0] ?? '').join('').
 
 // ── Visitas ──
 /** `confirmar`: puesta, y espera que diga si le viene bien. `sindia`: la oficina aún le busca hueco. `informe`: hecha, y su informe se está revisando. */
-export type EstadoC = 'confirmar' | 'puesta' | 'sindia' | 'viene' | 'trabaja' | 'informe' | 'hecha'
+type EstadoC = 'confirmar' | 'puesta' | 'sindia' | 'viene' | 'trabaja' | 'informe' | 'hecha'
 export interface VisitaC {
   id: string; estado: EstadoC; dia: number; mes: string; n: number; /** «Jueves 28 de enero». */ largo: string; /** «por la mañana». Sin nada: solo se le dijo el día. */ dicho: string | null; /** A qué hora llega, cuando ya va de camino. */ llega: string | null
   que: string; motivo: string | null; /** Nulo: todavía no se sabe quién va. */ tecnico: string | null; ini: string
@@ -129,7 +129,7 @@ export function pagadoPorMes(L: FacturaC[], m: Moneda = 'DOP') {
 }
 
 // ── Garantías ──
-export interface GarantiaC { id: string; concepto: string; /** Días que le quedan; negativo si ya venció. */ quedan: number; /** Días que dura entera. Nulo: no se sabe cuándo se instaló. */ entera: number | null; vence: string; condiciones: string | null; estado: 'vigente' | 'por_vencer' | 'vencida' }
+interface GarantiaC { id: string; concepto: string; /** Días que le quedan; negativo si ya venció. */ quedan: number; /** Días que dura entera. Nulo: no se sabe cuándo se instaló. */ entera: number | null; vence: string; condiciones: string | null; estado: 'vigente' | 'por_vencer' | 'vencida' }
 export interface EquipoG { id: string; /** Nulo: algo que no tiene dibujo. */ eq: Sistema['equipos'][number]['id'] | null; nombre: string; modelo: string; cantidad: number; instalado: string | null; garantias: GarantiaC[] }
 const ORDEN = ['panel', 'inversor', 'bateria', 'monitoreo', 'otro']
 /** Un renglón por modelo: veinte inversores iguales, puestos el mismo día y con las mismas garantías, son uno. */

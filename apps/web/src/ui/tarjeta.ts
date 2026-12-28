@@ -2,7 +2,7 @@
 import type { Vivo } from '../datos/flota.ts'
 import type { Van } from '../datos/modelo.ts'
 
-export interface Dado { v: number | null; van?: Van | null; /** Deducido, no medido: con «≈». */ aprox?: boolean }
+interface Dado { v: number | null; van?: Van | null; /** Deducido, no medido: con «≈». */ aprox?: boolean }
 export interface Ensena {
   /** La cifra grande: lo que da el sol, lo que gasta la casa o, si de noche no se sabe lo que gasta, lo que hizo el sol en el día. */
   manda: Dado & { que: 'sol' | 'casa' | 'dia' }

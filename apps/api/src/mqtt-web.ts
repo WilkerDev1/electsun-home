@@ -6,7 +6,7 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { createWebSocketStream, WebSocketServer } from 'ws'
 
-export const RUTA_MQTT = '/mqtt'
+const RUTA_MQTT = '/mqtt'
 /** Más que esto a la vez no son Links: es alguien abriendo conexiones por abrir. */
 const TOPE = 5000
 

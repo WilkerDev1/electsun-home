@@ -26,7 +26,7 @@ export function usePlanta(): PlantaV {
 const pct = (f: number) => { const q = Math.round((f - 1) * 100); return `${q > 0 ? '+' : q < 0 ? '−' : ''}${Math.abs(q)} %` }
 /** La barra mide contra lo normal de ahora, que es la raya. */
 const Barra = ({ f }: { f: number | null }) => <span className="pt-b" aria-hidden>{f !== null && <em style={{ width: `${Math.min(1, f / 1.15) * 100}%` }} />}<s /></span>
-export function FilaString({ q, on, elegir, noche }: { q: StringP; on?: boolean; elegir: (id: string) => void; noche: boolean }) {
+function FilaString({ q, on, elegir, noche }: { q: StringP; on?: boolean; elegir: (id: string) => void; noche: boolean }) {
   return <button type="button" className={`pt-f n-${q.nota}`} aria-pressed={on} aria-label={`String ${q.nombre}, ${tantosPaneles(q.paneles)}, ${q.nota === 'sin' ? 'sin leer' : `${num(q.kw)} kW`}`} onClick={() => elegir(q.id)}><b className="pt-n">{q.nombre}</b><Barra f={q.f} />{q.nota === 'nada' || q.nota === 'bajo' ? <small>{pct(q.f!)}</small> : null}<b className="pt-v">{q.kw === null || noche ? '—' : <>{num(q.kw)}<span className="u">kW</span></>}</b></button>
 }
 /** `alta`: con sitio, debajo de su barra van las de sus strings, para ver de un vistazo cuál se queda atrás. */
@@ -38,7 +38,7 @@ export function ListaInversores({ P, sel, elegir, alta }: { alta?: boolean; P: P
   return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Inversores</h3><span className="etiqueta tinta2">{P.leidos < P.inversores.length ? `${P.leidos} de ${P.inversores.length} leídos` : P.inversores.length}</span></div>{porUrgencia(P.inversores).map((q) => <FilaInversor key={q.id} q={q} on={sel === q.id} noche={P.noche} alta={alta} elegir={elegir} />)}</div></div>
 }
 const ORDEN = { nada: 0, bajo: 1, bien: 2, sin: 2 }
-export function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: boolean; sel?: string | null; elegir: (id: string) => void }) {
+function ListaStrings({ L, noche, sel, elegir }: { L: StringP[]; noche: boolean; sel?: string | null; elegir: (id: string) => void }) {
   return <div className="bloque"><div className="celda pt-l"><div className="cabeza"><h3>Strings</h3><span className="etiqueta tinta2">{L.length}, {tantosPaneles(L.reduce((a, q) => a + q.paneles, 0))}</span></div>{[...L].sort((a, b) => ORDEN[a.nota] - ORDEN[b.nota] || (a.f ?? 0) * +(ORDEN[a.nota] < 2) - (b.f ?? 0) * +(ORDEN[b.nota] < 2)).map((q) => <FilaString key={q.id} q={q} on={sel === q.id} noche={noche} elegir={elegir} />)}</div></div>
 }
 /** Lleva a corregir ese equipo en el taller. El cliente no lo ve. */

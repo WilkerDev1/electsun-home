@@ -9,7 +9,7 @@ import type { Ctx } from '../contexto.ts'
 import { calculado, falta } from '../dominio/dato.ts'
 
 const DIA = 86_400_000
-export const VENTANA_DIAS = 30
+const VENTANA_DIAS = 30
 /** Menos que esto es un parpadeo al reconectar, no un corte que enseñar. */
 const PARPADEO_MS = 60_000
 /** Los que se devuelven; el total va aparte. */

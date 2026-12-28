@@ -10,7 +10,7 @@ export interface Hilo { id: Id; de: Id; a: Id; cables: Cable[]; /** En orden, de
 export interface Esquema { grupos: Grupo[]; hilos: Hilo[] }
 
 /** Van sobre su cable. */
-export const EN_CABLE = new Set<Clase>(['breaker', 'fusible', 'seccionador', 'pinza'])
+const EN_CABLE = new Set<Clase>(['breaker', 'fusible', 'seccionador', 'pinza'])
 const CUELGAN = new Set<Clase>(['protector', 'tierra'])
 /** De estas hay un solo grupo, y su nombre no depende de cuántas sean: mover «las baterías» sigue valiendo si se añade una. */
 const JUNTAS = new Set<Clase>(['panel', 'inversor', 'bateria'])

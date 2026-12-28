@@ -15,8 +15,6 @@ function reparte(L: CSSRuleList, z: number) {
   for (const r of L) { if (r instanceof CSSStyleRule) { const v = r.style.fontSize, s = px(v), t = parseFloat(r.style.getPropertyValue('--tope')) || Infinity; if (v.includes('(') && !v.includes('var(--k')) r.style.setProperty('font-size', reparteFormula(v, z, t), r.style.getPropertyPriority('font-size')); if (s) { const k = Math.min(t, crece(s, z)) / z, i = r.style.getPropertyPriority('font-size'), a = px(r.style.lineHeight); r.style.setProperty('font-size', `${+(s * k).toFixed(3)}px`, i); if (a) r.style.setProperty('line-height', `${+(a * k).toFixed(3)}px`, i) } } if ('cssRules' in r) reparte((r as CSSGroupingRule).cssRules, z) }
 }
 let letra = 1
-/** A cuánto tiene puesta la letra el teléfono; 1 es lo normal. */
-export const letraDelTelefono = () => letra
 /** Por cuánto sale una letra de `s` px: para lo que reserva sitio por cuentas y no por CSS. */
 export const aumento = (s = 14, tope = Infinity) => Math.min(tope, crece(s, letra))
 export function sigueLetra() {

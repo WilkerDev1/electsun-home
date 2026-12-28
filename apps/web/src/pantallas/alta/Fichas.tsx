@@ -26,7 +26,7 @@ export function FichaSitio({ x, cerrar }: { x: Item; cerrar: () => void }) {
 }
 
 /** Cómo está conectada la casa. */
-export const comoDe = (p: Datos['p']): PlantillaId => (p.como.tipo === 'inyeccion' ? 'inyeccion' : p.como.tipo === 'aislado' ? 'aislado' : p.como.casa === 'respaldo' ? 'respaldo' : 'toda')
+const comoDe = (p: Datos['p']): PlantillaId => (p.como.tipo === 'inyeccion' ? 'inyeccion' : p.como.tipo === 'aislado' ? 'aislado' : p.como.casa === 'respaldo' ? 'respaldo' : 'toda')
 export const nombreComo = (p: Datos['p']) => PLANTILLAS.find((q) => q.id === comoDe(p))!.t
 export function FichaComo({ x, D, A, cerrar }: { x: Item; D: Datos; A: Acciones; cerrar: () => void }) {
   const v = comoDe(D.p), pon = (q: PlantillaId) => q !== v && A.guardar(cambia(D.p, q === 'inyeccion' || q === 'aislado' ? { tipo: q } : { ...(D.p.como.tipo !== 'hibrido' && { tipo: 'hibrido' }), casa: q }), 'Guardado')

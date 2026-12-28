@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useSigue } from '../../ui/foco'
 import { useAncho } from '../../movimiento'
 import { type Papel, usar } from '../../contexto'
@@ -7,7 +7,7 @@ import { num, reloj } from '../../datos/modelo.ts'
 import { agendar, anular, atender, cancelar, confirmar, cosaDe, cuando, estadoVisita, itemDe, lee, mover, oye, pagar, pideHoy, ponerComprobante, cuantasPorAgendar, renovar, sumaDe, tecnico, type Forma, type Moneda, type Negocio, type TipoVisita, type Visita } from '../../datos/negocio.ts'
 import { porValidar } from '../../datos/validar.ts'
 import { trazo } from '../../formas'
-import { Icono, type NombreIcono } from '../../iconos'
+import { Icono } from '../../iconos'
 import { BotonIcono, Carga, Cifra } from '../../ui/base'
 import { bajarFilas } from '../../ui/csv'
 import { bajado } from '../../ui/descarga.ts'
@@ -46,7 +46,7 @@ export const enMoneda = <T extends Con>(L: T[], m = monedaDe(L)) => L.filter((q)
 export const mixta = (L: Con[]) => new Set(L.map((q) => q.moneda ?? 'DOP')).size > 1 || monedaDe(L) === 'USD'
 /** El total de una lista, uno por moneda. Mientras no llega (`sabe`), no es cero: falta. */
 /** Lo que no tiene importe anotado no se suma; si ninguno lo tiene, no hay total. */
-export const conImporte = <T extends Con>(L: T[]) => { const C = L.filter((q) => Number.isFinite(q.total)); return C.length ? C : L }
+const conImporte = <T extends Con>(L: T[]) => { const C = L.filter((q) => Number.isFinite(q.total)); return C.length ? C : L }
 export function Total({ L: T, sabe, className }: { L: Con[]; sabe: boolean; className?: string }) { const L = conImporte(T), m = monedaDe(L), otra = L.filter((q) => (q.moneda ?? 'DOP') !== m); return <><Dinero v={sabe ? sumaDe(enMoneda(L, m)) : null} de={m} className={className} />{otra.length > 0 && <span className="etiqueta tinta2 junto tot-otra">y {rd(sumaDe(otra), 'USD')}</span>}</> }
 /** Nada que enseñar o, si aún no ha llegado, que está cargando. */
 export const Vacio = ({ sabe, t }: { sabe: boolean; t: string }) => <span className="b-nada">{sabe ? <><Icono n="hecho" t={26} />{t}</> : <Carga />}</span>
@@ -84,5 +84,3 @@ export function TablaA<T extends { id: string }>({ L, cols, orden, sel, elegir, 
 export function Fichas<T extends string>({ v, poner, de, nombre }: { v: T; poner: (v: T) => void; de: readonly (readonly [T, string, number?])[]; nombre: string }) { return <div className="grupo bajo" role="group" aria-label={nombre}>{de.map(([k, t, n]) => <button type="button" key={k} aria-pressed={v === k} onClick={() => poner(k)}>{t}{n ? <em>{n}</em> : null}</button>)}</div> }
 /** Lo elegido en una pantalla vive en la dirección (`de`), para poder enlazarlo y volver a él. */
 export function useElegido(primero: string | null) { const { ver, ir } = usar(), id = ver.de ?? primero; return [id, (n: string) => { if (n !== id) ir({ ...ver, de: n }, true) }] as const }
-export const useEscape = (f: () => void, on = true) => useEffect(() => { if (!on) return; const g = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) f() }; addEventListener('keydown', g); return () => removeEventListener('keydown', g) }, [f, on])
-export type { NombreIcono }

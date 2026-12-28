@@ -51,7 +51,7 @@ function Techo({ x, hora, g, nitida }: { x: Item; hora: number; g: number; nitid
   return <span style={{ position: 'absolute', width: '360%', aspectRatio: '1500/1250', left: `${50 - p.x * 360 + g * 1.500}%`, top: '50%', translate: `0 ${-p.y * 100}%`, rotate: `${g * 0.500}deg`, display: 'block' }}><Luces escena={x.escena} tipo={x.tipo} d={fraccionDia(hora)} nubes={0.1} ancho={nitida ? 1500 : 960} /></span>
 }
 /** Lo que se ve en cada foto. En la app es la foto; aquí, la pieza de estudio o el techo de ese edificio, encuadrados a mano. */
-export function ImagenFoto({ campo, x, equipos, n = 0, alto, hora, url }: { campo: string; x: Item; equipos: Equipo[]; n?: number; alto: number; hora: number; /** La imagen que se tomó. */ url?: string }) {
+function ImagenFoto({ campo, x, equipos, n = 0, alto, hora, url }: { campo: string; x: Item; equipos: Equipo[]; n?: number; alto: number; hora: number; /** La imagen que se tomó. */ url?: string }) {
   usePiezas()
   if (url) return <FotoApi src={url} alt="" className="fv" draggable={false} style={{ display: 'block', width: '100%', height: alto, objectFit: 'cover' }} />
   const k = campo.split('#')[0]!, eq = (id: string) => { const e = equipos.find((q) => q.id === id); return e ? (piezaDe(e, x.tipo) ?? id) : id }, falla = k.endsWith('_falla'), g = ((n * 47 + k.length * 13) % 7) - 3, h = Math.min(16.200, Math.max(8.500, hora))

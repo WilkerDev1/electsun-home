@@ -5,7 +5,7 @@ import type { Linea } from './Traza'
 export const TOPE_LINEAS = 8
 const mitad = (L: number[]) => { const o = [...L].sort((a, b) => a - b); return o.length ? o[o.length >> 1]! : null }
 /** Las que dan menos de tres cuartos de lo normal, de la peor a la menos mala. Se mira lo del día entero, no un instante. */
-export function lasPeores(L: Linea[], cuantas = 3): Linea[] {
+function lasPeores(L: Linea[], cuantas = 3): Linea[] {
   const T = L.map((l) => ({ l, t: l.v.some((v) => v !== null) ? l.v.reduce<number>((a, v) => a + (v ?? 0), 0) : null })), M = mitad(T.flatMap((q) => (q.t === null ? [] : [q.t]))) ?? 0
   // Una que dejó de leerse a media mañana suma menos y no está mal: se compara solo en las horas que tiene.
   const F = conParte(L, T, M)

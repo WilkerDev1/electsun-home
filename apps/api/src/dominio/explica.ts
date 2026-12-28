@@ -214,7 +214,7 @@ export function llenar(f: Frase, h: Huecos): string | null {
   const t = (typeof f === 'string' ? [f] : f).find((q) => huecosDe(q).every((k) => h[k] != null))
   return t?.replace(HUECO, (_, k: string) => h[k]!) ?? null
 }
-export const VOZ = { cliente: 'duenio', tecnico: 'tecnico', administrador: 'oficina' } as const satisfies Record<Api.Rol, keyof Explicacion>
+const VOZ = { cliente: 'duenio', tecnico: 'tecnico', administrador: 'oficina' } as const satisfies Record<Api.Rol, keyof Explicacion>
 
 /** Lo que se le dice a cada uno. `sigue`: la alerta está abierta. */
 export function explicar(a: { codigo: string; asunto: Api.Asunto }, rol: Api.Rol, h: Huecos, sigue: boolean): { significa: string; hacer: Hacer } | null {

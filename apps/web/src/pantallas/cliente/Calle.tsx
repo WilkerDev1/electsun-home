@@ -58,8 +58,8 @@ function Ratos({ L, clase, sel, elegir, ancha }: Elige & { L: (CorteV | SueltoV)
 function Lista({ d, ...e }: Elige & { d: VistaCalle }) {
   return <div className="celda sc-lista">{d.sueltos.length > 0 && <><div className="cabeza"><h2>Con red, inversor desconectado</h2></div><Ratos L={d.sueltos} clase={() => 'suelto'} {...e} /></>}{d.cortes.length > 0 && <><div className="cabeza"><h2>Cada corte</h2></div><Ratos L={d.cortes} clase={(c) => ('cubrio' in c ? c.cubrio : null) ?? 'nose'} {...e} /></>}</div>
 }
-export interface CalleP { d: VistaCalle | null; falta: Falta; periodo: PeriodoC; ponerPeriodo: (p: PeriodoC) => void; ancha: boolean; sinCalle: string | null; volver: () => void }
-export function CalleVista({ d, falta, periodo, ponerPeriodo, ancha, sinCalle, volver }: CalleP) {
+interface CalleP { d: VistaCalle | null; falta: Falta; periodo: PeriodoC; ponerPeriodo: (p: PeriodoC) => void; ancha: boolean; sinCalle: string | null; volver: () => void }
+function CalleVista({ d, falta, periodo, ponerPeriodo, ancha, sinCalle, volver }: CalleP) {
   const [sel, elegir] = useState<string | null>(null)
   if (sinCalle) return <Seccion titulo="Red eléctrica"><div className="bloque"><div className="celda sc-hueco" style={{ minHeight: 360 }}><Insignia n="poste" de="gema" a="galleta6" t={56} fondo="var(--calleCaja)" tinta="var(--sobreCalle)" /><b className="subtitulo">{sinCalle} no está conectada a la red eléctrica</b><button type="button" className="bt chico tono" onClick={volver}>Volver al inicio</button></div></div></Seccion>
   const ratos = d ? d.cortes.length + d.sueltos.length : 0, pone = (p: PeriodoC) => { elegir(null); ponerPeriodo(p) }

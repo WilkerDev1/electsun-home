@@ -5,7 +5,8 @@
 import { mirando } from './mirar.ts'
 
 export interface De { /** De quién es la copia. */ u: string; /** Aún no ha llegado al servidor. */ p: boolean }
-export const local = (papel: string) => `panel-${papel}`, marca = (papel: string) => `panel-${papel}-de`, apartada = (papel: string, u: string) => `panel-${papel}-espera-${u}`
+export const local = (papel: string) => `panel-${papel}`, marca = (papel: string) => `panel-${papel}-de`
+const apartada = (papel: string, u: string) => `panel-${papel}-espera-${u}`
 /** Lo que no cupo en el almacén. Vale mientras esté abierta: lo que se lee después de escribir es siempre lo escrito. */
 const sinSitio = new Map<string, string | null>()
 export const lee = (k: string) => { if (mirando) return null; if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }

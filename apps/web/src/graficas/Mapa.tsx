@@ -10,7 +10,6 @@ import type { Armado, Encima } from './encima.ts'
 export const TONO: Record<Fuente, string> = { sol: 'var(--sol)', bateria: 'var(--bateria)', calle: 'var(--calle)' }
 export const FORMA_ESTADO: Record<Item['estado'], Forma> = { bien: 'circulo', aviso: 'pentagono', falla: 'estallido', sinluz: 'gema', sindatos: 'circulo' }
 export interface Punto { x: Item; f: Fuente | null; kw: number }
-export const ALTO_MAPA = 684
 const SIN_NADA: Armado = { T: [], R: [], H: [], dice: new Map() }, PAIS: Caja = [18, 6, 968, 680]
 const TINTA_EN: Record<Fuente, string> = { sol: '#2B1700', bateria: '#001E2C', calle: '#0A1B3D' }
 

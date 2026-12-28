@@ -28,7 +28,7 @@ export interface Bateria {
 }
 
 /** Desde cuántos milivoltios de diferencia se avisa, y desde cuántos grados. Supuestos: ninguna ficha de estas baterías lo dice. */
-export const SEPARADAS_MV = 50, CALIENTE_C = 50
+const SEPARADAS_MV = 50, CALIENTE_C = 50
 const miles = (n: number, dec = 0) => n.toLocaleString('en-US', { maximumFractionDigits: dec })
 
 /** `capacidad`: los kWh que le caben hoy, ya con su salud. */

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { abre, AGENDA, elegidoDe, huecoDe, kmTexto, llego, ofrecePlan, PUEDE, rindeQue, suyosDe, tecnicoDeItem, telefonoDe } from '../../datos/app.ts'
-import { FLOTA, proximaDe, vivoDe, type Item } from '../../datos/flota.ts'
+import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { cuentas, daAccesos, HAY_CUENTAS } from '../../datos/cuentas.ts'
 import { num, reloj } from '../../datos/modelo.ts'
 import { cuando, deTecnico, duraDe, huecosPara, estadoVisita, fecha, FORMAS, horasDe, caminoDe, deQuien, itemDe, llevaEsperando, NOMBRE_COTIZACION, NOMBRE_SOLICITUD, mediaRinde, pideHoy, porCobrar, rindeDe, sem, diaMes, subtotalDe, impuestoDe, sumaDe, TECNICOS, tecnico, tramoDe, type Contrato, type Cotizacion, type EstadoCotizacion, type Factura, type Forma, deshacerAtender, deshacerPago, enPlazo } from '../../datos/negocio.ts'
@@ -141,4 +141,3 @@ export function Rendimiento() {
     <div className="bloque ad-crece"><div className="celda ad-rin"><div className="cabeza"><Grupo bajo nombre="Ordenar" v={o} poner={ordenar} de={[['peor', 'Lo peor arriba'], ['tecnico', 'Por técnico'], ['nombre', 'Por nombre']]} /><span className="crece" /><ConQue className="fila etiqueta tinta2 ad-esc">70 %<i />100 %</ConQue></div><div className="ad-rin-c">{filas > 0 && <MatrizRinde alto={filas * Math.max(21, Math.min(34, 500 / filas)) + 24} sel={id} elegir={elegir} orden={o} nombres sin={todos ? undefined : G.mudos} />}{G.mudos.size > 0 && <button type="button" className="ver-mas" aria-expanded={todos} onClick={() => ver(!todos)}>{G.mudos.size} sin lecturas en 14 días<Icono n={todos ? 'arriba' : 'abajo'} t={18} /></button>}</div></div></div></>
   return <Marco titulo="Rendimiento" nombre="Sistema" clase="re" cerrar={cerrar} lista={FLOTA.length ? lista : <PrimerPaso />} detalle={x ? <div className="ad-sol-f"><FichaSistema key={x.id} id={x.id} ancha escena={260} /></div> : null} />
 }
-export { proximaDe }

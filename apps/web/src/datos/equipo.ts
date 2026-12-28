@@ -26,9 +26,9 @@ export function extraDe(s: Sistema, d: Dia, h: number, estado: Estado, _diasPues
 }
 
 // ── Ajustes del instalador ──
-export interface Franja { que: 'carga' | 'descarga'; de: number; a: number; kw: number; soc: number }
-export interface Marca { v: number; t: string }
-export interface Corte { lado: 'alta' | 'baja'; v: number; ms: number }
+interface Franja { que: 'carga' | 'descarga'; de: number; a: number; kw: number; soc: number }
+interface Marca { v: number; t: string }
+interface Corte { lado: 'alta' | 'baja'; v: number; ms: number }
 export interface Ajustes {
   modo: string; franjas: Franja[]
   bateria: { marcas: Marca[]; filas: [string, string][] } | null

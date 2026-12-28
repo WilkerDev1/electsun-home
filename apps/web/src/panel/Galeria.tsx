@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as Puntero } fr
 import { Icono } from '../iconos'
 import { useAncho } from '../movimiento'
 import { Grupo } from '../ui/base'
-import { COLS } from './rejilla.ts'
-import { JUNTA, Tallita } from './Panel'
+import { JUNTA } from './Panel'
 import type { PanelVivo, Tarjeta } from './usePanel'
 
 /** La tarjeta de verdad, con los datos de ahora, encogida hasta caber. */
@@ -23,4 +22,3 @@ export function Galeria({ p, saca, anadir, soltar, encima, pasoX, pasoY }: { p: 
     {!baja && L.length > 0 && <div className="gal-t" ref={tira}>{L.filter((q) => G === 'todo' || q.grupo === G).map((q) => { const t = q.tallas.length > 2 ? 1 : 0; return <div key={q.id} className="gal-i" onPointerDown={(e) => { movio.current = e.clientX + e.clientY; saca(q.id, t, e) }} onClick={(e) => { if (e.detail === 0 || Math.abs(e.clientX + e.clientY - movio.current) < 5) anadir(q.id, t) }}><Muestra q={q} t={t} pasoX={pasoX} pasoY={pasoY} w={232} h={118} /><button type="button" className="gal-n" aria-label={`Añadir ${q.nombre}`}><Icono n={q.n} t={18} /><b className="corta">{q.nombre}</b><i><Icono n="mas" t={16} /></i></button></div> })}</div>}
   </aside>
 }
-export { COLS, Tallita }

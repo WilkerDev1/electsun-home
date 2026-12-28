@@ -9,7 +9,7 @@ export interface Medida { pv: number | null; carga: number | null; red: number |
 const BAJO = 20, MINIMO = 10, LEJOS_MIN = 720
 
 /** « hasta las 3:10 am», de diez en diez porque es una estimación. */
-export function hastaCuando(min: number | null, minuto: number): string {
+function hastaCuando(min: number | null, minuto: number): string {
   if (!min) return ''
   if (min > LEJOS_MIN) return ' por muchas horas'
   const h = horaDe(Math.round((minuto + min) / 10) * 10)

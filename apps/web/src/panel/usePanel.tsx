@@ -7,7 +7,7 @@ import { tarjetaDe } from '@electsun/vistas'
 import type { Editor } from './useEditor'
 
 /** Lo que recibe una tarjeta para pintarse: sus píxeles y qué talla es, de menor a mayor. En las gráficas propias, qué miden. */
-export interface Medida { w: number; h: number; t: number; config?: ConfigGrafica }
+interface Medida { w: number; h: number; t: number; config?: ConfigGrafica }
 export interface Tarjeta { id: string; nombre: string; n: NombreIcono; grupo: string; tallas: readonly Talla[]; pinta: (m: Medida) => ReactNode; /** Lo que mide: se cambia al personalizar. */ config?: ConfigGrafica }
 
 /** El tablero de un papel: las tarjetas que sabe pintar, puestas donde dice `useEditor`, con su talla. */

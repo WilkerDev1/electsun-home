@@ -162,4 +162,4 @@ export function crearSubidas(fuente: Fuente) {
   }
 }
 /** Sin señal, o con la sesión vencida, vale lo guardado en el teléfono. */
-export const valeLaCopia = (e: unknown) => ['red', 'sesion'].includes(claseDeFallo(e))
+const valeLaCopia = (e: unknown) => ['red', 'sesion'].includes(claseDeFallo(e))

@@ -6,7 +6,7 @@ import { enLinea, falloDe, hora, leer } from '../fuentes/real/tienda.ts'
 import { diasLeidos, SEMANA_LEIDA } from './inicio.ts'
 import { loDice, propiaDe, type Parte } from './equipo.ts'
 import { abiertas, diaAtras, haLeido, hayClima, rangoRed, tramosDe } from './hogar.ts'
-import { balance, N, num, PONE, reloj, SALE, sumaEntera, type Dia, type Van } from './modelo.ts'
+import { balance, N, PONE, SALE, sumaEntera, type Dia, type Van } from './modelo.ts'
 import { calleDe, cieloDe, climaDe, diaDeSistema, fichaDe, lecturasDe, sueltoDesde, type Cielo, type Estado, type Sistema } from './sistemas.ts'
 
 /**
@@ -50,7 +50,7 @@ export interface TramoE {
   /** `/ahorro` → `puntos[].compradoKwh` y `entregadoKwh`. */ comprado: number | null; vendido: number | null
 }
 /** Una rejilla de día por hora: `/calor?dato=pv` y `?dato=carga`. */
-export interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number; leyendo?: boolean }
+interface Rejilla { filas: { t: string; largo: string; horas: (number | null)[] }[]; max: number; leyendo?: boolean }
 export interface VistaEnergia {
   periodo: Periodo; paso: number; titulo: string; hayAntes: boolean; bateria: boolean; calle: boolean
   /** `/historia` → `totales`: `pv`, `carga`, `importada`, `exportada`. */
@@ -130,7 +130,7 @@ export interface SueltoV { id: string; k: number; desde: number; hasta: number; 
 export interface ColumnaC { id: string; /** Días o meses que hace. */ k: number; t: string; largo: string; /** `/calle` → `puntos[].minutosSinLuz`. Nulo: no se leyó. */ min: number | null; cortes: number | null; /** `/calle` → `puntos[].leido`: los ratos del día con lecturas; lo demás va vacío, porque ahí no se sabe. Nulo: no consta a qué horas se leyó. */ leido: { desde: number; hasta: number }[] | null }
 export type PeriodoC = 'semana' | 'mes' | 'anio'
 /** Una medida de hoy, con su escala. `bueno`: solo con la red de la casa confirmada. */
-export interface MedidaC { v: (number | null)[]; min: number | null; max: number | null; a: number; b: number; bueno: [number, number] | null }
+interface MedidaC { v: (number | null)[]; min: number | null; max: number | null; a: number; b: number; bueno: [number, number] | null }
 export interface VistaCalle {
   periodo: PeriodoC; titulo: string; bateria: boolean
   /** `/calle` → `leidas`: de cada 100 horas del periodo, cuántas se leyeron. Nulo: no consta. */ leido: number | null
@@ -229,4 +229,3 @@ export function vistaClima(s: Sistema, hoy: Dia, ahora: number, estado: Estado, 
   return { sobra, sector: s.sector, ahora: C.ahora && { temp: c.temp, sensacion: c.sensacion, humedad: c.humedad, nubes: c.nubes, viento: c.viento, rumbo: c.rumbo, de: c.rumbo === null ? '' : RUMBOS[Math.round(c.rumbo / 45) % 8]!, uv: c.uv, sol: c.irradiancia, cielo: c.cielo }, sale: SALE, pone: PONE, horas, dias, margen: valor(P?.margen), deDias: P?.base.diasDeError ?? 0, fuente: C.atribucion ?? '', atrasado: (C.atrasado || !senal) && C.obtenido ? fueEl(Date.parse(C.obtenido)).toLowerCase() : null }
 }
 const redondo = (v: number | null | undefined) => (v == null ? null : Math.round(v))
-export { num, reloj }

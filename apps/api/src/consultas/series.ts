@@ -15,7 +15,7 @@ import { consolidar, consolidarDia, cubosEntre, diasEntre, origenActual, valorDe
 import { diasDeUno, puestoDe, tramosDeUno } from './planta.ts'
 
 const HORA = 3_600_000, DIA = 86_400_000
-export const MAX_PUNTOS = 800
+const MAX_PUNTOS = 800
 const INTERVALOS = [5, 15, 30, 60, 120, 180, 360, 1440]
 const MAX_DIAS = 400
 

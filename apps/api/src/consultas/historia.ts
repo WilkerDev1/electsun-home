@@ -215,7 +215,7 @@ export async function llegadasDesde(ctx: Ctx, sistemaId: string, desde: Date | n
 }
 
 const TRAMO_MS = 30 * 60_000
-export const DIAS_DE_TRAMOS = 14
+const DIAS_DE_TRAMOS = 14
 
 /**
  * Lo mismo, por medias horas de los últimos catorce días: llegó, llegó tarde (de la cola del Link) o no llegó. Nulo: no se

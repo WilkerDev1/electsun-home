@@ -17,7 +17,7 @@ import { Guardado } from './Guardado'
 
 export interface DiaTecnico { dia: number; nombre: string; fecha: string; km: number; paradas: ParadaDia[]; /** La que toca; solo hoy. */ toca: string | null }
 /** La carretera de un día: en orden, con la hora estimada de cada parada, que se corre sola. La que toca se abre con su botón. */
-export function DiaEnLista({ d, abrir }: { d: DiaTecnico; abrir: (p: ParadaDia) => void }) {
+function DiaEnLista({ d, abrir }: { d: DiaTecnico; abrir: (p: ParadaDia) => void }) {
   if (!d.paradas.length) return <div className="celda vi-dl-n"><b className="tinta2">{hayAgenda() ? 'Libre' : '—'}</b></div>
   return <ol className="celda vi-dl">{d.paradas.map((p, i) => { const toca = p.id === d.toca, no = p.estado === 'no', hecha = p.estado === 'hecha'; return <li key={p.id} data-estado={p.estado} className={toca ? 'toca' : ''}><span className="vi-dl-km etiqueta tinta2">{kmTexto(p.km)}</span>
     <button type="button" onClick={() => abrir(p)}><span className="vi-dl-p"><Insignia n={hecha ? 'hecho' : no ? 'cerrar' : p.estado === 'sitio' ? 'llave' : p.estado === 'camino' ? 'ruta' : undefined} de={hecha || no ? 'circulo' : 'galleta9'} a="galleta9" t={toca ? 44 : 34} icono={toca ? 22 : 18} fondo={hecha ? 'var(--bien)' : no ? 'var(--celda4)' : toca ? 'var(--sol)' : 'var(--celda4)'} tinta={hecha ? 'var(--celda)' : toca ? '#2B1700' : 'var(--tinta)'} />{p.estado === 'falta' && <b>{i + 1}</b>}</span><span className="vi-dl-v" data-escena={p.item.id}><VistaItem x={p.item} zoom={1.35} ancho={360} /></span>

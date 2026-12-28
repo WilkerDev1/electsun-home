@@ -23,7 +23,7 @@ const GRUESO: Partial<Record<Clase, number>> = { bateria: 8, monitoreo: 2.4 }
 const AC = 6
 /** Por debajo de esto un panel no se distingue del de al lado: el string entero es un solo elemento. */
 const CHICO = 18
-export const grosor = (o: Tendido, h: Hilo) => { const c = o.e.grupos.find((g) => g.id === h.de)?.clase; return GRUESO[c!] ?? AC }
+const grosor = (o: Tendido, h: Hilo) => { const c = o.e.grupos.find((g) => g.id === h.de)?.clase; return GRUESO[c!] ?? AC }
 
 // ── Los cables ──
 interface HiloP { une: string; id: Id; d: string[]; g: number; v: PinturaH; on: boolean; falta: boolean; dc?: boolean; nombre: string; toca: () => void }
@@ -197,7 +197,7 @@ function lados(t: Tarjeta, pintura: Pintura, l: Lente): { w: number; ve: ReactNo
 }
 /** Lo que se lee encima de cada bloque: su inversor, lo que da y cuántos strings no van bien. Lo normal, sin color. */
 export interface RotuloB { id: Id; b: Bloque; tono: '' | 'mal' | 'avisa' | 'mudo'; n: string | null; cifra: Cifra | null; malos: { n: string; c: Cifra | null }[]; texto?: string }
-export function rotulosB(t: Tarjeta | undefined, pintura: Pintura, l: Lente): RotuloB[] {
+function rotulosB(t: Tarjeta | undefined, pintura: Pintura, l: Lente): RotuloB[] {
   if (t?.m?.que !== 'campo') return []
   const p = pintura.t[t.g.id]!, partes = pintura.t['inversor']?.partes, noche = !!p.noche, B = t.m.bloques!, muchos = B.length > COLUMNAS
   return B.map((b): RotuloB => {

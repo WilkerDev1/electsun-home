@@ -31,7 +31,7 @@ export function candidatos(q: string, n = 6): { lista: Candidato[]; mas: number 
     detalle: [soyCliente() ? null : x.cliente, x.sector].filter(Boolean).join(', '), conLink: !x.sinLink })), mas: Math.max(0, L.length - n) }
 }
 
-export interface Inversor { id: string; nombre: string; detalle: string; /** El Link que ya lo lee. */ link: string | null }
+interface Inversor { id: string; nombre: string; detalle: string; /** El Link que ya lo lee. */ link: string | null }
 export interface Destino { id: string; nombre: string; /** Aún no llega su ficha: no se sabe qué tiene puesto. */ falta: 'cargando' | 'fallo' | null; inversores: Inversor[]; links: { linkId: string; inversorId: string | null }[]; /** Cabe otro Link: uno por inversor. */ cabe: boolean }
 export function destinoDe(id: string): Destino {
   const f = fichaDe(id), nombre = f?.sistema.nombre ?? FLOTA.find((x) => x.id === id)?.nombre ?? '—'

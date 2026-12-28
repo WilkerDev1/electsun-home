@@ -27,7 +27,7 @@ const DIAS_GUARDADO = 7
 const DE_NOCHE = ['repasar', ...Object.keys(REGLAS).filter((q) => REGLAS[q as Api.QueAviso].gravedad === GRAVE)] as FilaAviso['que'][]
 const grave = (f: Pick<FilaAviso, 'que'>) => f.que !== 'repasar' && REGLAS[f.que].gravedad === GRAVE
 
-export async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
+async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
   await ctx.bd.transaction(async (bd) => {
     const tx = { ...ctx, bd }, ahora = ctx.ahora()
     await bd.execute(sql`select pg_advisory_xact_lock(7003)`)
@@ -83,7 +83,7 @@ export async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
   })
 }
 
-export async function empujar(ctx: Ctx, vivos: Aparato[], mensajero: Mensajero): Promise<void> {
+async function empujar(ctx: Ctx, vivos: Aparato[], mensajero: Mensajero): Promise<void> {
   const ahora = ctx.ahora()
   // En el respaldo: lo que ya tocaba antes de que este atendiera pudo mandarlo el principal después de su última copia.
   if (ctx.config.respaldo) {

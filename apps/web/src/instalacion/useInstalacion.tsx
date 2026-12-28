@@ -31,7 +31,7 @@ function Edificio({ s, alto, ancho, d, luces, gris, entera }: { /** Sin recortar
   const prop = ((caja[2]! - caja[0]!) * 1500) / ((caja[3]! - caja[1]!) * 1250), h = Math.min(alto, ancho / prop), w = h * prop
   return <span className={entera ? 'dm-casa' : 'dj-casa'} style={{ width: w, height: h }}><span className="dg-edif" style={{ left: `${(-caja[0]! / (caja[2]! - caja[0]!)) * 100}%`, top: `${(-caja[1]! / (caja[3]! - caja[1]!)) * 100}%`, width: w / (caja[2]! - caja[0]!), height: h / (caja[3]! - caja[1]!) }}><Luces escena={s.escena} tipo={s.tipo} d={d} nubes={0.15} luces={luces} gris={gris} ancho={entera ? 960 : 480} /></span></span>
 }
-export function fotosDe(s: Sistema, inst: Instalacion, x: Aparte & { d: number; brillo: number; noche: boolean; casaKw: number | null; aviso: boolean }) {
+function fotosDe(s: Sistema, inst: Instalacion, x: Aparte & { d: number; brillo: number; noche: boolean; casaKw: number | null; aviso: boolean }) {
   return (g: Grupo): Foto => {
     const lee = !!x.link?.enLinea, id = CLASE_EQ[g.clase], eq = inst.equipos.find((q) => q.id === g.piezas[0]!.equipo), pieza = eq && id && id !== 'link' && id !== 'paneles' ? piezaDe({ cat: eq.catalogoId ?? undefined, id, cantidad: eq.cantidad } as EquipoS, s.tipo) : undefined
     switch (g.clase) {

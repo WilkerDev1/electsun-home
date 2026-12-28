@@ -13,7 +13,7 @@ import { Capa } from '../../ui/Navegacion'
 export const useRed = (x: Item) => useSyncExternalStore(oyeRed, () => redDe(x))
 
 /** Las fases como las ve quien mide: cada punta, el neutro en medio y cuánto hay entre ellas. `toca`: el par que se está midiendo. */
-export function Fases({ s, toca, alto = 92 }: { s: Servicio; toca?: Par | null; alto?: number }) {
+function Fases({ s, toca, alto = 92 }: { s: Servicio; toca?: Par | null; alto?: number }) {
   const { tensionFasesV: f, tensionNeutroV: n } = s, V = 200, H = 104
   const punta = (x: number, y: number, t: string, neutro?: boolean) => <g key={t}><circle cx={x} cy={y} r="12" fill={neutro ? 'var(--celda)' : 'currentColor'} stroke="currentColor" strokeWidth="2.500" /><text x={x} y={y + 4} textAnchor="middle" className="fs-p" fill={neutro ? 'currentColor' : 'var(--celda)'}>{t}</text></g>
   const volt = (x: number, y: number, v: number, par: Par) => <text x={x} y={y} textAnchor="middle" className="fs-v" data-on={toca === par}>{v}</text>, hilo = (d: string, par: Par) => <path key={d} d={d} className="fs-h" data-on={toca === par} />

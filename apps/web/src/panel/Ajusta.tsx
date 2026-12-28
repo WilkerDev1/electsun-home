@@ -8,7 +8,7 @@ import { Icono } from '../iconos'
 import { Grupo } from '../ui/base'
 import { Capa } from '../ui/Navegacion'
 
-export const TOPE_MEDIDAS = 3
+const TOPE_MEDIDAS = 3
 export function AjustaGrafica({ config, cerrar, pinta, ancha }: { config: ConfigGrafica | null; /** Con lo elegido, o nulo si no cambió nada. */ cerrar: (c: ConfigGrafica | null) => void; pinta: (c: ConfigGrafica) => ReactNode; ancha: boolean }) {
   const [c, poner] = useState<ConfigGrafica | null>(config)
   useEffect(() => { if (config) poner(config) }, [config])

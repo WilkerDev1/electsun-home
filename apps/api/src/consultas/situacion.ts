@@ -16,7 +16,7 @@ type Sistema = typeof sistemas.$inferSelect
  * El inversor calla porque es de noche. Lo dice el Link; y si su perfil (o, sin saberlo, no tener batería) dice que sin
  * sol se apaga, con el sol bajo el horizonte no hay nada que esperar aunque el Link recién arrancado no lo sepa decir.
  */
-export function duerme(ctx: Ctx, s: Sistema, link: typeof links.$inferSelect | undefined, conBateria: boolean): boolean {
+function duerme(ctx: Ctx, s: Sistema, link: typeof links.$inferSelect | undefined, conBateria: boolean): boolean {
   if (!link?.enLinea) return false
   const dice = link.estado?.inversorDormido
   if (dice) return true

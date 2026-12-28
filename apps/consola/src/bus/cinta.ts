@@ -34,7 +34,7 @@ export const CINTA_VACIA: Cinta = { n: 0, lista: [], seguidos: new Map(), zonas:
 /** Lo que se guarda para mirar atrás, y los puntos de cada gráfica pequeña. */
 export const LARGO = 240, SERIE = 40
 const NADA: ReadonlySet<string> = new Set()
-export const huellaDe = (l: Lectura) => `${l.valor}|${l.significa.join()}`
+const huellaDe = (l: Lectura) => `${l.valor}|${l.significa.join()}`
 const DORMIDO = 'el inversor está apagado'
 export const dormido = (i: Intercambio) => i.fallo === DORMIDO
 

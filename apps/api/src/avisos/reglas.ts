@@ -42,7 +42,8 @@ export const canalGrave = (c: Api.CanalAviso) => Object.values(REGLAS).some((r) 
 export const canalesDe = (rol: Api.Rol): Api.CanalAviso[] => [...new Set(Object.values(REGLAS).filter((r) => r.a.includes(rol)).map((r) => r.canal))]
 
 /** De noche, de 9 pm a 7 am, solo lo grave. */
-export const DE_NOCHE = 21, DE_DIA = 7
+export const DE_NOCHE = 21
+const DE_DIA = 7
 /** A qué hora se dice lo de mañana. */
 export const HORA_DE_MANANA = 18
 /** Por persona y día. */

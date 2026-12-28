@@ -31,7 +31,7 @@ export function parado(f: Api.FichaSistema, ms: number): boolean {
   const c = principal(f.casos), pv = f.lectura?.valores['pv.potencia'], inv = f.lectura?.valores['inversor.potencia']
   return c?.clave === 'falla_equipo' && c.gravedad === 'critica' && !c.string && !!f.lectura && !f.lectura.antigua && ms - Date.parse(f.lectura.ts) < 15 * 60_000 && typeof pv === 'number' && pv < 50 && (typeof inv !== 'number' || Math.abs(inv) < 50) && sol(deTs(f.lectura.ts, f.sistema.zonaHoraria ?? 'America/Santo_Domingo').h).altura > 12
 }
-export const motivoAveria = (t: string) => t.replace(/^Marcado como averiado:\s*/, '')
+const motivoAveria = (t: string) => t.replace(/^Marcado como averiado:\s*/, '')
 
 /** `/flota` puede decir «bien» mientras la ficha ya trae un caso sin aviso. Con la ficha delante manda el caso: no se enseñan las dos cosas a la vez. */
 export function estadoConCaso(estado: EstadoFlota, f: Api.FichaSistema | undefined): { estado: EstadoFlota; asunto?: string; avisoDesde: string | null } | null {

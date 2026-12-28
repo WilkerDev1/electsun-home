@@ -58,7 +58,6 @@ export const bateriaDe = (s: S) => (s.situacion.bateria === 'no_tiene' ? 0 : HAY
 
 // ── Agenda ──
 export const TIPO = { preventiva: 'Preventiva', correctiva: 'Correctiva', puesta_en_marcha: 'Puesta en marcha' } as const
-export type TipoVisita = (typeof TIPO)[keyof typeof TIPO]
 /** Lo que dura una visita si nadie lo dijo: lo mismo que supone el servidor. */
 export interface Cita { v: Api.VisitaResumen; dia: number; hora: number; dura: number | null; hecha: boolean; enCurso: boolean }
 /** Las de esa persona, por fecha. Una empezada que quedó abierta sigue siendo de hoy; una sin día no está en la agenda: está por agendar. */

@@ -14,7 +14,8 @@ import { cofre, disco } from './disco.ts'
 import type { Fuente } from './fuente.ts'
 import { fotosDeLibreta } from './libreta.ts'
 
-export const SESION = 'electsun.sesion', QUIEN = 'electsun.usuario', POR_CERRAR = 'electsun.porCerrar'
+export const SESION = 'electsun.sesion'
+const QUIEN = 'electsun.usuario', POR_CERRAR = 'electsun.porCerrar'
 export interface Partes { fuente: Fuente; cola: ReturnType<typeof crearCola> }
 
 /** Ve lo mismo que veía: es la misma persona y la oficina no le cambió el rol. */

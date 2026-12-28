@@ -12,7 +12,8 @@ import type { Api } from '@electsun/contratos'
 import { ErrorHttp } from '../contexto.ts'
 
 const NOMBRES = new Set(['maps.app.goo.gl', 'goo.gl', 'maps.google.com', 'www.google.com', 'google.com', 'maps.google.com.do', 'www.google.com.do', 'google.com.do'])
-export const SALTOS = 5, ESPERA_MS = 6000, TOPE_BYTES = 512 * 1024
+export const SALTOS = 5, TOPE_BYTES = 512 * 1024
+const ESPERA_MS = 6000
 
 /** Ni otro protocolo, ni otro puerto, ni usuario en la dirección, ni un nombre fuera de la lista. */
 export const permitida = (u: URL): boolean =>

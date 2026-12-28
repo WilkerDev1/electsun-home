@@ -123,7 +123,7 @@ async function cuentas(ctx: Ctx): Promise<Record<Funcion, string[]>> {
 }
 
 /** Las preguntas pendientes de cada función, de `docs/preguntas-jefe.md`: la última columna dice de cuál es cada una. Son de la casa: solo salen por aquí. */
-export const preguntasDe = (tabla: string, funcion: string): string[] => tabla.split('\n').flatMap((l) => {
+const preguntasDe = (tabla: string, funcion: string): string[] => tabla.split('\n').flatMap((l) => {
   const c = l.split('|').map((x) => x.trim())
   return /^\d+$/.test(c[1] ?? '') && (c[4] ?? '').split(',').map((x) => x.trim()).includes(funcion) ? [c[2]!] : []
 })

@@ -5,7 +5,7 @@ export type Pesos = Partial<Record<Capa, number>>
 const T_SOL = [0.035, 0.16, 0.33, 0.5, 0.67, 0.84, 0.965]
 
 // d = fracción del día (0 sale el sol, 1 se pone) → sol, cielo, crepúsculo, noche, interior, exterior, exposición
-export const CURVA: readonly (readonly number[])[] = [
+const CURVA: readonly (readonly number[])[] = [
   [-0.5, 0, 0, 0, 0.85, 1, 1, 1.05],
   [-0.13, 0, 0, 0.03, 0.85, 1, 1, 1.05],
   [-0.06, 0, 0.01, 0.42, 0.55, 0.85, 0.85, 1],

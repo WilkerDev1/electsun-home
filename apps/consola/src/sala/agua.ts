@@ -46,7 +46,7 @@ void main(){
   float dx=(q.x-solx)/(tam.x*.34); c+=halo*exp(-dx*dx)*exp(-y*3.2)*brillo*mix(.10,.16,noche);
   float g=az(floor(q/2.)+.5); c*=1.-step(.99,g)*.032; c+=(az(q*.77+.3)-.5)/190.; float borde=smoothstep(0.,26.,q.y); sal=vec4(c,1.)*borde; }`
 
-export interface Ambiente { suelo: RGB; halo: RGB; sol: RGB; bateria: RGB; calle: RGB; /** 0 de día, 1 de noche. */ noche: number; solX: number; brillo: number }
+interface Ambiente { suelo: RGB; halo: RGB; sol: RGB; bateria: RGB; calle: RGB; /** 0 de día, 1 de noche. */ noche: number; solX: number; brillo: number }
 export interface Agua {
   poner(c: Corrientes, p: PlanoSala): void
   ambiente(a: Ambiente): void

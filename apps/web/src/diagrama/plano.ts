@@ -21,7 +21,7 @@ export function enPts(p: P[], k: number): { q: P; i: number } { const L = p.map(
 /** El pedazo de un cable entre dos fracciones: la batería hasta su breaker, la calle hasta el suyo. */
 export const pedazo = (p: P[], a: number, b: number): P[] => { const A = enPts(p, a), B = enPts(p, b); return [A.q, ...p.slice(A.i, B.i), B.q] }
 /** Cómo se llama lo que hay al final del cable. */
-export const NOMBRE_EDIFICIO: Record<Sistema['escena'], string> = { casa: 'Casa', villa: 'Villa', edificio: 'Edificio', comercio: 'Negocio', fabrica: 'Nave', finca: 'Finca' }
+const NOMBRE_EDIFICIO: Record<Sistema['escena'], string> = { casa: 'Casa', villa: 'Villa', edificio: 'Edificio', comercio: 'Negocio', fabrica: 'Nave', finca: 'Finca' }
 export function planoDe(s: Sistema, piezas: Record<string, Pieza>, alta: boolean, caja: number[]): Plano | null {
   if (!piezas['inversor-hibrido'] || !piezas.poste) return null
   /** Coloca una pieza: `cx` es el centro del objeto, `y` su borde de arriba y `alto` lo que mide, sin contar la sombra. */

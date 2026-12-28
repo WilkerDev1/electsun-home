@@ -21,7 +21,7 @@ export interface Ficha {
 }
 export type Evento = { que: 'ficha'; dato: Ficha } | { que: 'trafico'; dato: TramaLink[] } | { que: 'registro'; dato: Apunte[] }
 
-export const FASES: Record<FaseLink, string> = {
+const FASES: Record<FaseLink, string> = {
   arrancando: 'Arrancando', sin_adaptador: 'Sin adaptador', oyendo: 'Oyendo el cable', cable_ocupado: 'Cable ocupado', buscando: 'Buscando el inversor', leyendo: 'Leyendo',
   no_contesta: 'El inversor no contesta', dormido: 'Inversor dormido', desconocido: 'Inversor desconocido',
 }

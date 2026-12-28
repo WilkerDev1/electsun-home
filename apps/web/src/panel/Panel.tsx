@@ -13,10 +13,10 @@ import { createPortal } from 'react-dom'
 
 export const JUNTA = 12
 /** Doce filas hacen la primera pantalla: lo que se ve sin bajar crece con la ventana. */
-export const filaDe = (H: number) => Math.min(74, Math.max(55.6, (Math.max(800, H - 80) - 11 * JUNTA) / 12))
+const filaDe = (H: number) => Math.min(74, Math.max(55.6, (Math.max(800, H - 80) - 11 * JUNTA) / 12))
 const useFila = () => { const [f, poner] = useState(() => filaDe(innerHeight)); useEffect(() => { const g = () => poner(filaDe(innerHeight)); addEventListener('resize', g); return () => removeEventListener('resize', g) }, []); return f }
 /** Dibujo de una talla: el mismo rectángulo, a escala, dentro de su media rejilla. */
-export const Tallita = ({ t }: { t: Talla }) => { const w = Math.max(5, (t.w / COLS) * 26), h = Math.max(5, Math.min(18, (t.h / 12) * 20)); return <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden><rect x="1" y="1" width="28" height="20" rx="5" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1.500" /><rect x="3" y="3" width={Math.min(24, w)} height={Math.min(16, h)} rx="2.500" fill="currentColor" /></svg> }
+const Tallita = ({ t }: { t: Talla }) => { const w = Math.max(5, (t.w / COLS) * 26), h = Math.max(5, Math.min(18, (t.h / 12) * 20)); return <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden><rect x="1" y="1" width="28" height="20" rx="5" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="1.500" /><rect x="3" y="3" width={Math.min(24, w)} height={Math.min(16, h)} rx="2.500" fill="currentColor" /></svg> }
 const nombreTalla = (i: number, n: number) => (n === 1 ? 'única' : n === 2 ? ['chica', 'grande'][i]! : n === 3 ? ['chica', 'mediana', 'grande'][i]! : ['chica', 'mediana', 'grande', 'enorme'][Math.min(3, i)]!)
 
 const Cuerpo = memo(({ q, w, h, t }: { q: Tarjeta; w: number; h: number; t: number }) => <>{q.pinta({ w, h, t })}</>)

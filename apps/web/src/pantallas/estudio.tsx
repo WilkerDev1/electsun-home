@@ -8,7 +8,7 @@ import type { Equipo } from '../datos/sistemas.ts'
 import { esperaDibujo } from '../escena/otraVez'
 import { useMuelle } from '../movimiento'
 type P = [number, number]
-export interface Vista { archivo: string; ancho: number; alto: number; mm_por_px: number; caja: [number, number, number, number]; capas?: Record<string, string>; anclas?: Record<string, P>; zonas?: Record<string, P[]> }
+interface Vista { archivo: string; ancho: number; alto: number; mm_por_px: number; caja: [number, number, number, number]; capas?: Record<string, string>; anclas?: Record<string, P>; zonas?: Record<string, P[]> }
 export interface Pieza { nombre: string; medidas_mm: number[]; estados: Record<string, Record<string, Vista>> }
 let piezas: Record<string, Pieza> = {}, catalogo: Record<string, { pieza: string; exacta: boolean }> = {}, pedido = false
 const oyentes = new Set<() => void>(), BASE = `${import.meta.env.BASE_URL}escenas/equipos/`

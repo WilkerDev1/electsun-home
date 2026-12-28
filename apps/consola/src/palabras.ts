@@ -23,7 +23,7 @@ export const DENTRO: Record<keyof Detalle['inversor']['perdidas'], string> = { c
 export const sinDestino = (d: Detalle) => (d.inversor.estado === 'falla' ? 'Parado por la falla' : d.inversor.comprobando !== null ? 'Espera a la red' : !d.red.presente && !d.bateria ? 'Parado sin red' : 'Nadie necesita más')
 
 /** Por qué da lo que da un string, en dos o tres palabras. */
-export function porque(s: String_, d: Detalle): string {
+function porque(s: String_, d: Detalle): string {
   const { sol } = d
   const de = (m: Motivo) => s.perdidas.find((p) => p.motivo === m)?.w ?? 0, parte = (m: Motivo) => (s.ideal > 0 ? de(m) / s.ideal : 0)
   if (sol.elevacion <= 0 || s.ideal < 1) return 'De noche'

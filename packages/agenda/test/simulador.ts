@@ -10,8 +10,8 @@ import { sumarDias } from '../src/tiempo.ts'
 
 const ZONA = 'America/Santo_Domingo', INICIO = '2027-01-04'
 /** Qué pasa, con dos números que deciden los detalles, y cuántos minutos después de lo anterior. */
-export interface Suceso { que: number; x: number; y: number; min: number }
-export class Falla extends Error {}
+interface Suceso { que: number; x: number; y: number; min: number }
+class Falla extends Error {}
 
 interface Mundo {
   a: Agenda
@@ -352,7 +352,7 @@ function comprobar(m: Mundo, antes: Agenda) {
 }
 
 /** Vive una lista de sucesos. De noche no pasa nada: se salta a la mañana siguiente. Devuelve cuántos días duró. */
-export function vivir(S: Suceso[], vividos: Suceso[] = []): number {
+function vivir(S: Suceso[], vividos: Suceso[] = []): number {
   const m = mundo()
   for (const s of S) {
     vividos.push(s)
