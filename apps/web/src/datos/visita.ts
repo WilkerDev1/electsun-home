@@ -82,7 +82,9 @@ function faltaEn(paso: PasoV, c: Contexto, t: Trabajo, corte?: PasoV, ms = Date.
   if (paso.clase === 'enciende') return corteEn(corte, t, ms) === 'encendido' || t.apagado ? [] : [{ paso: paso.id, clave: 'enciende', texto: 'Volver a encender' }]
   return camposDe(paso, c).filter((h) => visible(h, t.r)).flatMap((h) => faltaHueco(h, t))
 }
-/** El resumen siempre tiene borrador, así que nunca falta. */
+/** Lo que se le va a mandar al cliente está en blanco: no se anotó nada con qué hacer el borrador, o se borró. Es lo único que el servidor exige siempre. */
+export const faltaResumen = (texto: string): Falta[] => (texto.trim() ? [] : [{ paso: 'cierre', clave: 'resumen_cliente', texto: 'Lo que lee el cliente' }])
+/** El resumen no se mira aquí: su borrador sale de toda la visita (`faltaResumen`). */
 export function faltaHueco(h: Hueco, t: Trabajo): Falta[] {
     const F: Falta[] = [], pon = (texto: string, clave = h.clave) => F.push({ paso: h.paso.id, clave, texto })
     if (h.campo.id === 'resumen_cliente') return F
