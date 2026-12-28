@@ -7,12 +7,17 @@
  *   … node scripts/movil-publica.ts --apk a.apk --apk b.apk          además, el APK (uno por arquitectura)
  *
  * Opciones: `--canal pruebas|estable`, `--salida <carpeta>`, `--sin-construir`, `--solo-apk`.
+ *
+ * Los dibujos (`escenas/`) son casi todo el peso y casi nunca cambian. Al publicar un APK se guarda qué dibujos lleva
+ * (`base-<huella>.json`, que se queda en `--salida`) y cada publicación de pantallas hace, además del paquete entero, uno
+ * ligero por cada APK de esos: solo con los dibujos que no tiene. Sin esa lista se publica entero, y nada más.
+ * `--escenas <escenas.json>`: la lista de los dibujos del APK, si no se construyó aquí mismo.
  * `ELECTSUN_SERVIDOR` es la API contra la que se construyen las pantallas (la de verdad si no se dice).
  */
 import { execFileSync } from 'node:child_process'
 import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
@@ -78,18 +83,44 @@ function firmaManifiesto(salida: string, nombre: string, m: object, clave: Clave
 /** El número solo sube: la hora, y si el reloj va atrás, el anterior más uno. */
 export const numeroNuevo = (antes: number, ahora = Math.floor(Date.now() / 1000)) => Math.max(ahora, antes + 1)
 
+/** Lo que nunca va en un paquete: la lista de dibujos solo la quieren el binario al compilarse y este guion. */
+const LISTA = 'escenas.json'
+/** De cuántos APK distintos se sigue haciendo paquete ligero. Los más viejos bajan el entero. */
+const BASES = 3
+const basesDe = (salida: string) => readdirSync(salida).filter((f) => /^base-[0-9a-f]{64}\.json$/.test(f))
+  .sort((a, b) => statSync(join(salida, b)).mtimeMs - statSync(join(salida, a)).mtimeMs)
+
+function empaqueta(dist: string, destino: string, sin: string[] = []) {
+  const fuera = `${destino}.sin`
+  writeFileSync(fuera, [LISTA, ...sin].map((f) => `./${f}\n`).join(''))
+  try { execFileSync('tar', ['--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '--anchored', '--no-wildcards', `--exclude-from=${fuera}`, '-C', dist, '-czf', `${destino}.tmp`, '.']) } finally { rmSync(fuera) }
+  renameSync(`${destino}.tmp`, destino)
+  return { archivo: basename(destino), bytes: statSync(destino).size, sha256: sha256(destino) }
+}
+
+/** El mismo paquete para quien ya tiene los dibujos de cada base. */
+function empaquetaLigeros(dist: string, salida: string, raiz: string) {
+  const lista = join(dist, LISTA)
+  if (!existsSync(lista)) return []
+  const ahora = JSON.parse(readFileSync(lista, 'utf8')) as Record<string, string>
+  return basesDe(salida).slice(0, BASES).map((f) => {
+    const suyos = JSON.parse(readFileSync(join(salida, f), 'utf8')) as Record<string, string>, base = f.slice(5, -5)
+    const tiene = Object.keys(ahora).filter((d) => Object.hasOwn(suyos, d) && suyos[d] === ahora[d]).map((d) => `escenas/${d}`)
+    return { base, ...empaqueta(dist, join(salida, `${raiz}-${base.slice(0, 8)}.tar.gz`), tiene) }
+  })
+}
+
 export function publicaPantallas(o: { dist: string; salida: string; canal: string; clave: Clave; version: string; ahora?: number }) {
   if (!existsSync(join(o.dist, 'index.html'))) throw new Error(`No hay pantallas construidas en ${o.dist}.`)
   mkdirSync(o.salida, { recursive: true })
-  const nombre = `${o.canal}-pantallas.json`, numero = numeroNuevo(anterior(join(o.salida, nombre)), o.ahora), archivo = `pantallas-${o.canal}-${numero}.tar.gz`
-  const destino = join(o.salida, archivo)
-  execFileSync('tar', ['--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-C', o.dist, '-czf', `${destino}.tmp`, '.'])
-  renameSync(`${destino}.tmp`, destino)
-  const m = { tipo: 'pantallas', canal: o.canal, numero, capa: capaActual(), version: o.version, archivo, bytes: statSync(destino).size, sha256: sha256(destino) }
+  const nombre = `${o.canal}-pantallas.json`, numero = numeroNuevo(anterior(join(o.salida, nombre)), o.ahora), raiz = `pantallas-${o.canal}-${numero}`
+  const entero = empaqueta(o.dist, join(o.salida, `${raiz}.tar.gz`)), ligeros = empaquetaLigeros(o.dist, o.salida, raiz)
+  const m = { tipo: 'pantallas', canal: o.canal, numero, capa: capaActual(), version: o.version, ...entero, ...(ligeros.length && { ligeros }) }
   firmaManifiesto(o.salida, nombre, m, o.clave)
   // El de antes se queda: puede que alguien lo esté bajando.
-  const viejos = readdirSync(o.salida).filter((f) => new RegExp(`^pantallas-${o.canal}-\\d+\\.tar\\.gz$`).test(f)).sort((a, b) => Number(b.match(/(\d+)\.tar/)![1]) - Number(a.match(/(\d+)\.tar/)![1]))
-  for (const f of viejos.slice(2)) rmSync(join(o.salida, f))
+  const suyo = new RegExp(`^pantallas-${o.canal}-(\\d+)(-[0-9a-f]{8})?\\.tar\\.gz$`), de = (f: string) => Number(suyo.exec(f)?.[1])
+  const paquetes = readdirSync(o.salida).filter((f) => suyo.test(f)), quedan = [...new Set(paquetes.map(de))].sort((a, b) => b - a).slice(0, 2)
+  for (const f of paquetes) if (!quedan.includes(de(f))) rmSync(join(o.salida, f))
   return m
 }
 
@@ -105,7 +136,8 @@ function miraApk(ruta: string): { versionCode: number; version: string; abi: str
   return { versionCode: Number(codigo), version: version!, abi: abis[0]! }
 }
 
-export function publicaApk(o: { apks: string[]; salida: string; canal: string; clave: Clave; mira?: typeof miraApk }) {
+/** `escenas`: la lista de los dibujos con los que se construyó ese APK. */
+export function publicaApk(o: { apks: string[]; salida: string; canal: string; clave: Clave; escenas?: string; mira?: typeof miraApk }) {
   mkdirSync(o.salida, { recursive: true })
   const L = o.apks.map((ruta) => ({ ruta, ...(o.mira ?? miraApk)(ruta) })), nombre = `${o.canal}-apk.json`, uno = L[0]!
   if (L.some((a) => a.versionCode !== uno.versionCode || a.version !== uno.version)) throw new Error('Los APK no son de la misma versión.')
@@ -118,6 +150,7 @@ export function publicaApk(o: { apks: string[]; salida: string; canal: string; c
     apks[a.abi] = { archivo, bytes: statSync(destino).size, sha256: sha256(destino) }
   }
   const m = { tipo: 'apk', canal: o.canal, numero: uno.versionCode, capa: capaActual(), version: uno.version, apks }
+  if (o.escenas && existsSync(o.escenas)) copyFileSync(o.escenas, join(o.salida, `base-${sha256(o.escenas)}.json`))
   firmaManifiesto(o.salida, nombre, m, o.clave)
   return m
 }
@@ -125,7 +158,7 @@ export function publicaApk(o: { apks: string[]; salida: string; canal: string; c
 function principal(): void {
   const { values: v, positionals: p } = parseArgs({
     allowPositionals: true,
-    options: { canal: { type: 'string', default: 'pruebas' }, salida: { type: 'string' }, apk: { type: 'string', multiple: true }, 'sin-construir': { type: 'boolean' }, 'solo-apk': { type: 'boolean' } },
+    options: { canal: { type: 'string', default: 'pruebas' }, salida: { type: 'string' }, apk: { type: 'string', multiple: true }, 'sin-construir': { type: 'boolean' }, 'solo-apk': { type: 'boolean' }, escenas: { type: 'string' } },
   })
   if (p[0] === 'clave') {
     if (!p[1]) throw new Error('¿Dónde? node scripts/movil-publica.ts clave <archivo fuera del repositorio>')
@@ -137,13 +170,14 @@ function principal(): void {
   if (!process.env.ELECTSUN_CLAVE_FIRMA) throw new Error('Falta ELECTSUN_CLAVE_FIRMA, el archivo de la clave secreta.')
   const clave = leerClave(process.env.ELECTSUN_CLAVE_FIRMA)
   const salida = resolve(RAIZ, v.salida ?? process.env.MOVIL_DIR ?? 'datos-locales/movil')
+  const dist = join(RAIZ, 'apps/web/dist-movil')
   if (!v['solo-apk']) {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: RAIZ, encoding: 'utf8' }).trim()
     if (!v['sin-construir']) execFileSync('pnpm', ['--filter', '@electsun/web', 'build:movil'], { cwd: RAIZ, stdio: 'inherit' })
-    const m = publicaPantallas({ dist: join(RAIZ, 'apps/web/dist-movil'), salida, canal, clave, version: git('rev-parse', '--short', 'HEAD') })
-    console.log(`Pantallas ${m.numero} (${m.version}), ${(m.bytes / 1e6).toFixed(1)} MB.`)
+    const m = publicaPantallas({ dist, salida, canal, clave, version: git('rev-parse', '--short', 'HEAD') })
+    console.log(`Pantallas ${m.numero} (${m.version}), ${[m, ...(m.ligeros || [])].map((x) => (x.bytes / 1e6).toFixed(1)).join(' y ')} MB.`)
   }
-  if (v.apk?.length) console.log(`APK ${publicaApk({ apks: v.apk, salida, canal, clave }).version}.`)
+  if (v.apk?.length) console.log(`APK ${publicaApk({ apks: v.apk, salida, canal, clave, escenas: v.escenas ? resolve(v.escenas) : join(dist, LISTA) }).version}.`)
   console.log(`Listo en ${salida}: copia la carpeta a MOVIL_DIR del servidor, el manifiesto y su firma al final.`)
 }
 

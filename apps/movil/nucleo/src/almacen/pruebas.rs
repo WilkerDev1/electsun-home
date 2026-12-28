@@ -77,6 +77,7 @@ fn manifiesto_de(numero: u64, paquete: &[u8]) -> Pantallas {
         archivo: format!("pantallas-{numero}.tar.gz"),
         bytes: paquete.len() as u64,
         sha256: hex(&Sha256::digest(paquete)),
+        ligeros: vec![],
     }
 }
 
@@ -104,7 +105,7 @@ fn carpetas(a: &Almacen) -> Vec<String> {
 #[test]
 fn entra_a_prueba_y_con_listo_se_queda() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 10);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 10, String::new());
     assert_eq!(texto(&a.arranca()), "apk");
     pon(&a, 11, None).unwrap();
     assert_eq!(a.pendiente().map(|p| p.numero), Some(11));
@@ -122,7 +123,7 @@ fn entra_a_prueba_y_con_listo_se_queda() {
 #[test]
 fn sin_listo_vuelve_el_de_antes_y_no_se_reintenta() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 10);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 10, String::new());
     pon(&a, 11, None).unwrap();
     a.arranca();
     a.confirma(11).unwrap();
@@ -142,7 +143,7 @@ fn sin_listo_vuelve_el_de_antes_y_no_se_reintenta() {
 #[test]
 fn sin_listo_y_sin_ninguno_antes_vuelve_el_del_apk() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 10);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 10, String::new());
     pon(&a, 11, None).unwrap();
     a.arranca();
     assert_eq!(texto(&a.arranca()), "apk");
@@ -152,7 +153,7 @@ fn sin_listo_y_sin_ninguno_antes_vuelve_el_del_apk() {
 #[test]
 fn nunca_mas_de_dos_y_mientras_hay_uno_a_prueba_no_entra_otro() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 0);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 0, String::new());
     pon(&a, 1, None).unwrap();
     a.arranca();
     a.confirma(1).unwrap();
@@ -169,7 +170,7 @@ fn nunca_mas_de_dos_y_mientras_hay_uno_a_prueba_no_entra_otro() {
 #[test]
 fn solo_sube_y_solo_de_su_capa() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 10);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 10, String::new());
     assert_eq!(a.admite(&manifiesto_de(10, b"x")), Err(Fallo::Vieja), "lo del APK ya es eso");
     assert_eq!(a.admite(&manifiesto_de(9, b"x")), Err(Fallo::Vieja));
     let mut m = manifiesto_de(11, b"x");
@@ -184,23 +185,23 @@ fn solo_sube_y_solo_de_su_capa() {
 fn un_apk_mas_nuevo_o_de_otra_capa_deja_lo_bajado() {
     let c = Carpeta::nueva();
     let raiz = c.0.join("p");
-    let a = Almacen::nuevo(raiz.clone(), 1, 10);
+    let a = Almacen::nuevo(raiz.clone(), 1, 10, String::new());
     pon(&a, 11, None).unwrap();
     a.arranca();
     a.confirma(11).unwrap();
-    let e = Almacen::nuevo(raiz.clone(), 1, 12).arranca();
+    let e = Almacen::nuevo(raiz.clone(), 1, 12, String::new()).arranca();
     assert_eq!(e, Eleccion::default());
     assert_eq!(carpetas(&a), ["estado.json"]);
     // Lo que ya se vio sigue sin poder volver.
-    assert_eq!(Almacen::nuevo(raiz.clone(), 1, 5).admite(&manifiesto_de(11, b"x")), Err(Fallo::Vieja));
+    assert_eq!(Almacen::nuevo(raiz.clone(), 1, 5, String::new()).admite(&manifiesto_de(11, b"x")), Err(Fallo::Vieja));
     pon(&a, 13, None).unwrap();
-    assert_eq!(Almacen::nuevo(raiz, 2, 10).arranca(), Eleccion::default());
+    assert_eq!(Almacen::nuevo(raiz, 2, 10, String::new()).arranca(), Eleccion::default());
 }
 
 #[test]
 fn con_la_carpeta_rota_vale_lo_del_apk() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 0);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 0, String::new());
     pon(&a, 1, None).unwrap();
     a.arranca();
     a.confirma(1).unwrap();
@@ -213,7 +214,7 @@ fn con_la_carpeta_rota_vale_lo_del_apk() {
 #[test]
 fn la_huella_que_no_cuadra_no_entra() {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 0);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 0, String::new());
     let p = bueno("x");
     let m = manifiesto_de(1, &p);
     fs::create_dir_all(a.raiz()).unwrap();
@@ -228,7 +229,7 @@ fn la_huella_que_no_cuadra_no_entra() {
 /// Con el 1 confirmado se pone el 2, se abre y dice «listo», apagando el teléfono en el paso `n`. Devuelve si llegó al final.
 fn cortando(n: u32) -> bool {
     let c = Carpeta::nueva();
-    let a = Almacen::nuevo(c.0.join("p"), 1, 0);
+    let a = Almacen::nuevo(c.0.join("p"), 1, 0, String::new());
     pon(&a, 1, None).unwrap();
     a.arranca();
     a.confirma(1).unwrap();
@@ -411,7 +412,7 @@ fn publica(en: &Path, f: &Firmante, numero: u64, paquete: &[u8]) {
 }
 
 fn ajustes(f: &Firmante, bases: Vec<String>) -> Ajustes {
-    Ajustes { clave: f.clave(), canal: "pruebas".into(), bases, solo_https: false, capa: 1 }
+    Ajustes { clave: f.clave(), canal: "pruebas".into(), bases, solo_https: false, capa: 1, base: String::new() }
 }
 
 #[test]
@@ -437,6 +438,62 @@ fn baja_comprueba_y_pone_a_prueba() {
     publica(&web.0, &f, 8, &bueno("ocho"));
     fs::remove_file(web.0.join("pruebas-pantallas.json.minisig")).unwrap();
     assert!(matches!(a.mira_pantallas(), Err(Fallo::Red(_))));
+}
+
+/// Publica `numero` entero y sin dibujos para el APK que lleva `base`.
+fn publica_ligero(en: &Path, f: &Firmante, numero: u64, base: &str) {
+    let (entero, ligero) = (bueno("entero"), bueno("ligero"));
+    let mut m = manifiesto_de(numero, &entero);
+    let l = manifiesto_de(numero, &ligero);
+    let archivo = manifiesto::Archivo { archivo: format!("ligero-{numero}.tar.gz"), bytes: l.bytes, sha256: l.sha256 };
+    fs::write(en.join(&m.archivo), &entero).unwrap();
+    fs::write(en.join(&archivo.archivo), &ligero).unwrap();
+    m.ligeros = vec![manifiesto::Ligero { base: base.into(), archivo }];
+    let datos = serde_json::to_vec(&m).unwrap();
+    fs::write(en.join("pruebas-pantallas.json"), &datos).unwrap();
+    fs::write(en.join("pruebas-pantallas.json.minisig"), f.firma(&datos)).unwrap();
+}
+
+#[test]
+fn quien_ya_tiene_los_dibujos_baja_el_ligero_y_los_demas_el_entero() {
+    let f = Firmante::nuevo();
+    let (mia, otra) = ("a".repeat(64), "b".repeat(64));
+    for (llevo, texto_, ligero) in [(mia.as_str(), "ligero", true), (otra.as_str(), "entero", false), ("", "entero", false)] {
+        let (web, c) = (Carpeta::nueva(), Carpeta::nueva());
+        let (url, _) = servidor(web.0.clone());
+        publica_ligero(&web.0, &f, 7, &mia);
+        let a = Actualizador::nuevo(Ajustes { base: llevo.into(), ..ajustes(&f, vec![url]) }, c.0.join("p"), 1);
+        a.trae_pantallas(&a.mira_pantallas().unwrap().unwrap(), None).unwrap();
+        let e = a.arranca();
+        assert_eq!(texto(&e), texto_);
+        assert_eq!(e.paquete.unwrap().base.is_some(), ligero);
+    }
+    // Una base que no es una huella no pasa, aunque venga firmada.
+    let (web, c) = (Carpeta::nueva(), Carpeta::nueva());
+    let (url, _) = servidor(web.0.clone());
+    publica_ligero(&web.0, &f, 7, "../x");
+    let a = Actualizador::nuevo(ajustes(&f, vec![url]), c.0.join("p"), 1);
+    assert_eq!(a.mira_pantallas().map(|_| ()), Err(Fallo::Formato));
+}
+
+#[test]
+fn un_ligero_deja_de_valer_si_cambian_los_dibujos_del_apk() {
+    let c = Carpeta::nueva();
+    let (mia, otra) = ("a".repeat(64), "b".repeat(64));
+    let con = |base: &str| Almacen::nuevo(c.0.join("p"), 1, 0, base.into());
+    let p = bueno("ligero");
+    let mut m = manifiesto_de(7, b"el entero");
+    let l = manifiesto_de(7, &p);
+    m.ligeros = vec![manifiesto::Ligero { base: mia.clone(), archivo: manifiesto::Archivo { archivo: l.archivo, bytes: l.bytes, sha256: l.sha256 } }];
+    let a = con(&mia);
+    fs::create_dir_all(a.raiz()).unwrap();
+    fs::write(a.bajada(&m), &p).unwrap();
+    a.coloca(&m, &a.bajada(&m), None).unwrap();
+    assert_eq!(texto(&a.arranca()), "ligero");
+    a.confirma(7).unwrap();
+    // Otro APK con los mismos dibujos lo sigue usando; con otros, no: vuelven las suyas.
+    assert_eq!(texto(&con(&mia).arranca()), "ligero");
+    assert_eq!(con(&otra).arranca(), Eleccion::default());
 }
 
 #[test]

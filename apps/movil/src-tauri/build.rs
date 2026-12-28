@@ -1,6 +1,8 @@
 //! Lo que se fija al compilar, desde el entorno. Sin clave pública no entra ninguna actualización.
 use std::{env, path::Path, time::SystemTime};
 
+use sha2::{Digest, Sha256};
+
 fn main() {
     let depurando = env::var("PROFILE").as_deref() != Ok("release");
     let pide = |n: &str, si_no: &str| {
@@ -22,11 +24,16 @@ fn main() {
     let numero = pide("ELECTSUN_NUMERO", &ahora.to_string());
     numero.parse::<u64>().expect("ELECTSUN_NUMERO es un número");
 
+    // Qué dibujos van dentro: con eso, una actualización baja solo lo que cambia. Sin la lista, baja entera.
+    let lista = Path::new("../../web/dist-movil/escenas.json");
+    println!("cargo:rerun-if-changed={}", lista.display());
+    let base = std::fs::read(lista).map(|b| Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect::<String>()).unwrap_or_default();
+
     println!("cargo:rerun-if-changed=../capa");
     let capa = std::fs::read_to_string(Path::new("../capa")).expect("apps/movil/capa");
     capa.trim().parse::<u32>().expect("apps/movil/capa es un número");
 
-    for (n, v) in [("SERVIDOR", &servidor), ("REPUESTO", &repuesto), ("CLAVE", &clave), ("CANAL", &canal), ("NUMERO", &numero), ("CAPA", &capa.trim().to_owned())] {
+    for (n, v) in [("SERVIDOR", &servidor), ("REPUESTO", &repuesto), ("CLAVE", &clave), ("CANAL", &canal), ("NUMERO", &numero), ("CAPA", &capa.trim().to_owned()), ("BASE", &base)] {
         println!("cargo:rustc-env=DE_{n}={v}");
     }
     tauri_build::build();

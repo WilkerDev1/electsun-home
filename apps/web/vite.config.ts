@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -7,8 +8,12 @@ import { defineConfig, type Plugin } from 'vite'
 const AQUI = import.meta.dirname, ESCENAS = path.resolve(AQUI, '../../packages/escenas/salida')
 const DATOS = path.join(AQUI, 'src/datos'), FICTICIA = path.join(AQUI, 'src/fuentes/ficticia'), MOTOR = path.join(AQUI, 'src/fuentes/motor.ts')
 
+/** Qué dibujos lleva la app y la huella de cada uno: así una actualización trae solo los que cambian (`scripts/movil-publica.ts`). */
+const listaDeEscenas = () => JSON.stringify(Object.fromEntries(fs.readdirSync(ESCENAS, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
+  .map((f) => path.join(f.parentPath, f.name)).map((f) => [path.relative(ESCENAS, f).split(path.sep).join('/'), createHash('sha256').update(fs.readFileSync(f)).digest('hex')] as const).sort(([a], [b]) => (a < b ? -1 : 1))))
+
 /** Las escenas y las fotos de los equipos viven en `packages/escenas`: en desarrollo se sirven de ahí y al construir se copian. */
-const escenas = (): Plugin => {
+const escenas = (lista: boolean): Plugin => {
   let salida = ''
   return {
     name: 'escenas',
@@ -24,7 +29,10 @@ const escenas = (): Plugin => {
         fs.createReadStream(f).pipe(r)
       })
     },
-    writeBundle: () => fs.cpSync(ESCENAS, path.join(salida, 'escenas'), { recursive: true }),
+    writeBundle: () => {
+      fs.cpSync(ESCENAS, path.join(salida, 'escenas'), { recursive: true })
+      if (lista) fs.writeFileSync(path.join(salida, 'escenas.json'), listaDeEscenas())
+    },
   }
 }
 /** Cambia la fuente real por la del prototipo, archivo por archivo. Las vistas no se enteran. */
@@ -75,7 +83,7 @@ const servidorMovil = () => {
 export default defineConfig(({ mode }) => {
   const api = process.env.API_URL ?? 'http://127.0.0.1:8150', movil = mode === 'movil'
   return {
-    plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : revisado() ? [] : [sinCorte()]), react(), escenas()],
+    plugins: [...(mode === 'ficticia' ? [fuenteFicticia()] : revisado() ? [] : [sinCorte()]), react(), escenas(movil)],
     define: { __VERSION__: JSON.stringify(version()), ...(movil && { 'import.meta.env.VITE_API': JSON.stringify(`${servidorMovil()}/api`) }) },
     // El CSS va como se escribió: al encogerlo se cambia el orden de `font` y `font-variant-numeric`, y las cifras dejan de alinearse.
     build: { target: 'es2023', cssMinify: false, chunkSizeWarningLimit: 1200, ...(movil && { outDir: 'dist-movil' }) },

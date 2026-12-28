@@ -14,6 +14,7 @@ pub fn run() {
             repuesto: env!("DE_REPUESTO"),
             capa: env!("DE_CAPA").parse().unwrap_or(0),
             numero: env!("DE_NUMERO").parse().unwrap_or(0),
+            base: env!("DE_BASE"),
             depurando: cfg!(debug_assertions),
         },
     );

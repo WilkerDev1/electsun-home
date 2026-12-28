@@ -27,6 +27,28 @@ pub struct Pantallas {
     pub archivo: String,
     pub bytes: u64,
     pub sha256: String,
+    /// El mismo paquete sin los dibujos que ya trae un APK concreto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ligeros: Vec<Ligero>,
+}
+
+/// Solo para el APK cuyos dibujos son los de `base`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Ligero {
+    /// La huella de la lista de dibujos de ese APK (`escenas.json`).
+    pub base: String,
+    #[serde(flatten)]
+    pub archivo: Archivo,
+}
+
+impl Pantallas {
+    /// Lo que se baja en el APK que lleva `base`: el ligero suyo o, si no hay, el entero.
+    pub fn para(&self, base: &str) -> (Archivo, bool) {
+        match self.ligeros.iter().find(|l| !base.is_empty() && l.base == base) {
+            Some(l) => (l.archivo.clone(), true),
+            None => (Archivo { archivo: self.archivo.clone(), bytes: self.bytes, sha256: self.sha256.clone() }, false),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,8 +87,12 @@ pub fn nombre_suelto(n: &str) -> bool {
         && n.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
 }
 
+fn es_huella(h: &str) -> bool {
+    h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 fn archivo_vale(archivo: &str, bytes: u64, sha256: &str, max: u64) -> Result<(), Fallo> {
-    if !nombre_suelto(archivo) || sha256.len() != 64 || !sha256.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+    if !nombre_suelto(archivo) || !es_huella(sha256) {
         return Err(Fallo::Formato);
     }
     if bytes == 0 || bytes > max {
@@ -90,6 +116,12 @@ pub fn pantallas(clave: &str, datos: &[u8], firma: &str, canal: &str) -> Result<
     let m: Pantallas = serde_json::from_slice(datos).map_err(|_| Fallo::Formato)?;
     comun(&m.tipo, "pantallas", &m.canal, canal, &m.version)?;
     archivo_vale(&m.archivo, m.bytes, &m.sha256, MAX_PANTALLAS)?;
+    for l in &m.ligeros {
+        if !es_huella(&l.base) {
+            return Err(Fallo::Formato);
+        }
+        archivo_vale(&l.archivo.archivo, l.archivo.bytes, &l.archivo.sha256, MAX_PANTALLAS)?;
+    }
     Ok(m)
 }
 

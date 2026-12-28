@@ -21,6 +21,8 @@ pub struct Ajustes {
     pub bases: Vec<String>,
     pub solo_https: bool,
     pub capa: u32,
+    /// La huella de los dibujos del APK, para bajar solo lo demás. Vacía: siempre el paquete entero.
+    pub base: String,
 }
 
 pub struct Hallazgo<T> {
@@ -38,7 +40,7 @@ pub struct Actualizador {
 impl Actualizador {
     pub fn nuevo(ajustes: Ajustes, raiz: PathBuf, numero_apk: u64) -> Self {
         let red = Red::nueva(ajustes.bases.clone(), ajustes.solo_https);
-        let almacen = Mutex::new(Almacen::nuevo(raiz, ajustes.capa, numero_apk));
+        let almacen = Mutex::new(Almacen::nuevo(raiz, ajustes.capa, numero_apk, ajustes.base.clone()));
         Self { ajustes, red, almacen }
     }
 
@@ -72,12 +74,12 @@ impl Actualizador {
     /// Baja el paquete y lo deja a prueba para la próxima vez que se abra.
     pub fn trae_pantallas(&self, h: &Hallazgo<Pantallas>, sirviendo: Option<u64>) -> Result<(), Fallo> {
         let m = &h.manifiesto;
-        let destino = {
+        let (destino, (toca, _)) = {
             let a = self.almacen();
             fs::create_dir_all(a.raiz())?;
-            a.bajada(m)
+            (a.bajada(m), a.toca(m))
         };
-        self.red.archivo(h.base, &m.archivo, &destino, m.bytes, &m.sha256)?;
+        self.red.archivo(h.base, &toca.archivo, &destino, toca.bytes, &toca.sha256)?;
         self.almacen().coloca(m, &destino, sirviendo)
     }
 

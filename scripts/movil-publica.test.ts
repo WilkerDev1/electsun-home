@@ -1,4 +1,5 @@
 /** Lo que se publica de la app de Android. Que la app lo acepte lo prueba Rust con `apps/movil/nucleo/tests/firmado`. */
+import { execFileSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -43,4 +44,37 @@ it('un APK por arquitectura, todos de la misma versión y siempre más nuevo que
   expect(Object.keys(con(1001).apks)).toEqual(['arm64-v8a', 'x86_64'])
   expect(vale(join(d, 'out/pruebas-apk.json'))).toBe(true)
   expect(() => con(1001)).toThrow(/no sube/)
+})
+it('a quien ya tiene los dibujos solo le van los que cambian', () => {
+  const dist = join(d, 'dist2'), salida = join(d, 'out2'), sha = (t: string | Buffer) => createHash('sha256').update(t).digest('hex')
+  const arma = (dibujos: Record<string, string>) => {
+    rmSync(dist, { recursive: true, force: true }); mkdirSync(join(dist, 'escenas/casa'), { recursive: true }); writeFileSync(join(dist, 'index.html'), 'hola')
+    for (const [f, t] of Object.entries(dibujos)) writeFileSync(join(dist, 'escenas', f), t)
+    writeFileSync(join(dist, 'escenas.json'), JSON.stringify(Object.fromEntries(Object.entries(dibujos).map(([f, t]) => [f, sha(t)]))))
+  }
+  const lleva = (archivo: string) => execFileSync('tar', ['-tzf', join(salida, archivo)], { encoding: 'utf8' }).split('\n').filter((f) => f && !f.endsWith('/')).sort()
+  const pantallas = (ahora: number) => publicaPantallas({ dist, salida, canal: 'pruebas', clave, version: 'x', ahora })
+  const apk = (codigo: number) => publicaApk({ apks: [join(d, 'a.apk')], salida, canal: 'pruebas', clave, escenas: join(dist, 'escenas.json'), mira: () => ({ versionCode: codigo, version: `0.${codigo}.0`, abi: 'arm64-v8a' }) })
+
+  // Sin ningún APK publicado, solo el entero. La lista de dibujos no viaja.
+  arma({ 'casa/dia.webp': 'dia', 'casa/noche.webp': 'noche' })
+  const sin = pantallas(1)
+  expect(sin).not.toHaveProperty('ligeros')
+  expect(lleva(sin.archivo)).toEqual(['./escenas/casa/dia.webp', './escenas/casa/noche.webp', './index.html'])
+
+  apk(1)
+  const base = sha(readFileSync(join(dist, 'escenas.json'), 'utf8'))
+  arma({ 'casa/dia.webp': 'dia', 'casa/noche.webp': 'otra noche', 'casa/lluvia.webp': 'lluvia' })
+  const m = pantallas(2), l = m.ligeros![0]!
+  expect(l.base).toBe(base)
+  expect(lleva(m.archivo)).toHaveLength(4)
+  expect(lleva(l.archivo)).toEqual(['./escenas/casa/lluvia.webp', './escenas/casa/noche.webp', './index.html'])
+  expect(l.sha256).toBe(sha(readFileSync(join(salida, l.archivo))))
+  expect(JSON.parse(readFileSync(join(salida, 'pruebas-pantallas.json'), 'utf8'))).toEqual(m)
+  expect(vale(join(salida, 'pruebas-pantallas.json'))).toBe(true)
+
+  // Un ligero por APK, y se van juntos con su paquete.
+  apk(2); pantallas(3); const ultimo = pantallas(4)
+  expect(ultimo.ligeros!.map((x) => lleva(x.archivo).length).sort()).toEqual([1, 3])
+  expect(readdirSync(salida).filter((f) => f.endsWith('.gz')).map((f) => /-(\d+)[-.]/.exec(f)![1]).sort()).toEqual(['3', '3', '3', '4', '4', '4'])
 })
