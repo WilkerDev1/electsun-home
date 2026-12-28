@@ -28,7 +28,7 @@ export const temaA = (t: Tema, h: number): 'dia' | 'noche' => (t !== 'hora' ? t 
 // ── Cuándo se cambia, si anochece o amanece con la app abierta ──
 /** Lo que hay que estar sin tocar nada para que el cambio no pille a nadie leyendo. */
 export const CALMA = 45_000
-export interface Rato { /** Hace cuánto que no se toca nada, en ms. */ sinTocar: number; /** Se está leyendo otra hora. */ mirando: boolean; /** Hay una hoja, un lateral o una gráfica en grande. */ hoja: boolean; /** El cursor está en un campo. */ escribe: boolean }
+export interface Rato { /** Hace cuánto que no se toca nada, en ms. */ sinTocar: number; /** Se está leyendo otra hora. */ mirando: boolean; /** Hay una hoja, un lateral o una gráfica en grande. El mapa no cuenta: puede quedarse abierto toda la tarde. */ hoja: boolean; /** El cursor está en un campo. */ escribe: boolean }
 export const buenRato = (r: Rato) => !r.mirando && !r.hoja && !r.escribe && r.sinTocar >= CALMA
 let toque = -Infinity, atentos = false
 /** Como si nadie hubiera tocado nada: al volver a la pestaña, o al mover el reloj de la demostración. */
@@ -39,7 +39,7 @@ function atiende() {
   // Con la pestaña oculta no se lee nada: al volver, lo que tocaba se pone ya.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sinToques() })
 }
-const rato = (mirando: boolean): Rato => ({ sinTocar: performance.now() - toque, mirando, hoja: !!document.querySelector('[role=dialog]:not(.fija)'), escribe: !!document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]') })
+const rato = (mirando: boolean): Rato => ({ sinTocar: performance.now() - toque, mirando, hoja: !!document.querySelector('[role=dialog]:not(.fija, .mg)'), escribe: !!document.activeElement?.matches('input:not([type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]') })
 /**
  * El tema puesto. Lo elegido en Ajustes, siempre. Según la hora, el de la hora de verdad: el que toca al abrir y, si cambia con la app abierta, cuando no
  * moleste: tras un rato sin tocar nada, al pasar de `pantalla` o al volver a la pestaña. `cambia` lo envuelve para que se funda.

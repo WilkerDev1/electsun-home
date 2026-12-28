@@ -5,7 +5,9 @@ const DE_LA_APP = /^\/(assets|escenas)\//
 // Con la huella en el nombre no cambian nunca.
 const FIJO = /^\/assets\//
 // Vite nombra un trozo como «/assets/x», «assets/x» o «./x», según desde dónde lo pida.
-const nombrados = (t) => [...t.matchAll(/(?:\/?assets\/|\.\/)([\w.$-]+-[\w-]{8}\.(?:js|css|ttf|woff2|webp|avif|png|svg))/g)].map((m) => `/assets/${m[1]}`)
+// El motor del mapa con calles no se guarda de antemano: pesa y sin señal no hay calles que enseñar.
+const APARTE = /^\/assets\/(Calles|maplibre-gl-worker)-/
+const nombrados = (t) => [...t.matchAll(/(?:\/?assets\/|\.\/)([\w.$-]+-[\w-]{8}\.(?:js|css|ttf|woff2|webp|avif|png|svg))/g)].map((m) => `/assets/${m[1]}`).filter((u) => !APARTE.test(u))
 
 /** La página y todo lo que nombra, también los trozos que solo se piden al abrir cada pantalla. */
 async function guardarTodo() {

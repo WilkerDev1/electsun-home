@@ -35,7 +35,8 @@ export function useTirar(al: () => void) {
   // En la app, la forma que baja es la que responde al tirón: la página no se estira además.
   useEffect(() => { const r = document.documentElement; r.dataset.tira = 'si'; return () => { delete r.dataset.tira } }, [])
   const [y, poner] = useState(0), [cargando, cargar] = useState(false), ini = useRef<number | null>(null)
-  const baja = (e: PointerEvent) => { if (e.pointerType !== 'mouse' && scrollY <= 0 && !cargando && !(e.target as Element).closest('svg[role=slider]')) ini.current = e.clientY }
+  // Con dos dedos no se tira de la página: se está acercando un mapa.
+  const baja = (e: PointerEvent) => { if (!e.isPrimary) { ini.current = null; poner(0); return } if (e.pointerType !== 'mouse' && scrollY <= 0 && !cargando && !(e.target as Element).closest('svg[role=slider]')) ini.current = e.clientY }
   const mueve = (e: PointerEvent) => { if (ini.current !== null) { const d = e.clientY - ini.current; if (d > 0 && scrollY <= 0) { const z = Math.min(110, d * 0.45); if (z > 62 && y <= 62) tacto('umbral'); poner(z) } else { ini.current = null; poner(0) } } }
   const suelta = () => { if (ini.current === null) return; ini.current = null; if (y > 62) { poner(70); cargar(true); setTimeout(() => { cargar(false); poner(0); al() }, quieto() ? 200 : 1700) } else poner(0) }
   return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }

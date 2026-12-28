@@ -1,45 +1,93 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { muelles } from '../../tokens'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { enMapa, PROVINCIAS } from '../datos/mapa.ts'
-import { type Fuente, type Item, type Parada } from '../datos/flota.ts'
+import { type Fuente, type Item } from '../datos/flota.ts'
 import { trazo, type Forma } from '../formas'
-import { useAncho, useMuelle } from '../movimiento'
+import { useAncho } from '../movimiento'
+import { agrupa, diceGrupo, encuadra, escalon, GRAVE, JUNTOS, TOPE, type Caja, type Grupo, type Vista } from './grupos.ts'
+import type { Mando, Rotulado } from './mando.ts'
+import type { Paso, Trazada } from './ruta.ts'
 
 export const TONO: Record<Fuente, string> = { sol: 'var(--sol)', bateria: 'var(--bateria)', calle: 'var(--calle)' }
 export const FORMA_ESTADO: Record<Item['estado'], Forma> = { bien: 'circulo', aviso: 'pentagono', falla: 'estallido', sinluz: 'gema', sindatos: 'circulo' }
-const GRAVE: Record<Item['estado'], number> = { falla: 0, sinluz: 1, aviso: 2, sindatos: 3, bien: 4 }
-interface Punto { x: Item; f: Fuente | null; kw: number }
-const L = 1000, H = 684
+export interface Punto { x: Item; f: Fuente | null; kw: number }
+export const ALTO_MAPA = 684
+const SIN_RUTA: Trazada = { T: [], N: [] }, PAIS: Caja = [18, 6, 968, 680]
+const TINTA_EN: Record<Fuente, string> = { sol: '#2B1700', bateria: '#001E2C', calle: '#0A1B3D' }
+
+/** Cómo se dibuja un sistema, o un grupo por el peor de dentro (`P[0]`). Igual en la silueta y en el mapa con calles. */
+export function aspecto(P: Punto[]) {
+  const { x, f: suya, kw } = P[0]!, n = P.length, bien = x.estado === 'bien', falla = x.estado === 'falla'
+  // Si todos van bien, el color es el de la mayoría.
+  const f = bien && n > 1 ? ([suya, 'sol', 'bateria', 'calle'] as const).map((f) => [f, P.filter((q) => q.f === f).length] as const).reduce((a, q) => (q[1] > a[1] ? q : a))[0] : suya
+  return {
+    forma: FORMA_ESTADO[x.estado], r: n > 1 ? 11.5 + Math.min(8, Math.log2(n) * 1.5) : bien ? 4.5 + Math.min(5.5, Math.sqrt(x.kwp || 1) * 0.55) : 9.5 + (falla || x.estado === 'sinluz' ? 2 : 0), relleno: falla ? 'var(--fallaViva)' : f ? TONO[f] : 'var(--celda)', tinta: falla ? '#1A0300' : f ? TINTA_EN[f] : 'var(--tinta)',
+    borde: x.estado === 'sinluz' ? 'var(--fallaViva)' : x.estado === 'sindatos' ? 'var(--tinta2)' : x.estado === 'aviso' ? 'var(--tinta)' : 'var(--celda)', grueso: bien ? 1.6 : 2.4, raya: x.estado === 'sindatos', apagado: bien && n === 1 && f === 'sol' ? 0.62 + 0.38 * Math.min(1, kw / (x.kwp || 1) / 0.6) : 1,
+  }
+}
+export const nombreDe = (P: Punto[], parada?: string) => (P.length > 1 ? diceGrupo(P.map((q) => q.x.estado)) : `${[P[0]!.x.nombre, P[0]!.x.sector].filter(Boolean).join(', ')}${P[0]!.x.asunto ? `: ${P[0]!.x.asunto}` : ''}`) + (parada ? `, parada ${parada}` : '')
+/** Lo que se le puede pedir a un mapa desde fuera, sea la silueta o el de calles. */
+export interface Manejo { todo: () => void; vista: () => Vista; /** Se está mirando una parte, no el país entero. */ cerca: () => boolean; pon: (v: Vista) => void; acerca: (f: number) => void; ocupado: () => boolean }
+export interface PropsMapa {
+  puntos: Punto[]; sel?: string | null; elegir: (id: string) => void; ruta?: Paso[] | null; margen?: [number, number, number, number]
+  /** Lo que tapa por abajo la tarjeta del elegido, en px. */ tapado?: number; /** Se tocó donde no hay nada. */ alVacio?: () => void
+  manejo?: RefObject<Manejo | null>; /** Si está acercado: para ofrecer la vuelta. */ alCercar?: (si: boolean) => void; /** Un grupo que ni acercado se separa. */ alJuntos?: (ids: string[]) => void
+}
+const cajaTrazo = (nombres: string[]): Caja | null => { const n = PROVINCIAS.filter((q) => nombres.includes(q.nombre)).flatMap((r) => [...r.trazo.matchAll(/-?\d+(?:\.\d+)?/g)].map((q) => +q[0])), X = n.filter((_, i) => i % 2 === 0), Y = n.filter((_, i) => i % 2); return n.length ? [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] : null }
+
 /**
  * La flota sobre el país. El color dice con qué corre cada casa ahora (sol, batería o calle) y la forma, si algo va mal.
- * Los puntos que se pisan se apartan solos; al elegir una provincia el mapa se acerca y se separan.
+ * Los que se pisan van en un grupo, con su cuenta y la forma del peor. Al mover el mapa solo se cambian sitios: React entra al cambiar de escalón.
  */
-export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, ruta, rotulos, encuadre, margen = [0, 0, 0, 0] }: { puntos: Punto[]; sel?: string | null; elegir: (id: string) => void; provincia: string | null; ponerProvincia: (p: string | null) => void; ruta?: Parada[]; rotulos?: boolean; /** Provincias que tienen que caber: el mapa se acerca a ellas. */ encuadre?: string[]; margen?: [number, number, number, number] }) {
-  const [ref, { w, h }] = useAncho<HTMLDivElement>(360), [sobre, pasar] = useState<string | null>(null), [ma, md, mb, mi] = margen, aw = Math.max(80, w - mi - md), ah = Math.max(80, (h || 260) - ma - mb)
-  const caja = useMemo(() => {
-    const p = PROVINCIAS.filter((q) => (provincia ? q.nombre === provincia : encuadre?.includes(q.nombre))); if (!p.length) return [18, 6, 968, 680] as const
-    const n = p.flatMap((r) => [...r.trazo.matchAll(/-?\d+(?:\.\d+)?/g)].map((q) => +q[0])), X = n.filter((_, i) => i % 2 === 0), Y = n.filter((_, i) => i % 2); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] as const
-  }, [provincia, encuadre?.join()]) // eslint-disable-line
-  const k0 = Math.min(aw / (caja[2] - caja[0] + (provincia ? 60 : 0)), ah / (caja[3] - caja[1] + (provincia ? 60 : 0)), 5), k = useMuelle(k0, muelles.espacio.lento, 0.0005), cx = useMuelle((caja[0] + caja[2]) / 2, muelles.espacio.lento, 0.05), cy = useMuelle((caja[1] + caja[3]) / 2, muelles.espacio.lento, 0.05)
-  const X = (x: number) => mi + aw / 2 + (x - cx) * k, Y = (y: number) => ma + ah / 2 + (y - cy) * k
-  // Reparto sin solapes a la escala de destino.
-  const sitios = useMemo(() => {
-    const p = puntos.map((q) => ({ ...enMapa(q.x.lat, q.x.lon), r: (q.x.estado === 'bien' ? 4.5 + Math.min(5.5, Math.sqrt(q.x.kwp || 1) * 0.55) : 9.5) + 1.6 })), o = p.map((q) => ({ ...q }))
-    for (let n = 0; n < 90; n++) { for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const a = p[i]!, b = p[j]!, dx = (b.x - a.x) * k0 || 0.01 * (i - j), dy = (b.y - a.y) * k0 || 0.01, d = Math.hypot(dx, dy), m = a.r + b.r; if (d < m) { const e = ((m - d) / 2 / d / k0) * 0.9; a.x -= dx * e; a.y -= dy * e; b.x += dx * e; b.y += dy * e } } for (let i = 0; i < p.length; i++) { p[i]!.x += (o[i]!.x - p[i]!.x) * 0.03; p[i]!.y += (o[i]!.y - p[i]!.y) * 0.03 } }
-    return p
-  }, [puntos, k0])
-  const R = ruta?.map((p) => { const i = puntos.findIndex((q) => q.x.id === p.item.id); return i < 0 ? null : sitios[i]! }).filter(Boolean) as { x: number; y: number }[] | undefined, cuenta = useMemo(() => { const c: Record<string, number> = {}; for (const q of puntos) c[q.x.provincia] = (c[q.x.provincia] ?? 0) + 1; return c }, [puntos])
-  return <div ref={ref} className="mapa" data-cerca={!!provincia}>
-    <svg width={w} height={h || 260} role="group" aria-label="Mapa de sistemas"><g transform={`translate(${X(0)} ${Y(0)}) scale(${k})`}>{PROVINCIAS.map((p) => <path key={p.nombre} d={p.trazo} className={`prov ${cuenta[p.nombre] ? 'hay' : ''} ${provincia === p.nombre ? 'on' : ''}`} strokeWidth={2.4 / k} onClick={() => ponerProvincia(provincia === p.nombre ? null : cuenta[p.nombre] ? p.nombre : null)}><title>{`${p.nombre}: ${cuenta[p.nombre] ?? 0}`}</title></path>)}</g>
-      {R && R.length > 1 && <path d={`M${R.map((p) => `${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join('L')}`} fill="none" stroke="var(--tinta)" strokeWidth="2.500" strokeDasharray=".1 7" strokeLinecap="round" className="corre" style={{ ['--paso' as string]: -7.1, ['--dur' as string]: '.9s' }} />}
-      {[...puntos.keys()].sort((a, b) => +(puntos[a]!.x.estado !== 'bien') - +(puntos[b]!.x.estado !== 'bien') || +(puntos[a]!.x.id === sel) - +(puntos[b]!.x.id === sel)).map((i) => { const { x, f, kw } = puntos[i]!, s = sitios[i]!, r = s.r - 1.6, on = sel === x.id, malo = x.estado === 'falla' || x.estado === 'sinluz'; return (
-        <g key={x.id} className={`pin ${provincia && x.provincia !== provincia ? 'lejos' : ''}`} role="button" tabIndex={on || (!sel && i === 0) ? 0 : -1} aria-label={`${[x.nombre, x.sector].filter(Boolean).join(', ')}${x.asunto ? `: ${x.asunto}` : ''}`} aria-pressed={on} transform={`translate(${X(s.x)} ${Y(s.y)})`} onClick={() => elegir(x.id)} onPointerEnter={() => pasar(x.id)} onPointerLeave={() => pasar(null)}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(x.id) } else if (e.key.startsWith('Arrow')) { e.preventDefault(); const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]!; let m = -1, mejor = 1e9; sitios.forEach((q, j) => { const dx = q.x - s.x, dy = q.y - s.y, a = dx * d[0]! + dy * d[1]!, l = Math.abs(dx * d[1]!) + Math.abs(dy * d[0]!); if (j !== i && a > 0 && a + l * 2 < mejor) { mejor = a + l * 2; m = j } }); if (m >= 0) { elegir(puntos[m]!.x.id); const g = (e.currentTarget.parentNode as SVGElement).querySelector<SVGGElement>(`[data-id="${puntos[m]!.x.id}"]`); requestAnimationFrame(() => g?.focus()) } } }} data-id={x.id}>
-          <circle r={Math.max(15, r + 6)} fill="transparent" />{malo && <circle r={r} fill="var(--fallaViva)" className="late" opacity=".5" />}{on && <circle r={r + 6} fill="none" stroke="var(--tinta)" strokeWidth="2.500" />}
-          <path className="pin-f" d={trazo(FORMA_ESTADO[x.estado], FORMA_ESTADO[x.estado], 0, r + (malo ? 2 : 0))} fill={x.estado === 'falla' ? 'var(--fallaViva)' : f ? TONO[f] : 'var(--celda)'} stroke={x.estado === 'sinluz' ? 'var(--fallaViva)' : x.estado === 'sindatos' ? 'var(--tinta2)' : x.estado === 'aviso' ? 'var(--tinta)' : 'var(--celda)'} strokeWidth={x.estado === 'bien' ? 1.6 : 2.4} strokeDasharray={x.estado === 'sindatos' ? '2.5 2.5' : undefined} opacity={x.estado === 'bien' && f === 'sol' ? 0.62 + 0.38 * Math.min(1, kw / (x.kwp || 1) / 0.6) : 1} /></g>) })}</svg>
-    {rotulos && (() => { /* Ningún rótulo pisa un punto con problema, y sin acercarse van los seis más graves. */ const cajas: number[][] = puntos.flatMap((q, i) => { const s = sitios[i]!; return q.x.estado === 'bien' || q.x.estado === 'sindatos' ? [] : [[X(s.x) - s.r, Y(s.y) - s.r, X(s.x) + s.r, Y(s.y) + s.r]] }), fuera: ReactNode[] = [], turno = [...puntos.keys()].filter((i) => { const q = puntos[i]!; return sobre === q.x.id || sel === q.x.id || (provincia ? q.x.provincia === provincia : q.x.estado !== 'bien' && k0 > 0.34) }).sort((i, j) => +(puntos[j]!.x.id === sobre) - +(puntos[i]!.x.id === sobre) || +(puntos[j]!.x.id === sel) - +(puntos[i]!.x.id === sel) || GRAVE[puntos[i]!.x.estado] - GRAVE[puntos[j]!.x.estado]).slice(0, provincia ? undefined : 6)
-      for (const i of turno) { const q = puntos[i]!, s = sitios[i]!, an = q.x.nombre.length * 7.2 + 18, x = X(s.x), y = Y(s.y), pone = ([[x + s.r + 6, y - 11], [x - s.r - 6 - an, y - 11], [x - an / 2, y - s.r - 28], [x - an / 2, y + s.r + 5]] as const).find(([a, b]) => a > 4 && a + an < w - 4 && b > 2 && b + 22 < h - 2 && !cajas.some((c) => a < c[2]! && a + an > c[0]! && b < c[3]! && b + 22 > c[1]!)); if (!pone) continue; cajas.push([pone[0], pone[1], pone[0] + an, pone[1] + 22]); fuera.push(<span key={q.x.id} className={`mapa-r ${sobre === q.x.id || sel === q.x.id ? 'on' : ''}`} style={{ left: pone[0], top: pone[1], minWidth: an }}>{q.x.nombre}</span>) }
-      return fuera })()}
+export function Mapa({ puntos, sel, elegir, provincia, ponerProvincia, ruta, rotulos, encuadre, margen = [0, 0, 0, 0], manejo, alCercar, alJuntos, grande, desde, alVacio, tapado = 0 }: PropsMapa & { provincia: string | null; ponerProvincia: (p: string | null) => void; rotulos?: boolean; /** Provincias que tienen que caber: el mapa se acerca a ellas. */ encuadre?: string[]; /** Es la pantalla entera. */ grande?: boolean; desde?: Vista }) {
+  const [ref, { w, h: alto }] = useAncho<HTMLDivElement>(360), h = alto || 260, [sobre, pasar] = useState<string | null>(null), [ma, md, mb, mi] = margen, aw = Math.max(80, w - mi - md), ah = Math.max(80, h - ma - mb), cx = mi + aw / 2, cy = ma + ah / 2
+  const pais = encuadra(PAIS, aw, ah), base = useMemo(() => { const c = encuadre && cajaTrazo(encuadre); return c ? encuadra(c, aw, ah, 5) : pais }, [encuadre?.join(), aw, ah]) // eslint-disable-line
+  const meta = useMemo(() => { const c = provincia && cajaTrazo([provincia]); return c ? encuadra([c[0] - 30, c[1] - 30, c[2] + 30, c[3] + 30], aw, ah, 5) : base }, [provincia, base]) // eslint-disable-line
+  const m = useRef<Mando>(null), mio = useRef(false), toque = useRef(0), tierra = useRef<SVGGElement>(null), pines = useRef<SVGGElement>(null), camino = useRef<SVGGElement>(null), numeros = useRef<SVGGElement>(null), letreros = useRef<HTMLDivElement>(null), vista = useRef(desde ?? meta)
+  /** Lo que React necesita saber de la vista: el escalón, por dónde anda y si está acercada. */
+  const [E, poner] = useState({ e: escalon(vista.current.k), zx: 0, zy: 0, cerca: false, n: 0 })
+  const para = () => poner((q) => ({ ...q, n: q.n + 1 })), S = useMemo(() => puntos.map((q) => ({ id: q.x.id, estado: q.x.estado, ...enMapa(q.x.lat, q.x.lon) })), [puntos]), G = useMemo(() => agrupa(S, E.e), [S, E.e]), grave = (i: number) => GRAVE[S[G[i]!.de[0]!]!.estado]
+  const enG = useMemo(() => new Map(G.flatMap((g) => g.de.map((i) => [S[i]!.id, g] as const))), [G]), { T, N: orden } = (ruta && m.current?.traza(ruta, (id) => enG.get(id))) || SIN_RUTA, enSel = sel ? G.indexOf(enG.get(sel)!) : -1 // eslint-disable-line
+  // Solo los que se ven o están a punto. Los graves y el elegido, encima.
+  const V = useMemo(() => [...G.keys()].filter((i) => Math.abs(G[i]!.x * E.e - (E.zx * w) / 2) < w + 40 && Math.abs(G[i]!.y * E.e - (E.zy * h) / 2) < h + 40).sort((a, b) => +(a === enSel) - +(b === enSel) || grave(b) - grave(a)), [G, E.zx, E.zy, w, h, enSel]) // eslint-disable-line
+  const cuenta = useMemo(() => { const c: Record<string, number> = {}; for (const { x } of puntos) c[x.provincia] = (c[x.provincia] ?? 0) + 1; return c }, [puntos])
+
+  const pinta = () => {
+    const v = vista.current, X = (x: number) => cx + (x - v.x) * v.k, Y = (y: number) => cy + (y - v.y) * v.k, a = (g: Grupo) => `${X(g.x).toFixed(1)} ${Y(g.y).toFixed(1)}`
+    tierra.current?.setAttribute('transform', `translate(${X(0)} ${Y(0)}) scale(${v.k})`)
+    const N = pines.current?.children; V.forEach((i, j) => N?.[j]?.setAttribute('transform', `translate(${a(G[i]!)})`))
+    T.forEach((q, j) => camino.current?.children[j]?.setAttribute('d', `M${a(q.a)}L${a(q.b)}`)); orden.forEach((q, j) => numeros.current?.children[j]?.setAttribute('transform', `translate(${a(q.g)})`))
+    for (const n of (letreros.current?.children ?? []) as Iterable<HTMLElement>) n.style.transform = `translate(${X(+n.dataset.x!)}px, ${Y(+n.dataset.y!)}px)`
+    const e = escalon(v.k), zx = Math.round((v.x * e) / (w / 2)), zy = Math.round((v.y * e) / (h / 2)), cerca = grande ? v.k > pais.k * 1.06 : mio.current || !!provincia
+    poner((q) => (q.e === e && q.zx === zx && q.zy === zy && q.cerca === cerca ? q : { ...q, e, zx, zy, cerca }))
+  }
+  /** Hasta que llegan los gestos se cambia de golpe. */
+  const va = (z: Vista, seguido?: boolean) => { if (m.current) m.current[seguido ? 'lleva' : 'pon'](z); else { vista.current = z; pinta() } }, todo = () => { mio.current = false; va(base, true); ponerProvincia(null) }
+  const lienzo = { pinta, cx, cy, caja: PAIS, min: pais.k, max: TOPE, grande, S, G, aw, ah, sel, elegir, alJuntos, alVacio, todo }, ya = useRef(lienzo); ya.current = lienzo
+  useLayoutEffect(() => {
+    let fuera = false; mio.current = !!desde
+    void import('./mando.ts').then((d) => { if (fuera) return; m.current = d.mando(ref.current!, vista, () => ya.current, { mio: () => { mio.current = true }, para, doble: () => clearTimeout(toque.current) }); para() }, () => {})
+    return () => { fuera = true; clearTimeout(toque.current); m.current?.quita(); m.current = null }
+  }, []) // eslint-disable-line
+  const antes = useRef(provincia)
+  useLayoutEffect(() => { const otra = antes.current !== provincia; antes.current = provincia; if (otra) mio.current = false; va(mio.current ? vista.current : meta, otra) }, [meta]) // eslint-disable-line
+  useLayoutEffect(pinta)
+  useEffect(() => alCercar?.(E.cerca), [E.cerca]) // eslint-disable-line
+  useLayoutEffect(() => { if (manejo) manejo.current = { todo, acerca: (f) => { mio.current = true; va({ ...vista.current, k: vista.current.k * f }, true) }, pon: va, vista: () => vista.current, cerca: () => E.cerca, ocupado: () => !!m.current?.ocupado() } })
+  // El elegido no se queda debajo de su tarjeta ni fuera.
+  useEffect(() => { const g = grande && sel ? enG.get(sel) : null, v = vista.current; if (g && (Math.abs((g.x - v.x) * v.k) > aw / 2 - 28 || (g.y - v.y) * v.k < 28 - ah / 2 || (g.y - v.y) * v.k > ah / 2 - tapado - 28)) { mio.current = true; va({ ...v, x: g.x, y: g.y + tapado / 2 / v.k }, true) } }, [sel, tapado]) // eslint-disable-line
+
+  const toca = (g: Grupo) => { if (g.de.length === 1) elegir(S[g.de[0]!]!.id); else m.current?.abre(g) }
+  const tocaTierra = (p: string) => { clearTimeout(toque.current); if (alVacio) { alVacio(); return } if (cuenta[p] && p !== provincia) toque.current = window.setTimeout(() => ponerProvincia(p), 230) }
+
+  const primero = V.includes(enSel) ? enSel : V.at(-1), laten = V.filter((i) => grave(i) < 2).length <= 8
+  return <div ref={ref} className="mapa" data-cerca={E.cerca}>
+    <svg width={w} height={h} role="group" aria-label="Mapa de sistemas" onClick={alVacio && ((e) => { if (e.target === e.currentTarget) alVacio() })}><g ref={tierra}>{PROVINCIAS.map((p) => <path key={p.nombre} d={p.trazo} className={`prov ${cuenta[p.nombre] ? 'hay' : ''} ${provincia === p.nombre ? 'on' : ''}`} strokeWidth="2.400" vectorEffect="non-scaling-stroke" onClick={() => tocaTierra(p.nombre)}><title>{`${p.nombre}: ${cuenta[p.nombre] ?? 0}`}</title></path>)}</g>
+      {T.length > 0 && <g ref={camino} fill="none" stroke="var(--tinta)" strokeWidth="2.500" strokeDasharray=".1 7" strokeLinecap="round">{T.map((q, j) => <path key={j} className={q.pasada ? '' : 'corre'} opacity={q.pasada ? 0.35 : 1} style={{ ['--paso' as string]: -7.1, ['--dur' as string]: '.9s' }} />)}</g>}
+      <g ref={pines}>{V.map((i) => { const g = G[i]!, P = g.de.map((j) => puntos[j]!), x = P[0]!.x, a = aspecto(P), n = P.length, on = i === enSel; return (
+        <g key={`${x.id}${n > 1 ? '+' : ''}`} className={`pin ${provincia && !P.some((q) => q.x.provincia === provincia) ? 'lejos' : ''}`} role="button" tabIndex={i === primero ? 0 : -1} aria-label={nombreDe(P, orden.find((q) => q.g === g)?.t)} aria-pressed={n > 1 ? undefined : on} data-id={x.id} data-n={n > 1 ? n : undefined} onClick={() => toca(g)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') pasar(x.id) }} onPointerLeave={() => pasar(null)}>
+          <circle r={Math.max(15, a.r + 4)} fill="transparent" />{laten && grave(i) < 2 && <circle r={a.r - 2} fill="var(--fallaViva)" className="late" opacity=".5" />}{on && <circle r={a.r + 5} fill="none" stroke="var(--tinta)" strokeWidth="2.500" />}
+          <path className="pin-f" d={trazo(a.forma, a.forma, 0, a.r)} fill={a.relleno} stroke={a.borde} strokeWidth={a.grueso} strokeDasharray={a.raya ? '2.5 2.5' : undefined} opacity={a.apagado} />{n > 1 && <text y="4.500" textAnchor="middle" fill={a.tinta}>{n}</text>}</g>) })}</g>
+      {orden.length > 0 && <g ref={numeros} aria-hidden>{m.current!.numeros(orden, (g) => aspecto(g.de.map((j) => puntos[j]!)).r)}</g>}</svg>
+    {rotulos && <div ref={letreros}>{m.current?.rotula(V.map((i): Rotulado => { const P = G[i]!.de.map((j) => puntos[j]!), q = P[0]!.x; return { id: q.id, nombre: q.nombre, x: G[i]!.x, y: G[i]!.y, r: aspecto(P).r + (orden.some((o) => o.g === G[i]) ? 9 : 0), grave: grave(i), solo: P.length === 1, on: sobre === q.id || sel === q.id } }), { w, h, cx, cy, cerca: E.cerca }).map((q) => <span key={q.id} data-x={q.x} data-y={q.y} className={`mapa-r ${q.on ? 'on' : ''}`} style={{ left: q.dx, top: q.dy, minWidth: q.an }}>{q.nombre}</span>)}</div>}
   </div>
 }
-export { H as ALTO_MAPA }

@@ -20,6 +20,7 @@
     "recorrido:secciones": "node herramientas/recorrido-secciones.mjs",
     "recorrido:menus": "node herramientas/recorrido-menus.mjs",
     "recorrido:tema": "node herramientas/recorrido-tema.mjs",
+    "recorrido:mapa": "node herramientas/recorrido-mapa.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },
@@ -28,7 +29,9 @@
     "@electsun/contratos": "workspace:*",
     "@electsun/instalacion": "workspace:*",
     "@electsun/sol": "workspace:*",
+    "maplibre-gl": "^6.23.1",
     "motion": "^12.43.0",
+    "pmtiles": "^4.5.0",
     "qr": "^0.7.2",
     "react": "19.3.0",
     "react-dom": "19.3.0"

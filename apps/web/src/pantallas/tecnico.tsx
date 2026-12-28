@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ponPedido } from '../datos/vinculo.ts'
 import { muelles } from '../../tokens'
 import { ConSistema, usar, useResumen } from '../contexto'
@@ -16,7 +16,8 @@ import { trazo, type Forma } from '../formas'
 import { Chispa, Noches, Onda } from '../graficas/comun'
 import { FichasDia, GraficaDia, type Serie } from '../graficas/Dia'
 import { Enjambre, type Grano } from '../graficas/Enjambre'
-import { FORMA_ESTADO, Mapa, TONO } from '../graficas/Mapa'
+import { FORMA_ESTADO, Mapa, TONO, type Manejo } from '../graficas/Mapa'
+import { useMapaGrande } from '../graficas/abreMapa'
 import { Rango } from '../graficas/Varias'
 import { Icono, type NombreIcono } from '../iconos'
 import { useMuelle } from '../movimiento'
@@ -125,7 +126,7 @@ export function DiaFlota({ alto = 190, acercar, libre }: { alto?: number; acerca
   const d = useMemo(() => ({ pv: T.pv, casa: T.casa, esperado: T.esperado, margen: T.esperado.map((x, i) => (x ?? 0) * Math.min(0.2, 0.03 + Math.max(0, i - ahora * 6) * 0.004)), bateria: T.pv.map(() => null), calle: T.pv.map(() => null), soc: T.pv.map(() => null), sinLuz: T.pv.map(() => false) }), [T]) // eslint-disable-line
   return <ConSistema sistema={s} dia={d} estado="normal"><div className="celda dia flota-d"><FichasDia vistas={v} poner={poner} />{libre ? <Llena min={110}>{(h) => <GraficaDia alto={h} vistas={v} acercar={acercar} />}</Llena> : <GraficaDia alto={alto} vistas={v} acercar={acercar} />}</div></ConSistema>
 }
-const FILTROS: [EstadoFlota | 'todos' | 'mal', string][] = [['todos', 'Todos'], ['mal', 'Con avisos'], ['bien', 'Bien']]
+export const FILTROS: [EstadoFlota | 'todos' | 'mal', string][] = [['todos', 'Todos'], ['mal', 'Con avisos'], ['bien', 'Bien']]
 /** La misma forma y el mismo color con que sale en el mapa: de lejos se ve cuál va mal y cómo de mal. */
 const Senal = ({ x }: { x: Item }) => { const rojo = x.estado === 'falla' || x.estado === 'sinluz', mudo = x.estado === 'sindatos'; return <span className="tar-s" style={{ color: mudo ? 'var(--tinta2)' : rojo ? '#1A0300' : '#2B1700' }}><svg viewBox="-54 -54 108 108" aria-hidden><path d={trazo(FORMA_ESTADO[x.estado], FORMA_ESTADO[x.estado], 0, 50)} fill={mudo ? 'none' : rojo ? 'var(--fallaViva)' : 'var(--sol)'} stroke={mudo ? 'var(--tinta2)' : 'none'} strokeWidth="6" strokeDasharray="11 11" /></svg><Icono n={ICONO_ESTADO[x.estado]} t={15} /><span className="oculto">{NOMBRE_ESTADO[x.estado]}</span></span> }
 const MANDA = { sol: ['sol', 'Da el sol', 'var(--solTrazo)', 'kW'], casa: ['casa', 'Gasta la casa', 'var(--casa)', 'kW'], dia: ['sol', 'Dio hoy el sol', 'var(--solTrazo)', 'kWh hoy'] } as const
@@ -142,10 +143,10 @@ export function TarjetaSistema({ x }: { x: Item }) {
       <span className="tar-p">{q.casa && <Dicho n="casa" que="Gasta la casa" color="var(--casa)" van={q.casa.van}>{kw(q.casa.v, q.casa.aprox)}</Dicho>}{q.red && <Dicho n="poste" que="Con la" color="var(--tinta2)" fuerte>Red</Dicho>}{b && <Dicho n="bateria" que={b.usa ? 'Con la batería' : 'Batería'} color="var(--bateriaTrazo)" fuerte={b.usa}>{b.soc === null ? '—' : `${num(b.soc, 0)} %`}{b.dura !== null && <span>≈ {duracion(b.dura < 2 ? b.dura : Math.round(b.dura))}</span>}</Dicho>}{q.hoy && <span className="tar-h"><Dicho n="sol" que="Dio hoy el sol" color="var(--solTrazo)" van={q.hoy.van}>{q.hoy.v === null ? '—' : `${num(q.hoy.v, q.hoy.v < 9.95 ? 1 : 0)} kWh`}</Dicho></span>}</span></>}</span></button>
 }
 export function Sistemas() {
-  const { panel, tocarSistema, ahora } = usar(), [prov, poner] = useState<string | null>(null), [f, filtrar] = useState<(typeof FILTROS)[number][0]>('todos'), [todos, ver] = useState(false), P = usePuntos()
+  const { panel, tocarSistema, ahora } = usar(), [prov, poner] = useState<string | null>(null), [f, filtrar] = useState<(typeof FILTROS)[number][0]>('todos'), [todos, ver] = useState(false), P = usePuntos(), mapa = useRef<Manejo>(null), [cerca, acercado] = useState(false), grande = useMapaGrande(mapa)
   const L = FLOTA.filter((x) => (!prov || x.provincia === prov) && (f === 'todos' || (f === 'mal' ? x.estado !== 'bien' : x.estado === f))).sort((a, b) => +(b.estado !== 'bien') - +(a.estado !== 'bien'))
   if (!FLOTA.length) return <section aria-label="Sistemas"><PrimerPaso /></section>
-  return <section className="bloque" aria-label="Sistemas"><div className="celda mapa-c"><div className="cabeza" style={{ padding: '14px 18px 0' }}><h2>{prov ?? 'Todo el país'}</h2>{prov ? <button type="button" className="bt chico tono" onClick={() => poner(null)}><Icono n="ampliar" t={18} />Ver todo</button> : <span className="etiqueta tinta2">{FLOTA.length}</span>}</div><div style={{ height: 262 }}><Mapa puntos={P} sel={panel?.tipo === 'sistema' ? panel.id : null} elegir={(id) => tocarSistema(id)} provincia={prov} ponerProvincia={poner} ruta={agendaDe(ahora).lista} margen={[4, 14, 10, 14]} /></div><LeyendaFuentes /></div>
+  return <section className="bloque" aria-label="Sistemas"><div className="celda mapa-c"><div className="cabeza" style={{ padding: '14px 18px 0' }}><h2>{prov ?? 'Todo el país'}</h2><span className="fila mapa-b">{cerca || prov ? <button type="button" className="bt chico tono" onClick={() => mapa.current!.todo()}>Ver todo</button> : <span className="etiqueta tinta2">{FLOTA.length}</span>}{grande.boton}</span></div><div style={{ height: 262 }}><Mapa puntos={P} sel={panel?.tipo === 'sistema' ? panel.id : null} elegir={(id) => tocarSistema(id)} provincia={prov} ponerProvincia={poner} margen={[4, 14, 10, 14]} manejo={mapa} alCercar={acercado} alJuntos={grande.abre} /></div><LeyendaFuentes /></div>
     <div className="celda" style={{ padding: 12 }}><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={FILTROS as [typeof f, string][]} /></div>
     {L.slice(0, todos ? 99 : 5).map((x) => <TarjetaSistema key={x.id} x={x} />)}
     {L.length > 5 && <button type="button" className="celda ver-mas" aria-expanded={todos} onClick={() => ver(!todos)}>{todos ? 'Ver menos' : `Ver los ${L.length}`}<Icono n="abajo" t={18} style={{ rotate: todos ? '180deg' : undefined }} /></button>}

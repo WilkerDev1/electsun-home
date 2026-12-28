@@ -242,6 +242,12 @@ SISTEMA='…' pnpm --filter @electsun/web recorrido:gestos <dirección> casa    
 pnpm --filter @electsun/web recorrido:gestos http://127.0.0.1:8141 inicio         # o avisos: el cliente, con `dev:ficticia`
 ```
 
+**El mapa.** Dos dedos en el inicio, uno en el grande. Las cuentas están en `src/graficas/grupos.ts` y `andar.ts`; el archivo de las calles, en `docs/mapa.md`.
+
+```sh
+pnpm --filter @electsun/web recorrido:mapa http://127.0.0.1:8150 dedo              # o grande, sincalles, raton, teclado, ruta, fluido. CUANTOS=300
+```
+
 ## La oficina
 
 - Lo que solo ve la administración (cotizaciones, facturas, contratos, técnicos) se pide únicamente con ese papel. Quien manda es el servidor:

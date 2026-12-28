@@ -35,6 +35,7 @@ cp .env.example .env
 | `WEB_DIR=` | `apps/web/dist` |
 | `URL_APP=` | La dirección con la que se abrirá en los teléfonos (ver el punto 5). Va dentro de los enlaces para poner la clave. |
 | `WHATSAPP_SOPORTE=` | El WhatsApp de la oficina, con código de país y sin signos. |
+| `MAPA_DIR=` | La carpeta con el mapa de calles (`docs/mapa.md`). Vacío: solo la silueta del país. |
 | `MODO_DEMO=` | **Vacío.** Con `1` cualquiera entraría sin clave. |
 
 Lo demás puede quedarse como está.

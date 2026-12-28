@@ -32,6 +32,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     webDir: env.WEB_DIR ? resolve(raiz, env.WEB_DIR) : undefined,
     /** Las actualizaciones de la app de Android, tal como las deja `scripts/movil-publica.ts`. Vacío: no se sirve `/movil`. */
     movilDir: env.MOVIL_DIR ? resolve(raiz, env.MOVIL_DIR) : undefined,
+    /** El mapa con calles (`docs/mapa.md`). Vacío: la pantalla se queda con la silueta del país. */
+    mapaDir: env.MAPA_DIR ? resolve(raiz, env.MAPA_DIR) : undefined,
     /** Los datos de ejemplo están vivos: la flota inventada manda lecturas y el clima es el simulado. */
     modoDemo: env.MODO_DEMO === '1',
     /** Además, se entra con un toque y sin clave. En un servidor que ve todo internet, no: `DEMO_CON_CLAVE=1`. */
