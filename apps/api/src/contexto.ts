@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { z, ZodError } from 'zod'
 import type { Api } from '@electsun/contratos'
 import type { Bd } from './bd/conexion.ts'
 import type { Config } from './config.ts'
@@ -46,3 +47,12 @@ export class ErrorHttp extends Error {
   }
 }
 export const noExiste = () => new ErrorHttp(404, 'no_existe', 'No existe.')
+
+/** Lo que llega, con la forma que dice el contrato. */
+export const entrada = <T>(esquema: z.ZodType<T> | undefined, dato: unknown): T => {
+  if (!esquema) return undefined as T
+  try { return esquema.parse(dato) } catch (e) {
+    if (!(e instanceof ZodError)) throw e
+    throw new ErrorHttp(400, 'datos_invalidos', e.issues.map((i) => `${i.path.join('.') || 'cuerpo'}: ${i.message}`).join('; ').slice(0, 500))
+  }
+}
