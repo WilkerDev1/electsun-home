@@ -5,6 +5,7 @@ import { conHora, corta, desfase, deTs, diaDe, diceDia, diceTramo, fechaDe, loca
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, cambiar, copiar, falloDe, hora, leer, mandar, sesionDe } from '../fuentes/real/tienda.ts'
 import { mirando } from '../ui/mirar.ts'
+import { unicos } from '../ui/unicos.ts'
 import { itemPor, zonaDe, type Item } from './flota.ts'
 
 export type Gravedad = Api.Alerta['gravedad']
@@ -129,8 +130,7 @@ export function tramoDe(sistema: string, desde: number, hasta: number, papeles =
   // Mientras no llegue nada nuevo es la misma lista: quien la pinta no repite el trabajo. Lo que sigue crece de minuto en minuto.
   const k = `${sistema}|${papeles}|${i0}|${i1}`, R = B.map((b) => ('r' in b ? b.r : b.mal ?? '')), ya = hechos.get(k), abierto = B.some((b) => 'r' in b && b.r.eventos.some((e) => e.abierto)), de = `${hora.dia}|${z}|${abierto ? Math.floor(hora.ms / 60_000) : ''}`
   if (ya && ya.de === de && ya.R.length === R.length && ya.R.every((q, i) => q === R[i])) return ya.v
-  const M = new Map<string, EventoL>(); for (const b of B) if ('r' in b) for (const e of b.r.eventos) if (!M.has(e.id)) M.set(e.id, eventoDe(e, z))
-  const F = B.flatMap((b) => ('r' in b ? [] : [b])), v: TramoL = { L: [...M.values()].sort((p, q) => p.desde - q.desde || (p.id < q.id ? -1 : 1)), falta: F.map((b) => [b.de, Math.min(b.a, hora.ms)]), mal: F.find((b) => b.mal)?.mal ?? null }
+  const F = B.flatMap((b) => ('r' in b ? [] : [b])), v: TramoL = { L: unicos(B.flatMap((b) => ('r' in b ? b.r.eventos : []))).map((e) => eventoDe(e, z)).sort((p, q) => p.desde - q.desde || (p.id < q.id ? -1 : 1)), falta: F.map((b) => [b.de, Math.min(b.a, hora.ms)]), mal: F.find((b) => b.mal)?.mal ?? null }
   if (hechos.size > 400) hechos.clear(); hechos.set(k, { R, de, v }); return v
 }
 /** Lo que no llegó, otra vez. */
