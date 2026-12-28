@@ -1,6 +1,6 @@
 # Construir la app con el diseño nuevo
 
-Encargo con el que se construyó `apps/web`. Ya sustituyó a la app anterior: `apps/app` se retiró (ver `ESTADO.md`) y lo que aquí la nombra está en el historial de git. El dueño lo decidió el 26-dic-2026: la app de verdad sale **del código del prototipo tal cual, con datos reales**. En el teléfono se abre en el navegador. La app nativa vendrá después y hará su propia interfaz; de aquí reutilizará contratos, API y reglas, no pantallas.
+Encargo con el que se construyó `apps/web`. Ya sustituyó a la app anterior: `apps/app` se retiró (ver `ESTADO.md`), y el prototipo (`docs/rediseno/prototipo`) también, el 28-dic-2026; lo que aquí los nombra está en el historial de git (el prototipo, en `48f6067f`). El dueño lo decidió el 26-dic-2026: la app de verdad sale **del código del prototipo tal cual, con datos reales**. En el teléfono se abre en el navegador. La app nativa vendrá después y hará su propia interfaz; de aquí reutilizará contratos, API y reglas, no pantallas.
 
 El criterio de éxito es uno: que el dueño no distinga la app del prototipo que aprobó, salvo porque los datos son de verdad y todo funciona. La app anterior le pareció «barata» y se descarta. No simplifiques nada del diseño para que encaje; si algo no encaja, dilo.
 

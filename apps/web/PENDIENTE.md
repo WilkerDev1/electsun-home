@@ -166,18 +166,18 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 
 - **Al validar, lo que dijo cada técnico** si fueron varios (`Validar.tsx`): hecho aquí con la celda de las averías.
 - **«Sin saber»**, rayado, y **«Planta»** en «De dónde y adónde» (`Balance.tsx`) y «en 138 h leídas» en «La calle, 7 días»: hechos aquí con piezas del sistema.
-- **Una escena que no llegó por falta de señal** no se volvía a pedir y dejaba un error en la consola. Corregido aquí (`revelador.ts`, `Escena.tsx`); falta en el prototipo.
+- **Una escena que no llegó por falta de señal** no se volvía a pedir y dejaba un error en la consola. Corregido aquí (`revelador.ts`, `Escena.tsx`).
 - **El tamaño del diagrama** en escritorio crecía con el sistema. Aquí lo pide la pantalla (tabla en `LEEME.md`), con la barra del día baja en ventanas de menos de
   820 px de alto. Además: la pastilla «Faltan N por anotar», trazos solo para lo que no se sabe si existe, «× 5» si hay más de los tres que se dibujan, y una
-  sola cifra cuando todos los strings dan lo mismo o a varios les falta la lectura. Falta en el prototipo.
+  sola cifra cuando todos los strings dan lo mismo o a varios les falta la lectura.
 - **Los inversores apaisados** (la nave) se ven bajos: 95 px de alto a 1366×768 y 172 a 2560×1440. Con dos filas de strings no cabe más sin quitar algo.
 - **Un circuito suelto anotado** (un aire) salía como otra casa, encima de la primera. Corregido aquí: la casa es la que lleva `resto`, y lo demás va en tarjeta
-  con un enchufe (`montaje.ts`, `simbolos.tsx`). Falta en el prototipo.
-- **Con la borna de la batería a la izquierda** (WeCo), el símbolo de su breaker quedaba cortado en el borde. Corregido aquí en `montaje.ts`; falta en el prototipo.
-- **Las baterías de rack**, más anchas que altas, se salían de su tarjeta en teléfono y tableta. Corregido aquí en `Dibujo.tsx`; falta en el prototipo.
+  con un enchufe (`montaje.ts`, `simbolos.tsx`).
+- **Con la borna de la batería a la izquierda** (WeCo), el símbolo de su breaker quedaba cortado en el borde. Corregido aquí en `montaje.ts`.
+- **Las baterías de rack**, más anchas que altas, se salían de su tarjeta en teléfono y tableta. Corregido aquí en `Dibujo.tsx`.
 - **En el teléfono, con un circuito suelto**, el dibujo no cabe entero y la última tarjeta queda detrás de la barra del día.
-- **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`); falta en el prototipo.
-- **El plano de un string de un solo panel** dibujaba con «NaN». Corregido aquí en `Unifilar`; falta en el prototipo.
+- **«Todavía no se puede cerrar»** salía pegado a «Faltan 33 cosas». Corregido aquí (`.vi-antes`).
+- **El plano de un string de un solo panel** dibujaba con «NaN». Corregido aquí en `Unifilar`.
 - **«La calle, 7 días»** no tenía cómo decir «ese día no se leyó»: aquí la pista va vacía con «Sin leer», y la cifra dice de cuántos días sale.
 - **«Energía propia»** enseña solo los periodos que suman días: con un día leído, solo «Hoy». **«Tu inversión»** no sale mientras falte la tarifa.
 - **Dos modelos de panel**, en la tarjeta y en la tabla del cliente: una línea por modelo con su cantidad.
@@ -195,7 +195,7 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - Queda un hueco grande debajo de «Potencia» en los híbridos, con una sola gráfica.
 - «Te necesitan» con menos de cinco tarjetas deja media fila vacía.
 - De noche, el dibujo de los conectores MC4 casi no se ve.
-- En la firma del teléfono, un nombre largo empujaba el botón de cerrar fuera de la pantalla. Aquí ya no; falta en el prototipo.
+- En la firma del teléfono, un nombre largo empujaba el botón de cerrar fuera de la pantalla. Aquí ya no.
 - «Cuándo se fue la luz»: las fechas chocan con las barras.
 - Un nombre largo («Nave Industrial Haina») se corta en las tarjetas y empuja la ficha de al lado.
 - En tableta, seis fotos de una visita quedan en tiras sin rótulo, y «1 abierto» se come la fecha del hecho.
@@ -208,19 +208,19 @@ anotada. Sin comprobar aquí: el aviso del string caído, los cortes contra `lle
 - En el teléfono, el botón de avería de la visita no tenía nombre para quien usa lector de pantalla. Aquí sí.
 - Sin facturas por cobrar no hay nada elegido en Cobros. Aquí la columna de la derecha se queda con las barras de los meses.
 - El historial con doce medidas pasa a dos filas; strings de distinta orientación no se comparan y no se dice por qué.
-- **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera; falta en el prototipo.
-- **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas. Falta en el prototipo.
+- **La cadena de «Monitoreo»** se rehacía con cada lectura, porque su tramo estaba definido dentro de `Cadena`, y su luz volvía a empezar. Aquí ya está fuera.
+- **La prisa de las gotas** (`Corriente.tsx`) cambia sin reiniciarlas.
 - **La etiqueta del inversor** es el modo que dice el equipo («Prioridad a la batería»); si no lo dice, no hay etiqueta. Si es larga va en dos líneas.
 - **Dos modelos de panel** son dos tarjetas en «Equipos», y cada una lleva a su string.
 - **WeCo XTS:** aviso y falla encienden la misma luz roja. Hoy se distinguen por el texto; si se anima, los ritmos están en `equipos.json`.
 - **La batería** tiene ficha propia (`pantallas/sistema/Bateria.tsx`, `bateria.css`): no viene del prototipo. Al cliente se le quitaron tensiones, temperatura, ciclos y diferencia entre celdas; ve carga, kWh, cuánto dura y salud.
 - **El eje de un porcentaje** llegaba a 120 al acercar la gráfica. Corregido aquí en `Traza`, que también admite dos gráficas pegadas con un solo aviso de tramo (`sinTramo`).
 - **Serie, puesto y por quién** no salen en la ficha del equipo si no están anotados.
-- **Sin https** no hay cámara dentro de la app: se dice y se usa la del aparato o se elige una foto (`SinCamara`, `camara.css`). Falta dibujarlo en el prototipo.
-- **Un dibujo que no se bajó** deja su hueco cerrado, nunca el icono de imagen rota (`useSinFoto` en `estudio.tsx`, `data-sin` en `Vista`). Falta en el prototipo.
-- **El aviso con «Deshacer»** sube hasta quedar encima de la fila de acción de la hoja o del lateral (`useSobreElPie` en `App.tsx`). Falta en el prototipo.
+- **Sin https** no hay cámara dentro de la app: se dice y se usa la del aparato o se elige una foto (`SinCamara`, `camara.css`).
+- **Un dibujo que no se bajó** deja su hueco cerrado, nunca el icono de imagen rota (`useSinFoto` en `estudio.tsx`, `data-sin` en `Vista`).
+- **El aviso con «Deshacer»** sube hasta quedar encima de la fila de acción de la hoja o del lateral (`useSobreElPie` en `App.tsx`).
 - **En el teléfono, el cobro a media altura** deja el comprobante detrás de «Marcar cobrada» y «Anular»: hay que subir la hoja para verlo.
 - **El número de factura largo** se parte en tres líneas en la tabla de Cobros.
-- **Una hoja que se cierra mientras aún sube** se quedaba puesta y sin poder cerrarse: el muelle de subir ganaba a la despedida. Corregido aquí en `src/ui/Hoja.tsx`; falta en el prototipo.
+- **Una hoja que se cierra mientras aún sube** se quedaba puesta y sin poder cerrarse: el muelle de subir ganaba a la despedida. Corregido aquí en `src/ui/Hoja.tsx`.
 - **«4 de 5»** (varios inversores y alguno callado) va en letra de 13 junto a la unidad, y en la tabla de sistemas, debajo. El sitio lo elegí yo: falta dibujarlo.
 - **Los Links de una planta**, uno por inversor, en una fila debajo de la cadena de «Monitoreo»; el elegido es el que se escanea. Falta dibujarlo.

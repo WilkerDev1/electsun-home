@@ -1,6 +1,6 @@
 # Diseño
 
-El sistema visual está en [rediseno/sistema.md](rediseno/sistema.md): la idea, el color, la letra, las piezas, cada pantalla y qué no hacer. Las pantallas se diseñan en el prototipo (`docs/rediseno/prototipo`) y de él sale `apps/web`; cómo se construye y cómo se trae un cambio, en [apps/web/LEEME.md](../apps/web/LEEME.md).
+El sistema visual está en [rediseno/sistema.md](rediseno/sistema.md): la idea, el color, la letra, las piezas, cada pantalla y qué no hacer. Las pantallas nacieron en un prototipo, retirado el 28-dic-2026 (en el historial, commit `48f6067f`); ahora se diseñan en `apps/web`. Cómo está hecha, en [apps/web/LEEME.md](../apps/web/LEEME.md).
 
 El diseño de la app anterior (`apps/app`) se retiró con ella; queda en el historial de git (ver [ESTADO.md](ESTADO.md)).
 

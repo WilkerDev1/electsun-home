@@ -1,4 +1,4 @@
-/** Las alturas de una hoja que sube desde abajo, y a cuál va al soltarla. Son las cuentas de `docs/rediseno/prototipo/src/ui/paradas.ts`. En px; `y` es cuánto está bajada desde su altura entera. */
+/** Las alturas de una hoja que sube desde abajo, y a cuál va al soltarla. Son las cuentas de `apps/web/src/ui/paradas.ts`. En px; `y` es cuánto está bajada desde su altura entera. */
 export interface Paradas { /** Lo que mide entera. */ alto: number; /** Bajada hasta media altura; nula si lo que lleva ya se ve entero. */ media: number | null; /** Bajada del todo: cerrada. */ baja: number }
 /** `contenido`: lo que mide lo que lleva, con su asa. Nunca más alta que eso: una hoja no enseña un hueco. */
 export function paradasDe({ pantalla, contenido }: { pantalla: number; contenido: number }): Paradas {

@@ -19,7 +19,7 @@ function contenido(caja: HTMLElement, c: HTMLElement): number {
  * Una hoja. En el teléfono sube desde abajo, a media altura si lleva mucho, y se tira de ella con el dedo desde cualquier parte: hacia
  * arriba se abre entera antes de desplazar lo que lleva, y hacia abajo se cierra. También la cierran Escape y el Atrás del teléfono. En
  * pantalla ancha es un panel al lado. La ficha de un equipo no bloquea lo demás, para ver cómo responde la planta; las que llenan la
- * pantalla (`entera`) sí. El gesto es el de `docs/rediseno/prototipo/src/ui/Hoja.tsx`; cuál de estas formas toca lo dice la hoja de
+ * pantalla (`entera`) sí. El gesto es el de `apps/web/src/ui/Hoja.tsx`; cuál de estas formas toca lo dice la hoja de
  * estilo, en `--modo`.
  */
 export function Hoja({ titulo, voz, clase = '', entera: llena = false, cabecera, alCerrar, children }: PropsWithChildren<{ titulo: ReactNode; voz?: string; clase?: string; entera?: boolean; cabecera?: ReactNode; alCerrar: () => void }>) {

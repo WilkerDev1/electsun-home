@@ -1,6 +1,6 @@
 # Sistema visual de Electsun Home
 
-Con lo que ya usan los tres inicios, la ficha de un sistema y las pantallas del administrador. Los valores están en [`tokens.ts`](tokens.ts), que es la fuente única: el prototipo los convierte en variables CSS y la app los lee tal cual.
+Con lo que ya usan los tres inicios, la ficha de un sistema y las pantallas del administrador. Los valores de la app están en [`apps/web/tokens.ts`](../../apps/web/tokens.ts), que los convierte en variables CSS; la consola lee [`tokens.ts`](tokens.ts).
 
 ## La idea
 
@@ -521,4 +521,4 @@ Todo sale de SVG, muelles y gestos. La hoja y el zoom usan cuentas puras (`parad
 - **Carga de la batería:** aquí es un recorte CSS; allí, `ClipPath` de react-native-svg o máscara de Skia.
 - **Curvas CSS:** allí se usa el muelle directamente, que es el original.
 
-El tablero, el orden del móvil y las secciones fijadas son listas cortas (`{ id, t }`, `{ orden, fuera }`, `string[]`) por persona y papel. En el prototipo viven en el navegador; en el producto van en la cuenta, para que sigan a la persona de un equipo a otro.
+El tablero, el orden del móvil y las secciones fijadas son listas cortas (`{ id, t }`, `{ orden, fuera }`, `string[]`) por persona y papel. Van en la cuenta, para que sigan a la persona de un equipo a otro.
