@@ -49,7 +49,6 @@
 - **La app**: https://app.electsun.net, en el servidor. Allí corre `scripts/demo.ts` como servicio, con cuentas con clave. Los enlaces viejos de la Legion reenvían allí.
 - **El lector de la casa** sigue en la Legion, que es la que está al lado del inversor: servicio `electsun-link-casa`, por Bluetooth. Manda las lecturas al servidor; si no contesta, las guarda y las entrega al volver.
 - **La revisión del técnico** (pasos del corte y formulario): puerto 8094 de la Legion, solo por Tailscale, fuera de git en `~/Proyectos/electsun-home-material/revision-tecnico/`. Lo contestado queda en su carpeta `respuestas`.
-- **El prototipo del diseño**: puerto 8093, archivos fijos de `~/Proyectos/electsun-home-material/rediseno/prototipo-12`.
 
 Publicar, consultar la base y lo demás del servidor está en las notas privadas, `~/Proyectos/electsun-home-material/servidor/`, fuera de git.
 

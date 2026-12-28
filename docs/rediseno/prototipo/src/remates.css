@@ -1,5 +1,0 @@
-/* ── Análisis: la lista de parámetros se desplaza y las gráficas llenan su alto, sean una o cinco ── */
-@container (min-width: 1101px) { .anal-c { align-items: stretch; min-height: 640px; } .anal-c > aside { position: relative; min-height: 0; } .anal-c > aside > .celda { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain; } .anal-g { display: flex; flex-direction: column; } .anal-g > .pru { flex: 1 1 auto; } }
-.alto-l { flex: 1 1 auto; display: flex; flex-direction: column; }
-/* ── Historial ── */
-.ab-t { white-space: pre; }

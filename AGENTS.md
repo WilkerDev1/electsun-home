@@ -29,4 +29,4 @@ Escribe los comentarios en español, cortos y con el caso concreto que falla. Ma
 - Los pasos para cortar la corriente enseñados mientras `REVISADO` (`apps/web/src/datos/corte.ts`) esté vacío.
 - Migraciones fuera de orden, con fecha futura o que pierdan datos: en la base hay lecturas reales que no se pueden repetir.
 
-También interesa: visitas y cambios que se pierden o se pisan al volver la señal, horas en la zona equivocada (el servidor va en UTC y la app en `America/Santo_Domingo`), y consultas o pantallas que no aguantan cientos de paneles o de sistemas. No comentes estilo, formato ni `docs/rediseno/prototipo`, que es un prototipo.
+También interesa: visitas y cambios que se pierden o se pisan al volver la señal, horas en la zona equivocada (el servidor va en UTC y la app en `America/Santo_Domingo`), y consultas o pantallas que no aguantan cientos de paneles o de sistemas. No comentes estilo ni formato.

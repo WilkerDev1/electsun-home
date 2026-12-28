@@ -1,6 +1,6 @@
 /**
- * Valores del sistema visual de Electsun Home. Fuente única: el prototipo los convierte en variables CSS y la app los leerá tal cual.
- * Color: paletas tonales HCT sacadas de la marca (`npm run color` en prototipo/). Movimiento, esquinas y medidas: Material 3 Expressive,
+ * Valores del sistema visual de Electsun Home para la consola. Los de la app están en `apps/web/tokens.ts`.
+ * Color: paletas tonales HCT sacadas de la marca. Movimiento, esquinas y medidas: Material 3 Expressive,
  * androidx.compose.material3 (ExpressiveMotionTokens, ShapeTokens, ButtonMediumTokens…), Apache-2.0.
  */
 

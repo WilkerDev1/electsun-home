@@ -72,7 +72,7 @@ Mapa de Senergy y del WeCo XTS (`packages/profiles/perfiles/senergy.json` y `wec
 
 | Qué | Licencia | Dónde |
 | --- | --- | --- |
-| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `docs/rediseno/prototipo/fuentes`, `apps/web/fuentes` y `apps/consola/fuentes`, con el texto de la licencia |
+| Google Sans Flex, con otro nombre como pide su licencia | OFL 1.1 | `apps/web/fuentes` y `apps/consola/fuentes`, con el texto de la licencia |
 | Formas, muelles y medidas de Material 3 (androidx Compose) y `material-color-utilities` | Apache-2.0 | `docs/rediseno/tokens.ts`; la segunda, solo al generar los colores |
 | React y react-dom 19.3, motion 12.43 | MIT | Prototipo y `apps/web` |
 | Vite 8.4 y `@vitejs/plugin-react` 6.4 | MIT | Solo para construir `apps/web` |

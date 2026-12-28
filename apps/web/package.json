@@ -10,7 +10,6 @@
     "build:movil": "vite build --mode movil",
     "test": "vitest run",
     "tipos": "tsc -p .",
-    "traer-diseno": "node herramientas/traer-diseno.mjs",
     "recorrido": "node herramientas/recorrido.mjs",
     "recorrido:oficina": "node herramientas/recorrido-oficina.mjs",
     "recorrido:visita": "node herramientas/recorrido-visita.mjs",

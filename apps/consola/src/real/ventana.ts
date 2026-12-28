@@ -1,6 +1,6 @@
 import type { Rato } from './leido'
 
-/** El tramo del día que se está viendo, en horas. Las cuentas son las de `docs/rediseno/prototipo/src/graficas/ventana.ts`: sirven igual para el dedo, la rueda y el teclado. */
+/** El tramo del día que se está viendo, en horas. Las cuentas son las de `apps/web/src/graficas/ventana.ts`: sirven igual para el dedo, la rueda y el teclado. */
 export type Ventana = [number, number]
 export const DIA: Ventana = [0, 24]
 /** Lo más cerca que se llega. Lo guardado son medias de cinco minutos: en una hora caben doce. */

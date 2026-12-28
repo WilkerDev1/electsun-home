@@ -132,9 +132,8 @@ Probados sobre este código, con las mismas reglas (sin usar, promesas sueltas, 
 ## Para el dueño
 
 1. **La fuente ficticia** (`apps/web/src/fuentes/ficticia`, unas 3.800 líneas y 460.000 letras). Obliga a escribir dos veces cada dato nuevo.
-   Pero es por donde entran los parches del diseñador, y el único sitio donde se ven las pantallas de cortar la corriente mientras `REVISADO`
-   esté vacío. ¿Se sigue usando?
-2. **El prototipo del rediseño** (`docs/rediseno/prototipo`, 245 archivos y 3,1 MB). Nadie lo ejecuta. Quitarlo de git no lo borra de la historia.
+   Se queda por ahora: es el único sitio donde se ven las pantallas de cortar la corriente mientras `REVISADO` esté vacío.
+2. **El prototipo del rediseño** (245 archivos y 3,1 MB): quitado el 28-dic-2026, con el guion que traía sus cambios. Está en el historial, en `48f6067f`.
 3. **Dos detalles de estilo que ya estaban así y se dejaron igual**: `.en-cielo` perdió su fundido cuando otra hoja repitió la clase, y `.cr`
    toma la letra de las cifras. Puede que ninguno sea a propósito.
 

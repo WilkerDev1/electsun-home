@@ -13,7 +13,7 @@ function anima(a: Ventana, z: Ventana, pon: (v: Ventana) => void): () => void {
 
 interface Zoom { v: Ventana; pon: (v: Ventana) => void; ancho: number; /** Leer una hora; nula, dejar de leer. */ mirar: (h: number | null) => void; mirada: number | null; /** Última hora con algo que leer. */ tope: number }
 /**
- * Los gestos de la curva del día, los mismos que en la app (`docs/rediseno/prototipo/src/graficas/useZoom.ts`). Con el dedo: uno lee; dos
+ * Los gestos de la curva del día, los mismos que en la app (`apps/web/src/graficas/useZoom.ts`). Con el dedo: uno lee; dos
  * acercan donde están; acercada, uno la corre de lado y el doble toque vuelve al día entero (manteniendo el dedo quieto se sigue leyendo).
  * Hacia arriba y hacia abajo siempre se desplaza la página. Con ratón: recuadro, doble clic, Ctrl + rueda y rueda de lado. Con teclado: + y −, 0.
  */
