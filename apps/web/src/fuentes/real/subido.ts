@@ -4,7 +4,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { fechaDe, local, ZONA } from './adaptar/tiempo.ts'
-import { conNombres, junta } from './campo.ts'
+import { conNombres, junta, sinClaves } from './campo.ts'
 import { conPendientes, type Pendiente } from './cola.ts'
 
 type De<T extends Pendiente['tipo']> = Extract<Pendiente, { tipo: T }>
@@ -24,8 +24,10 @@ export function enVisita(v: Api.Visita, p: Pendiente, r: unknown): Api.Visita {
   }
 }
 
-/** `alli`: cómo se llama en el servidor una foto hecha en este aparato. */
-export const enCampo = (c: Api.CampoVisita, p: De<'campo'>, alli: (id: string) => string): Api.CampoVisita => junta(c, conNombres(p.datos, alli), p.hecho)
+/** `alli`: cómo se llama en el servidor una foto hecha en este aparato. Lo que no aceptó, porque otro aparato lo cambió después, no se da por guardado. */
+export function enCampo(c: Api.CampoVisita, p: De<'campo'>, r: unknown, alli: (id: string) => string): Api.CampoVisita {
+  const no = new Set((r as Api.GuardadoCampo).atrasadas), si = sinClaves(conNombres(p.datos, alli), (k) => no.has(k)); return si ? junta(c, si, p.hecho) : c
+}
 
 // ── El día ──
 /** El minuto del día de una hora universal, allí. */

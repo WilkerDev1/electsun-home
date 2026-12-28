@@ -64,7 +64,7 @@ subidas.alEnviar((p, r) => {
   if (DEL_DIA.has(p.tipo)) { retocar('miAgenda', {}, (m) => subido.enAgenda(m, p, r, u, casaNueva, hora.zona)); caduca('miAgenda'); caduca('flota') }
   switch (p.tipo) {
     case 'foto': case 'quitarFoto': case 'hallazgo': case 'editarHallazgo': case 'quitarHallazgo': suya(); break
-    case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => subido.enCampo(c, p, alla(id)))) caduca('campoVisita', id); break
+    case 'campo': if (!retocar('campoVisita', { id }, (c) => subido.enCampo(c, p, r, alla(id))) || (r as Api.GuardadoCampo).atrasadas.length) caduca('campoVisita', id); break
     case 'hecho': case 'desmarcar': case 'soltar': case 'noPuedo': break
     case 'mover': suya(); caduca('fichaSistema', (r as Api.VisitaResumen).sistemaId); break
     case 'agendar': caduca('fichaSistema', p.sistema); caduca('historial'); break

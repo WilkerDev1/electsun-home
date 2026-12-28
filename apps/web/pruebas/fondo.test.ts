@@ -57,15 +57,16 @@ it('la señal se va justo después de subir: sin red, la app sigue enseñando lo
   const ejemplo = (n: string) => JSON.parse(fs.readFileSync(new URL(`./respuestas/${n}.json`, import.meta.url), 'utf8')) as never
   const v = ejemplo('gazcue-visita') as Api.Visita, m = ejemplo('mi-agenda') as Api.MiAgenda, de = { visitaId: v.id, de: 'ana' }, T = '2026-12-28T12:00:00Z', dia = m.agenda.visitas.find((q) => q.dia)!
   const copia = (k: string, dato: unknown) => tel.set(`electsun.copia.${k}`, JSON.stringify({ guardada: 1, dato })), lee = <T2,>(k: string) => (JSON.parse(tel.get(`electsun.copia.${k}`)!) as { dato: T2 }).dato
-  copia(`visita|${v.id}|`, v); copia(`campoVisita|${v.id}|`, SIN_CAMPO); copia('miAgenda||', m)
-  deja({ tipo: 'respuestas', respuestas: { cielo: 'nublado' }, hecho: T, ...de, n: 'r' }, { tipo: 'campo', hecho: T, datos: { 'notas.tablero': 'Una nota' }, ...de, n: 'c' },
+  copia(`visita|${v.id}|`, v); copia(`campoVisita|${v.id}|`, { ...SIN_CAMPO, notas: { techo: 'La de antes' } }); copia('miAgenda||', m)
+  deja({ tipo: 'respuestas', respuestas: { cielo: 'nublado' }, hecho: T, ...de, n: 'r' }, { tipo: 'campo', hecho: T, datos: { 'notas.tablero': 'Una nota', 'notas.techo': 'Vieja' }, ...de, n: 'c' },
     { tipo: 'hallazgo', hallazgo: { clienteId: 'h1', tipo: 'averia', severidad: 'media', titulo: 'Un breaker flojo', descripcion: '' }, ...de, n: 'h' }, { tipo: 'soltar', soltada: { id: 's', dia: dia.dia, motivo: 'x' }, visitaId: dia.id, de: 'ana', n: 's' },
     { tipo: 'enviar', termine: { id: 'fin', visitaId: v.id, visita: v.id, que: 'termine', cuando: T, resueltos: [] }, ...de, n: 'e' })
   // Cada copia se escribe antes de que lo suyo salga de la cola.
   const orden: string[] = [], pon = localStorage.setItem.bind(localStorage); vi.spyOn(localStorage, 'setItem').mockImplementation((k, x) => { orden.push(k.startsWith('electsun.copia.') ? 'copia' : k === 'electsun.cola' ? `cola ${(JSON.parse(x) as unknown[]).length}` : ''); pon(k, x) })
   const r = await corre((n) => {
     if (n === 'responder') return { ...v, respuestas: { ...v.respuestas, cielo: 'nublado' } }
-    if (n === 'guardarCampo') return { atrasadas: [] }
+    // Otro aparato cambió la nota del techo después: esa no la acepta.
+    if (n === 'guardarCampo') return { atrasadas: ['notas.techo'] }
     if (n === 'anotarHallazgo') return { id: 'h9', titulo: 'Un breaker flojo', estado: 'abierto', fotos: [] }
     // Ya estaba enviada: no contesta la visita. Y a partir de ahí, sin red.
     if (n === 'enviarVisita') return falla(409, 'enviada')
@@ -73,7 +74,7 @@ it('la señal se va justo después de subir: sin red, la app sigue enseñando lo
   })
   vi.restoreAllMocks(); expect(r.quedo).toBe('listo'); expect(cola()).toEqual([])
   const q = lee<Api.Visita>(`visita|${v.id}|`); expect(q.respuestas.cielo).toBe('nublado'); expect(q.hallazgos.map((h) => h.id)).toContain('h9'); expect(q.estado).toBe('pendiente_validacion')
-  expect(lee<Api.CampoVisita>(`campoVisita|${v.id}|`).notas).toEqual({ tablero: 'Una nota' })
+  expect(lee<Api.CampoVisita>(`campoVisita|${v.id}|`).notas).toEqual({ tablero: 'Una nota', techo: 'La de antes' })
   const g = lee<Api.MiAgenda>('miAgenda||').agenda; expect(g.hechos.map((h) => h.id)).toContain('fin'); expect(g.visitas.find((x) => x.id === dia.id)!.dia).toBeNull()
   for (const queda of [4, 3, 2, 1, 0]) { const i = orden.indexOf(`cola ${queda}`), antes = orden.slice(orden.indexOf(`cola ${queda + 1}`) + 1, i); expect(i).toBeGreaterThan(-1); expect(antes, `antes de quedar ${queda}`).toContain('copia') }
 })

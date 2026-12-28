@@ -35,7 +35,7 @@ async function casaDe(id: string): Promise<Casa> {
 async function aplica(yo: string, p: Pendiente, r: unknown) {
   const id = p.visitaId, casa = p.tipo === 'agendar' ? await casaDe(p.sistema) : null
   await toca(yo, `visita|${id}|`, (v: Api.Visita) => enVisita(v, p, r))
-  if (p.tipo === 'campo') await toca(yo, `campoVisita|${id}|`, (c: Api.CampoVisita) => enCampo(c, p, allaDe(yo, id)))
+  if (p.tipo === 'campo') await toca(yo, `campoVisita|${id}|`, (c: Api.CampoVisita) => enCampo(c, p, r, allaDe(yo, id)))
   await toca(yo, 'miAgenda||', (m: Api.MiAgenda) => enAgenda(m, p, r, yo, () => casa!))
   await toca(yo, `instalacion|${id}|`, (i: Api.InstalacionSistema) => enInstalacion(i, p, r))
   if (tocaFicha(p)) await toca(yo, `fichaSistema|${id}|`, (f: Api.FichaSistema) => enFicha(f, p))
