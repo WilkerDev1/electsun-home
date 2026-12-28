@@ -7,7 +7,8 @@ import { porQueNoRinde, sinVisita, tituloDia, unaBasta } from '../datos/app.ts'
 import { agendaDe, FLOTA, linkDeItem, NOMBRE_ESTADO, totalFlota, vivoDe, type Item, type LinkItem, type Parada, type Vivo, proximaDe } from '../datos/flota.ts'
 import { num, reloj } from '../datos/modelo.ts'
 import { Chispa } from '../graficas/comun'
-import { Mapa } from '../graficas/Mapa'
+import { useMapaGrande } from '../graficas/abreMapa'
+import { Mapa, type Manejo } from '../graficas/Mapa'
 import { Icono } from '../iconos'
 import { quieto, useAncho } from '../movimiento'
 import { Enjambre, type Grano } from '../graficas/Enjambre'
@@ -81,11 +82,11 @@ const Casilla = ({ on, medio, nombre, al }: { on: boolean; medio?: boolean; nomb
 
 /** El mapa con las cifras de la flota encima. */
 function MapaFlota({ sel, prov, provincia, alta }: { sel: string | null; prov: string | null; provincia: (p: string | null) => void; /** Tarjeta casi cuadrada: las cifras van arriba y la leyenda abajo, y el mapa se queda con todo el ancho. */ alta?: boolean }) {
-  const { ahora, tocarSistema, tema } = usar(), noche = tema === 'noche', T = useMemo(() => totalFlota(ahora), [ahora]), P = usePuntos(), Z = useMemo(() => FLOTA.filter((x) => x.provincia === prov).reduce((a, x) => { const v = vivoDe(x, ahora); return { kw: a.kw + (v.pv ?? 0), hoy: a.hoy + (v.hoy ?? 0), kwp: a.kwp + x.kwp, n: a.n + 1, sin: a.sin + (v.van ? 1 : 0) } }, { kw: 0, hoy: 0, kwp: 0, n: 0, sin: 0 }), [prov, ahora])
-  return <section className={`bloque t-mapa llena ${alta ? 'alta' : ''}`} aria-label="Mapa de la flota"><div className="celda"><div className="mapa-ancho"><Mapa puntos={P} sel={sel} elegir={(id) => tocarSistema(id)} provincia={prov} ponerProvincia={provincia} ruta={agendaDe(ahora).lista} rotulos margen={alta ? [92, 16, 44, 12] : [12, 22, 12, 134]} /></div>
+  const { ahora, tocarSistema, tema } = usar(), noche = tema === 'noche', T = useMemo(() => totalFlota(ahora), [ahora]), P = usePuntos(), mapa = useRef<Manejo>(null), [cerca, acercado] = useState(false), grande = useMapaGrande(mapa), Z = useMemo(() => FLOTA.filter((x) => x.provincia === prov).reduce((a, x) => { const v = vivoDe(x, ahora); return { kw: a.kw + (v.pv ?? 0), hoy: a.hoy + (v.hoy ?? 0), kwp: a.kwp + x.kwp, n: a.n + 1, sin: a.sin + (v.van ? 1 : 0) } }, { kw: 0, hoy: 0, kwp: 0, n: 0, sin: 0 }), [prov, ahora])
+  return <section className={`bloque t-mapa llena ${alta ? 'alta' : ''}`} aria-label="Mapa de la flota"><div className="celda"><div className="mapa-ancho"><Mapa puntos={P} sel={sel} elegir={(id) => tocarSistema(id)} provincia={prov} ponerProvincia={provincia} rotulos margen={alta ? [92, 16, 44, 12] : [12, 22, 12, 134]} manejo={mapa} alCercar={acercado} alJuntos={grande.abre} /></div>
     <div className="mapa-t">{prov ? <><span><b className="cifra-s nom">{prov}</b></span>{([[Z.kw, 'kW', `de ${num(Z.kwp, 0)} kWp${Z.sin ? `, ${sinEnteros(Z.sin)}` : ''}`], [Z.hoy, 'kWh', 'hoy'], [Z.n, '', Z.n === 1 ? 'sistema' : 'sistemas']] as const).map(([v, u, n], i) => <span key={u}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</>
       : (noche ? [[(T.almacen / T.capacidad) * 100, '%', `${num(T.almacen, 0)} kWh en baterías`], [T.gasta, 'kW', 'de consumo ahora'], [T.hoy, 'kWh', 'de sol hoy']] as const : [[T.ahora, 'kW', `de ${num(T.kwp, 0)} kWp${T.incompletos ? `, ${sinEnteros(T.incompletos)}` : ''}`], [T.hoy, 'kWh', 'hoy'], [(T.almacen / T.capacidad) * 100, '%', 'en baterías']] as const).map(([v, u, n], i) => <span key={n}><b className={i ? 'cifra-m' : 'cifra-l'}><Cifra v={v} dec={0} u={u} /></b><small className="etiqueta tinta2">{n}</small></span>)}</div>
-    {!prov && <div className="mapa-l"><LeyendaFuentes /></div>}{prov && <button type="button" className="bt chico mapa-z" onClick={() => provincia(null)}><Icono n="ampliar" t={18} />Todo el país</button>}</div></section>
+    {!prov && <div className="mapa-l"><LeyendaFuentes /></div>}<span className="fila mapa-z">{(cerca || prov) && <button type="button" className="bt chico tono" onClick={() => mapa.current!.todo()}>Ver todo</button>}{grande.boton}</span></div></section>
 }
 /** Todo lo que hay que subir a la guagua hoy, sumado de todas las paradas. */
 function CeldaCarga() {

@@ -57,6 +57,7 @@ import { visitaDelCambio, visitasRutas } from './rutas/visitas.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 import { mirandoComo, pedidoDe, soloDeAqui } from './mirar.ts'
+import { mapaRutas } from './mapa.ts'
 import { corsDeLaApp, movilRutas, PERMISO_PREVIO } from './movil.ts'
 
 const COOKIE = 'sesion'
@@ -370,6 +371,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   movilRutas(app, config.movilDir)
+  mapaRutas(app, config.mapaDir)
   if (web) await app.register(estaticos, {
     root: web, extensions: ['html'], preCompressed: true,
     // Lo que lleva su huella en el nombre no cambia nunca. El resto se pregunta siempre: así llega la versión nueva.
@@ -378,7 +380,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   app.setNotFoundHandler((req, res) => {
     const ruta = req.url.split('?')[0]!
     // Las rutas de la app caen en index.html; un archivo o una ruta de la API que no existen son 404.
-    if (web && req.method === 'GET' && !ruta.startsWith('/api') && !ruta.startsWith('/movil') && !/\.\w+$/.test(ruta)) return res.sendFile('index.html')
+    if (web && req.method === 'GET' && !ruta.startsWith('/api') && !ruta.startsWith('/movil') && !ruta.startsWith('/mapa/') && !/\.\w+$/.test(ruta)) return res.sendFile('index.html')
     return res.code(404).send({ codigo: 'no_existe', mensaje: 'No existe.' })
   })
 

@@ -32,7 +32,9 @@ describe('lo que se publica', () => {
     caja.set('/assets/index-de-antes.js', new Response('viejo'))
     runInNewContext(fs.readFileSync(path.join(RAIZ, 'public/sw.js'), 'utf8'), { self: { addEventListener: (t: string, f: (e: unknown) => void) => { oye[t] = f }, skipWaiting: async () => {} }, caches: { open: async () => ({ match: async (k: string) => caja.get(ruta(k))?.clone(), put: async (k: string, r: Response) => { caja.set(ruta(k), r) }, keys: async () => [...caja.keys()].map((k) => ({ url: `https://app.test${k}` })), delete: async (k: { url: string }) => caja.delete(ruta(k)) }) }, fetch: async (u: string) => (F.has(u) ? new Response(F.get(u) as BodyInit) : new Response('', { status: 404 })), location: { origin: 'https://app.test' }, setTimeout, URL, Response, Promise, Set })
     let hecho: Promise<unknown> | undefined; oye.install!({ waitUntil: (p: Promise<unknown>) => { hecho = p } }); await hecho
-    expect([...caja.keys()].sort()).toEqual([...F.keys()].filter((f) => f === '/index.html' || f.startsWith('/assets/')).sort())
+    expect([...caja.keys()].sort()).toEqual([...F.keys()].filter((f) => f === '/index.html' || (f.startsWith('/assets/') && !/\/(Calles|maplibre-gl-worker)-/.test(f))).sort())
+    // El motor de las calles se baja al abrir el mapa grande: ni se guarda de antemano ni viaja en el arranque.
+    expect([...F.keys()].filter((f) => /\/(Calles|maplibre-gl-worker)-/.test(f))).toHaveLength(2); const arranque = real.todo.find((x) => x.type === 'chunk' && x.isEntry) as Rolldown.OutputChunk; expect(Object.keys(arranque.modules).filter((m) => /maplibre|pmtiles|calles\/|MapaGrande|mando\.ts|dedos\.ts/.test(m))).toEqual([])
   })
   it('el modo del diseñador sí la lleva, y no pide nada al servidor', () => { expect(ficticia.modulos.some((m) => m.includes('fuentes/ficticia/datos'))).toBe(true); expect(ficticia.modulos.filter((m) => m.includes('fuentes/real/api'))).toEqual([]) })
 })

@@ -16,6 +16,20 @@ No hay dependencias que sean solo GPL o AGPL.
 | --- | --- | --- |
 | [qr](https://github.com/paulmillr/qr) 0.7.2, sin dependencias | MIT o Apache-2.0 | `apps/web/src/datos/camara.ts`: lee el QR del Link donde el navegador no trae `BarcodeDetector` (iPhone, Firefox) y de una foto. Se baja solo al usarlo. Se descartó `zxing-wasm`: pide relajar la política de contenido |
 
+## El mapa con calles
+
+Revisado el 27 de diciembre de 2026.
+
+| Qué | Licencia | Dónde |
+| --- | --- | --- |
+| [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) 6.23.1 | BSD-3-Clause. Lo que trae dentro es ISC, MIT y BSD | `apps/web/src/graficas/calles`. Se baja solo al abrir el mapa grande |
+| [PMTiles](https://github.com/protomaps/PMTiles) 4.5.0, con `fflate` | BSD-3-Clause y MIT | Lee el archivo por trozos |
+| El estilo | Propio | `calles/estilo.ts`: colores de nuestros tokens sobre los nombres de capa del esquema de [Protomaps](https://docs.protomaps.com/basemaps/layers). No se copió ninguno de sus estilos ni se usan sus iconos |
+| Las letras | OFL 1.1 | Las mismas de la app, de `apps/web/fuentes` |
+| Los datos: OpenStreetMap, en teselas de Protomaps | ODbL 1.0 | Un archivo aparte en el servidor (`docs/mapa.md`), fuera del repo |
+
+Lo que pide la ODbL: el crédito «© OpenStreetMap» a la vista y enlazado a `openstreetmap.org/copyright`, y está sobre el mapa. Obliga a compartir una base de datos que mezcle la suya con otra: por eso los sistemas de los clientes se pintan encima en el momento y no se guardan con sus datos.
+
 ## La app de Android
 
 Revisado el 27 de diciembre de 2026 sobre `apps/movil/Cargo.lock` (`cargo metadata`, solo lo de Android).
