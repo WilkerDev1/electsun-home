@@ -5,8 +5,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql, ne } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
-import { proponerLlevar } from '../dominio/llevar.ts'
-import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
 import { alertaApi, leToca, sinVer, type Alerta } from '../alertas.ts'
 import { sigueOculta } from './alerta.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
@@ -33,7 +32,7 @@ import { proximosMantenimientos } from './motivos.ts'
 import { enPuestaEnMarcha } from './puesta.ts'
 import { armarSituacion } from './situacion.ts'
 import { conSistema, fotosDeSistemas, sistemasDe, VISITA_ABIERTA, visitasDelPlan, type Quien, type Sistema } from './sistemas.ts'
-import { armarResumen } from './visitas.ts'
+import { armarResumen, llevanDe } from './visitas.ts'
 import { armarMonitoreo, enlacesApi, lecturaDesde } from './vivo.ts'
 
 const HORA = 3_600_000, MEDIA_HORA = HORA / 2
@@ -292,32 +291,14 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const tecnicos = gente.filter((t) => t.rol === 'tecnico' && !t.sinAcceso), nombreTecnico = new Map(gente.map((t) => [t.id, t.nombre]))
   const resumida = (v: (typeof filasVisitas)[number]) => {
     const s = porId.get(v.sistemaId)!
-    const c = clienteDe.get(s.clienteId)
-    const resumen = armarResumen(ctx, v, u.rol, {
-      s, tecnico: v.tecnicoId ? nombreTecnico.get(v.tecnicoId) ?? null : null, fotos: fotosVivas.filter((f) => f.visitaId === v.id),
-      contacto: esCliente || !c ? null : { nombre: c.nombre, telefono: c.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud },
+    return armarResumen(ctx, v, u.rol, {
+      s, tecnico: nombreTecnico.get(v.tecnicoId ?? '') ?? null, fotos: fotosVivas.filter((f) => f.visitaId === v.id), cliente: clienteDe.get(s.clienteId),
       perfil: v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(s.id),
     })
-    // Lo que aún no se ha validado, para el cliente solo existe (como en `/visitas`).
-    return esCliente && v.estado !== 'cerrada' ? { ...resumen, salud: null, resumen: null, avance: 0, portada: null } : resumen
   }
-  const enFila = vivas.map(resumida)
-
-  const agenda: Api.Flota['agenda'] = enFila
-  // Qué llevar es cosa de quien va: lo mismo que `llevarDe` da en la visita, con lo de todas leído de una vez.
-  if (!esCliente) {
-    const deAvisos = vivas.flatMap((v) => v.alertaId ?? []), deHallazgos = vivas.flatMap((v) => v.hallazgoId ?? [])
-    const asuntos = new Map((deAvisos.length ? await ctx.bd.select({ id: alertas.id, asunto: alertas.asunto }).from(alertas).where(inArray(alertas.id, deAvisos)) : []).map((a) => [a.id, a.asunto]))
-    const tipos = new Map((deHallazgos.length ? await ctx.bd.select({ id: hallazgos.id, tipo: hallazgos.tipo }).from(hallazgos).where(inArray(hallazgos.id, deHallazgos)) : []).map((h) => [h.id, h.tipo]))
-    for (const [i, v] of vivas.entries()) {
-      const p = v.sistemaInicial ? armarPerfil(v.sistemaInicial) : perfiles.get(v.sistemaId)!
-      const llevar = v.llevar ?? proponerLlevar({
-        tipo: v.tipo, asunto: v.alertaId ? asuntos.get(v.alertaId) : undefined, hallazgo: v.hallazgoId ? tipos.get(v.hallazgoId) : undefined,
-        baterias: p.equipos.filter((e) => e.tipo === 'bateria').length, strings: p.strings.length, conLink: linksDe.has(v.sistemaId),
-      })
-      agenda[i] = { ...agenda[i]!, llevar }
-    }
-  }
+  // Qué llevar es cosa de quien va.
+  const enFila = vivas.map(resumida), llevan = esCliente ? null : await llevanDe(ctx, vivas)
+  const agenda: Api.Flota['agenda'] = llevan ? enFila.map((v) => ({ ...v, llevar: llevan.get(v.id)! })) : enFila
 
   const garantias: Api.Flota['vencimientos']['garantias'] = []
   for (const e of filasEquipos) {

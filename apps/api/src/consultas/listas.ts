@@ -12,7 +12,7 @@ import { apuntadasDe } from './cuotas.ts'
 import { visitaDeCotizacion } from './para-cliente.ts'
 import { anotarEntregas, plazosDe } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
-import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
+import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
 import { esta } from '../funciones.ts'
 import { redondo } from '../dominio/dato.ts'
@@ -24,7 +24,7 @@ import { imagenDe } from './ficha.ts'
 import { flota } from './flota.ts'
 import { conSistema, sistemasDe, VISITA_ABIERTA, type Quien, type Sistema } from './sistemas.ts'
 import { conceptoDe, periodoDe } from '../rutas/servicios.ts'
-import { armarResumen } from './visitas.ts'
+import { resumenesDe } from './visitas.ts'
 
 /** El tope de un CSV: más que cualquier tabla real de este negocio. Por encima no se corta: se pide filtrar. */
 export const TOPE_CSV = 100_000
@@ -253,27 +253,8 @@ export async function listaVisitas(ctx: Ctx, u: Quien, c: Api.ConsultaVisitas): 
   })
 
   // Lo caro (portada, avance, contacto) solo se arma para las filas que se devuelven.
-  const deLaPagina = p.filas.map((x) => x.v.id), sistemasDeLaPagina = [...new Set(p.filas.map((x) => x.s.id))]
-  const [filasFotos, filasEquipos, filasStrings, contactos] = p.filas.length ? await Promise.all([
-    ctx.bd.select().from(fotos).where(inArray(fotos.visitaId, deLaPagina)).orderBy(asc(fotos.tomada)),
-    ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, sistemasDeLaPagina), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
-    ctx.bd.select().from(strings).where(inArray(strings.sistemaId, sistemasDeLaPagina)).orderBy(asc(strings.mppt), asc(strings.nombre)),
-    u.rol === 'cliente' ? [] : ctx.bd.select().from(clientes).where(inArray(clientes.id, p.filas.map((x) => x.s.clienteId))),
-  ]) : [[], [], [], []]
-  const contactoDe = new Map(contactos.map((x) => [x.id, x]))
-  const { filtradas: _, filas: pagina, ...resto } = p
-  return {
-    ...resto,
-    filas: pagina.map(({ v, s, velada, cliente, tecnico }): Api.FilaVisita => {
-      const k = contactoDe.get(s.clienteId)
-      const r = armarResumen(ctx, v, u.rol, {
-        s, tecnico, fotos: filasFotos.filter((f) => f.visitaId === v.id),
-        contacto: k ? { nombre: k.nombre, telefono: k.telefono, direccion: s.direccion, latitud: s.latitud, longitud: s.longitud } : null,
-        perfil: armarPerfil(v.sistemaInicial ?? { equipos: filasEquipos.filter((e) => e.sistemaId === s.id), strings: filasStrings.filter((x) => x.sistemaId === s.id) }),
-      })
-      return { ...r, ...(velada ? { salud: null, resumen: null, avance: 0, portada: null } : null), provincia: s.provincia, cliente }
-    }),
-  }
+  const { filtradas: _, filas: pagina, ...resto } = p, resumidas = await resumenesDe(ctx, pagina.map((x) => x.v), u.rol)
+  return { ...resto, filas: pagina.map(({ s, cliente }, i): Api.FilaVisita => ({ ...resumidas[i]!, provincia: s.provincia, cliente })) }
 }
 
 // ── Alertas ────────────────────────────────────────────────────────────────

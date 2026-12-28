@@ -24,7 +24,7 @@ import { ordenA, type Agenda, type Visita as EnAgenda } from '@electsun/agenda'
 import { anotarHecho, anotarTermine, cargar, conHora, enAgenda, enlazarSolicitudes, escribirVisita, porLosQueIba, puestasDe, SIN_DESHACER, SIN_EMPEZAR, vanA, visitaDe } from '../consultas/agenda.ts'
 import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
 import { campoDe, mezclarCampo } from '../consultas/campo.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita, hojaDe } from '../consultas/visitas.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenesDe, resumenVisita, type Visita, hojaDe } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto, leerSubida } from '../fotos.ts'
 import { apuntarHecho } from '../consultas/instalacion.ts'
@@ -332,10 +332,7 @@ export const visitasRutas: Manejadores<
   async visitas({ ctx, u, s }) {
     const todas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(eq(visitas.sistemaId, s.id), SIN_DESHACER)))).sort((a, b) => a.programada.getTime() - b.programada.getTime())
     const visibles = u.rol === 'cliente' ? todas.filter((v) => v.estado !== 'cancelada') : todas
-    const lista = []
-    for (const v of visibles.reverse()) lista.push(await resumenVisita(ctx, v, u.rol))
-    // De lo que aún no se ha validado, el cliente solo sabe que existe, cuándo y por qué.
-    return u.rol === 'cliente' ? lista.map((v) => (v.estado === 'cerrada' ? v : { ...v, salud: null, resumen: null, avance: 0, portada: null })) : lista
+    return resumenesDe(ctx, visibles.reverse(), u.rol)
   },
   async crearVisita({ ctx, u, s, entrada: { clienteId, ...entrada } }) {
     // Antes que nada: un reintento de hace días no puede fallar porque su fecha ya pasó.
@@ -366,9 +363,7 @@ export const visitasRutas: Manejadores<
     const filas = (await conHora(ctx, await ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, mios), inArray(visitas.estado, [...estados]))))).sort((a, b) => a.programada.getTime() - b.programada.getTime())
     // Las que no tienen técnico, solo las de sus sistemas asignados.
     const asignados = new Set((await ctx.bd.select({ id: asignaciones.sistemaId }).from(asignaciones).where(eq(asignaciones.tecnicoId, u.id))).map((a) => a.id))
-    const lista = []
-    for (const v of filas) if (u.rol === 'administrador' || vanA(v).includes(u.id) || (!v.tecnicoId && asignados.has(v.sistemaId))) lista.push(await resumenVisita(ctx, v, u.rol))
-    return lista
+    return resumenesDe(ctx, filas.filter((v) => u.rol === 'administrador' || vanA(v).includes(u.id) || (!v.tecnicoId && asignados.has(v.sistemaId))), u.rol)
   },
   async moverVisita({ ctx, u, s, id, entrada }) {
     const v = await cargarVisita(ctx, id)

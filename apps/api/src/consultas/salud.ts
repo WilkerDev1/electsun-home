@@ -1,5 +1,5 @@
 /** La salud del sistema, calculada en un solo sitio. */
-import { and, asc, between, desc, eq, gt, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, asc, between, desc, eq, gt, inArray, isNotNull, isNull, lte, ne, or } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, hallazgos, saludes, sistemas, ultimos, visitas } from '../bd/esquema.ts'
 import { episodiosDe, sinVerDe } from '../alertas.ts'
@@ -11,8 +11,7 @@ import { solReal } from '../clima/nasa.ts'
 import { aLas, diaLocal, inicioDia, sumarDias, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { diasParados } from './averias.ts'
 import { cubosEntre, diasEntre, diasLlenos, origenActual } from './historia.ts'
-import { enlaceDe } from './enlaces.ts'
-import { situacionDe } from './situacion.ts'
+import { deAhora, type DeAhora } from './situacion.ts'
 import { fraseDe } from '../dominio/situacion.ts'
 import { armarPerfil, gruposDe, perfilDe, type Perfil } from './equipos.ts'
 import { contextoDe } from './visitas.ts'
@@ -84,11 +83,16 @@ async function mantenimientoDe(ctx: Ctx, s: Sistema, momento = ctx.ahora()) {
   return { ultima, vence }
 }
 
-/** `momento` permite reconstruir la gráfica hacia atrás; `rol`, a quién se le habla en el resumen. */
-export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(), rol: Api.Rol = 'cliente', sol?: () => Promise<SolReal>): Promise<Api.Salud> {
-  const p = await perfilDe(ctx, s.id)
+interface DeSalud {
+  /** Otro momento, para reconstruir la gráfica hacia atrás. */ momento?: Date
+  /** A quién se le habla en el resumen. */ rol?: Api.Rol
+  /** Lo de ahora, si ya está leído. */ ahora?: DeAhora
+  /** El sol que hubo, para quien calcula muchas. */ sol?: () => Promise<SolReal>
+}
+export async function calcularSalud(ctx: Ctx, s: Sistema, { momento = ctx.ahora(), rol = 'cliente', ahora, sol }: DeSalud = {}): Promise<Api.Salud> {
   const hoy = diaLocal(momento, s.zonaHoraria)
   const actual = Math.abs(ctx.ahora().getTime() - momento.getTime()) < 60_000
+  const a = actual ? ahora ?? await deAhora(ctx, s) : null, p = a?.perfil ?? await perfilDe(ctx, s.id)
 
   const activas = await ctx.bd.select().from(alertas).where(and(
     eq(alertas.sistemaId, s.id), lte(alertas.desde, momento), or(isNull(alertas.hasta), gt(alertas.hasta, momento))))
@@ -97,10 +101,9 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
   const deEquipo = fallas.filter((a) => a.clase !== 'bateria')
   const peor = deEquipo.some((a) => a.gravedad === 'critica') ? 'critica' : deEquipo.length ? 'aviso' : null
 
-  const link = await enlaceDe(ctx, s.id)
   const [u] = await ctx.bd.select().from(ultimos).where(eq(ultimos.sistemaId, s.id))
-  const visto = actual
-    ? Math.max(u?.ts.getTime() ?? 0, link?.ultimaLectura?.getTime() ?? 0)
+  const visto = a
+    ? Math.max(u?.ts.getTime() ?? 0, a.link?.ultimaLectura?.getTime() ?? 0)
     : (await cubosEntre(ctx, s.id, new Date(momento.getTime() - 86_400_000), momento)).at(-1)?.ts.getTime() ?? 0
   const hayDatos = momento.getTime() - visto <= 86_400_000
 
@@ -121,7 +124,7 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
   if (s.instalado && hoy < sumarDias(s.instalado, DIAS_PARA_SALUD)) {
     total = { ...total, puntaje: null, estado: 'desconocida', resumen: 'Recién instalado: el puntaje sale a los siete días.' }
   }
-  if (actual) total = segunAhora(total, s, await situacionDe(ctx, s, p), rol, u ?? null)
+  if (a) total = segunAhora(total, s, a.situacion, rol, u ?? null)
 
   // La de hoy se guarda aunque sea «sin número»: la lista la lee de aquí.
   if (actual || total.puntaje !== null) {
@@ -147,9 +150,12 @@ export async function calcularSalud(ctx: Ctx, s: Sistema, momento = ctx.ahora(),
 }
 
 /** La de hoy, ya guardada. Solo si hoy nadie la ha calculado, se calcula ahora. */
-export async function saludDelDia(ctx: Ctx, s: Sistema): Promise<number | null> {
-  const [f] = await ctx.bd.select().from(saludes).where(and(eq(saludes.sistemaId, s.id), eq(saludes.dia, diaLocal(ctx.ahora(), s.zonaHoraria))))
-  return f ? f.puntaje : (await calcularSalud(ctx, s)).puntaje
+export async function saludesDelDia(ctx: Ctx, lista: Sistema[], ahora?: DeAhora): Promise<Map<string, number | null>> {
+  const hoy = (s: Sistema) => diaLocal(ctx.ahora(), s.zonaHoraria)
+  const filas = lista.length ? await ctx.bd.select().from(saludes).where(and(inArray(saludes.sistemaId, lista.map((s) => s.id)), inArray(saludes.dia, [...new Set(lista.map(hoy))]))) : []
+  const de = new Map(filas.map((f) => [`${f.sistemaId}|${f.dia}`, f.puntaje])), m = new Map<string, number | null>()
+  for (const s of lista) { const k = `${s.id}|${hoy(s)}`; m.set(s.id, de.has(k) ? de.get(k)! : (await calcularSalud(ctx, s, { ahora })).puntaje) }
+  return m
 }
 
 /** La ronda periódica: todas, o solo las que tuvieron un aviso desde la última. */
@@ -163,6 +169,6 @@ export async function rehacerSaludes(ctx: Ctx, todas = false): Promise<void> {
   for (const s of await ctx.bd.select().from(sistemas)) {
     if (!todas && !cola.has(s.id)) continue
     cola.delete(s.id)
-    await calcularSalud(ctx, s, ctx.ahora(), 'cliente', sol)
+    await calcularSalud(ctx, s, { sol })
   }
 }

@@ -1,6 +1,6 @@
 /** El perfil del sistema leído una sola vez: equipos con su ficha del catálogo, strings, potencias y garantías. */
 import { createHash, randomUUID } from 'node:crypto'
-import { and, asc, eq, isNull, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm'
 import { equipo as delCatalogo, type EquipoCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
 import { alertas, equipos, linkCanales, linkInversores, links, sistemas, strings, type GarantiaGuardada, type SistemaGuardado } from '../bd/esquema.ts'
@@ -23,15 +23,19 @@ export const nombreDe = (e: { marca: string; modelo: string }) => `${e.marca} ${
 /** Lo que la batería se guarda en un apagón: lo anotado en la ficha o, si nadie lo dijo, lo de siempre, y se dice que es supuesto. */
 export const reservaDe = (ctx: Ctx, s: { reservaPct: number | null }) => ({ pct: s.reservaPct ?? ctx.config.socMinimo, supuesta: s.reservaPct === null })
 
-/** Lo que hay instalado hoy, tal como está en la base. */
-export async function instalado(ctx: Ctx, sistemaId: string): Promise<SistemaGuardado> {
-  return {
-    equipos: await ctx.bd.select().from(equipos).where(and(eq(equipos.sistemaId, sistemaId), isNull(equipos.retirado))).orderBy(asc(equipos.orden)),
-    strings: await ctx.bd.select().from(strings).where(eq(strings.sistemaId, sistemaId)).orderBy(asc(strings.mppt), asc(strings.nombre)),
-  }
+/** Lo que hay instalado hoy en cada uno, tal como está en la base. */
+async function instalados(ctx: Ctx, ids: string[]): Promise<Map<string, SistemaGuardado>> {
+  const m = new Map(ids.map((id): [string, SistemaGuardado] => [id, { equipos: [], strings: [] }]))
+  if (!m.size) return m
+  for (const e of await ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, [...m.keys()]), isNull(equipos.retirado))).orderBy(asc(equipos.orden))) m.get(e.sistemaId)!.equipos.push(e)
+  for (const x of await ctx.bd.select().from(strings).where(inArray(strings.sistemaId, [...m.keys()])).orderBy(asc(strings.mppt), asc(strings.nombre))) m.get(x.sistemaId)!.strings.push(x)
+  return m
 }
+export const instalado = async (ctx: Ctx, sistemaId: string) => (await instalados(ctx, [sistemaId])).get(sistemaId)!
 
 export const perfilDe = async (ctx: Ctx, sistemaId: string) => armarPerfil(await instalado(ctx, sistemaId))
+/** El de muchos a la vez, con las mismas dos consultas que el de uno. */
+export const perfilesDe = async (ctx: Ctx, ids: string[]) => new Map([...await instalados(ctx, ids)].map(([id, filas]) => [id, armarPerfil(filas)]))
 
 /** El perfil de unas filas: las de hoy, o las que una visita guardó al empezar. */
 export function armarPerfil(filas: SistemaGuardado) {

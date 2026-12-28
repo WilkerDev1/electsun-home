@@ -19,7 +19,8 @@ import { exigir, filaEquipo, inversoresDe, revisarVencimientos, unoPorUno } from
 import { historia } from '../consultas/historia.ts'
 import { apuntar, apuntarHecho } from '../consultas/instalacion.ts'
 import { ponerAveria } from '../consultas/averias.ts'
-import { calcularSalud } from '../consultas/salud.ts'
+import { flota } from '../consultas/flota.ts'
+import { calcularSalud, saludesDelDia } from '../consultas/salud.ts'
 import { cancelableDe, cargarCuotas, cobradosDe, conCuota, sinCobro, type CuotaGuardada } from '../consultas/cuotas.ts'
 import { apuntar as apuntarRegistro } from '../consultas/deshacer.ts'
 import { apuntarCambios, conAcceso } from '../consultas/personal.ts'
@@ -81,9 +82,16 @@ export const sistemasRutas: Manejadores<
   'tecnicos' | 'editarTecnico' | 'asignarTecnico' | 'marcarAveria' | 'ahora' | 'historia' | 'salud' | 'alertas' | 'catalogo'
 > = {
   async sistemas({ ctx, u }) {
-    const lista = []
-    for (const s of await sistemasDe(ctx, u)) lista.push(await resumenSistema(ctx, s, u.rol))
-    return lista
+    const lista = await sistemasDe(ctx, u)
+    // Primero la salud: la flota lee la que esté guardada, y la de hoy puede faltar.
+    const salud = await saludesDelDia(ctx, lista), { sistemas: suyos } = await flota(ctx, u), de = new Map(suyos.map((f) => [f.id, f]))
+    return lista.map((s): Api.SistemaResumen => {
+      const f = de.get(s.id)!
+      return {
+        id: s.id, nombre: s.nombre, tipo: s.tipo, escena: s.escena, sector: s.sector, provincia: s.provincia, potenciaKwp: f.potenciaKwp, salud: salud.get(s.id)!, alertasActivas: f.alertas,
+        situacion: f.situacion, averiado: s.averia, monitoreo: f.monitoreo ? { ...f.monitoreo, llegaron: undefined } : null, cliente: f.cliente, foto: f.foto,
+      }
+    })
   },
   async revisarSistema({ entrada }) {
     return avisosDe(entrada)
@@ -299,7 +307,7 @@ export const sistemasRutas: Manejadores<
     return historia(ctx, s, rolDelDinero(u), consulta.periodo, consulta.fecha, consulta.corridos)
   },
   async salud({ ctx, u, s }) {
-    return calcularSalud(ctx, s, ctx.ahora(), u.rol)
+    return calcularSalud(ctx, s, { rol: u.rol })
   },
   async alertas({ ctx, u, s, consulta }) {
     const filas = await ctx.bd.select().from(alertas)
