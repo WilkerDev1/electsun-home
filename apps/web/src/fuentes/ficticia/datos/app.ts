@@ -96,9 +96,7 @@ export const alternaDe = (_s: Sistema, _tension: number | null): { v: number | n
 /** El prototipo lo deduce en `circuito.ts`. */
 export const modoDe = (_s: Sistema, _h: number): string | null | undefined => undefined
 export const tension480 = (s: Sistema) => s.tipo === 'inyeccion' && s.planta.kwp > 25
-export const nominalTexto = (_s: Sistema, tri: boolean) => (tri ? 'Trifásica, 277/480 V' : 'Fase dividida, 120/240 V')
 export const rangoCalle = (_s: Sistema, tri: boolean): { a: number; b: number; bueno: [number, number] } | undefined => (tri ? { a: 400, b: 540, bueno: [432, 508] } : { a: 200, b: 270, bueno: [216, 254] })
-export const nominalBateria = (_s: Sistema): string | null => '51.2 V'
 export const limiteBateria = (_s: Sistema) => 45
 export const filasDe = (s: Sistema, i: number) => ({ serie: stringsDe(s)[i] ?? 1, paralelo: 1 })
 export const solDe = (s: Sistema, _a: (number | null)[], h: number) => irradianciaLimpia(h) * (1 - 0.3 * (s.planta.nubes ?? 0.2))

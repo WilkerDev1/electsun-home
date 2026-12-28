@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Api, type NombreApi } from '@electsun/contratos'
-import { avisosDe, nominalTexto, porQueNoRinde, tension480, verAvisos } from '../src/datos/app.ts'
+import { avisosDe, porQueNoRinde, tension480, verAvisos } from '../src/datos/app.ts'
 import { bandaCalle, revisionesDe } from '../src/datos/ficha.ts'
 import { agendaDe, diaFlota, enlace, estadoDe, FLOTA, marcarLleva, sistemaDe } from '../src/datos/flota.ts'
 import { momentoDe } from '../src/datos/sistemas.ts'
@@ -37,9 +37,9 @@ describe('qué llevar', () => {
   it('la oficina, al marcarlo, lo ve ya, y vuelve si falla', async () => { enlace.lleva = null; entra(con(L)); const id = agendaDe(0).p!.visita!; const p = marcarLleva(id, 'pinza', true); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }); await p; falla = true; await marcarLleva(id, 'pinza', false); ponerAhora(hora.ms + 1000); expect(agendaDe(0).p!.lleva[0]).toMatchObject({ listo: true }) })
 })
 describe('la red', () => {
-  it('anotada, da el rango: el mismo que pide el servidor al medir', () => { const { s, calle } = ficha(RED); expect(nominalTexto(s, false)).toBe('120/240 V nominales'); expect(calle.ok).toEqual([208, 252]); expect(bandaCalle(120)!.ok).toEqual([108, 132]); expect(bandaCalle(208)!.ok).toEqual([187, 229]) })
-  it('propuesta, no juzga nada y se dice', () => { const { s, calle } = ficha({ ...RED, origen: 'propuesta' }); expect(nominalTexto(s, false)).toBe('Sin confirmar, ≈ 120/240 V'); expect(calle).toMatchObject({ ok: null, nota: 'sin', pie: 'falta anotar la red' }) })
-  it('sin anotar, tampoco', () => { const { s, calle } = ficha(null); expect(nominalTexto(s, false)).toBe('Red sin anotar'); expect(calle.nota).toBe('sin') })
+  it('anotada, da el rango: el mismo que pide el servidor al medir', () => { const { calle } = ficha(RED); expect(calle.ok).toEqual([208, 252]); expect(bandaCalle(120)!.ok).toEqual([108, 132]); expect(bandaCalle(208)!.ok).toEqual([187, 229]) })
+  it('propuesta, no juzga nada', () => { const { calle } = ficha({ ...RED, origen: 'propuesta' }); expect(calle).toMatchObject({ ok: null, nota: 'sin', pie: 'falta anotar la red' }) })
+  it('sin anotar, tampoco', () => { const { calle } = ficha(null); expect(calle.nota).toBe('sin') })
   it('las tres fases salen de lo anotado', () => { expect(tension480(ficha({ ...RED, tensionFasesV: 208, fases: 3 }).s)).toBe(true); expect(tension480(ficha(RED).s)).toBe(false) })
 })
 describe('los amperios', () => {
