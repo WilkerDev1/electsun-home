@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { type Quieto, usarQuieto, type Papel } from '../contexto'
 import { AGENDA, cuentaDe, verAvisos } from '../datos/app.ts'
+import { paginaApagada } from '../datos/funciones.ts'
 import { haLeido, hayClima } from '../datos/hogar.ts'
 import { SISTEMAS, type Sistema } from '../datos/sistemas.ts'
 import { Vista } from '../escena/Escena'
@@ -36,8 +37,18 @@ const AYUDA: Destino = { id: 'ayuda', n: 'ayuda', nombre: 'Ayuda' }, AJUSTES: De
 export const OTROS: Record<Papel, Destino[]> = { cliente: [AYUDA, AJUSTES], tecnico: [AYUDA, AJUSTES], admin: [AJUSTES] }
 /** Lo del final del menú, con la versión de la app que espera un sí. */
 export function useOtros(papel: Papel) { const n = useApkNuevo(); return OTROS[papel].map((d) => (n && d.id === 'ajustes' ? { ...d, cuenta: 1 } : d)) }
+/**
+ * El menú sin lo apagado. A la oficina sin nada de negocio le quedaría un grupo de dos: se reparte de nuevo, para que se vea hecho
+ * así y no recortado.
+ */
+export function menuDe(papel: Papel): { grupo: string; de: Destino[] }[] {
+  const M = NAV[papel].map((g) => ({ ...g, de: g.de.filter((d) => !paginaApagada(d.id)) }))
+  if (papel !== 'admin' || M[1]!.de.length >= 3) return M
+  const todos = M.flatMap((g) => g.de), deja = (ids: string[]) => ids.flatMap((id) => todos.filter((d) => d.id === id))
+  return [{ grupo: 'Operación', de: deja(['inicio', 'sistemas', 'clientes', 'agenda', 'solicitudes', 'alertas']) }, { grupo: 'Gestión', de: deja(['tecnicos', 'garantias', 'rendimiento', 'cotizaciones', 'cobros', 'contratos', 'equipos']) }]
+}
 /** Lo que se encuentra con el buscador: lo mismo que hay en el menú, menos el inicio. */
-export const enBuscador = (papel: Papel): Destino[] => [...NAV[papel].flatMap((g) => g.de), ...OTROS[papel]].filter((d) => d.id !== 'inicio')
+export const enBuscador = (papel: Papel): Destino[] => [...menuDe(papel).flatMap((g) => g.de), ...OTROS[papel]].filter((d) => d.id !== 'inicio')
 /** Lo que se abre encima de lo que haya y no es una pantalla. La cuenta la pinta `entrada/Puerta` en todos; los avisos y pedir servicio, `cliente/Capas` en el cliente. */
 export type Encima = 'cuenta' | 'avisos' | 'pedir'
 export const irA = (id: Encima) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true })) }
@@ -52,7 +63,7 @@ export const abreAvisos = (c: Quieto): void => { if (c.papel === 'cliente') retu
 /** Lo que ese sistema no tiene no sale en el menú: la calle de una casa aislada, la energía de una que nunca se ha leído, el clima de una zona sin él. */
 export const cabeEnMenu = (id: string, s: Sistema) => (id === 'calle' ? s.tipo !== 'aislado' && haLeido(s) : id === 'energia' || id === 'dinero' ? haLeido(s) : id !== 'clima' || hayClima(s))
 /** El menú de un papel con sus cuentas: solo lo que pide hacer algo hoy, y lo mismo que se ve primero al entrar. Bajan solas al resolverlo. */
-export function useMenu(papel: Papel) { const n = useCuentas(papel); return NAV[papel].map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
+export function useMenu(papel: Papel) { const n = useCuentas(papel); return menuDe(papel).map((g) => ({ ...g, de: g.de.map((d) => (d.id in n ? { ...d, cuenta: n[d.id] || undefined } : d)) })) }
 
 /** Lo que se pone encima de la pantalla: de lado es un panel; de abajo, una `Hoja`, que tiene sus propias alturas. */
 export function Capa({ lado, ...q }: { abierta: boolean; cerrar: () => void; lado: 'izq' | 'der' | 'abajo'; nombre: string; children: ReactNode; clase?: string; /** Desde abajo, abre a toda su altura. */ entera?: boolean }) { return lado === 'abajo' ? <Hoja {...q} /> : <Lateral lado={lado} {...q} /> }

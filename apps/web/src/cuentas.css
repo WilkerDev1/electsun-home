@@ -29,3 +29,10 @@
 .pb-grande img { display: block; max-width: 100%; max-height: 420px; margin: 0 auto; border-radius: 16px; }
 .pb-err h3 { margin: 0 0 6px; } .pb-err ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .pb-err code { display: block; overflow-wrap: anywhere; font-size: 12.5px; } .pb-err small { display: block; font: 500 12.5px/16px 'Electsun Sans'; } .pb-err p { margin: 0; }
 .pb-quien { justify-self: start; } .ca-ver { margin: 0; text-align: right; }
+/* «Funciones en prueba»: un interruptor por grupo y, dentro, el de cada función. Con ellas Ajustes ya no cabe: la columna rueda
+   entera y nada se aplasta. */
+.adm.cu .adm-l { overflow: hidden auto; scrollbar-width: thin; } .adm.cu .adm-l > * { flex: none; }
+.fnp .celda { height: auto; } .fnp-g { display: grid; gap: 8px; } .fnp-s button { min-height: 48px; background: var(--celda2); font: 500 15px/20px 'Electsun Sans'; text-align: left; } .fnp-s.fnp-gr button { font-weight: 700; font-size: 16px; }
+.fnp-f { display: grid; gap: 4px; padding-left: 14px; border-left: 2px solid var(--linea); } .fnp-f > small { font: 500 12.5px/16px 'Electsun Sans'; padding: 0 6px; }
+.fnp-f summary { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 6px; cursor: pointer; list-style: none; font: 600 13.5px/18px 'Electsun Sans'; color: var(--tinta2); } .fnp-f summary::-webkit-details-marker { display: none; } .fnp-f summary > svg:last-child { transition: rotate var(--efecto); } .fnp-f details[open] summary > svg:last-child { rotate: 180deg; }
+.fnp-f ul { margin: 0; padding: 0 6px 6px 28px; display: grid; gap: 8px; font: 500 13.5px/19px 'Electsun Sans'; }

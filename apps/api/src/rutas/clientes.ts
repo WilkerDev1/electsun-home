@@ -4,11 +4,12 @@ import { importesDe, type Api } from '@electsun/contratos'
 import { clientes, contactos, cotizaciones, facturas, hallazgos, sistemas, usuarios } from '../bd/esquema.ts'
 import { fichaCliente } from '../consultas/clientes.ts'
 import { cuentaDeCliente, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
-import { contestar, facturar, loQueImpide, nueva, NO_SE_DESHACE, paraOficinaDe, salieron } from '../consultas/cotizaciones.ts'
+import { contestar, facturar, MOTIVO_DESHECHA, loQueImpide, nueva, NO_SE_DESHACE, paraOficinaDe, salieron } from '../consultas/cotizaciones.ts'
 import { apuntar, deshacer } from '../consultas/deshacer.ts'
 import { candadoNumeros } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { cargarFunciones, esta } from '../funciones.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { cobertura, cotizacionApi, visitasDe } from './servicios.ts'
 import type { Manejadores } from './tipos.ts'
@@ -209,7 +210,7 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
       if (no) throw new ErrorHttp(409, no, NO_SE_DESHACE[no])
       const antes = await deshacer(enTx, u, 'respuesta', id, { nota: { estado: x!.estado, anotada: x!.anotada } }) as { hallazgo?: Api.Hallazgo['estado'] | null }
       // El cobro que nació se anula, no se borra.
-      if (cobro) await tx.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: 'Se deshizo la respuesta a la cotización', por: u.nombre } }).where(eq(facturas.id, cobro.id))
+      if (cobro) await tx.update(facturas).set({ anulada: { ts: ctx.ahora().toISOString(), motivo: MOTIVO_DESHECHA, por: u.nombre } }).where(eq(facturas.id, cobro.id))
       if (x!.hallazgoId && antes.hallazgo === 'en_cotizacion') await tx.update(hallazgos).set({ estado: 'en_cotizacion' }).where(and(eq(hallazgos.id, x!.hallazgoId), eq(hallazgos.estado, 'abierto')))
       return (await tx.update(cotizaciones).set({ estado: 'enviada', anotada: null }).where(eq(cotizaciones.id, id)).returning())[0]!
     })
@@ -221,12 +222,16 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
     if (!a) throw new ErrorHttp(400, 'sistema_ajeno', 'Ese sistema no es de este cliente.')
     const hoy = diaLocal(ctx.ahora(), a.zonaHoraria)
     const x = await ctx.bd.transaction(async (tx) => {
+      const enTx = { ...ctx, bd: tx }
+      // Como al contestarla: los cobros se miran con el candado puesto.
+      await candadoNumeros(enTx)
+      await cargarFunciones(enTx)
       const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
       // Repetirlo no cobra dos veces.
       if (x!.sistemaId === a.id) return x!
       if (x!.sistemaId) throw new ErrorHttp(409, 'con_sistema', 'Ya es de otro sistema.')
       const [suya] = await tx.update(cotizaciones).set({ sistemaId: a.id, clienteId: null }).where(eq(cotizaciones.id, id)).returning()
-      if (suya!.estado === 'aceptada') await facturar({ ...ctx, bd: tx }, { ...suya!, sistemaId: a.id }, hoy)
+      if (suya!.estado === 'aceptada' && esta(enTx, 'cobros')) await facturar(enTx, { ...suya!, sistemaId: a.id }, hoy)
       return suya!
     })
     return { ...cotizacionApi(x, hoy), clienteId: suyo, ...(await paraOficinaDe(ctx, x, hoy)) }

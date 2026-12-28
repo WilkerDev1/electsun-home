@@ -1,6 +1,7 @@
 /** Qué pantalla pinta cada dirección en cada papel. El menú solo ofrece lo que está aquí (`pruebas/menus.test.ts`). */
 import type { ReactNode } from 'react'
 import type { Papel } from '../contexto'
+import { paginaApagada } from '../datos/funciones.ts'
 import { RUTAS } from '../ui/Navegacion'
 import { AlertaSuelta } from './alerta/Hoja'
 import { Momento } from './alerta/Momento'
@@ -40,4 +41,4 @@ const DE: Record<Papel, Record<string, Pantalla>> = {
   admin: { ...CAMPO, agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, ajustes: AjustesOficina, problemas: Problemas },
 }
 /** Sin definir: el inicio de ese papel. */
-export const pantallaDe = (papel: Papel, id: string, ancha: boolean): Pantalla | undefined => (!RUTAS[papel].includes(id) ? undefined : id === 'sistemas' ? (ancha ? Sistemas.ancha : Sistemas.movil) : DE[papel][id])
+export const pantallaDe = (papel: Papel, id: string, ancha: boolean): Pantalla | undefined => (!RUTAS[papel].includes(id) || paginaApagada(id) ? undefined : id === 'sistemas' ? (ancha ? Sistemas.ancha : Sistemas.movil) : DE[papel][id])

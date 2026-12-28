@@ -28,7 +28,7 @@ const RELOJ = 'electsun.reloj', recordado = () => { try { return Number(localSto
 let fuente: Fuente | null = null, desvio = recordado(), contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
 const enFila: (() => void)[] = [], A_LA_VEZ = 4
 /** Lo que se guarda para verlo sin señal. Las curvas largas se vuelven a pedir. */
-const CON_COPIA = new Set<NombreRuta>(['listaCotizacionesTodas', 'listaFacturas', 'listaSolicitudes', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'solicitudes', 'fichaCliente', 'sistema', 'semana', 'tecnicos', 'rendimientoFlota', 'flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'alertas', 'eventos', 'diasEventos', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo', 'rendimiento', 'ahorro', 'calle', 'calor', 'relojCasa', 'clima', 'bateria', 'visitas', 'proximaVisita', 'cotizaciones', 'facturas', 'documentos', 'miVista', 'vistaSistema', 'plantillasVista'])
+const CON_COPIA = new Set<NombreRuta>(['listaCotizacionesTodas', 'listaFacturas', 'listaSolicitudes', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'solicitudes', 'fichaCliente', 'sistema', 'semana', 'tecnicos', 'rendimientoFlota', 'flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'alertas', 'eventos', 'diasEventos', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo', 'rendimiento', 'ahorro', 'calle', 'calor', 'relojCasa', 'clima', 'bateria', 'visitas', 'proximaVisita', 'cotizaciones', 'facturas', 'documentos', 'miVista', 'vistaSistema', 'plantillasVista', 'funciones'])
 
 export const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
 /** `f` corre en cada publicación, en el orden en que se apuntó, antes de que se repinte nada. */
@@ -141,7 +141,9 @@ export function seguir(id: string | null) {
   if (!id || !fuente) return
   dejar = fuente.escuchar(id, (a) => {
     hayContacto()
-    if (a.event === 'lectura') { vivas.set(id, a.data); pronto() } else if (a.event === 'situacion') caduca('flota')
+    // Encendieron o apagaron una función: se sabe al momento.
+    if (a.event === 'funciones') recibir('funciones', {}, a.data)
+    else if (a.event === 'lectura') { vivas.set(id, a.data); pronto() } else if (a.event === 'situacion') caduca('flota')
     else { caduca('fichaSistema', id); caduca('flota'); if (a.event === 'alerta') { caduca('alertas', id); caduca('fichaAlerta', id) } }
   })
 }

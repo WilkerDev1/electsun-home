@@ -42,15 +42,15 @@ El conjunto de tarjetas es el mismo; el orden y la talla son de cada uno. Lo que
 ## El catálogo (`packages/vistas`)
 
 - **Vistas**: `inicio-cliente`, `energia-cliente`, `equipos-cliente`, `inicio-tecnico`, `inicio-admin`, `sistema-tecnico`, `sistema-admin`.
-- Cada tarjeta: `id`, `nombre` (`nombreEn(tarjeta, vista)` da el del cliente, «Tus equipos»), `grupo`, `vistas`, `nivel`, `imprescindible`, `necesita` (lecturas, batería, red, Link), `repetible`, `config` y `funcion`.
+- Cada tarjeta: `id`, `nombre` (`nombreEn(tarjeta, vista)` da el del cliente, «Tus equipos»), `grupo`, `vistas`, `nivel`, `imprescindible`, `necesita` (lecturas, batería, red, Link), `repetible` y `config`.
 - **Nuevas, sin pantalla todavía**: `historico`, `records`, `comparar`, `huella`, `cortes`, `picos` (es el «Consumo por hora» de Energía), `autonomia` y `grafica` (repetible, `grafica:<algo>`: de 1 a 3 medidas, periodo `dia|semana|mes|anio`, forma `linea|area|barras`). Las medidas de cada papel son las que la API le contesta en las series (`veMetrica`).
 - **La ficha, en tarjetas**: `diagrama`, `diagnostico`, `analisis`, `strings`, `vatios`, `historico`, `equipos`, `historial`, `contrato`, `cliente`, `cotizaciones`, `hallazgos`, `documentos`, `link`, `llegada`, `senal`, `registros`.
-- **Funciones que se podrán apagar** (`funcion`): `cotizaciones` (`cotizaciones`, `cotizado`), `cobros` (`cobros`), `planes` (`contrato`, `contratos`), `hoja` (ninguna tarjeta hoy). `compone` recibe cuáles están encendidas; lo apagado no sale ni en la galería, y vuelve a su sitio. Mezclan varias y quedan sin marcar: `dinero` (cobros, cotizaciones y planes), `papeles`, `pendiente`, `historial`, `actividad`. El Ahorro del cliente no es de ninguna.
+- **Funciones que se apagan**: qué tarjeta es de cuál se dice en un solo sitio, `packages/contracts/src/funciones.ts` (`docs/api-cambios-funciones.md`). `compone` recibe las `apagadas`: lo suyo no sale ni en la galería, y vuelve a su sitio al encender. `dinero` junta cotizaciones, cobros y planes: calla lo apagado por dentro y sin ninguna no sale. `papeles`, `pendiente`, `historial` y `actividad` juntan cosas de siempre y solo callan lo suyo.
 
 ## `compone`
 
 ```ts
-compone({ vista, forma: 'movil' | 'ancho', papel, hay, capas: { plantilla, sistema, todos, mio }, disponibles?, funciones? })
+compone({ vista, forma: 'movil' | 'ancho', papel, hay, capas: { plantilla, sistema, todos, mio }, disponibles?, apagadas? })
 // → { cartas: [{ id, tarjeta, config?, t, recogida, capa, fija, quitable, nueva }], libres: string[] }
 ```
 

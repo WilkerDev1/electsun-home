@@ -11,6 +11,7 @@ import type { Aparato } from '../consultas/aparatos.ts'
 import { vanA } from '../consultas/agenda.ts'
 import { daLaCasa, quienesVen } from '../consultas/sistemas.ts'
 import type { Ctx } from '../contexto.ts'
+import { esta } from '../funciones.ts'
 import { diaLocal, horaDelDia, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { APAGON_GENERAL, DE_NOCHE, finDelDia, HORA_DE_MANANA, numeroDe, REGLAS, type DatosAviso, type SuVisita } from './reglas.ts'
 
@@ -70,7 +71,7 @@ export async function anotar(ctx: Ctx, gente: Persona[]): Promise<void> {
     if (de('alertas').length) await deAlertas(tx, gente, de('alertas'))
     if (de('visitas').length) await deVisitas(tx, gente, de('visitas'))
     if (de('solicitudes').length) await deSolicitudes(tx, gente, de('solicitudes'))
-    if (de('cotizaciones').length) await deCotizaciones(tx, gente, de('cotizaciones'))
+    if (de('cotizaciones').length && esta(tx, 'cotizaciones')) await deCotizaciones(tx, gente, de('cotizaciones'))
     if (lote.length) await bd.delete(sucesos).where(inArray(sucesos.id, lote.map((x) => x.id)))
     await deManana(tx, gente)
   })
@@ -90,7 +91,7 @@ async function deAlertas(ctx: Ctx, gente: Persona[], lote: (typeof sucesos.$infe
     const dia = diaLocal(a.desde, zona), ref = a.id, sistemaId = a.sistemaId
     // Lo que se va y vuelve el mismo día es la misma alerta: la espera cuenta desde la última vez.
     const desde = a.asunto === 'apagon' ? episodiosDe(a).at(-1)!.desde : a.reabierta || empeoro.has(a.id) ? ahora : a.desde
-    const para = (que: Api.QueAviso, llave: string) => gente.filter((u) => REGLAS[que].a.includes(u.rol) && ven.get(sistemaId)?.has(u.id) && leToca(a, u.rol) && !((leidas.get(`${u.id}|${a.id}`) ?? 0) >= desde))
+    const para = (que: Api.QueAviso, llave: string) => gente.filter((u) => REGLAS[que].a.includes(u.rol) && ven.get(sistemaId)?.has(u.id) && leToca(a, u.rol, ctx.funciones.apagadas) && !((leidas.get(`${u.id}|${a.id}`) ?? 0) >= desde))
       .map((u): Nuevo => ({ usuarioId: u.id, que, llave, sistemaId, ref, desde }))
     // Lo que llega de la cola de un Link días después ya no es noticia.
     const vigente = (que: Api.QueAviso) => ahora.getTime() - desde.getTime() < REGLAS[que].vale * 3_600_000

@@ -140,7 +140,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   if (!z.uuid().safeParse(alertaId).success) throw noExiste()
   const [a] = await ctx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id)))
   // La que no es suya, o la que es solo de la casa: como si no existiera.
-  if (!a || !leToca(a, u.rol)) throw noExiste()
+  if (!a || !leToca(a, u.rol, ctx.funciones.apagadas)) throw noExiste()
   const zona = s.zonaHoraria, ahora = ctx.ahora().getTime(), rol = u.rol, x = explicacionDe(a), cliente = rol === 'cliente'
   const [momento, planta, ocultas] = await Promise.all([momentoDe(ctx, s.id), plantaDe(ctx, s.id), ocultasDe(ctx, u.id, [a])])
   const alerta = { ...alertaApi(a, rol, momento), ...(ocultas.has(a.id) && { oculta: true as const }) }
@@ -403,7 +403,7 @@ async function sucesosDe(ctx: Ctx, u: Quien, s: Sistema, papeles: boolean, entre
   ])
   const enteras = new Map<string, Alerta>(), datos = new Map<string, string>(), ratos = new Map<string, Omit<Vez, 'clave' | 'a'>>()
   for (const { id, ...a } of horas) {
-    if (!leToca(a, rol)) continue
+    if (!leToca(a, rol, ctx.funciones.apagadas)) continue
     const vence = VENCE.includes(a.asunto), de = { carril: vence ? 'papeles' as const : carrilDe(a), gravedad: a.gravedad }
     const que = () => {
       const x = enteras.get(id)!, api = alertaApi({ ...x, veces: 1 }, rol, momento)

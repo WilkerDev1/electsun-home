@@ -1,4 +1,5 @@
 import { DeElCliente, tapado } from '../../ui/DeElCliente.tsx'
+import { encendida, paginaApagada } from '../../datos/funciones.ts'
 import { segunFalla } from '../../datos/app.ts'
 import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -28,7 +29,7 @@ function Fichero({ id }: { id: string }) {
     const ve = () => document.querySelector('.pp-tabs [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
     ve(); void document.fonts?.ready.then(ve) // Con la letra puesta, las pestañas miden más.
   }, [id])
-  return <nav className="pp-tabs" aria-label="Servicio y papeles">{SECCIONES.map(([q, t]) => <button type="button" key={q} aria-current={q === id ? 'page' : undefined} onClick={() => q !== id && c.ir({ id: q }, true)}>{t}</button>)}</nav>
+  return <nav className="pp-tabs" aria-label="Servicio y papeles">{SECCIONES.filter(([q]) => !paginaApagada(q)).map(([q, t]) => <button type="button" key={q} aria-current={q === id ? 'page' : undefined} onClick={() => q !== id && c.ir({ id: q }, true)}>{t}</button>)}</nav>
 }
 /** Lista y detalle: en escritorio, a la vez; en el teléfono, cada papel es su página, con su dirección y su «Volver». */
 function Papel({ id, titulo, detalleT, lista, detalle, pie, volver, clase = '', sola }: { id: string; titulo: string; /** El título de la página del teléfono. */ detalleT?: string; lista: ReactNode; detalle: ReactNode; /** Lo que se puede hacer con él, siempre a la vista en el teléfono. */ pie?: ReactNode; volver: () => void; clase?: string; /** No hay nada que abrir: la lista ocupa la pantalla. */ sola?: boolean }) {
@@ -77,12 +78,12 @@ export function Visitas() {
   const c = usar(), { sistema: s, ahora } = c, { L: d, falta } = visitasDe(s, ahora), { senal } = useSenal(), [va, manda] = useManda(), [sel, elegir, volver] = useElige(d?.hechas ?? []), i = sel && informeCliente(s, sel)
   if (!d) return <Falta id="visitas" titulo="Visitas e informes" f={falta} />
   const pide = (que: string) => void manda(() => pedirServicio(s, 'expansion', `Precio de: ${que}`), 'Precio pedido. La oficina te contacta')
-  return <VisitasVista d={d} sel={sel} elegir={elegir} volver={volver} senal={senal} va={va} informe={i && (i.L ? <Informe d={i.L} pide={senal && !va ? pide : undefined} /> : <Hueco f={i.falta ?? 'cargando'} que="El informe" />)} confirma={(v) => void manda(() => confirmar(s, v), 'Confirmada')} pasa={(v, q, tarde) => manda(() => pasar(s, v, q, tarde), `Puesta para ${pronto(q.t) ? '' : 'el '}${q.t.toLowerCase()}, por la ${tarde ? 'tarde' : 'mañana'}`)} />
+  return <VisitasVista d={d} sel={sel} elegir={elegir} volver={volver} senal={senal} va={va} informe={i && (i.L ? <Informe d={i.L} pide={senal && !va && encendida('cotizaciones') ? pide : undefined} /> : <Hueco f={i.falta ?? 'cargando'} que="El informe" />)} confirma={(v) => void manda(() => confirmar(s, v), 'Confirmada')} pasa={(v, q, tarde) => manda(() => pasar(s, v, q, tarde), `Puesta para ${pronto(q.t) ? '' : 'el '}${q.t.toLowerCase()}, por la ${tarde ? 'tarde' : 'mañana'}`)} />
 }
 
 // ── Cotizaciones ──
 const DICE_COT: Record<EstadoCotizacion, [string, string]> = { borrador: ['Borrador', 'gris'], enviada: ['Espera tu respuesta', 'aviso'], aceptada: ['Aceptada', 'bien'], rechazada: ['Dijiste que no', 'gris'], vencida: ['Venció', 'gris'] }
-const Lineas = ({ q }: { q: Pick<CotizacionC, 'lineas' | 'subtotal' | 'impuesto' | 'total' | 'moneda' | 'cubierto'> }) => <><table className="pp-lin"><thead className="oculto"><tr><th>Concepto</th><th>Importe</th></tr></thead><tbody>{q.lineas.map((l) => <tr key={l.concepto}><td>{l.concepto}{l.cantidad > 1 && <small className="tinta2">{num(l.cantidad, 0)} × {dinero(l.precio, q.moneda)}</small>}</td><td>{num(l.cantidad * l.precio, 2)}</td></tr>)}</tbody><tfoot><tr><td>Subtotal</td><td>{num(q.subtotal, 2)}</td></tr><tr><td>ITBIS</td><td>{num(q.impuesto, 2)}</td></tr>{q.cubierto && <tr className="cubre"><td>Lo cubre {q.cubierto === 'contrato' ? 'tu plan' : 'la garantía'}</td><td>−{num(q.subtotal + q.impuesto, 2)}</td></tr>}</tfoot></table>
+const Lineas = ({ q }: { q: Pick<CotizacionC, 'lineas' | 'subtotal' | 'impuesto' | 'total' | 'moneda' | 'cubierto'> }) => <><table className="pp-lin"><thead className="oculto"><tr><th>Concepto</th><th>Importe</th></tr></thead><tbody>{q.lineas.map((l) => <tr key={l.concepto}><td>{l.concepto}{l.cantidad > 1 && <small className="tinta2">{num(l.cantidad, 0)} × {dinero(l.precio, q.moneda)}</small>}</td><td>{num(l.cantidad * l.precio, 2)}</td></tr>)}</tbody><tfoot><tr><td>Subtotal</td><td>{num(q.subtotal, 2)}</td></tr><tr><td>ITBIS</td><td>{num(q.impuesto, 2)}</td></tr>{q.cubierto && <tr className="cubre"><td>{q.cubierto === 'garantia' ? 'Lo cubre la garantía' : encendida('planes') ? 'Lo cubre tu plan' : 'Sin costo'}</td><td>−{num(q.subtotal + q.impuesto, 2)}</td></tr>}</tfoot></table>
   <div className="pp-tot"><span className="etiqueta tinta2">Total</span><b className="cifra-l">{dinero(q.total, q.moneda)}</b></div></>
 function Cotiza({ q, veVisitas }: { q: CotizacionC; veVisitas: () => void }) {
   const [t, tono] = DICE_COT[q.estado]

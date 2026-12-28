@@ -6,9 +6,10 @@ import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
 import { z } from 'zod'
 import { equipo as delCatalogo } from '@electsun/catalogo'
 import type { Api } from '@electsun/contratos'
-import { campos, error, faltantes, PLANTILLA, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
+import { campos, error, faltantes, PLANTILLA, sinHoja, sugeridos, type Contexto, type Hueco } from '@electsun/contratos/visita'
 import { alertas, asignaciones, campoVisita, cotizaciones, equipos, fotos, hallazgos, hechosVisita, linkInversores, sistemas, solicitudes, strings, visitas, usuarios } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { estuvoApagada } from '../funciones.ts'
 import { diaLocal, horaDelDia, sumarMeses, ZONA } from '../dominio/tiempo.ts'
 import { revisarPlanta } from '../consultas/planta.ts'
 import { fijarInversorDelLink, filaEquipo, instalado, nombreDe, perfilDe, revisarVencimientos, TIPO_EQUIPO, unoPorUno, type Equipo, type Perfil } from '../consultas/equipos.ts'
@@ -23,7 +24,7 @@ import { ordenA, type Agenda, type Visita as EnAgenda } from '@electsun/agenda'
 import { anotarHecho, anotarTermine, cargar, conHora, enAgenda, enlazarSolicitudes, escribirVisita, porLosQueIba, puestasDe, SIN_DESHACER, SIN_EMPEZAR, vanA, visitaDe } from '../consultas/agenda.ts'
 import { darPorResueltos, deTipo, mesesDe } from '../consultas/motivos.ts'
 import { campoDe, mezclarCampo } from '../consultas/campo.ts'
-import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita } from '../consultas/visitas.ts'
+import { calculoDe, contextoDe, detalleVisita, fotoApi, fotosDe, hallazgoApi, llevarDe, perfilVisita, propuestaDe, resumenVisita, type Visita, hojaDe } from '../consultas/visitas.ts'
 import { RUIDO_W } from '../dominio/situacion.ts'
 import { guardarFoto, leerSubida } from '../fotos.ts'
 import { apuntarHecho } from '../consultas/instalacion.ts'
@@ -437,7 +438,7 @@ export const visitasRutas: Manejadores<
         respuestas = { ...respuestas }
         puestas = []
         const p = await perfilVisita(ctx, v)
-        for (const h of campos(v.plantilla, contextoDe(s.tipo, p))) {
+        for (const h of campos(hojaDe(ctx, { ...v, empezada: v.empezada ?? cuando }, []).plantilla, contextoDe(s.tipo, p))) {
           const x = delInversor(h, p, l)
           if (x === null || respuestas[h.clave] !== undefined) continue
           respuestas[h.clave] = x
@@ -700,7 +701,9 @@ export const visitasRutas: Manejadores<
     await admite(ctx, v, u)
     v = await asegurarFoto(ctx, v)
     const c = await contextos(ctx, s, v)
-    const faltan = faltantes(v.plantilla, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
+    // La que se empezó sin el formulario, o lo tuvo apagado a medias, se envía con lo de cualquier visita: nadie se queda sin poder mandar.
+    const exigida = estuvoApagada(ctx, 'hoja', v.empezada ?? ctx.ahora()) ? sinHoja(v.plantilla) : v.plantilla
+    const faltan = faltantes(exigida, c.exigido, v.respuestas, (await fotosDe(ctx, id)).map((f) => f.campo)).filter((f) => c.sigue(f.campo))
     // Quien ya no la lleva se fue de la casa: entra con lo que tenga, y se dice qué falta.
     if (faltan.length && !v.llego) throw new ErrorHttp(422, 'visita_incompleta', `Falta: ${faltan.map((f) => f.texto).join('; ')}`, faltan)
     await ponerBorradores(ctx, v, c, v.respuestas)

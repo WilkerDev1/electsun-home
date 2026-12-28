@@ -8,6 +8,7 @@ import { TIPO } from '../fuentes/real/adaptar/flota.ts'
 import { deTs, diaDe, fechaDe, nombreMes, partes, ZONA } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, falloDe, hora, leer, mandar, recibir } from '../fuentes/real/tienda.ts'
+import { encendida } from './funciones.ts'
 import { itemPor, type Item } from './flota.ts'
 import { reloj } from './modelo.ts'
 import { cuando, fecha, itemDe, llevaEsperando, NOMBRE_SOLICITUD, pideHoy, porAgendar, seguidaDe, tecnico, tramoDe, type Contrato, type Cotizacion, type EstadoVisita, type Factura, type Moneda, type Negocio, type SinDia, type Solicitud, type Visita } from './negocio.ts'
@@ -125,9 +126,11 @@ export function fichaDeCliente(id: string, S: Negocio, plata: Plata): FichaClien
   const mF = (q: Factura): Marca => ({ id: q.id, dia: q.emitida, que: q.concepto.startsWith('Plan') ? 'cuota' : 'factura', t: q.concepto || q.numero, d: `${plata(q.total, q.moneda)}, ${q.pagada === null ? q.periodo === undefined ? `debe hace ${dias(-q.emitida)}` : `por cobrar, ${edadDe(q)}` : `pagada ${fecha(q.pagada)}`}`, estado: q.pagada !== null ? 'hecho' : tramoDe(q) === 0 ? 'debe' : 'mal', abre: { id: 'cobros', de: q.id } })
   const V = pasos.filter((p) => p.dia !== null)
   const plan = (s: string) => { const k = contratos.find((c) => c.sistema === s); if (!k) return null; const suyas = facturas.filter((q) => q.sistema === s && q.concepto.startsWith('Plan')); return { de: Math.max(DESDE, Math.min(k.vence - 365, ...suyas.map((q) => q.emitida))), a: Math.min(HASTA, k.vence) } }
-  const linea: Carril[] = ids.length > 1
+  let linea: Carril[] = ids.length > 1
     ? ids.map((s) => ({ id: s, nombre: nombre(s), x: x.get(s)!, plan: plan(s), marcas: [...facturas.filter((q) => q.sistema === s).map(mF), ...cotizaciones.filter((q) => q.sistema === s).map(mQ), ...V.filter((v) => v.sistema === s).map(mV)].filter(cabe) }))
     : [{ id: 'visitas', nombre: 'Visitas', plan: null, marcas: V.map(mV).filter(cabe) }, { id: 'cotizaciones', nombre: 'Cotizaciones', plan: null, marcas: cotizaciones.map(mQ).filter(cabe) }, { id: 'facturas', nombre: 'Facturas', plan: null, marcas: facturas.map(mF).filter((m) => m.que === 'factura' && cabe(m)) }, { id: 'plan', nombre: 'Plan', plan: ids[0] ? plan(ids[0]) : null, marcas: facturas.map(mF).filter((m) => m.que === 'cuota' && cabe(m)) }]
+  // Una fila de algo apagado no se enseña vacía.
+  linea = linea.filter((q) => (q.id === 'cotizaciones' ? encendida('cotizaciones') : q.id === 'facturas' ? encendida('cobros') : q.id === 'plan' ? encendida('planes') : true))
   const ultima = (s: Api.SistemaDeCliente) => (s.ultimaVisita ? -deHora(s.ultimaVisita) : null)
   return {
     id: f.id, nombre: f.nombre, desde: f.desde ? enDia(f.desde) : null, contactos: f.contactos.map((c) => ({ id: c.id, nombre: c.nombre, que: c.que, telefono: c.telefono, correo: c.correo, sistema: c.sistemaId, principal: c.principal })), acceso, kwp: f.potenciaKwp,

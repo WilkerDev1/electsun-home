@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { encendida } from '../../datos/funciones.ts'
 import { modelosDe, SUELTA } from '../../datos/app.ts'
 import { aprox, type CasoProblema } from '../../datos/jornada.ts'
 import { hayCorte } from '../../datos/corte.ts'
@@ -28,7 +29,7 @@ export function Averia({ h, nueva, puesto, cerrar, d, hacer, abre }: Vis & Cierr
 /** Lo que se le puede proponer al cliente, con el dato que lo justifica. El precio lo pone la oficina. */
 export function Propuesta({ d, hacer, cerrar }: Vis & Cierra) {
   const [otra, poner] = useState(''), P = d.t.propuestas
-  return <div className="vi-hoja"><h2 className="titular">Para cotizar</h2><div className="bloque">{d.propuestas.map((q) => { const y = P.find((z) => z.que === q.que); return <button type="button" key={q.que} className="celda vi-prop" aria-pressed={!!y} onClick={() => (y ? hacer.quitaPropuesta(y.id) : hacer.propone({ id: nuevoId('p'), tipo: q.tipo, que: q.que, n: 1, por: q.por }))}><i><Icono n={y ? 'hecho' : 'mas'} t={26} /></i><span className="crece"><b>{q.que}</b><small>{q.por}</small></span></button> })}
+  return <div className="vi-hoja"><h2 className="titular">{encendida('cotizaciones') ? 'Para cotizar' : 'Recomendar'}</h2><div className="bloque">{d.propuestas.map((q) => { const y = P.find((z) => z.que === q.que); return <button type="button" key={q.que} className="celda vi-prop" aria-pressed={!!y} onClick={() => (y ? hacer.quitaPropuesta(y.id) : hacer.propone({ id: nuevoId('p'), tipo: q.tipo, que: q.que, n: 1, por: q.por }))}><i><Icono n={y ? 'hecho' : 'mas'} t={26} /></i><span className="crece"><b>{q.que}</b><small>{q.por}</small></span></button> })}
     {P.filter((p) => !d.propuestas.some((q) => q.que === p.que)).map((p) => <button type="button" key={p.id} className="celda vi-prop" aria-pressed onClick={() => hacer.quitaPropuesta(p.id)}><i><Icono n="hecho" t={26} /></i><span className="crece"><b>{p.que}</b></span></button>)}</div>
     <div className="fila"><input className="vi-in" value={otra} onChange={(e) => poner(e.target.value)} placeholder="Otra cosa" aria-label="Otra propuesta" /><button type="button" className="bt tono" disabled={otra.trim().length < 3} onClick={() => { hacer.propone({ id: nuevoId('p'), tipo: 'mejora', que: otra.trim(), n: 1, por: '' }); poner('') }}><Icono n="mas" t={24} />Añadir</button></div>
     <div className="vi-hb"><button type="button" className="bt en-sol crece" onClick={cerrar}>{P.length ? `Listo, ${P.length}` : 'Listo'}</button></div></div>

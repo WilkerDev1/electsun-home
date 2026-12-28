@@ -2,12 +2,12 @@
  * Las series y las tablas como CSV. Se arman desde la respuesta ya validada y recortada para esa cuenta: en el CSV
  * no puede salir nada que no salga en el JSON. Las horas van en la hora del lugar; un dato que falta, en blanco.
  */
-import type { Api, NombreApi, Salida } from '@electsun/contratos'
+import { encendida, type Api, type Funcion, type NombreApi, type Salida } from '@electsun/contratos'
 import { tabla, type Columna } from './csv.ts'
 import { fechaHora } from './dominio/tiempo.ts'
 import { ESTADO_SISTEMA, etiqueta, GRAVEDAD } from './etiquetas.ts'
 
-export interface Lugar { zona: string; hoy: string }
+export interface Lugar { zona: string; hoy: string; apagadas?: ReadonlySet<Funcion> }
 export interface Archivo { nombre: string; texto: string }
 type Consulta = { periodo?: string; tramo?: 'horas' | 'dias' }
 type Exportar<K extends NombreApi> = (s: Salida<K>, lugar: Lugar, consulta: Consulta) => Archivo
@@ -146,8 +146,8 @@ export const EXPORTAR: { [K in NombreApi]?: Exportar<K> } = {
       ['Con cuenta', (f) => f.cuenta],
       ['Contacto', (f) => f.contacto?.nombre],
       ['Última visita', (f) => t(f.ultimaVisita ?? null)],
-      ['Planes vigentes', (f) => f.planes && `${f.planes.vigentes} de ${f.planes.de}`],
-      ...(s.filas.some((f) => f.debe) ? (['DOP', 'USD'] as const).flatMap((m): Columna<Api.FilaCliente>[] => [
+      encendida('planes', l.apagadas ?? []) && ['Planes vigentes', (f) => f.planes && `${f.planes.vigentes} de ${f.planes.de}`],
+      ...(encendida('cobros', l.apagadas ?? []) && s.filas.some((f) => f.debe) ? (['DOP', 'USD'] as const).flatMap((m): Columna<Api.FilaCliente>[] => [
         [`Debe (${m})`, (f) => f.debe?.find((d) => d.moneda === m)?.total], [`Debe desde (${m})`, (f) => f.debe?.find((d) => d.moneda === m)?.desde],
       ]) : []),
       ['Cliente desde', (f) => f.desde],

@@ -3,7 +3,7 @@
  * puede ver, no se escribe: con esto se decide al mandarlo y otra vez al entregarlo.
  */
 import { and, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { avisoApagado, type Api } from '@electsun/contratos'
 import { episodiosDe, leToca } from '../alertas.ts'
 import { alertas, avisos, avisosLeidos, cotizaciones, preferencias, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { vanA } from '../consultas/agenda.ts'
@@ -69,7 +69,7 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
 
   const de = (f: FilaAviso): Contenido | null => {
     const u = persona.get(f.usuarioId), que = f.que as Api.QueAviso
-    if (!u || !REGLAS[que]?.a.includes(u.rol)) return null
+    if (!u || !REGLAS[que]?.a.includes(u.rol) || avisoApagado(que, ctx.funciones.apagadas)) return null
     const cliente = u.rol === 'cliente', s = f.sistemaId ? S.get(f.sistemaId) : undefined
     const visible = !!f.sistemaId && ve(u.id, f.sistemaId)
     // La visita que ya no es suya es lo único que se le dice de una casa que quizá ya no ve.
@@ -81,11 +81,11 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
     switch (que) {
       case 'falla': {
         if (f.datos.varias) {
-          const n = new Set(criticas.filter((a) => !leyo(f, a) && ve(u.id, a.sistemaId) && leToca(a, u.rol) && (u.rol !== 'administrador' || !conVisita.has(a.sistemaId))).map((a) => a.sistemaId)).size
+          const n = new Set(criticas.filter((a) => !leyo(f, a) && ve(u.id, a.sistemaId) && leToca(a, u.rol, ctx.funciones.apagadas) && (u.rol !== 'administrador' || !conVisita.has(a.sistemaId))).map((a) => a.sistemaId)).size
           return n ? sale(`${n} ${n === 1 ? 'sistema' : 'sistemas'} con falla grave`, u.rol === 'administrador' ? 'Sin visita puesta' : '', destino('alertas')) : null
         }
         const a = A.get(f.ref!)
-        if (!a || !s || a.hasta || a.gravedad !== 'critica' || !leToca(a, u.rol) || (u.rol === 'administrador' && conVisita.has(a.sistemaId))) return null
+        if (!a || !s || a.hasta || a.gravedad !== 'critica' || !leToca(a, u.rol, ctx.funciones.apagadas) || (u.rol === 'administrador' && conVisita.has(a.sistemaId))) return null
         return sale(textoAlerta(a, s.escena, undefined, !cliente)?.titulo ?? a.titulo, casa, destino('alerta', a.id), a.desde)
       }
       case 'apagon': {

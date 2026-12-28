@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { bigint, boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { Hecho, Semana } from '@electsun/agenda'
-import type { Api, MsgEquipo, MsgEstado } from '@electsun/contratos'
+import type { Api, Funcion, MsgEquipo, MsgEstado } from '@electsun/contratos'
 import type { PorVer, Rato } from '../dominio/golpe.ts'
 import type { DeDondePv, VanDia, VanTramo } from '../dominio/planta.ts'
 
@@ -972,3 +972,13 @@ export const plantillasDeSistema = pgTable('plantillas_vista_sistema', {
   quien: text().notNull(),
   cuando: ts().notNull(),
 }, (t) => [index().on(t.plantillaId)])
+
+/** Cada vez que alguien encendió o apagó una función en prueba. Manda la última; sin ninguna, lo de fábrica. */
+export const funcionesCambios = pgTable('funciones_cambios', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  funcion: text().$type<Funcion>().notNull(),
+  encendida: boolean().notNull(),
+  cuando: ts().notNull(),
+  quien: text().notNull(),
+  usuarioId: uuid(),
+})

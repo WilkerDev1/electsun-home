@@ -1,6 +1,6 @@
 /** Lo que la app de Android pide: apuntar el teléfono, los avisos sin ver y qué canales quiere cada quien. */
 import { and, desc, eq, gt, isNotNull, isNull, ne } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { canalApagado, type Api } from '@electsun/contratos'
 import { marcarVistos } from '../avisos/enviar.ts'
 import { canalesDe, canalGrave, REGLAS } from '../avisos/reglas.ts'
 import { calladosDe, CLAVE_CALLADOS, escribir } from '../avisos/textos.ts'
@@ -33,7 +33,7 @@ async function nuevos(ctx: Ctx, u: Quien): Promise<Api.AvisoNuevo[]> {
 
 async function ajustes(ctx: Ctx, u: Quien): Promise<Api.AjustesAvisos> {
   const callados = (await calladosDe(ctx, [u.id])).get(u.id)
-  return { canales: canalesDe(u.rol).map((canal) => ({ canal, quiere: !callados?.has(canal), grave: canalGrave(canal) })) }
+  return { canales: canalesDe(u.rol).filter((c) => !canalApagado(c, ctx.funciones.apagadas)).map((canal) => ({ canal, quiere: !callados?.has(canal), grave: canalGrave(canal) })) }
 }
 
 export const avisosRutas: Manejadores<'registrarAparato' | 'avisosNuevos' | 'avisosVistos' | 'ajustesAvisos' | 'guardarAjustesAvisos'> = {
@@ -56,7 +56,8 @@ export const avisosRutas: Manejadores<'registrarAparato' | 'avisosNuevos' | 'avi
     if (!entrada.seguro && canales.some((c) => canalGrave(c) && !antes?.has(c))) {
       throw new ErrorHttp(409, 'callas_lo_grave', 'Si callas las fallas, no te avisará cuando haya una grave.')
     }
-    const fila = { valor: { canales }, puesta: ctx.ahora() }
+    // Lo que tenía callado de una función apagada no lo ve: se le guarda.
+    const fila = { valor: { canales: [...canales, ...[...antes ?? []].filter((c) => canalApagado(c as Api.CanalAviso, ctx.funciones.apagadas) && !canales.includes(c as Api.CanalAviso))] }, puesta: ctx.ahora() }
     await ctx.bd.insert(preferencias).values({ usuarioId: u.id, clave: CLAVE_CALLADOS, ...fila }).onConflictDoUpdate({ target: [preferencias.usuarioId, preferencias.clave], set: fila })
     return ajustes(ctx, u)
   },

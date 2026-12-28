@@ -3,6 +3,7 @@ import type { Api } from '@electsun/contratos'
 import type { Bd } from './bd/conexion.ts'
 import type { Config } from './config.ts'
 import type { Vivo } from './vivo.ts'
+import type { EstadoFunciones } from './funciones.ts'
 
 export interface Ctx {
   bd: Bd
@@ -14,6 +15,8 @@ export interface Ctx {
   /** Publica en MQTT. Solo existe el canal `orden`, y ninguna orden escribe en el inversor. */
   publicar(tema: string, carga: string): Promise<void>
   /** Respuestas de escaneo que se esperan, por id de la orden. */
+  /** Las funciones en prueba: cuáles están apagadas y cuándo cambiaron. */
+  funciones: EstadoFunciones
   esperas: Map<string, { linkId: string; resolver(r: import('@electsun/contratos').MsgRespuesta): void }>
 }
 

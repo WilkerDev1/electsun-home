@@ -1,6 +1,6 @@
 /** Alertas: eventos del Link y reglas propias. Una abierta por código, con inicio y fin. */
 import { and, desc, eq, isNull, ne, sql } from 'drizzle-orm'
-import type { Api, MsgEvento } from '@electsun/contratos'
+import { encendida, type Api, type Funcion, type MsgEvento } from '@electsun/contratos'
 import { alertas, equipos, sistemas, strings, ultimos, ultimosInversor, type Afectado } from './bd/esquema.ts'
 import { porRehacer, type Ctx } from './contexto.ts'
 import { calleSegun, DE_INVERSOR, MUCHOS, textoAlerta, vaPorSuCuenta } from './dominio/situacion.ts'
@@ -65,7 +65,8 @@ export const abiertos = (a: Pick<Alerta, 'afectados'>) => a.afectados?.filter((x
 export const sinVer = (activas: Pick<Alerta, 'codigo' | 'hasta' | 'strings' | 'afectados'>[]): string[] => activas.filter((a) => a.codigo === GRUPO_SIN_VER && !a.hasta).flatMap((a) => abiertos(a)?.flatMap((x) => x.strings.map((s) => s.id)) ?? a.strings ?? [])
 export const sinVerDe = async (ctx: Ctx, sistemaId: string): Promise<string[]> => sinVer(await alertasActivas(ctx, sistemaId))
 /** Lo que está por confirmar no se le enseña al cliente. */
-export const leToca = (a: { codigo: string }, rol: Api.Rol): boolean => rol !== 'cliente' || !DE_CAMPO.has(a.codigo)
+export const leToca = (a: { codigo: string; asunto?: string }, rol: Api.Rol, apagadas: ReadonlySet<Funcion>): boolean =>
+  (a.asunto !== 'contrato' || encendida('planes', apagadas)) && (rol !== 'cliente' || !DE_CAMPO.has(a.codigo))
 
 export const alertasActivas = (ctx: Ctx, sistemaId: string) =>
   ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, sistemaId), isNull(alertas.hasta))).orderBy(desc(alertas.desde))

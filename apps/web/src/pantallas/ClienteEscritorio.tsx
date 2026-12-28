@@ -3,6 +3,7 @@ import { DeElCliente, tapado } from '../ui/DeElCliente.tsx'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { muelles } from '../../tokens'
 import { usar, usarQuieto, useResumen, type Foco } from '../contexto'
+import { encendida } from '../datos/funciones.ts'
 import { siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
 import { duracion, num, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
@@ -65,7 +66,7 @@ export function TablaEquipos({ corta, justa, por = 'nombre' }: { corta?: boolean
 const PAGINA: Record<string, string> = { Cotización: 'cotizaciones', Factura: 'facturas', Visita: 'visitas', Informe: 'visitas', Documento: 'documentos' }
 function Papeles({ justa }: { justa?: boolean }) {
   const c = usar(), [f, filtrar] = useState<'todo' | 'visitas' | 'dinero'>('todo'), { sistema: s } = c, va = (p: { t: string; id: string }) => c.ir({ id: PAGINA[p.t] ?? 'documentos', ...(p.t !== 'Visita' && p.t !== 'Documento' && { de: p.id }) }), T = papelesDe(s), L = (T ?? []).filter((p) => f === 'todo' || f === p.de)
-  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={[['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']]} /></div><table className="tabla"><tbody>{tapado() && f !== 'visitas' && <tr><td colSpan={4}><DeElCliente /></td></tr>}{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => va(p)} onKeyDown={(e) => e.key === 'Enter' && va(p)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
+  return <div className={`celda tabla-c ${justa ? 'justa' : ''}`}><div className="cabeza"><h2>Servicio y papeles</h2><Grupo bajo nombre="Filtrar" v={f} poner={filtrar} de={(encendida('cotizaciones') || encendida('cobros') ? [['todo', 'Todo'], ['visitas', 'Visitas'], ['dinero', 'Dinero']] : [['todo', 'Todo'], ['visitas', 'Visitas']]) as ['todo' | 'visitas' | 'dinero', string][]} /></div><table className="tabla"><tbody>{tapado() && f !== 'visitas' && <tr><td colSpan={4}><DeElCliente /></td></tr>}{L.map((p) => <tr key={p.id} tabIndex={0} onClick={() => va(p)} onKeyDown={(e) => e.key === 'Enter' && va(p)}><td><span className="fila" style={{ gap: 12 }}><Icono n={p.n} t={22} /><span className="corta"><b>{p.d}</b><small className="tinta2">{p.t}</small></span></span></td><td className="tinta2"><span className="junto">{p.f}</span></td><td className="cifra-s der">{p.i}</td><td><span className={`pildora ${p.tono}`}>{p.e}</span></td></tr>)}</tbody></table>{T && !L.length && <p className="etiqueta tinta2" style={{ padding: '10px 8px' }}>Nada todavía</p>}</div>
 }
 /** El Link de casa, en grande: si está en línea, por dónde y con qué señal. */
 export function CeldaLink({ alto = 150 }: { alto?: number }) {

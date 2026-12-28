@@ -1,4 +1,5 @@
 import { Reorder, useDragControls } from 'motion/react'
+import { tarjetaApagada } from '../datos/funciones.ts'
 import { useSigue } from '../ui/foco'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -10,7 +11,7 @@ import { tacto } from '../nativo/tacto.ts'
 import { Brota } from '../ui/base'
 import { Capa } from '../ui/Navegacion'
 import { useGuardado } from './guardado'
-import { ordenDe } from './rejilla.ts'
+import { conserva, ordenDe } from './rejilla.ts'
 
 export interface BloqueM { id: string; nombre: string; n: NombreIcono; ve: ReactNode; /** De fábrica no sale: se enciende en «Ordenar el inicio». */ aparte?: boolean }
 interface Guardado { orden: string[]; fuera: string[] }
@@ -25,11 +26,17 @@ function Fila({ b, puesta, alterna, suelta, mueve }: { b: BloqueM; puesta: boole
  * El inicio en el teléfono: los mismos bloques de fábrica, en el orden que quiera cada quien y sin los que no use.
  * Se ordena desde el botón del final o desde el menú.
  */
-export function Bloques({ L }: { L: readonly BloqueM[] }) {
+export function Bloques({ L: todos }: { L: readonly BloqueM[] }) {
+  const L = todos.filter((b) => !tarjetaApagada(b.id))
   const { papel, avisar } = usarQuieto(), [g, guarda] = useGuardado<Guardado>(`bloques-${papel}`), [abierta, abrir] = useState(false), F = useMemo(() => L.map((b) => b.id), [L]), M = new Map(L.map((b) => [b.id, b]))
   const orden = ordenDe(F, g?.orden), deF = L.filter((b) => b.aparte).map((b) => b.id), fuera = (g?.fuera ?? deF).filter((q) => M.has(q)), igual = (a: string[]) => [...a].sort().join() === [...deF].sort().join(), [mano, llevar] = useState<string[] | null>(null), O = mano ?? orden, tocado = orden.join() !== F.join() || !igual(fuera)
   useEffect(() => { const f = () => abrir(true); addEventListener('ordenar-inicio', f); return () => removeEventListener('ordenar-inicio', f) }, [])
-  const pon = (n: Partial<Guardado>) => { const q = { orden, fuera, ...n }; guarda(q.orden.join() === F.join() && igual(q.fuera) ? null : q) }
+  // Se guarda con todas, también las de una función apagada: conservan su sitio y si estaban quitadas.
+  const pon = (n: Partial<Guardado>) => {
+    const T = todos.map((b) => b.id), quitadas = todos.filter((b) => b.aparte).map((b) => b.id), sale = (q: string) => M.has(q)
+    const q = { orden: conserva(n.orden ?? orden, ordenDe(T, g?.orden), (x) => x, sale), fuera: [...(n.fuera ?? fuera), ...(g?.fuera ?? quitadas).filter((x) => !sale(x))] }
+    guarda(q.orden.join() === T.join() && [...q.fuera].sort().join() === [...quitadas].sort().join() ? null : q)
+  }
   const suelta = () => { if (mano) pon({ orden: mano }); llevar(null) }
   const mueve = (id: string, d: 1 | -1) => { const i = orden.indexOf(id), j = i + d; if (j < 0 || j >= orden.length) return; const n = [...orden]; n.splice(i, 1); n.splice(j, 0, id); cual.current = id; sigue(); pon({ orden: n }) }, cual = useRef(''), sigue = useSigue(orden.join(), () => document.querySelector<HTMLElement>(`[data-asa="${cual.current}"]`))
   return <>{orden.filter((q) => !fuera.includes(q)).map((q) => <Brota key={q}><div data-bloque={q}>{M.get(q)!.ve}</div></Brota>)}

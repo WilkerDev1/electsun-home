@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cotizaciones, facturas, hallazgos, hechosVisita, registro, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { cargarFunciones, esta } from '../funciones.ts'
 import { cargar, conHora, puestasDe, terminoDe, type ConHora } from './agenda.ts'
 import { apuntar, deOficina, enPlazo, FUERA_DE_PLAZO, ultimoApunte } from './deshacer.ts'
 import { candadoNumeros, numerar } from './numerar.ts'
@@ -40,6 +41,9 @@ export async function visitasDeCotizaciones(ctx: Ctx, filas: Pick<Fila, 'id' | '
   }))
 }
 
+/** El cobro que se anula al deshacer la respuesta: no cuenta como apuntado. */
+export const MOTIVO_DESHECHA = 'Se deshizo la respuesta a la cotización'
+
 /** Lo aceptado deja su cobro. */
 export async function facturar(tx: Ctx, x: Fila & { sistemaId: string }, hoy: string): Promise<void> {
   await tx.bd.insert(facturas).values({
@@ -68,16 +72,23 @@ export async function nueva(tx: Ctx, clienteId: string | undefined, suya: (x: Fi
  */
 export async function contestar(ctx: Ctx, id: string, acepta: boolean, hoy: string, oficina: { u: Quien; via: Api.Anotada['via'] } | null): Promise<Fila> {
   return ctx.bd.transaction(async (tx) => {
+    const enTx = { ...ctx, bd: tx }
+    // Con el candado se mira cómo están los cobros ahora mismo, no como estaban al llegar: otro proceso los pudo cambiar.
+    await candadoNumeros(enTx)
+    await cargarFunciones(enTx)
     const anotada: Api.Anotada | null = oficina && { quien: oficina.u.nombre, cuando: ctx.ahora().toISOString(), via: oficina.via }
     const [x] = await tx.update(cotizaciones).set({ estado: acepta ? 'aceptada' : 'rechazada', anotada })
       .where(and(eq(cotizaciones.id, id), eq(cotizaciones.estado, 'enviada'), gte(cotizaciones.vence, hoy))).returning()
     if (!x) throw new ErrorHttp(409, 'no_pendiente', 'Esta cotización ya no se puede responder.')
     // Cómo estaba la avería, antes de tocarla: es a lo que vuelve si se deshace.
+    const [h] = x.hallazgoId ? await tx.select({ estado: hallazgos.estado }).from(hallazgos).where(eq(hallazgos.id, x.hallazgoId)) : []
+    // Se descartó con las cotizaciones apagadas: no hay nada que hacer ni que cobrar.
+    if (acepta && h?.estado === 'descartado') throw new ErrorHttp(409, 'no_pendiente', 'Esta cotización ya no se puede responder.')
     if (oficina) {
-      const [h] = x.hallazgoId ? await tx.select({ estado: hallazgos.estado }).from(hallazgos).where(eq(hallazgos.id, x.hallazgoId)) : []
-      await apuntar({ ...ctx, bd: tx }, oficina.u, 'respuesta', id, { hallazgo: h?.estado ?? null })
+      await apuntar(enTx, oficina.u, 'respuesta', id, { hallazgo: h?.estado ?? null })
     }
-    if (acepta && x.sistemaId) await facturar({ ...ctx, bd: tx }, { ...x, sistemaId: x.sistemaId }, hoy)
+    // Con los cobros apagados se acepta igual; el cobro queda por apuntar (`porApuntar`).
+    if (acepta && x.sistemaId && esta(enTx, 'cobros')) await facturar(enTx, { ...x, sistemaId: x.sistemaId }, hoy)
     // Vuelve a estar por cotizar, salvo que entretanto se resolviera o descartara.
     else if (!acepta && x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(and(eq(hallazgos.id, x.hallazgoId), eq(hallazgos.estado, 'en_cotizacion')))
     return x

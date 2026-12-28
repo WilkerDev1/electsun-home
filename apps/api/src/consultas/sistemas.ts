@@ -130,7 +130,7 @@ export const fotoDeSistema = async (ctx: Ctx, sistemaId: string): Promise<string
 
 export async function resumenSistema(ctx: Ctx, s: Sistema, rol: Api.Rol, detalle = false): Promise<Api.SistemaResumen> {
   const perfil = await perfilDe(ctx, s.id)
-  const activas = (await alertasActivas(ctx, s.id)).filter((a) => leToca(a, rol))
+  const activas = (await alertasActivas(ctx, s.id)).filter((a) => leToca(a, rol, ctx.funciones.apagadas))
   const monitoreo = await monitoreoDe(ctx, s.id, detalle)
   const [cliente] = rol === 'cliente' ? [] : await ctx.bd.select({ n: clientes.nombre }).from(clientes).where(eq(clientes.id, s.clienteId))
   return {

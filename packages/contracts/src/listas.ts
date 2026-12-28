@@ -177,6 +177,8 @@ export const Cobros = z.strictObject({
     /** Doce meses, el último es el que corre. `facturado` va por el día de emisión y `cobrado` por el del pago. Nulo: antes del primer cobro anotado. */
     meses: z.array(z.strictObject({ mes: z.string().regex(/^[0-9]{4}-[0-9]{2}$/), facturado: z.number().nullable(), cobrado: z.number().nullable() })),
   })),
+  /** Cotizaciones aceptadas que se quedaron sin cobro (se aceptaron con los cobros apagados): la oficina decide si se apuntan. Sin ninguna, no va. */
+  porApuntar: z.array(z.strictObject({ cotizacionId: id, numero: z.string(), sistemaId: id, sistema: z.string(), concepto: z.string(), moneda: z.enum(['DOP', 'USD']), total: z.number(), cubierto: z.boolean() })).optional(),
 })
 
 export const ConsultaBusqueda = z.strictObject({ q: z.string().trim().max(100).default(''), limite: z.coerce.number().int().min(1).max(20).default(6) })
