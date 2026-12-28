@@ -417,11 +417,14 @@ export class Planta {
   }
 
   /** Avanza hasta `hasta` con pasos fijos: de minuto para ponerse al día y de `fino` segundos al final. */
-  avanzar(hasta: number, fino = 1, alPaso?: (f: Foto, dt: number) => void): void {
+  avanzar(hasta: number, fino = 1, alPaso?: (f: Foto, dt: number) => void): void { for (const _ of this.avanzando(hasta, fino, alPaso)); }
+  /** Lo mismo, parando tras cada paso: quien lo recorre decide cuándo deja sitio a lo demás. */
+  *avanzando(hasta: number, fino = 1, alPaso?: (f: Foto, dt: number) => void): Generator<void> {
     for (let falta = hasta - this.estado.t; falta >= fino; falta = hasta - this.estado.t) {
       const dt = falta >= 300 || fino >= 60 ? 60 : fino
       const f = this.paso(dt)
       alPaso?.(f, dt)
+      yield
     }
   }
 

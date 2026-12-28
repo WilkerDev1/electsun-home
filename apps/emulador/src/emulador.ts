@@ -1,6 +1,8 @@
 import { cargarPerfiles } from '@electsun/perfiles'
 import type { Api, Perfil } from '@electsun/contratos'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { tomarTurno } from '../../link/src/identidad.ts'
 import type { ConfigPlanta } from './config.ts'
 import { LinkVisto, Real, Salida } from './enlace.ts'
 import { Puesto, recuerdo } from './puesto.ts'
@@ -27,17 +29,21 @@ export interface Opciones {
 export interface Emulador { puestos: Map<string, Puesto>; puerto: number; parar: () => Promise<void> }
 
 export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, puerto, ventanas = [], salidas, real = null, realNombre, realEscena, realBateriaKwh, realBateriaReserva }: Opciones): Promise<Emulador> {
+  // Dos con la misma carpeta se quitarían los puertos virtuales uno a otro.
+  const turno = join(datos, 'emulador', 'turno')
+  if (!tomarTurno(turno)) throw new Error(`Ya hay otro emulador en marcha con la carpeta ${datos}. Ciérralo, o usa otra con DATOS_DIR.`)
   const puestos = new Map<string, Puesto>()
-  let reloj: NodeJS.Timeout | undefined
+  let reloj: NodeJS.Timeout | undefined, listo = false
   const parar = async () => {
     clearInterval(reloj)
     elReal?.parar()
     await Promise.all([...puestos.values()].map((p) => p.parar()))
     servidor.closeAllConnections()
     if (servidor.listening) await new Promise((ok) => servidor.close(ok))
+    rmSync(turno, { force: true })
   }
   const elReal = real ? new Real(real, { nombre: realNombre, escena: realEscena, bateriaKwh: realBateriaKwh, bateriaReserva: realBateriaReserva, archivo: join(datos, 'inversor-real.json') }) : null
-  const servidor = crearServidor(puestos, elReal)
+  const servidor = crearServidor(puestos, elReal, () => listo)
   const memoria = recuerdo(datos)
   const lista = plantas.map((x, i) => {
     const combinaciones = [x].flat(), { nombre } = combinaciones[0]!
@@ -47,6 +53,8 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     })
   })
   try {
+    // Antes que nada: si el puerto es de otro, aún no se ha tocado nada suyo. Mientras se monta lo demás contesta que está arrancando.
+    await new Promise<void>((ok, no) => { servidor.once('error', no); servidor.listen(puerto, '127.0.0.1', ok) })
     await Promise.all(lista.map((p) => p.sembrar()))
     for (const [i, p] of lista.entries()) {
       puestos.set(p.nombre, p)
@@ -57,7 +65,7 @@ export async function arrancar({ plantas, perfiles = cargarPerfiles(), datos, pu
     tic() // la primera planta esperó a que las demás se pusieran al día
     reloj = setInterval(tic, 500)
     elReal?.seguir()
-    await new Promise<void>((ok, no) => { servidor.once('error', no); servidor.listen(puerto, '127.0.0.1', ok) })
+    listo = true
   } catch (e) { await parar(); throw e }
   // Las demás combinaciones viven su historia de a una y sin prisa: así, al elegirlas, ya están.
   void (async () => { for (const p of lista) for (const c of p.combinaciones) await p.sembrar(c) })().catch(() => {})

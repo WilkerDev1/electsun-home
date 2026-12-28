@@ -14,6 +14,8 @@ export interface TramaVista {
   funcion: number
   direccion: number
   cantidad: number
+  /** La envoltura con que se preguntó: dice dónde van los datos en `hex`. */
+  dialecto?: Dialecto
   /** A qué velocidad se habló. Nulo por red. */
   baudios: number | null
   /** Por qué no sirvió: silencio, ruido o la excepción del equipo. */

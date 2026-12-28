@@ -78,6 +78,7 @@ export class LectorPerfil {
     this.maestro = maestro
     this.perfil = perfil
     this.id = id
+    maestro.conoce(id, perfil)
     maestro.pausaMs = perfil.comunicacion.pausaMs
     maestro.esperaMs = perfil.comunicacion.esperaMs
   }

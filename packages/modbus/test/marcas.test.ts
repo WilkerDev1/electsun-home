@@ -178,3 +178,24 @@ describe('direcciones que no son de fábrica', () => {
     } finally { await h!.transporte.cerrar() }
   }, 30_000)
 })
+
+describe('el de la última vez', () => {
+  it.each(perfiles.filter((p) => p.registros.some((r) => r.clave === 'identidad.serie')).map((p) => [p.id, p] as const))('%s: con la misma serie basta una pregunta; con otra, o si es de otra marca, se reconoce desde cero', async (id, p) => {
+    const e = new Esclavo({ registros: imitar(p) }), a = (await buscar(e.abridor(), { perfiles, esperaMs: 40 })).hallazgo!
+    const conocida = { ajustes: a.ajustes, id: a.id, dialecto: a.dialecto }, recordado = { perfil: id, serie: a.serie!, candidatos: a.puntajes.map((x) => ({ perfil: x.perfil.id, puntos: x.puntos })) }
+    await a.transporte.cerrar()
+    const otraVez = async () => { const n = e.peticiones.length, { hallazgo: h } = await buscar(e.abridor(), { perfiles, esperaMs: 40, conocida, recordado }); await h!.transporte.cerrar(); return { h: h!, preguntas: e.peticiones.length - n } }
+    const mismo = await otraVez()
+    expect(mismo).toMatchObject({ preguntas: 1, h: { perfil: { id }, serie: a.serie } })
+    expect(mismo.h.puntajes.map((x) => [x.perfil.id, x.puntos])).toEqual(a.puntajes.map((x) => [x.perfil.id, x.puntos]))
+    const r = p.registros.find((x) => x.clave === 'identidad.serie')!
+    e.o.registros[r.funcion]![r.direccion + 1] = 0x3737
+    const otro = await otraVez()
+    expect(otro.h.perfil?.id).toBe(id)
+    expect(otro.h.serie).not.toBe(a.serie)
+    expect(otro.preguntas).toBeGreaterThan(5)
+    const ajeno = perfiles.find((x) => x.marca !== p.marca && x.id === (id === 'deye' ? 'huawei-sun2000' : 'deye'))!
+    e.o = { ...e.o, registros: imitar(ajeno) }
+    expect((await otraVez()).h.perfil?.id).toBe(ajeno.id)
+  }, 30_000)
+})

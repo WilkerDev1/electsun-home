@@ -1,12 +1,12 @@
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Perfil } from '@electsun/contratos'
-import { bluetoothDe, ErrorModbus, type Funcion, Grabador, type Maestro, type Rango, type Volcado } from '@electsun/modbus'
+import { bluetoothDe, ErrorModbus, type Funcion, Grabador, type Maestro, type Rango, sinVedados, type Vedado, type Volcado } from '@electsun/modbus'
 import { conBluetooth } from '@electsun/modbus/bluetooth'
 import { comparar } from './analisis.ts'
 import { guardarJson, leerJson, marcaTiempo, nuevoVolcado, type Opciones } from './conexion.ts'
 import { Aviso } from './consola.ts'
-import { MaestroLab, sinVedados, type Vedado } from './vedados.ts'
+import { MaestroLab } from './vedados.ts'
 
 const F = 3 as Funcion, TRAMO = 32, GRANO = 8
 /** Cada cuánto se mira si el equipo sigue como estaba. */

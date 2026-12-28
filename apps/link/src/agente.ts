@@ -3,7 +3,7 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
 import type { FaseLink, MsgEstado, MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
-import { adaptadores, bluetoothDe, type Direccion, esDeRed, type Grabador, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
+import { adaptadores, bluetoothDe, type Direccion, esDeRed, type Grabador, type Recordado, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
 import { type Modelo, presentar } from '@electsun/perfiles'
 import type { AjustesBluetooth, InversorBluetooth } from './bluetooth.ts'
 import { Cola } from './cola.ts'
@@ -13,6 +13,7 @@ import { Alarmas, type Evento, Inversor, oir, puertoUsb, seCerro, VigiaRed } fro
 import { Maquina } from './maquina.ts'
 import { salidaAInternet } from './red.ts'
 import { Servidor } from './servidor.ts'
+import { Tapador } from './tapar.ts'
 import type { Vista } from './ventana.ts'
 
 export const VERSION = '0.1.0'
@@ -53,6 +54,8 @@ export interface OpcionesAgente {
   /** Con varios, cada cuánto se vuelve a preguntar por uno que calla. */
   sondeoMs?: number
   ahora?: () => Date
+  /** Dónde está el inversor, para saber si allí es de noche. La máquina puede tener otra hora puesta: un servidor va en UTC. */
+  zona?: string
   grabador?: Grabador
   aviso?: (t: string) => void
   /** Algo cambió en lo que devuelve `vista()`. */
@@ -60,6 +63,8 @@ export interface OpcionesAgente {
   mirar?: (t: TramaVista) => void
 }
 
+const ZONA = 'America/Santo_Domingo'
+const horaEn = (zona: string, t: Date) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', hourCycle: 'h23' }).format(t))
 const sobre = () => ({ v: 1 as const, ts: new Date().toISOString() })
 const ipLocal = () => Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address
 const leer = <T>(f: string): T | null => { try { return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as T) : null } catch { return null } }
@@ -70,7 +75,9 @@ const sinAjustes = (k: string) => !k.startsWith('config.')
 
 /** Lo que sigue activo, con la hora en que empezó y, si es del inversor, su registro. Va a disco: un reinicio no lo olvida. */
 type Activo = Evento & { ts: string; registro?: string }
-type Recordada = Direccion & { perfil?: string | null }
+/** `mapas`: los perfiles que había entonces. Con otros, quizá ahora encaje uno mejor: se reconoce de cero. */
+type Recordada = Direccion & { perfil?: string | null; quien?: Recordado | null; mapas?: string }
+const mapasDe = (perfiles: readonly Perfil[]) => perfiles.map((p) => `${p.id}@${p.version}`).join()
 const claveDe = (e: Evento) => `${e.tipo}.${e.codigo}${e.idModbus ? `@${e.idModbus}` : ''}`
 const SIN_RESPUESTA = 'comunicacion.inversor_sin_respuesta'
 /** Lo que el lector anota cuando llegan bytes que no se entienden. */
@@ -107,6 +114,8 @@ interface Canal {
   id: number
   inversor: Inversor | null
   alarmas: Alarmas
+  /** El último reconocido en esta dirección, para volver rápido de un corte. */
+  recordado: Recordado | null
   /** Vueltas seguidas sin contestar, y lecturas que no parecen de él. */
   mudas: number
   dudas: number
@@ -124,6 +133,7 @@ export class Agente {
   readonly #cola: Cola
   readonly #activos: Map<string, Activo>
   readonly #alarmas: Alarmas
+  readonly #tapador: Tapador
   readonly #red: VigiaRed
   /** Vacío con un solo inversor. */
   readonly #canales: Canal[]
@@ -151,6 +161,8 @@ export class Agente {
   #nacio = 0
   #repeticion: NodeJS.Timeout | undefined
   #reidentificar = false
+  /** Lo pidió un técnico: esta vez no se da por bueno el de la última. */
+  #deCero = false
   /** El último que contestó, para quien mira mientras se busca otra vez. */
   #equipo: Vista['equipo'] = null
   #serie: string | null = null
@@ -189,12 +201,13 @@ export class Agente {
     this.#espacios = o.bluetooth?.espaciosS ?? ESPACIOS_S
     this.#siguiendo = Boolean(this.#ble && o.seguido)
     this.#cola = new Cola(this.#archivo('cola'))
+    this.#tapador = new Tapador(o.perfiles)
     const previos = leer<Activo[]>(this.#archivo('activos.json')) ?? []
     this.#activos = new Map(previos.map((a) => [claveDe(a), a]))
     const alarmasDe = (idModbus?: number) => new Alarmas(previos.flatMap(({ ts: _, registro, ...e }) => (registro && e.idModbus === idModbus ? [{ ...e, registro }] : [])))
     this.#alarmas = alarmasDe()
     this.#canales = !this.#ble && o.ids && o.ids.length > 1
-      ? o.ids.map((id) => ({ id, inversor: null, alarmas: alarmasDe(id), mudas: 0, dudas: 0, comprobado: 0, lenta: 0, proxima: 0 }))
+      ? o.ids.map((id) => ({ id, inversor: null, alarmas: alarmasDe(id), recordado: null, mudas: 0, dudas: 0, comprobado: 0, lenta: 0, proxima: 0 }))
       : []
     this.#red = new VigiaRed(this.#activos.has('red.sin_red') ? false : null)
     this.#perfil = o.perfiles.find((p) => p.id === leer<Recordada>(this.#archivo('ultimo-puerto.json'))?.perfil) ?? null
@@ -318,7 +331,7 @@ export class Agente {
   }
   /** El inversor calla. De noche, y si su perfil dice que sin sol se apaga, está dormido: no es una avería. */
   async #callado() {
-    const hora = (this.#o.ahora?.() ?? new Date()).getHours()
+    const hora = horaEn(this.#o.zona ?? ZONA, this.#o.ahora?.() ?? new Date())
     const dormido = Boolean(this.#perfil?.comunicacion.duermeSinSol) && (hora >= 17 || hora < 8) && this.#sol < 200 && !this.#activos.has(SIN_RESPUESTA)
     this.#dormir(dormido)
     this.#enlace.baja(!dormido)
@@ -430,9 +443,15 @@ export class Agente {
     await this.#contar(v, inversor.perfil)
   }
 
+  /** El único sitio por donde salen las tramas, por cable y por Bluetooth: aquí se les tapa la serie. */
+  #mirar(t: TramaVista) {
+    // Con varios en el cable pueden ser de marcas distintas: vale lo de todos los perfiles.
+    this.#o.mirar?.(this.#tapador.tapar(t, this.#canales.length ? null : this.perfil))
+  }
+
   #oyentes() {
     return {
-      ...(this.#o.grabador && { grabador: this.#o.grabador }), ...(this.#o.mirar && { mirar: this.#o.mirar }), contar: (t: TramaVista, deVuelta: boolean) => this.#enlace.trama(t, deVuelta),
+      ...(this.#o.grabador && { grabador: this.#o.grabador }), mirar: (t: TramaVista) => this.#mirar(t), contar: (t: TramaVista, deVuelta: boolean) => this.#enlace.trama(t, deVuelta),
       alOir: (dbm: number) => this.#enlace.oida(dbm), alConectar: () => { this.#enlace.sube(); this.#o.alCambiar?.() }, alSoltar: () => { this.#enlace.baja(); this.#o.alCambiar?.() },
     }
   }
@@ -519,6 +538,7 @@ export class Agente {
     // Con las direcciones dichas, la de la última vez solo vale si es una de ellas.
     const recordada = leer<Recordada>(this.#archivo('ultimo-puerto.json'))
     const conocida = this.#o.ids && recordada && !this.#o.ids.includes(recordada.id) ? null : recordada
+    const quien = !this.#deCero && conocida?.mapas === mapasDe(this.#o.perfiles) ? conocida.quien : null
     const escuchaS = this.#o.escuchaS ?? (this.#o.origen === 'real' ? 5 : 0)
     if (escuchaS) this.#pasar('oyendo')
     const oido = await oir(destino, conocida, escuchaS * 1000, this.#fin.signal)
@@ -537,27 +557,28 @@ export class Agente {
       // Con varios, todos hablan el mismo Modbus: la trama propia de un fabricante no sabe a cuál pregunta.
       const perfiles = this.#canales.length ? this.#o.perfiles.map((p) => ({ ...p, comunicacion: { ...p.comunicacion, tramaPropia: undefined } })) : this.#o.perfiles
       const ids = this.#o.ids
-      this.#inversor = await Inversor.conectar(destino, perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), mirar: (t) => { if (this.#inversor) this.#enlace.trama(t); this.#o.mirar?.(t) } }, {
+      this.#inversor = await Inversor.conectar(destino, perfiles, conocida, this.#fin.signal, { ...(this.#o.grabador && { grabador: this.#o.grabador }), mirar: (t) => { if (this.#inversor) this.#enlace.trama(t); this.#mirar(t) } }, {
         // Lo probable va solo la primera vez: las direcciones raras, en la segunda y una de cada tres desde ahí.
         ...(!ids && this.#sinHallar % 3 === 1 && { otrosIds: OTRAS_DIRECCIONES }),
-        ...(ids && { ids }),
+        ...(ids && { ids }), ...(quien && { recordado: quien }),
         alListar: (l) => { this.#busqueda = { van: 0, lista: l.map((d) => ({ baudios: d.ajustes.baudios, id: d.dialecto === 'lux' ? null : d.id })) } },
         alProbar: (_, van) => { if (this.#busqueda) this.#busqueda = { ...this.#busqueda, van }; this.#o.alCambiar?.() },
       })
     } finally { this.#busqueda = null; this.#o.alCambiar?.() }
     if (!this.#inversor) { this.#sinHallar++; this.#di('No contesta ningún inversor. Sigo probando.'); await this.#callado(); return false }
     this.#sinHallar = 0
+    this.#deCero = false
     const e = this.#inversor.equipo
     // Lo del equipo anterior no se enseña con el nombre del nuevo.
     if (this.#perfil?.id !== this.#inversor.perfil?.id || (this.#serie && e.serie && this.#serie !== e.serie)) this.#valores = {}
     this.#serie = e.serie
     this.#equipo = { ...e, serie: e.serie && `…${e.serie.slice(-4)}`, visto: new Date().toISOString() }
     this.#perfil = this.#inversor.perfil
-    this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil })
+    this.#recordar('ultimo-puerto.json', { ...this.#inversor.direccion, perfil: e.perfil, quien: this.#inversor.recordado, mapas: mapasDe(this.#o.perfiles) } satisfies Recordada)
     this.#contesta = true
     this.#di(this.#inversor.modelo ? `Reconocido: ${presentar(this.#inversor.modelo, e.modelo)} (${e.perfil})` : 'Contesta un equipo que no conozco. No invento valores: usa el laboratorio.')
     const principal = this.#canales.find((c) => c.id === this.#inversor!.direccion.id)
-    if (principal) { principal.inversor = this.#inversor; this.#contestaron = Date.now() }
+    if (principal) { principal.inversor = this.#inversor; principal.recordado = this.#inversor.recordado; this.#contestaron = Date.now() }
     this.#anunciarEquipo()
     this.#pasar(e.perfil ? 'leyendo' : 'desconocido')
     // Con varios, los demás pueden ser conocidos aunque este no lo sea.
@@ -588,9 +609,10 @@ export class Agente {
         }
         if (!c.inversor?.perfil) {
           const de = this.#canales.find((x) => x.inversor?.perfil)?.inversor ?? this.#inversor!
-          c.inversor = await Inversor.enElMismoCable(de, c.id, this.#o.perfiles, this.#fin.signal)
+          c.inversor = await Inversor.enElMismoCable(de, c.id, this.#o.perfiles, this.#fin.signal, c.recordado)
           if (!c.inversor) { await this.#comunicacion(false, undefined, c.id); continue }
           c.mudas = c.dudas = 0
+          c.recordado = c.inversor.recordado
           this.#di(c.inversor.modelo ? `Reconocido en la dirección ${c.id}: ${presentar(c.inversor.modelo, c.inversor.equipo.modelo)}` : `En la dirección ${c.id} contesta un equipo que no conozco`)
           this.#anunciarUno(c)
           if (!c.inversor.perfil) continue
@@ -772,6 +794,7 @@ export class Agente {
       }
       if (o.orden === 'identificar') {
         // Buscar deja un buen rato sin datos: solo se empieza de cero si lo que había dejó de contestar, o si alguien lo pide.
+        if (o.forzar) { this.#deCero = true; for (const c of this.#canales) c.recordado = null }
         if (this.#inversor && (o.forzar || !this.#contesta)) this.#reidentificar = true
         this.#despertar.abort()
         for (let i = 0; i < 1200 && !this.#fin.signal.aborted && (this.#reidentificar || !this.#inversor); i++) await dormir(100)

@@ -1,13 +1,15 @@
 import type { Api } from '@electsun/contratos'
 import { pesosDe, type Capa, type Pesos } from './luz'
 import { sentido, TRAMOS, velocidad, type Tramo } from './flujos'
+import { alDespertar, reposa } from '../../reposo'
 import { cableDe, type Camara, type Paquete } from './paquete'
 
 /**
  * Visor WebGL de un edificio. Suma las capas de luz una sola vez por cambio de hora y guarda el resultado;
  * en cada cuadro solo se copia esa imagen y se dibujan los pulsos. Si no hay pulsos ni cambios, no dibuja.
+ * Los pulsos van a 30 por segundo; solo mientras la vista se mueve va a todo lo que dé la pantalla.
  */
-const MAX = 7
+const MAX = 7, CUADRO = 1000 / 31
 /** Aumento desde el que la imagen normal se queda corta y se pide el detalle. */
 const CERCA = 1.4
 /** Distancia entre pulsos, en anchos de imagen. */
@@ -156,7 +158,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
 
   type Lamina = { t: WebGLTexture; w: number; h: number }
   let revelada: Lamina | null = null, ampliada: Lamina | null = null, marco: WebGLFramebuffer | null = null, cerca = 0
-  let sucia = true, cuadroPedido = 0, antes = 0, visible = true, listo = false, opaco = 0
+  let sucia = true, cuadroPedido = 0, antes = 0, visible = true, listo = false, opaco = 0, viaja = false
   const mira = { x: 0, y: 0, ax: 0, ay: 0 }, cam: { x: number; y: number; k: number } = { ...inicial.camara }
 
   // ── Cables ──
@@ -212,6 +214,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
   const dibujar = (t: number) => {
     cuadroPedido = 0
     if (cerrado || !visible || !listo) return
+    if (!viaja && t - antes < CUADRO - 2) return pedir()
     const dt = Math.min(0.05, (t - antes) / 1000 || 0); antes = t
     // Cuánto se mueve cada cosa; al llegar a su sitio se deja de dibujar.
     let mueve = false
@@ -223,6 +226,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     if (sucia) { componer(); sucia = false }
     const hay = ampliada && hayDetalle() ? 1 : 0
     cerca = e.quieto ? hay : hacia(cerca, hay, 6)
+    viaja = mueve
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, lona.width, lona.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT)
     gl.useProgram(copia.p); gl.bindVertexArray(cuadro)
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, revelada!.t); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas.get(paquete.profundidad.archivo)!)
@@ -240,13 +244,14 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     gl.uniform1f(pulso.u('grosor'), (4.2 + 2.6 * Math.min(2, cam.k - 1)) / (lona.clientWidth || 1) / cam.k); gl.uniform1f(pulso.u('paso'), PASO); gl.uniform3f(pulso.u('cam'), cam.x, cam.y, cam.k); gl.uniform1f(pulso.u('prop'), paquete.ancho / paquete.alto); gl.uniform2f(pulso.u('mira'), mira.x, mira.y)
     const claro = Math.min(1, Math.max(0, Math.min(e.d, 1 - e.d) / 0.12))
     gl.uniform1f(pulso.u('dia'), claro)
+    const anda = !e.quieto && !reposa()
     for (const c of cintas) {
       const w = e.flujos[c.tramo] ?? null, s = sentido(w)
       if (s) c.dir = s * c.signo
       const meta = s === 0 ? 0 : e.resaltado && e.resaltado !== c.tramo ? 0.18 : 1
       c.fuerza = e.quieto ? meta : hacia(c.fuerza, meta, 6)
       if (c.fuerza <= 0.002) continue
-      if (!e.quieto) { c.fase = (c.fase + dt * velocidad(w)) % 1000; mueve = true }
+      if (anda) { c.fase = (c.fase + dt * velocidad(w)) % 1000; mueve = true }
       gl.bindVertexArray(c.vao)
       gl.uniform3fv(pulso.u('color'), [...e.colores[c.tramo]])
       gl.uniform1f(pulso.u('fase'), c.fase); gl.uniform1f(pulso.u('largo'), c.largo); gl.uniform1f(pulso.u('fuerza'), c.fuerza * opaco); gl.uniform1f(pulso.u('dir'), c.dir)
@@ -255,6 +260,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     if (mueve) pedir()
   }
   const pedir = () => { if (!cuadroPedido && visible && !cerrado) cuadroPedido = requestAnimationFrame(dibujar) }
+  const dejarDeOir = alDespertar(pedir)
 
   const medir = () => {
     const k = Math.min(2, devicePixelRatio || 1), w = Math.round(lona.clientWidth * k), h = Math.round(lona.clientHeight * k)
@@ -289,7 +295,7 @@ export async function abrirLienzo(lona: HTMLCanvasElement, base: string, inicial
     mirar(x, y) { if (!e.quieto) { mira.ax = x; mira.ay = y; pedir() } },
     medir,
     cerrar() {
-      cerrado = true; cancelAnimationFrame(cuadroPedido); ojo.disconnect()
+      cerrado = true; dejarDeOir(); cancelAnimationFrame(cuadroPedido); ojo.disconnect()
       document.removeEventListener('visibilitychange', alVer); lona.removeEventListener('webglcontextlost', perdido)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     },

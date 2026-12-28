@@ -84,7 +84,11 @@ describe('Link por Bluetooth', () => {
     expect(dicho.join('\n')).toMatch(/Vuelta 1: [\d.]+ s conectado .*; tardó [\d.]+ s en conectar/)
     // Ni entera, ni sus últimas cifras, ni dentro de una trama en hexadecimal.
     for (const x of [SERIE, NOMBRE, SERIE.slice(-6)]) expect([x, JSON.stringify([msgs, dicho, a.vista()]).includes(x)]).toEqual([x, false])
-    expect(tramas.filter((x) => x.hex.includes(Buffer.from(SERIE.slice(-6)).toString('hex')) || (x.direccion <= 0x1a17 && x.direccion + x.cantidad > 0x1a10))).toEqual([])
+    expect(tramas.filter((x) => x.hex.includes(Buffer.from(SERIE.slice(-6)).toString('hex')))).toEqual([])
+    // La que la trae sale igual de larga, con el modelo a la vista y la serie tapada.
+    const [identidad] = tramas.filter((x) => x.sentido === 'tx' && x.direccion === 0x1a00)
+    expect(identidad!.hex).toHaveLength((5 + 2 * identidad!.cantidad) * 2)
+    expect([identidad!.hex.slice(6, 18), identidad!.hex.slice(70, 102)]).toEqual([Buffer.from('XTS-8K').toString('hex'), '2a'.repeat(16)])
     expect(tramas.length).toBeGreaterThan(10)
   }, 30_000)
 
@@ -200,8 +204,9 @@ describe('Link por Bluetooth', () => {
       // Los ajustes se miran aquí; al servidor no van.
       expect([Object.keys(todo.valores).filter((k) => k.startsWith('config.')), Object.keys(a.vista().valores).filter((k) => k.startsWith('config.'))]).toEqual([[], ['config.modoTrabajo']])
       expect(JSON.stringify([msgs, dicho, a.vista()])).not.toContain(SERIE.slice(-6))
-      // Cada pregunta y su respuesta se pueden ver, menos las de la serie; y todas cuentan.
-      const { enlace } = a.vista(), idas = tramas.filter((x) => x.sentido === 'rx'), vueltas = tramas.filter((x) => x.sentido === 'tx')
+      // Cada pregunta y su respuesta se pueden ver, sin la serie; y todas cuentan.
+      expect(tramas.filter((x) => x.hex.includes(Buffer.from(SERIE.slice(-6)).toString('hex')))).toEqual([])
+      const deDatos = tramas.slice(2 * QUIEN), { enlace } = a.vista(), idas = deDatos.filter((x) => x.sentido === 'rx'), vueltas = deDatos.filter((x) => x.sentido === 'tx')
       expect(new Set(idas.map((x) => x.direccion))).toEqual(new Set([...MOVIDO, ...LENTO]))
       expect(vueltas.every((x) => x.ms! >= 0)).toBe(true)
       expect(enlace).toMatchObject({ via: 'bluetooth', desde: expect.any(String), cortes: 0, senal: { dbm: -61, ts: expect.any(String) }, preguntas: { ilegibles: 0 }, msPregunta: { ultimo: expect.any(Number) } })

@@ -99,10 +99,13 @@ export class Puesto {
 
   private contar = (t: Trafico) => { for (const f of this.trafico) f(t) }
 
-  private vestir(c: ConfigPlanta): void {
+  private vivida(c: ConfigPlanta): Operacion {
     let o = this.vividas.get(c.combinacion)
     if (!o) this.vividas.set(c.combinacion, o = new Operacion(c, this.archivo(c)))
-    this.operacion = o
+    return o
+  }
+  private vestir(c: ConfigPlanta): void {
+    const o = this.operacion = this.vivida(c)
     this.perfil = elegirPerfil(c, this.o.perfiles)
     this.imagen = new Imagen(this.perfil, o.planta)
     this.radio = c.inversor.gemelo === 'weco-xts' ? new Radio({
@@ -156,10 +159,13 @@ export class Puesto {
         await this.lector.parar()
         await this.radio?.apagar()
         const antes = this.operacion
+        await antes.quieta()
         antes.guardar()
-        const momento = antes.momento
+        // Llegar puede costar segundos: va antes de ponerla. Luego solo falta lo que pasó mientras.
+        await this.vivida(c).seguirSinParar(antes.momento)
+        if (this.fin.signal.aborted) return
         this.vestir(c)
-        this.operacion.seguir(momento)
+        this.operacion.seguir(antes.momento)
         this.operacion.guardar()
         await this.puerto?.cambiar(this.enchufe())
         this.o.alElegir?.(id)
@@ -213,6 +219,7 @@ export class Puesto {
 
   async parar(): Promise<void> {
     this.fin.abort()
+    for (const o of this.vividas.values()) o.dejar()
     await this.turno
     await this.lector.parar()
     await this.radio?.apagar()

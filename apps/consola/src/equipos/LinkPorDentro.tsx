@@ -61,6 +61,17 @@ export function PulsoLink({ enlace: e, cinta, voz, alAbrir }: { enlace: Enlace |
   )
 }
 
+/** Cada cuánto llega una lectura de verdad: lo de en medio de las últimas. Nulo mientras no haya con qué saberlo. */
+export function ritmoLogrado(e: Enlace | undefined): number | null {
+  const t = (e?.reciente ?? []).slice(-12).map((x) => Date.parse(x.ts)), d = t.slice(1).map((x, i) => (x - t[i]!) / 1000).sort((a, b) => a - b)
+  return d.length < 3 ? null : d[Math.floor(d.length / 2)]!
+}
+/** El ritmo pedido y, si la vuelta no cabe en él, el que se consigue. */
+export function DatoRitmo({ pedido, enlace }: { pedido: number; enlace: Enlace | undefined }) {
+  const r = ritmoLogrado(enlace), cabe = r === null || r <= pedido * 1.1 + 0.2
+  return <Dato nombre="Ritmo">{cabe ? `${pedido} s` : <span className="no-cabe">{r.toFixed(1)} s<small>pedido, {pedido} s</small></span>}</Dato>
+}
+
 /** Lo del enlace que no está ya en la gráfica. */
 export const DatosEnlace = ({ e, leyendo = false }: { e: Enlace; /** Entre una lectura y otra puede soltarlo a propósito. */ leyendo?: boolean }) => (
   <>
@@ -73,8 +84,8 @@ export const DatosEnlace = ({ e, leyendo = false }: { e: Enlace; /** Entre una l
   </>
 )
 
-/** El aparato que hace de Link. Lo que no puede medir no sale. */
-export function LaMaquina({ m }: { m: Maquina }) {
+/** El aparato que hace de Link. Lo que no puede medir no sale. `simulado`: el Link corre en este mismo ordenador, y lo que se ve es suyo. */
+export function LaMaquina({ m, simulado = false }: { m: Maquina; simulado?: boolean }) {
   const gb = (mb: number) => (mb / 1024).toFixed(1), l = (n: NombreSigno | ReactNode, nombre: string, valor: ReactNode, lleno?: number, mal = false) => ({ n, nombre, valor, lleno, mal }), w = m.red?.via === 'wifi' && m.red.dbm !== null ? calidad('wifi', m.red.dbm) : null
   const losas = [
     m.cpuPct === null ? null : l('chip', 'Procesador', `${Math.round(m.cpuPct)}%`, m.cpuPct / 100, m.cpuPct > 90),
@@ -85,8 +96,8 @@ export function LaMaquina({ m }: { m: Maquina }) {
     m.red && (w ? l(<Barras n={w.barras} t={18} />, `Wi-Fi, ${w.dicho.toLowerCase()}`, `−${Math.abs(m.red.dbm!)} dBm`, undefined, w.barras === 1) : l(m.red.via === 'wifi' ? 'siempre' : 'nodo', 'Internet', m.red.via === 'wifi' ? 'Wi-Fi' : 'Por cable')),
   ].filter((x) => !!x)
   return (
-    <section className="maquina" aria-label="El aparato que hace de Link">
-      <h3>El aparato<small>encendido {hace(m.arranque)}</small></h3>
+    <section className="maquina" aria-label={simulado ? 'Esta máquina' : 'El aparato que hace de Link'}>
+      <h3>{simulado ? 'Esta máquina' : 'El aparato'}<small>encendido {hace(m.arranque)}</small></h3>
       <dl>{losas.map((x) => <div key={x.nombre} data-mal={x.mal || undefined}><dt>{typeof x.n === 'string' ? <Signo n={x.n as NombreSigno} t={16} /> : x.n}{x.nombre}</dt><dd>{x.valor}</dd>{x.lleno === undefined ? null : <i aria-hidden style={{ '--v': Math.min(1, x.lleno) } as CSSProperties} />}</div>)}</dl>
     </section>
   )

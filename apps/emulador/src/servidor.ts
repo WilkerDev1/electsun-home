@@ -54,7 +54,7 @@ const GRACIA = 8000
 
 const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
-export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = null): Server {
+export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = null, listo: () => boolean = () => true): Server {
   /** Quien esté mirando una planta ve cada cambio al momento, sin esperar al siguiente envío. */
   const miradas = new Map<Puesto, Set<() => void>>()
   const avisar = (p: Puesto) => { for (const f of miradas.get(p) ?? []) f() }
@@ -71,6 +71,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
     if (!LOCALES.has((req.headers.host ?? '').replace(/:\d+$/, ''))) return json(res, 403, { codigo: 'prohibido', mensaje: 'Solo local' })
     // Ni desde otra página: el navegador dice de dónde sale cada cambio.
     if (req.method !== 'GET' && req.headers.origin && req.headers.origin !== `http://${req.headers.host}`) return json(res, 403, { codigo: 'prohibido', mensaje: 'Solo desde la consola' })
+    if (!listo()) return json(res, 503, { codigo: 'arrancando', mensaje: 'El emulador está arrancando' })
     const { pathname } = new URL(req.url ?? '/', 'http://local')
     const [raiz, nombre, vista, ...resto] = pathname.split('/').filter(Boolean)
     const lee = req.method === 'GET'
@@ -106,7 +107,7 @@ export function crearServidor(puestos: Map<string, Puesto>, real: Real | null = 
         if (radio) await p.ajustarRadio(radio)
         if (ajustes.modo && !p.config.inversor.gemelo) throw new RangeError('A este inversor no se le cambia el modo')
         if (internet !== undefined) p.salida!.cortar(!internet)
-        p.operacion.ajustar({ ...ajustes, ...(hora === undefined ? {} : { hora: hora === null ? null : Date.parse(hora) / 1000 }) })
+        await p.operacion.ajustarSinParar({ ...ajustes, ...(hora === undefined ? {} : { hora: hora === null ? null : Date.parse(hora) / 1000 }) })
       } catch (e) { if (e instanceof RangeError) return json(res, 400, { codigo: 'entrada', mensaje: e.message }); throw e }
       json(res, 200, estadoDe(p))
       return avisar(p)

@@ -150,6 +150,8 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await b.ordenar(linkId, { id, orden: 'identificar', forzar: true })
     await hasta(() => b.de('respuesta').some((x) => x.id === id && x.ok))
     expect(dicho.filter((t) => t.startsWith('Buscando'))).toHaveLength(2)
+    // De cero: no da por bueno el que recordaba.
+    expect(e.peticiones.filter((p) => p.direccion === 183 && p.cantidad === 1)).toHaveLength(2)
     expect(e.recibido.every((x) => x[1] === 3 || x[1] === 4)).toBe(true)
   }, 40_000)
 
@@ -201,6 +203,34 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await hasta(() => b.de('telemetria').length > n + 1)
     expect(busquedas()).toBe(1)
   }, 40_000)
+
+  /** Las pruebas de reconocer a un Deye son lecturas de un solo registro; para leerlo se pide por bloques. */
+  const sueltas = (desde: number) => e.peticiones.slice(desde).filter((p) => p.cantidad === 1).length
+  it('si se corta el cable, al volver le basta la serie para saber que es el mismo; si es otro igual, se nota', async () => {
+    const { busquedas } = await conAvisos()
+    await hasta(() => b.de('telemetria').length >= 2)
+    expect(sueltas(0)).toBeGreaterThan(3)
+    const cortar = async () => { await bus.cerrar(); par.cerrar(); await hasta(() => agente.vista().fase !== 'leyendo'); const n = e.peticiones.length; await enchufar(); return n }
+    let desde = await cortar(), n = b.de('telemetria').length
+    await hasta(() => b.de('telemetria').length >= n + 2)
+    expect(e.peticiones[desde]).toMatchObject({ funcion: 3, direccion: 3, cantidad: 5 })
+    expect(sueltas(desde)).toBe(0)
+    expect(b.de('equipo').at(-1)).toEqual({ ...b.de('equipo')[0], ts: expect.any(String) })
+    // También recién arrancado.
+    await agente.parar()
+    desde = e.peticiones.length
+    agente = crear()
+    n = b.de('telemetria').length
+    agente.arrancar()
+    await hasta(() => b.de('telemetria').length >= n + 2)
+    expect(sueltas(desde)).toBe(0)
+    // Con otra serie es otro: se reconoce desde cero y se cuenta.
+    desde = await cortar()
+    ;[0x3236, 0x3030, 0x3030, 0x3039, 0x3939].forEach((x, i) => { e.o.registros[3]![3 + i] = x })
+    await hasta(() => b.de('equipo').at(-1)?.serie === '2600000999')
+    expect(sueltas(desde)).toBeGreaterThan(3)
+    expect(busquedas()).toBeGreaterThanOrEqual(2)
+  }, 60_000)
 
   it('otro equipo del mismo modelo se distingue por la serie', async () => {
     const { busquedas } = await conAvisos({ lentaS: 0.5 })
@@ -386,7 +416,7 @@ describe('Link contra un broker real y un inversor por pty', () => {
     await agente.parar()
     const duerme = deye.map((p) => ({ ...p, comunicacion: { ...p.comunicacion, duermeSinSol: true } }))
     e.o.registros[3]![186] = e.o.registros[3]![187] = 0
-    const nuevo = () => crear({ perfiles: duerme, ahora: () => new Date(2026, 0, 15, hora) })
+    const nuevo = () => crear({ perfiles: duerme, ahora: () => new Date(Date.UTC(2026, 0, 15, hora + 4)) })
     agente = nuevo(); agente.arrancar()
     await hasta(() => b.de('telemetria').length >= 2)
     await bus.cerrar()

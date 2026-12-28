@@ -1,6 +1,5 @@
 import type { Perfil } from '@electsun/contratos'
-import { buscarRespuesta, construirPeticion, construirRespuesta, type Dialecto, type Funcion, hex, leerPeticion, type Linea, type Peticion, Separador, textoAscii, type Volcado } from '@electsun/modbus'
-import { vedado } from './vedados.ts'
+import { buscarRespuesta, construirPeticion, construirRespuesta, type Dialecto, type Funcion, hex, leerPeticion, type Linea, type Peticion, Separador, textoAscii, vedado, type Volcado } from '@electsun/modbus'
 
 /** Tapa conservando la forma (letras → X, cifras → 0): así las reglas de identidad se siguen pudiendo probar. */
 export const tapar = (t: string) => t.replace(/[0-9]/g, '0').replace(/[a-z]/g, 'x').replace(/[A-Z]/g, 'X')
@@ -15,7 +14,7 @@ export function registrosSensibles(imagen: Imagen, perfil: Perfil | null): Map<s
   const publicos = new Set<string>()
   for (const k of imagen.keys()) { const [f, d] = k.split(':').map(Number) as [number, number]; if (vedado(f, d, 1, perfil)) s.set(k, () => 0) }
   for (const r of perfil?.registros ?? []) {
-    const ks = Array.from({ length: r.palabras }, (_, i) => clave(r.funcion, r.direccion + i))
+    const ks = [r, ...(r.copias ?? [])].flatMap((en) => Array.from({ length: r.palabras }, (_, i) => clave(en.funcion, en.direccion + i)))
     if (/^identidad\.serie/.test(r.clave)) ks.forEach((k) => s.set(k, r.tipo === 'ascii' ? taparPalabra : () => 0))
     else if (/^identidad\.(modelo|descripcion|firmware)/.test(r.clave)) ks.forEach((k) => publicos.add(k))
   }

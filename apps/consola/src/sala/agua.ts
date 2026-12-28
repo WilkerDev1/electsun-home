@@ -1,11 +1,12 @@
 import type { RGB } from '@electsun/tokens'
+import { alDespertar, reposa } from '../reposo'
 import { acercar, nada, type Corrientes } from './corrientes'
 import type { PlanoSala } from './plano'
 import { holgura, parejo, riosDe, type Rio } from './rios'
 
 /**
  * El agua de la sala: cada corriente es una cinta con volumen, luz y vetas que avanzan al paso de su potencia.
- * Debajo, la tierra cortada en capas, que cambia con la hora. Sin nada que mover no se dibuja un solo cuadro.
+ * Debajo, la tierra cortada en capas, que cambia con la hora. Sin nada que mover, o con nadie delante, no se dibuja un solo cuadro.
  */
 const VERT = `#version 300 es
 in vec2 p; in vec4 s; uniform vec2 tam; out vec4 e; void main(){ e=s; gl_Position=vec4(p.x/tam.x*2.-1., 1.-p.y/tam.y*2., 0., 1.); }`
@@ -132,10 +133,11 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
     gl.uniform1f(agua.u('hueco'), 1)
     lista.forEach((r, i) => { if (r.clase !== 'agua' || r.w0 >= 3) return; gl.uniform1f(agua.u('nace'), r.nace); gl.drawArrays(gl.TRIANGLE_STRIP, tramos[i]!.ini, tramos[i]!.n) })
     gl.uniform1f(agua.u('hueco'), 0)
+    const anda = corre && !quieto && !reposa()
     lista.forEach((r, i) => {
       if (r.w0 <= 0 && r.w1 <= 0) return
       let f = fases.get(r.id) ?? i * 137
-      if (corre && !quieto && r.paso) { f = (f + r.paso * dt) % 1e5; mueve = true }
+      if (anda && r.paso) { f = (f + r.paso * dt) % 1e5; mueve = true }
       fases.set(r.id, f)
       gl.uniform1f(agua.u('fase'), f); gl.uniform1f(agua.u('semilla'), (i * 0.37) % 5); gl.uniform3f(agua.u('mezcla'), ...r.mezcla); gl.uniform1f(agua.u('fuerza'), aparece)
       gl.uniform1f(agua.u('nace'), r.nace); gl.uniform1f(agua.u('muere'), r.muere)
@@ -146,6 +148,7 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
   }
   const pedir = () => { if (!pedido && visible && !cerrado) pedido = requestAnimationFrame(dibujar) }
 
+  const dejarDeOir = alDespertar(pedir)
   let enVista = true
   const alVer = () => { const v = enVista && !document.hidden; if (v === visible) return; visible = v; antes = performance.now(); if (v) pedir(); else { cancelAnimationFrame(pedido); pedido = 0 } }
   const ojo = new IntersectionObserver(([x]) => { enVista = x!.isIntersecting; alVer() })
@@ -159,6 +162,6 @@ export function abrirAgua(lona: HTMLCanvasElement, quieto: boolean): Agua | null
     },
     ambiente(a) { ambMeta = a; amb = amb ? { ...amb, suelo: a.suelo, halo: a.halo, solX: a.solX, brillo: a.brillo } : a; pedir() },
     correr(si) { corre = si; pedir() },
-    cerrar() { cerrado = true; cancelAnimationFrame(pedido); ojo.disconnect(); document.removeEventListener('visibilitychange', alVer); gl.getExtension('WEBGL_lose_context')?.loseContext() },
+    cerrar() { cerrado = true; dejarDeOir(); cancelAnimationFrame(pedido); ojo.disconnect(); document.removeEventListener('visibilitychange', alVer); gl.getExtension('WEBGL_lose_context')?.loseContext() },
   }
 }

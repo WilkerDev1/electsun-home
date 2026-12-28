@@ -14,7 +14,7 @@ export interface AjustesBluetooth { nombre?: string; buscarMs?: number; conectar
 export interface Ronda { vuelta: Vuelta; ms: number; ajenas: number }
 interface Mirar {
   grabador?: Grabador
-  /** Todas menos las que llevan la serie. */
+  /** Todas, tal cual: quien las enseñe tapa la serie (`tapar.ts`). */
   mirar?: (t: TramaVista) => void
   /** Todas, para contarlas. `deVuelta: false`, las de preguntar quién es. */
   contar?: (t: TramaVista, deVuelta: boolean) => void
@@ -140,8 +140,7 @@ export class InversorBluetooth {
     return conBluetooth({
       ...ajustes, ...(this.#nombre && { nombre: this.#nombre }), senal, ...(o.grabador && { grabador: o.grabador }),
       ...(o.alOir && { alOir: o.alOir }), ...(o.alConectar && { alConectar: o.alConectar }), alSoltar: (ms, espera) => { o.alMedir?.(ms, espera); o.alSoltar?.() },
-      // Las tramas que llevan la serie no se enseñan.
-      mirar: (t) => { o.contar?.(t, !conSerie); if (!conSerie) o.mirar?.(t) },
+      mirar: (t) => { o.contar?.(t, !conSerie); o.mirar?.(t) },
     }, async (t, nombre) => {
       const m = maestro(t), lector = () => new LectorPerfil(m, perfil(), this.perfil.comunicacion.ids[0]!)
       m.esperaMs = esperaMs

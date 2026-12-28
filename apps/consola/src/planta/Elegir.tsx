@@ -30,7 +30,7 @@ export function Elegir({ lugares, planta, combinacion, cambiandoA, noche, m, alE
           <button type="button" className="de-verdad-elegir" aria-pressed={planta === REAL} onClick={() => { if (planta === REAL) alCerrar(); else alElegir(REAL) }}>
             <img src={String(noche ? EDIFICIOS[r.escena].noche : EDIFICIOS[r.escena].dia)} alt="" /><span><b>{r.nombre ?? 'Inversor real'}</b><small><i className="punto" data-vivo={r.leyendo || undefined} />{r.leyendo ? 'En vivo' : 'Sin lecturas'}</small></span><DeVerdad />
           </button>
-        ) : null}
+        ) : <p className="dice">Sin Link real</p>}
         <h3 className="grupo-titulo"><Simulada dicho="Simuladas" /></h3>
         <div className="edificios" role="radiogroup" aria-label="Plantas simuladas">
           {lugares.lugares.map((x) => { const e = EDIFICIOS[x.escena]; return (

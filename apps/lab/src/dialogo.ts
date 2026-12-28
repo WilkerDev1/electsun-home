@@ -1,7 +1,6 @@
 import type { Perfil } from '@electsun/contratos'
-import { abridorVolcado, LectorPerfil, Maestro, type Ritmo, type TramaOida, type Volcado, type Vuelta } from '@electsun/modbus'
+import { abridorVolcado, LectorPerfil, Maestro, type Ritmo, type TramaOida, vedado, type Volcado, type Vuelta } from '@electsun/modbus'
 import { valorEn } from './analisis.ts'
-import { vedado } from './vedados.ts'
 
 /** Una lectura que otro equipo repite por el cable. */
 export interface Repetida { id: number; funcion: number; direccion: number; cantidad: number; veces: number; contestadas: number; rechazo: string | null; cadaMs: number | null }

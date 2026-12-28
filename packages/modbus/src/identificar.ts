@@ -20,6 +20,8 @@ export interface Hallazgo extends Direccion {
   puntajes: Puntaje[]
   explicacion: string
 }
+/** Lo que se sabe del último que se reconoció. Solo sirve con su serie: sin ella no se distingue de otro igual. */
+export interface Recordado { perfil: string; serie: string; candidatos: { perfil: string; puntos: number }[] }
 export interface Busqueda {
   hallazgo: Hallazgo | null
   /** Qué se oyó donde nadie contestó bien: orienta a quien está delante del inversor. */
@@ -30,6 +32,8 @@ export interface OpcionesBusqueda {
   perfiles: readonly Perfil[]
   /** Dónde contestó la última vez: se prueba primero. */
   conocida?: Direccion
+  /** Quién era: si en `conocida` contesta la misma serie, es él, y no se pasan las pruebas de todos los perfiles. */
+  recordado?: Recordado
   /** Barrido largo de velocidades, paridades e ID, para cuando lo probable no funcionó. */
   exhaustiva?: boolean
   /** Direcciones que ningún perfil trae de fábrica: se preguntan detrás de todo lo demás, a la velocidad de cada perfil. */
@@ -153,6 +157,11 @@ export async function buscar(abrir: Abrir, o: OpcionesBusqueda): Promise<Busqued
       }
       const maestro = new Maestro(transporte, { esperaMs: c.esperaMs, pausaMs: c.pausaMs, reintentos: 0, dialecto: c.dialecto })
       try {
+        const mismo = o.recordado && o.conocida && claveDireccion(c) === claveDireccion(o.conocida) ? await reencontrar(maestro, c, o.recordado, o.perfiles) : null
+        if (mismo) {
+          transporte = null
+          return { hallazgo: mismo, pistas, probadas }
+        }
         if (!(await contesta(maestro, c, pistas, o.senal))) continue
         o.alReconocer?.(c)
         const hallazgo = await reconocer(maestro, c, o.reconocer === false ? [] : o.perfiles, o.senal, o.esperaMs)
@@ -179,6 +188,17 @@ async function contesta(m: Maestro, c: Candidato, pistas: Busqueda['pistas'], se
     }
   }
   return false
+}
+
+/** Una sola pregunta: la serie, donde la pone el perfil de la última vez. Nulo si no contesta o es otra: entonces se reconoce desde cero. */
+export async function reencontrar(m: Maestro, d: Direccion, r: Recordado, perfiles: readonly Perfil[]): Promise<Hallazgo | null> {
+  const perfil = perfiles.find((p) => p.id === r.perfil)
+  if (!perfil) return null
+  m.esperaMs = Math.min(perfil.comunicacion.esperaMs, 1000)
+  m.reintentos = 0
+  if ((await leerSerie(m, d.id, perfil)) !== r.serie) return null
+  const puntajes = r.candidatos.flatMap(({ perfil: id, puntos }) => { const p = perfiles.find((x) => x.id === id); return p ? [{ perfil: p, puntos, razones: [] }] : [] })
+  return { ajustes: d.ajustes, id: d.id, dialecto: d.dialecto, transporte: m.transporte, serie: r.serie, perfil, puntajes, explicacion: `${perfil.marca} ${perfil.familia}: el mismo de la última vez, con su serie.` }
 }
 
 type Resultado = { palabras: number[] } | { excepcion: number } | { fallo: string }
