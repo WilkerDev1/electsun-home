@@ -132,11 +132,11 @@ export function conserva(nuevo: Cambios, habia: Cambios, D: ReadonlySet<string>)
   } as Cambios)
 }
 
-/** El mensaje si una capa pasa de lo que se guarda; nulo si cabe. */
+/** El mensaje si una capa pasa de lo que se guarda; nulo si cabe. Se cuenta lo que saldría en el teléfono y en la computadora, cada uno con lo suyo. */
 export function excede(c: Cambios): { codigo: 'demasiadas_tarjetas' | 'demasiadas_graficas'; mensaje: string } | null {
-  const ids = new Set((c.puestas ?? []).map((p) => p.id))
-  if ([...ids].filter((id) => tipoDe(id) === 'grafica').length > TOPE_GRAFICAS) return { codigo: 'demasiadas_graficas', mensaje: `Como mucho ${TOPE_GRAFICAS} gráficas propias en una vista.` }
-  if (ids.size > TOPE_TARJETAS) return { codigo: 'demasiadas_tarjetas', mensaje: `Como mucho ${TOPE_TARJETAS} tarjetas en una vista.` }
+  const cada = (['movil', 'ancho'] as const).map((f) => [...new Set([...(c.puestas ?? []), ...(c.en?.[f]?.puestas ?? [])].map((p) => p.id))])
+  if (cada.some((L) => L.filter((id) => tipoDe(id) === 'grafica').length > TOPE_GRAFICAS)) return { codigo: 'demasiadas_graficas', mensaje: `Como mucho ${TOPE_GRAFICAS} gráficas propias en una vista.` }
+  if (cada.some((L) => L.length > TOPE_TARJETAS)) return { codigo: 'demasiadas_tarjetas', mensaje: `Como mucho ${TOPE_TARJETAS} tarjetas en una vista.` }
   return null
 }
 
@@ -159,8 +159,8 @@ const CONTRARIA = { puestas: ['quitadas'], quitadas: ['puestas'], recogidas: ['a
  */
 export function funde(base: Cambios, mio: Cambios, suyo: Cambios): Cambios {
   type Parte = { [K in Lista]?: Cambios[K] | undefined }
-  /** Lo que yo hice con `k` desde `base`. */
-  const hice = (k: Lista, b: Parte | undefined, m: Parte | undefined) => { const antes = ids(b?.[k]); return ids(m?.[k]).filter((q) => !antes.includes(q)) }
+  /** Lo que yo hice con `k` desde `base`. Cambiar lo que mide una gráfica también es un gesto. */
+  const hice = (k: Lista, b: Parte | undefined, m: Parte | undefined) => { const antes: unknown[] = b?.[k] ?? []; return ids((m?.[k] ?? []).filter((x) => !antes.some((y) => igual(x, y)))) }
   const de = <K extends Lista>(k: K, b: Parte | undefined, m: Parte | undefined, s: Parte | undefined, ademas: readonly string[] = []) => {
     const contra = new Set([...CONTRARIA[k].flatMap((q) => hice(q, b, m)), ...ademas]), propias = new Set(ids(m?.[k]))
     return lista<string | { id: string }>(b?.[k], m?.[k], s?.[k], (x) => ids([x])[0]!).filter((x) => { const [q] = ids([x]); return !contra.has(q!) || propias.has(q!) })
