@@ -18,6 +18,7 @@ Decidido por el dueño el 27 de diciembre de 2026: app nativa para Android con e
 - **De dónde**: del servidor (`/movil/…`); si no contesta, de las publicaciones de GitHub. Lo que cuenta es la firma, no el sitio. Al volver privado el repositorio, GitHub deja de servir de repuesto sin clave.
 - **`capa`**: un número que sube cuando el binario cambia lo que ofrece a las pantallas. Un paquete solo entra en un binario de su misma `capa`; si no, se ofrece antes el APK. Es el `runtimeVersion` de Expo.
 - **Nunca deja la app rota**: el paquete nuevo arranca a prueba. Si las pantallas no dicen «listo», al abrir otra vez vuelve el de antes y ese no se reintenta. El que va dentro del APK queda siempre de último recurso.
+- **Pesa poco**: los dibujos son casi todo el paquete y ya van dentro del APK. Quien lleva un APK conocido baja uno ligero, solo con los dibujos que cambiaron (1 MB en vez de 29); el resto lo pone su APK. Sin esa coincidencia baja el entero. Si llega un APK con otros dibujos, el ligero deja de valer.
 - **Canales**: `pruebas` y `estable`.
 - El manifiesto va firmado y con un número que solo sube: uno viejo no se acepta aunque su firma valga.
 

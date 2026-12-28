@@ -12,13 +12,20 @@ use std::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{Fallo, manifiesto::Pantallas, paquete};
+use crate::{
+    Fallo,
+    manifiesto::{Archivo, Pantallas},
+    paquete,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Paquete {
     pub numero: u64,
     pub capa: u32,
     pub version: String,
+    /// Vino sin los dibujos: los pone el APK, y solo vale con uno que lleve estos.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +58,8 @@ pub struct Almacen {
     capa: u32,
     /// El número de las pantallas que van dentro del APK.
     numero_apk: u64,
+    /// La huella de los dibujos que van dentro del APK. Vacía: no se sabe, y solo entran paquetes enteros.
+    base: String,
     #[cfg(test)]
     corte: std::cell::Cell<Option<u32>>,
 }
@@ -74,11 +83,12 @@ pub(crate) fn hex(b: &[u8]) -> String {
 }
 
 impl Almacen {
-    pub fn nuevo(raiz: PathBuf, capa: u32, numero_apk: u64) -> Self {
+    pub fn nuevo(raiz: PathBuf, capa: u32, numero_apk: u64, base: String) -> Self {
         Self {
             raiz,
             capa,
             numero_apk,
+            base,
             #[cfg(test)]
             corte: Default::default(),
         }
@@ -124,7 +134,10 @@ impl Almacen {
 
     /// Lo que sigue valiendo con este binario.
     fn vale(&self, p: &Paquete) -> bool {
-        p.capa == self.capa && p.numero > self.numero_apk && self.carpeta(p.numero).join("index.html").is_file()
+        p.capa == self.capa
+            && p.numero > self.numero_apk
+            && p.base.as_ref().is_none_or(|b| *b == self.base)
+            && self.carpeta(p.numero).join("index.html").is_file()
     }
 
     /// Borra todo lo que no sea el estado ni las carpetas de `quedan`.
@@ -204,6 +217,11 @@ impl Almacen {
         Ok(())
     }
 
+    /// Lo que hay que bajar aquí, y si es sin los dibujos.
+    pub fn toca(&self, m: &Pantallas) -> (Archivo, bool) {
+        m.para(&self.base)
+    }
+
     /// Dónde se va bajando.
     pub fn bajada(&self, m: &Pantallas) -> PathBuf {
         self.raiz.join(format!("bajando-{}", m.numero))
@@ -213,8 +231,9 @@ impl Almacen {
     /// ahora mismo, que no se borra.
     pub fn coloca(&self, m: &Pantallas, bajado: &Path, sirviendo: Option<u64>) -> Result<(), Fallo> {
         self.admite(m)?;
+        let (toca, ligero) = self.toca(m);
         let (sha, bytes) = huella(bajado)?;
-        if bytes != m.bytes || sha != m.sha256 {
+        if bytes != toca.bytes || sha != toca.sha256 {
             let _ = fs::remove_file(bajado);
             return Err(Fallo::Huella);
         }
@@ -248,7 +267,7 @@ impl Almacen {
         self.paso()?;
         e.visto = m.numero;
         e.prueba = Some(Prueba {
-            paquete: Paquete { numero: m.numero, capa: m.capa, version: m.version.clone() },
+            paquete: Paquete { numero: m.numero, capa: m.capa, version: m.version.clone(), base: ligero.then(|| self.base.clone()) },
             intentado: false,
         });
         self.guarda(&e)?;

@@ -54,8 +54,12 @@ impl<R: Runtime> Assets<R> for Pantallas<R> {
     fn get(&self, clave: &AssetKey) -> Option<Cow<'_, [u8]>> {
         let e = self.sirviendo.eleccion();
         let dado = match &e.carpeta {
-            // Con un paquete no se mezcla nada del APK: lo que le falte, falta.
-            Some(c) => archivo(c, clave.as_ref()).and_then(|f| fs::read(f).ok()).map(Cow::Owned),
+            Some(c) => {
+                let suyo = archivo(c, clave.as_ref()).and_then(|f| fs::read(f).ok()).map(Cow::Owned);
+                // Un paquete ligero viene sin los dibujos que este APK ya trae. Lo demás no se mezcla: lo que falte, falta.
+                let ligero = e.paquete.as_ref().is_some_and(|p| p.base.is_some());
+                if suyo.is_none() && ligero && clave.as_ref().starts_with("/escenas/") { self.del_apk.get(clave) } else { suyo }
+            }
             None => self.del_apk.get(clave),
         };
         if dado.is_some() && clave.as_ref() == "/index.html" {

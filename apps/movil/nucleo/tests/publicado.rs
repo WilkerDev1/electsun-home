@@ -12,7 +12,7 @@ fn entra_lo_publicado_por_el_guion() {
     let raiz = std::env::temp_dir().join(format!("electsun-publicado-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&raiz);
     std::fs::create_dir_all(&raiz).unwrap();
-    let a = Almacen::nuevo(raiz.clone(), m.capa, 0);
+    let a = Almacen::nuevo(raiz.clone(), m.capa, 0, String::new());
     std::fs::write(a.bajada(&m), lee(&m.archivo)).unwrap();
     a.coloca(&m, &a.bajada(&m), None).unwrap();
     let e = a.arranca();

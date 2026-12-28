@@ -53,6 +53,8 @@ Construye `apps/web`, empaqueta, firma y sube el número. Copia la carpeta a `MO
 
 Con APK nuevo, sube `version` en `src-tauri/tauri.conf.json` y añade `--apk <archivo>` por cada arquitectura. Tiene que ir firmado con el mismo certificado que el instalado.
 
+Al publicar un APK, el guion guarda en `--salida` qué dibujos lleva (`base-<huella>.json`, sacado de `apps/web/dist-movil/escenas.json` o de `--escenas`). Con eso hace los paquetes ligeros de los tres últimos APK. **Usa siempre la misma `--salida`**: sin esas listas todo funciona igual, pero cada actualización baja entera. En GitHub cada publicación empieza de cero, así que ahí aún salen enteras.
+
 ## Volver atrás
 
 - **El paquete no arranca**: no hay que hacer nada. En cada teléfono vuelve el de antes al abrir otra vez, y ese no se reintenta.

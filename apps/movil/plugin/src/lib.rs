@@ -45,6 +45,8 @@ pub struct Ajustes {
     pub capa: u32,
     /// El número de las pantallas que van dentro de este APK.
     pub numero: u64,
+    /// La huella de los dibujos que van dentro de este APK.
+    pub base: &'static str,
     /// Solo en depuración se permite pedir en claro.
     pub depurando: bool,
 }
@@ -110,6 +112,7 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
                     bases,
                     solo_https: !ajustes.depurando,
                     capa: ajustes.capa,
+                    base: ajustes.base.to_owned(),
                 },
                 app.path().app_data_dir()?.join("pantallas"),
                 ajustes.numero,
