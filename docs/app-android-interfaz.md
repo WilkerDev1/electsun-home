@@ -28,11 +28,11 @@ node herramientas/mide-movil.mjs http://127.0.0.1:8150 [dist]       # lo que cue
 
 ## Solo se puede comprobar en el emulador o en un teléfono
 
-- **Teclado.** El binario deja pasar sus medidas al WebView, y desde la versión 139 el WebView también se encoge con él. Si algo sube el doble, hay que consumirlas en `miraBordes`. Mirar con Gboard y con el de Samsung, y con la barra de sugerencias.
+- **Teclado.** Desde la versión 139 el WebView también se encoge con él, y por eso el binario no le pasa sus medidas: solo las sabe la página (`--tec`). Mirar con Gboard y con el de Samsung, con la barra de sugerencias y con un WebView al día (el del emulador es el 133). Su color lo pone el teléfono, no la app.
 - **Gesto de atrás.** Desde los dos bordes, a medias y soltado rápido; en el inicio, que salga la animación de Android; con los tres botones.
 - **Vibración.** Que se note poca: menú, hojas, recorrer las barras de Energía. Con la vibración del sistema apagada, ninguna.
 - **Iconos de la hora.** De día y de noche, al bajar en el inicio, con la cámara y con una foto abiertas.
-- **Arranque.** Sin destello entre la pantalla de arranque y la primera, de día y de noche.
+- **Arranque.** El logotipo, quieto y en el mismo sitio desde la ventana de Android hasta la primera pantalla. Con el teléfono y la app en temas distintos, sin destello. Si cambias el tamaño del de `index.html`, cambia el de `apps/movil/icono/genera.ts`.
 - **Letra del sistema** al 130 % y al 200 %: aquí se imitó.
 - **S Pen.** Firmar con la mano apoyada, el botón para borrar, y que la presión se vea.
 - **Final de una lista.** El estirón de Android 12 lo pone el WebView: que no lo quite el binario.

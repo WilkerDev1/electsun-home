@@ -5,7 +5,7 @@ import { PONE, SALE, salePone } from '../src/fuentes/ficticia/datos/modelo.ts'
 import { resume, TOPE_LINEAS } from '../src/graficas/muchos.ts'
 import type { Linea } from '../src/graficas/Traza'
 import { DIA_ANCHO, nochesDe } from '../src/graficas/ventana.ts'
-import { buenRato, CALMA, temaA } from '../src/ui/tema.ts'
+import { buenRato, CALMA, minutosDelTema, temaA } from '../src/ui/tema.ts'
 import fs from 'node:fs'
 
 describe('el tema', () => {
@@ -16,6 +16,7 @@ describe('el tema', () => {
     expect(lee('estilos.css')).not.toMatch(/transition:[^;}]*background(-color)? var\(--efectoLento\)/)
   })
   it('según la hora: de día claro y de noche oscuro', () => { expect(temaA('hora', 12)).toBe('dia'); expect(temaA('hora', 21)).toBe('noche'); expect(temaA('hora', 3)).toBe('noche') })
+  it('los minutos que se le dan al binario son los del cambio', () => { const [a, z] = minutosDelTema(); for (const [m, t] of [[a - 1, 'noche'], [a, 'dia'], [z - 1, 'dia'], [z, 'noche']] as const) expect(temaA('hora', m / 60)).toBe(t); expect(a).toBeGreaterThan(300); expect(z).toBeLessThan(1200) })
   it('el contexto lo calcula con la hora de verdad, no con la que se mira', () => {
     const c = fs.readFileSync(new URL('../src/contexto.tsx', import.meta.url), 'utf8'); expect(c).toMatch(/tema = useTemaPuesto\(ahora,/); expect(c).not.toMatch(/temaA\(/)
   })

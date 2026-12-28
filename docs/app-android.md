@@ -17,12 +17,22 @@ Decidido por el dueño el 27 de diciembre de 2026: app nativa para Android con e
 
 - **De dónde**: del servidor (`/movil/…`); si no contesta, de las publicaciones de GitHub. Lo que cuenta es la firma, no el sitio. Al volver privado el repositorio, GitHub deja de servir de repuesto sin clave.
 - **`capa`**: un número que sube cuando el binario cambia lo que ofrece a las pantallas. Un paquete solo entra en un binario de su misma `capa`; si no, se ofrece antes el APK. Es el `runtimeVersion` de Expo.
+- **Cada `capa` tiene su manifiesto**, `<canal>-pantallas-<capa>.json`: sacar pantallas de una no deja sin las suyas a quien sigue en otra. Los binarios 0.1 y 0.2 piden `<canal>-pantallas.json`; el guion lo escribe solo al publicar la capa 2, y ahí se queda mientras quede alguien en ellos.
 - **Nunca deja la app rota**: el paquete nuevo arranca a prueba. Si las pantallas no dicen «listo», al abrir otra vez vuelve el de antes y ese no se reintenta. El que va dentro del APK queda siempre de último recurso.
 - **Pesa poco**: los dibujos son casi todo el paquete y ya van dentro del APK. Quien lleva un APK conocido baja uno ligero, solo con los dibujos que cambiaron (1 MB en vez de 29); el resto lo pone su APK. Sin esa coincidencia baja el entero. Si llega un APK con otros dibujos, el ligero deja de valer.
 - **Canales**: `pruebas` y `estable`.
 - El manifiesto va firmado y con un número que solo sube: uno viejo no se acepta aunque su firma valga.
 
 La idea de servir las pantallas desde disco cambiando `Context::assets` es de [tauri-plugin-hot-update](https://github.com/yanqianglu/tauri-plugin-hot-update) (MIT o Apache-2.0). Va por la 0.1.1 y casi nadie la usa aún: se toma la idea y se escribe aquí, con pruebas. El actualizador oficial de Tauri [no tiene Android](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/updater).
+
+### Al sacar una capa nueva
+
+1. Las últimas pantallas de la capa vieja, desde su rama: son las que tendrá quien tarde en actualizar.
+2. Subir `apps/movil/capa` y la versión, y compilar el APK.
+3. Publicar las pantallas de la capa nueva. Todavía no las pide nadie.
+4. Publicar el APK. Quien sigue en la vieja recibe sus pantallas y el aviso del APK.
+
+En cada paso, primero los paquetes, después la firma y al final el manifiesto: el guion dice el orden. Un arreglo urgente para la capa vieja sale de su rama y no toca la nueva. La 0.3.0 pide ya el nombre con número: antes de repartirla tiene que estar subido `<canal>-pantallas-2.json`.
 
 ## Fuera de la tienda
 
@@ -57,6 +67,11 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
 | aviso `instala` | `{ estado: 'pide' \| 'bien' \| 'mal', mensaje }`: el teléfono pide confirmar el APK, entró o no. Al entrar, Android cierra la app y no la vuelve a abrir, así que `bien` casi nunca llega a verse: hay que avisarlo antes de llamar a `instala()` |
+
+Dos cosas se dicen por atributos de la página y las recoge el puente, sin orden que llamar; con un binario que no las conozca no pasa nada, así que no piden otra `capa`:
+
+- `data-tema` y `data-tema-horas` (a qué minutos del día amanece y anochece; no está con un tema elegido): con qué tema abre Android la próxima vez. Con el tema según la hora, una alarma sin prisa lo cambia con la app cerrada; si el teléfono se reinicia, la alarma vuelve al abrir la app.
+- `data-arranque`, que lo pone el binario: el logotipo ya está puesto desde la ventana de arranque y el de la página no nace otra vez.
 
 Lo de fuera (WhatsApp, teléfono, correo, mapas) no pasa por aquí: un enlace normal lo abre el teléfono y la app se queda donde estaba.
 
@@ -101,5 +116,5 @@ Con Firebase (FCM): es el canal que el teléfono deja abierto para despertar una
 
 - **El WebView de cada teléfono es distinto.** Mínimo, Android 10 con WebView 120: las pantallas piden `AbortSignal.any` (116) y CSS anidado (120). El WebView se actualiza aparte del sistema; con uno más viejo la app lo dice y lleva a actualizarlo.
 - **La primera instalación** saca el aviso de «origen desconocido». Es de Android; se explica con capturas.
-- **La primera actualización desde la app** pide permitirle a Electsun Home instalar apps. Al darlo no sigue sola: hay que volver a pulsar. Las siguientes entran sin preguntar (visto en Android 16); con Android 10 u 11 pregunta siempre.
+- **La primera actualización desde la app** pide permitirle a Electsun Home instalar apps. Al darlo no sigue sola: hay que volver a pulsar. Las siguientes entran sin preguntar (visto en Android 16); con Android 10 u 11 pregunta siempre. Play Protect puede ofrecer mandar la app a Google para analizarla: «Más detalles» e «Instalar sin analizar» la pone sin subirla.
 - **Memoria de la Legion**: un solo emulador, con la gráfica del equipo, y los APK finales se compilan en GitHub.

@@ -23,6 +23,8 @@
         .marca-v .sol { transform-origin: 25px 57px; animation: marca-sale 600ms cubic-bezier(.2, .9, .3, 1.12) calc(90ms + var(--va)) both; }
         .marca-v .nivel { animation: marca-llena 440ms cubic-bezier(.2, .8, .3, 1) calc(400ms + var(--va)) both, marca-late 2.4s ease-in-out calc(1.6s + var(--va)) infinite; }
       }
+      /* En la app de Android el logotipo ya está puesto desde la ventana de arranque (lo dice el binario): no nace otra vez. */
+      [data-arranque] .marca-v :is(.casa, .sol) { animation: none; } @media (prefers-reduced-motion: no-preference) { [data-arranque] .marca-v .nivel { animation: marca-late 2.4s ease-in-out .3s infinite; } }
       @keyframes marca-sube { from { transform: translateY(14px); opacity: 0; } }
       @keyframes marca-sale { from { transform: translateY(16px) rotate(12deg); opacity: 0; } }
       @keyframes marca-llena { from { transform: translateY(22px); } }

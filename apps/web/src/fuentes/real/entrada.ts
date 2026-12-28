@@ -7,6 +7,7 @@ import { purgarCopias } from './copias.ts'
 import type { Corte } from '../../ui/reintento.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
 import { alCargar, dejarDeMirar } from './mirar.ts'
+import { siguePor } from '../../ui/dejada.ts'
 import { olvidaErrores } from '../../ui/errores.ts'
 import { crearAvisos } from './problemas.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, limpiar, mismoAcceso, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
@@ -50,7 +51,7 @@ export const oyeEntrada = (f: () => void) => { oyen.add(f); return () => { oyen.
 
 // Mirando, la clave no se pide encima: se vuelve a cargar y, con la sesión vencida, se sale a la ficha.
 fuente.alVencer(() => { if (mirando) { if (E.fase === 'dentro') location.reload() } else if (E.fase === 'dentro' && !E.vencida) { colas.vencer(); pon({ vencida: true }) } })
-const dentro = (usuario: Api.Usuario) => { arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false, sinAcceso: null }) }
+const dentro = (usuario: Api.Usuario) => { siguePor(usuario); arrancar(fuente, usuario); pon({ fase: 'dentro', usuario, vencida: false, bloqueada: false, sinAcceso: null }) }
 
 /** Con la sesión de quien está dentro, pero preguntando como a quien se mira. Lo suyo en el aparato no se toca. */
 async function abrirMirando() {
@@ -134,6 +135,6 @@ export async function entrarDemo(rol: Api.Rol): Promise<Mal | null> {
     return null
   } catch (e) { return malDe(e) }
 }
-export async function salir() { if (mirando) return negar(); ponPedido(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function salir() { if (mirando) return negar(); ponPedido(null); siguePor(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { if (mirando) return negar(); ponPedido(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function otraCuenta() { if (mirando) return negar(); ponPedido(null); siguePor(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }

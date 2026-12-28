@@ -1,6 +1,6 @@
 /// Las órdenes que las pantallas pueden pedir. La lista escrita está en `docs/app-android.md`.
 const ORDENES: &[&str] = &[
-    "capa", "listo", "barras", "vibra", "atras", "bordes",
+    "capa", "listo", "barras", "tema", "vibra", "atras", "bordes",
     "secreto_lee", "secreto_guarda", "secreto_borra",
     "actualiza_mira", "actualiza_instala",
     "archivo_abre", "archivo_comparte",

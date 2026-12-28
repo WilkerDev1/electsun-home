@@ -12,6 +12,7 @@ beforeAll(async () => {
   carpeta = mkdtempSync(join(tmpdir(), 'electsun-movil-'))
   writeFileSync(join(carpeta, 'pruebas-pantallas.json'), '{"numero":1}')
   writeFileSync(join(carpeta, 'pruebas-pantallas.json.minisig'), 'firma')
+  for (const capa of [2, 3]) { writeFileSync(join(carpeta, `pruebas-pantallas-${capa}.json`), `{"capa":${capa}}`); writeFileSync(join(carpeta, `pruebas-pantallas-${capa}.json.minisig`), `firma ${capa}`) }
   writeFileSync(join(carpeta, 'pantallas-pruebas-1.tar.gz'), 'paquete')
   writeFileSync(join(carpeta, 'electsun-home-0.1.0-x86_64.apk'), 'apk')
   writeFileSync(join(carpeta, '.oculto'), 'no')
@@ -92,6 +93,14 @@ describe('/movil', () => {
       expect(r.headers['cache-control']).toContain(cache)
     }
     expect((await pide('/movil/pruebas-pantallas.json')).body).toBe('{"numero":1}')
+  })
+  it('cada capa recibe su manifiesto, y la que no está no recibe otro', async () => {
+    for (const capa of [2, 3]) {
+      const m = await pide(`/movil/pruebas-pantallas-${capa}.json`), f = await pide(`/movil/pruebas-pantallas-${capa}.json.minisig`)
+      expect([m.json(), f.body]).toEqual([{ capa }, `firma ${capa}`])
+      for (const r of [m, f]) expect(r.headers['cache-control']).toBe('no-store')
+    }
+    expect((await pide('/movil/pruebas-pantallas-4.json')).statusCode).toBe(404)
   })
   it('sin listar, sin carpetas, sin ocultos, sin enlaces y sin salirse', async () => {
     for (const url of ['/movil', '/movil/', '/movil/nada.json', '/movil/.oculto', '/movil/sub', '/movil/sub/x.json', '/movil/enlace.json', '/movil/..%2f..%2fetc%2fpasswd', '/movil/%2e%2e%2fx', '/movil/../movil.test.ts']) {

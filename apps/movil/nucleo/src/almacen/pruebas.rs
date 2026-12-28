@@ -407,8 +407,8 @@ fn publica(en: &Path, f: &Firmante, numero: u64, paquete: &[u8]) {
     let m = manifiesto_de(numero, paquete);
     let datos = serde_json::to_vec(&m).unwrap();
     fs::write(en.join(&m.archivo), paquete).unwrap();
-    fs::write(en.join("pruebas-pantallas.json"), &datos).unwrap();
-    fs::write(en.join("pruebas-pantallas.json.minisig"), f.firma(&datos)).unwrap();
+    fs::write(en.join("pruebas-pantallas-1.json"), &datos).unwrap();
+    fs::write(en.join("pruebas-pantallas-1.json.minisig"), f.firma(&datos)).unwrap();
 }
 
 fn ajustes(f: &Firmante, bases: Vec<String>) -> Ajustes {
@@ -436,8 +436,35 @@ fn baja_comprueba_y_pone_a_prueba() {
     assert_eq!(a.mira_pantallas().map(|_| ()), Err(Fallo::Firma));
     // Sin firma, tampoco.
     publica(&web.0, &f, 8, &bueno("ocho"));
-    fs::remove_file(web.0.join("pruebas-pantallas.json.minisig")).unwrap();
+    fs::remove_file(web.0.join("pruebas-pantallas-1.json.minisig")).unwrap();
     assert!(matches!(a.mira_pantallas(), Err(Fallo::Red(_))));
+}
+
+#[test]
+fn cada_capa_pide_su_manifiesto() {
+    let (web, f) = (Carpeta::nueva(), Firmante::nuevo());
+    let (url, _) = servidor(web.0.clone());
+    for (capa, numero, que) in [(2, 20, "dos"), (3, 30, "tres")] {
+        let paquete = bueno(que);
+        let m = Pantallas { capa, ..manifiesto_de(numero, &paquete) };
+        let datos = serde_json::to_vec(&m).unwrap();
+        fs::write(web.0.join(&m.archivo), &paquete).unwrap();
+        fs::write(web.0.join(format!("pruebas-pantallas-{capa}.json")), &datos).unwrap();
+        fs::write(web.0.join(format!("pruebas-pantallas-{capa}.json.minisig")), f.firma(&datos)).unwrap();
+    }
+    for (capa, que) in [(2, "dos"), (3, "tres")] {
+        let c = Carpeta::nueva();
+        let a = Actualizador::nuevo(Ajustes { capa, ..ajustes(&f, vec![url.clone()]) }, c.0.join("p"), 1);
+        a.trae_pantallas(&a.mira_pantallas().unwrap().unwrap(), None).unwrap();
+        assert_eq!(texto(&a.arranca()), que);
+    }
+    // Si bajo el nombre de una llega el de otra, no entra.
+    for x in ["", ".minisig"] {
+        fs::copy(web.0.join(format!("pruebas-pantallas-3.json{x}")), web.0.join(format!("pruebas-pantallas-2.json{x}"))).unwrap();
+    }
+    let c = Carpeta::nueva();
+    let a = Actualizador::nuevo(Ajustes { capa: 2, ..ajustes(&f, vec![url]) }, c.0.join("p"), 1);
+    assert!(a.mira_pantallas().unwrap().is_none());
 }
 
 /// Publica `numero` entero y sin dibujos para el APK que lleva `base`.
@@ -450,8 +477,8 @@ fn publica_ligero(en: &Path, f: &Firmante, numero: u64, base: &str) {
     fs::write(en.join(&archivo.archivo), &ligero).unwrap();
     m.ligeros = vec![manifiesto::Ligero { base: base.into(), archivo }];
     let datos = serde_json::to_vec(&m).unwrap();
-    fs::write(en.join("pruebas-pantallas.json"), &datos).unwrap();
-    fs::write(en.join("pruebas-pantallas.json.minisig"), f.firma(&datos)).unwrap();
+    fs::write(en.join("pruebas-pantallas-1.json"), &datos).unwrap();
+    fs::write(en.join("pruebas-pantallas-1.json.minisig"), f.firma(&datos)).unwrap();
 }
 
 #[test]

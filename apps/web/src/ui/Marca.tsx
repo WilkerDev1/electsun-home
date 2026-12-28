@@ -15,7 +15,7 @@ export const Logo = ({ alto }: { alto?: number }) => <LogoDe tema={usarQuieto().
 export const Emblema = ({ alto = 34 }: { alto?: number }) => <svg className="marca-e" width={alto} height={alto} viewBox="23 23 62 62" role="img" aria-label="Electsun Home"><path fill="#F7A230" d={SOL} /><path className="marca-c" d={CASA} /><path fill="#31B6EF" d={BATERIA} /></svg>
 
 /** Cuándo empezó a moverse la de `index.html`: la de aquí sigue por donde iba en vez de nacer otra vez. */
-const inicio = typeof document === 'undefined' ? null : document.querySelector('.marca-v .casa')?.getAnimations?.()[0]?.startTime ?? null
+const inicio = typeof document === 'undefined' ? null : document.querySelector('.marca-v .nivel')?.getAnimations?.()[0]?.startTime ?? null
 /** La de `index.html`, mientras se abre la app: nace una vez y después la batería se vacía y se llena. */
 export function MarcaViva({ alto = 72 }: { alto?: number }) {
   const [va] = useState(() => typeof inicio === 'number' ? inicio - performance.now() : 0)

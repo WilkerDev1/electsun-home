@@ -6,18 +6,20 @@ import { join } from 'node:path'
 
 const AQUI = import.meta.dirname, TAURI = join(AQUI, '../src-tauri'), RES = join(TAURI, 'gen/android/app/src/main/res')
 
-function vector(svg: string, destino: string): void {
+/** `cabe`: de cuántas unidades es el cuadro donde va, centrado; `mide`, los dp que ocupa. `colores`: los que cambian con el tema. */
+function vector(svg: string, destino: string, o: { cabe?: number; mide?: number; colores?: Record<string, string> } = {}): void {
   const s = readFileSync(join(AQUI, svg), 'utf8')
   const lado = /viewBox="0 0 (\d+) \1"/.exec(s)?.[1]
   const trazos = [...s.matchAll(/<path fill="(#[0-9A-F]{6})" d="([^"]+)"\/>/g)]
   if (!lado || !trazos.length || trazos.length !== s.split('<').length - 3) throw new Error(`${svg}: solo trazos con color, en un cuadrado.`)
+  const cabe = o.cabe ?? Number(lado), corre = (cabe - Number(lado)) / 2
   writeFileSync(join(RES, 'drawable', destino), `<?xml version="1.0" encoding="utf-8"?>
 <!-- Sale de apps/movil/icono/${svg}: no lo cambies aquí. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="${lado}dp" android:height="${lado}dp"
-    android:viewportWidth="${lado}" android:viewportHeight="${lado}">
-${trazos.map(([, color, d]) => `    <path android:fillColor="${color}" android:pathData="${d}" />`).join('\n')}
-</vector>
+    android:width="${o.mide ?? lado}dp" android:height="${o.mide ?? lado}dp"
+    android:viewportWidth="${cabe}" android:viewportHeight="${cabe}">
+${corre ? `    <group android:translateX="${corre}" android:translateY="${corre}">\n` : ''}${trazos.map(([, color, d]) => `    <path android:fillColor="${o.colores?.[color!] ?? color}" android:pathData="${d}" />`).join('\n')}
+${corre ? '    </group>\n' : ''}</vector>
 `)
 }
 
@@ -30,6 +32,8 @@ vector('android-fondo.svg', 'ic_launcher_background.xml')
 vector('android-frente.svg', 'ic_launcher_foreground.xml')
 vector('android-monocromo.svg', 'ic_launcher_monochrome.xml')
 vector('aviso.svg', 'ic_aviso.xml')
+// El de arranque, en los 288 dp que da Android 12, del tamaño del de `apps/web/index.html`: 62 unidades en 72 px.
+vector('android-frente.svg', 'arranque_marca.xml', { mide: 288, cabe: 288 * 62 / 72, colores: { '#0F2C64': '@color/marca_casa' } })
 for (const [d, lado] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) png(lado, join(RES, `mipmap-${d}/ic_launcher.png`))
 for (const [n, lado] of Object.entries({ '32x32': 32, '128x128': 128, icon: 512 })) {
   const f = join(TAURI, `icons/${n}.png`)

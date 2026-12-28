@@ -61,7 +61,7 @@ impl Actualizador {
         if self.ajustes.clave.is_empty() {
             return Err(Fallo::SinClave);
         }
-        let nombre = format!("{}-pantallas.json", self.ajustes.canal);
+        let nombre = manifiesto::nombre_pantallas(&self.ajustes.canal, self.ajustes.capa);
         let (m, base) = self.red.manifiesto(&nombre, |d, f| manifiesto::pantallas(&self.ajustes.clave, d, f, &self.ajustes.canal))?;
         match self.almacen().admite(&m) {
             Ok(()) => Ok(Some(Hallazgo { manifiesto: m, base })),

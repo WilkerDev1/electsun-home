@@ -13,5 +13,7 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/electsun_archivos" />
         </provider>
+        <!-- Al amanecer y al anochecer, con el tema según la hora. Solo lo llama nuestra alarma. -->
+        <receiver android:name="net.electsun.plugin.CambiaTema" android:exported="false" />
     </application>
 </manifest>

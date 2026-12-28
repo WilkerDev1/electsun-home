@@ -136,6 +136,8 @@ export const hayFlota = () => !!DATOS
 export const falloFlota = () => (DATOS ? null : falloDe('flota')?.message ?? null)
 /** Sin conexión: de cuándo es lo que se ve. «las 3:20 pm» o «el 24 dic». */
 export function sinRedDe(): string | null { return red.sinDesde === null ? null : deCuando(red.sinDesde) }
+/** Recién vuelta la app y poniéndose al día: de cuándo es lo que aún se ve. */
+export const alDiaDe = (): string | null => (red.vuelve === null ? null : deCuando(red.vuelve))
 const deCuando = (ms: number) => { const t = local(ms, hora.zona); return t.dia === local(ahoraMs(), hora.zona).dia ? `las ${reloj(t.h)}` : `el ${corta(t.dia, false)}` }
 /** Algo que se está esperando y no va a llegar: por qué. Lo dice el indicador de carga. */
 export const atasco = (): Vacio | null => fallos().vacio

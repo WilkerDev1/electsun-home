@@ -14,6 +14,11 @@ pub const MAX_FIRMA: u64 = 4 * 1024;
 pub const MAX_PANTALLAS: u64 = 150 * 1024 * 1024;
 pub const MAX_APK: u64 = 250 * 1024 * 1024;
 
+/// Cada `capa` tiene el suyo: publicar pantallas de una nueva no deja sin las suyas a quien sigue en esta.
+pub fn nombre_pantallas(canal: &str, capa: u32) -> String {
+    format!("{canal}-pantallas-{capa}.json")
+}
+
 /// El paquete de pantallas de un canal.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pantallas {

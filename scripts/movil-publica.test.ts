@@ -24,12 +24,30 @@ it('firma el manifiesto, el número solo sube aunque el reloj vaya atrás y guar
   const a = pon(1000), b = pon(500), c = pon(2000), ruta = join(d, 'out/pruebas-pantallas.json')
   expect([a.numero, b.numero, c.numero]).toEqual([1000, 1001, 2000])
   expect(vale(ruta)).toBe(true)
-  expect(JSON.parse(readFileSync(ruta, 'utf8'))).toEqual(c)
+  expect(c).toMatchObject(JSON.parse(readFileSync(ruta, 'utf8')))
   expect(c.sha256).toBe(createHash('sha256').update(readFileSync(join(d, 'out', c.archivo))).digest('hex'))
   expect(readdirSync(join(d, 'out')).filter((f) => f.endsWith('.gz')).sort()).toEqual([b.archivo, c.archivo].sort())
   writeFileSync(ruta, readFileSync(ruta, 'utf8').replace('2000', '2001'))
   expect(vale(ruta)).toBe(false)
   expect(numeroNuevo(7, 3)).toBe(8)
+})
+it('cada capa tiene su manifiesto y sus paquetes; el nombre sin número es el de la 2', () => {
+  const salida = join(d, 'capas'), con = (capa: number, ahora: number) => publicaPantallas({ dist: join(d, 'dist'), salida, canal: 'pruebas', clave, version: 'x', ahora, capa })
+  const lee = (n: string) => JSON.parse(readFileSync(join(salida, n), 'utf8')) as { numero: number; capa: number; archivo: string }
+  con(2, 10); const dos = con(2, 20)
+  expect(lee('pruebas-pantallas.json')).toEqual(lee('pruebas-pantallas-2.json'))
+  // Varias de la nueva: a la 2 no se le toca ni el manifiesto ni el paquete.
+  con(3, 30); con(3, 40); const tres = con(3, 50)
+  expect([lee('pruebas-pantallas.json'), lee('pruebas-pantallas-2.json'), lee('pruebas-pantallas-3.json')].map((m) => [m.capa, m.numero])).toEqual([[2, 20], [2, 20], [3, 50]])
+  expect(readdirSync(salida).filter((f) => f.endsWith('.gz')).sort()).toEqual([dos.archivo, 'pantallas-pruebas-40.tar.gz', tres.archivo])
+  for (const n of ['pruebas-pantallas.json', 'pruebas-pantallas-2.json', 'pruebas-pantallas-3.json']) expect(vale(join(salida, n))).toBe(true)
+  // Y otra de la 2, aunque la 3 vaya por delante.
+  con(2, 60); expect([lee('pruebas-pantallas.json').numero, lee('pruebas-pantallas-3.json').numero]).toEqual([60, 50])
+  expect(readdirSync(salida)).toContain(tres.archivo)
+  // En el mismo segundo, o con el reloj atrás, no comparten paquete: cada manifiesto sigue diciendo la huella del suyo.
+  con(3, 60); con(2, 5)
+  for (const n of ['pruebas-pantallas-2.json', 'pruebas-pantallas-3.json']) { const m = lee(n) as unknown as { archivo: string; sha256: string }; expect(createHash('sha256').update(readFileSync(join(salida, m.archivo))).digest('hex')).toBe(m.sha256) }
+  expect([lee('pruebas-pantallas-3.json').numero, lee('pruebas-pantallas-2.json').numero]).toEqual([61, 62])
 })
 it('la clave vive fuera del repositorio, solo la lee su dueño y no se pisa', () => {
   expect(() => nuevaClave(join(RAIZ, 'apps/movil/k'))).toThrow(/fuera del repositorio/)
@@ -70,7 +88,7 @@ it('a quien ya tiene los dibujos solo le van los que cambian', () => {
   expect(lleva(m.archivo)).toHaveLength(4)
   expect(lleva(l.archivo)).toEqual(['./escenas/casa/lluvia.webp', './escenas/casa/noche.webp', './index.html'])
   expect(l.sha256).toBe(sha(readFileSync(join(salida, l.archivo))))
-  expect(JSON.parse(readFileSync(join(salida, 'pruebas-pantallas.json'), 'utf8'))).toEqual(m)
+  expect(m).toMatchObject(JSON.parse(readFileSync(join(salida, 'pruebas-pantallas.json'), 'utf8')))
   expect(vale(join(salida, 'pruebas-pantallas.json'))).toBe(true)
 
   // Un ligero por APK, y se van juntos con su paquete.
