@@ -1,4 +1,5 @@
 /** La agenda de la oficina: la semana de todo el equipo, lo que espera día y lo que pide una decisión. El orden es lo que se decide; las horas salen de él. */
+import { llano } from '../../texto.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as Puntero } from 'react'
 import { usar } from '../../contexto'
 import { num, reloj } from '../../datos/modelo.ts'
@@ -114,7 +115,7 @@ function Avisos({ A, elegir, tope = 99 }: { A: AvisoS[]; elegir: (id: string) =>
 }
 const esperaS = (f: FilaS) => (f.espera > 0 ? `hace ${f.espera} día${f.espera === 1 ? '' : 's'}` : f.espera === 0 ? 'hoy' : `en ${-f.espera} día${f.espera === -1 ? '' : 's'}`)
 function Cola({ F, elegir }: { F: FilaS[]; elegir: (id: string) => void }) {
-  const [busca, escribir] = useState(''), llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), L = useMemo(() => { const q = llano(busca.trim()); return q ? F.filter((f) => llano(`${f.casa.nombre} ${f.casa.cliente} ${f.casa.sector} ${f.casa.provincia ?? ''} ${f.motivos.map((m) => m.texto).join(' ')}`).includes(q)) : F }, [F, busca])
+  const [busca, escribir] = useState(''), L = useMemo(() => { const q = llano(busca.trim()); return q ? F.filter((f) => llano(`${f.casa.nombre} ${f.casa.cliente} ${f.casa.sector} ${f.casa.provincia ?? ''} ${f.motivos.map((m) => m.texto).join(' ')}`).includes(q)) : F }, [F, busca])
   return <section aria-label="Por agendar"><div className="cabeza"><h2 className="subtitulo">Por agendar</h2><b className="cuenta-g">{F.length}</b></div>{F.length > 8 && <label className="cl-bus as-bus"><Icono n="buscar" t={18} /><input type="search" value={busca} placeholder="Casa, zona o motivo" aria-label="Buscar en lo que espera día" onChange={(e) => escribir(e.target.value)} /></label>}
     <ul className="ad-sol as-cola">{L.map((f) => <li key={f.casa.id}><button type="button" onPointerDown={(e) => dispatchEvent(new CustomEvent('coge-cola', { detail: { e, q: { casa: f.casa.id, nombre: f.casa.nombre, visita: f.visita } } }))} onClick={() => !recien && elegir(f.casa.id)}><span className="fil-v"><VistaItem x={itemDe(f.casa.id)} zoom={1.3} ancho={360} />{f.grave && <i className="as-grave"><Icono n="alerta" t={15} /></i>}</span><span className="crece"><b>{f.casa.nombre}</b><small className="tinta2">{f.motivos.map((m) => m.texto).join(', ')}</small></span><span className="etiqueta tinta2 as-der">{duracion(f.minutos)}<br /><span className={f.espera > 14 ? 'ad-ojo' : ''}>{esperaS(f)}</span></span></button></li>)}{!L.length && <li className="b-nada"><Icono n="hecho" t={26} />{busca ? 'Nada con eso' : 'Nada por agendar'}</li>}</ul></section>
 }

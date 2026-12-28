@@ -57,6 +57,8 @@ export class ErrorDatos extends Error {
 const SIN_SERVICIO = 'sin_servicio'
 const nadieAtiende = (estado: number) => (estado >= 502 && estado <= 504) || (estado >= 520 && estado <= 530)
 /** Una respuesta mala, ya como error. Un 5xx sin nuestro código (una página en HTML) tampoco es de la API. */
+/** Lo que se le dice a quien lo pidió cuando algo no entra. */
+export const porque = (e: unknown): string => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 export function errorDe(estado: number, cuerpo: { codigo?: string; mensaje?: string; faltan?: { campo: string; texto: string }[]; espera?: number } | null, despues: string | null = null): ErrorDatos {
   if (nadieAtiende(estado) || (estado >= 500 && !cuerpo?.codigo)) return new ErrorDatos(estado, SIN_SERVICIO, 'Electsun no responde. Prueba en un rato.')
   const espera = cuerpo?.espera ?? Number(despues ?? NaN)

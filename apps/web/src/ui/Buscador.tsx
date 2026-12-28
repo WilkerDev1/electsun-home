@@ -1,3 +1,4 @@
+import { llano } from '../texto.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import { ponPedido } from '../datos/vinculo.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -16,7 +17,6 @@ import { cabeEnMenu, enBuscador, navega } from './Navegacion'
 import { useAtras } from './atras.ts'
 
 interface Hallado { id: string; grupo: string; n: NombreIcono; t: string; d?: string; mal?: boolean; vista?: React.ReactNode; al: () => void; busca: string }
-const llano = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 /** Buscador global: sistemas, clientes, equipos, visitas, pantallas y acciones. Ctrl K o /. Todo con el teclado. */
 export function Buscador() {
   const c = usarQuieto(), S = useNegocio(), { buscador, ponerBuscador, papel } = c, [q, poner] = useState(''), [i, elegir] = useState(0), lista = useRef<HTMLDivElement>(null), vez = useRef(0), abierto = useRef(false), antes = useRef<Element | null>(null)

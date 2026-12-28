@@ -1,5 +1,6 @@
 /** Los clientes del prototipo, sacados de su flota de ejemplo. Para ver las pantallas; se diseñan en el prototipo. */
-import type { FichaCliente, FilaCliente, Enlace, EntradaContacto, Plata } from '../../../datos/clientes.ts'
+import type { Enlace } from './acceso.ts'
+import type { FichaCliente, FilaCliente, EntradaContacto, Plata } from '../../../datos/clientes.ts'
 import { FLOTA } from './flota.ts'
 import type { Negocio } from './negocio.ts'
 
@@ -10,7 +11,6 @@ export const fichaDeCliente = (_id: string, _S: Negocio, _p: Plata): FichaClient
 export const falloFichaCliente = (_id: string): string | null => 'La ficha del cliente se ve en el prototipo.'
 export const guardaCliente = async (_id: string | null, _n: string, _c: EntradaContacto[]): Promise<{ id: string } | { mal: string }> => ({ mal: 'Aquí no se guarda.' })
 export const invitaCliente = async (_id: string): Promise<Enlace | string> => 'Aquí no se invita.'
-export const paraLlamar = (t: string | null) => t?.replace(/\D/g, '') || null
 export const refresca = (_id: string) => {}
 export const mesDe = (_d: number) => ''
 export interface ParaCotizar { id: string; nombre: string; telefono: string | null; sistemas: { id: string; nombre: string }[] }

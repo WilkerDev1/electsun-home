@@ -2,24 +2,21 @@ import { useSenal } from './visita/almacen.ts'
 import { avisosDe } from '../datos/app.ts'
 import { avisoDe } from '../datos/hogar.ts'
 import { reloj } from '../datos/modelo.ts'
-import { refrescar } from '../fuentes/motor.ts'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect } from 'react'
 import { muelles } from '../../tokens'
 import { usar, usarQuieto } from '../contexto'
 import { CasaViva } from '../escena/CasaViva'
 import { Icono } from '../iconos'
-import { quieto } from '../movimiento'
-import { BotonIcono, Brota, Carga, Cifra, Insignia } from '../ui/base'
+import { BotonIcono, Brota, Cifra } from '../ui/base'
 import { Corrida } from '../panel/Corrida'
 import { useVistaCliente } from '../panel/vivas'
-import { Capa, irA, navega } from '../ui/Navegacion'
+import { Capa, irA } from '../ui/Navegacion'
 import { AvisoEstado } from './bloques'
 import { Capas } from './cliente/Capas'
 import { piezasDe } from './cliente/piezas'
 import { FichaEquipo, ICONO, lecturasDe } from './equipos'
-import { tacto } from '../nativo/tacto.ts'
-import { Velo } from '../ui/Velo'
+import { InicioMovil } from '../ui/InicioMovil'
 
 const DE: Record<string, 'paneles' | 'inversor' | 'bateria' | 'medidor' | null> = { paneles: 'paneles', inversor: 'inversor', bateria: 'bateria', red: 'medidor', medidor: 'medidor', casa: null }
 /** Lo que se ve al acercarse a un equipo: sus lecturas encima de la casa y la puerta a su ficha. */
@@ -30,38 +27,15 @@ function Cerca() {
       <div className="bloque" style={{ borderRadius: 0, gridTemplateColumns: `repeat(${Math.max(1, L.length || 1)}, 1fr)` }}>{id ? L.map((l) => <div key={l.nombre} className="celda dato" style={{ padding: 12 }}><span className="cifra-s">{l.texto ?? <Cifra v={l.v} dec={l.dec > 1 ? 1 : l.dec} u={l.u} />}</span><span className="mini tinta2">{l.nombre}</span></div>) : <div className="celda dato" style={{ padding: 12 }}><span className="cifra-s"><Cifra v={c.m.casa} u="kW" /></span><span className="mini tinta2">gastando</span></div>}</div></div>
   </motion.div>}</AnimatePresence>
 }
-/** Tirar hacia abajo: la forma se va transformando con el dedo y, al soltar, da vueltas hasta que llega la lectura. */
-export function useTirar(al: () => void) {
-  // En la app, la forma que baja es la que responde al tirón: la página no se estira además.
-  useEffect(() => { const r = document.documentElement; r.dataset.tira = 'si'; return () => { delete r.dataset.tira } }, [])
-  const [y, poner] = useState(0), [cargando, cargar] = useState(false), ini = useRef<number | null>(null)
-  // Con dos dedos no se tira de la página: se está acercando un mapa.
-  const baja = (e: PointerEvent) => { if (!e.isPrimary) { ini.current = null; poner(0); return } if (e.pointerType !== 'mouse' && scrollY <= 0 && !cargando && !(e.target as Element).closest('svg[role=slider]')) ini.current = e.clientY }
-  const mueve = (e: PointerEvent) => { if (ini.current !== null) { const d = e.clientY - ini.current; if (d > 0 && scrollY <= 0) { const z = Math.min(110, d * 0.45); if (z > 62 && y <= 62) tacto('umbral'); poner(z) } else { ini.current = null; poner(0) } } }
-  const suelta = () => { if (ini.current === null) return; ini.current = null; if (y > 62) { poner(70); cargar(true); setTimeout(() => { cargar(false); poner(0); al() }, quieto() ? 200 : 1700) } else poner(0) }
-  return { y, cargando, eventos: { onPointerDown: baja, onPointerMove: mueve, onPointerUp: suelta, onPointerCancel: suelta } }
-}
 export function ClienteMovil() {
-  const c = usarQuieto(), { ponerMenu, sistema: s, enfocar, avisar, panel, abrir, estado, ahora } = c, hay = !!avisoDe(s, estado, ahora), E = useVistaCliente('inicio-cliente', false), P = piezasDe(s, false), { senal } = useSenal(), tirar = useTirar(() => { refrescar(); avisar('Al día') }), [baja, bajar] = useState(false), antes = useRef(0)
-  useEffect(() => { const f = () => { const y = scrollY; if (Math.abs(y - antes.current) > 8) { bajar(y > antes.current && y > 240); antes.current = y } }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [])
+  const { ponerMenu, sistema: s, enfocar, panel, abrir, estado, ahora } = usarQuieto(), hay = !!avisoDe(s, estado, ahora), E = useVistaCliente('inicio-cliente', false), P = piezasDe(s, false), { senal } = useSenal()
   useEffect(() => enfocar(null), [s.id]) // eslint-disable-line
-  return (
-    <div className="movil" {...tirar.eventos}>
-      <Velo />
-      <header className="m-barra"><BotonIcono n="menu" nombre="Abrir el menú" onClick={() => ponerMenu(true)} /><button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}{!senal && <small><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</span><Icono n="abajo" t={18} /></button><BotonIcono n="campana" nombre={`Avisos: ${avisosDe('cliente')} sin leer`} aviso={avisosDe('cliente')} onClick={() => irA('avisos')} /></header>
-      {(tirar.y > 2 || tirar.cargando) && <div className="m-tirar" style={{ translate: `-50% ${tirar.y}px`, opacity: Math.min(1, tirar.y / 40) }}><Carga gira avance={tirar.cargando ? undefined : tirar.y / 110} /></div>}
-      <main style={{ translate: `0 ${tirar.y * 0.5}px`, transition: tirar.y && !tirar.cargando ? 'none' : 'translate var(--espacio)' }}>
-        <h1 className="oculto">{s.nombre}, inicio</h1>
-        <section className="m-heroe" aria-label="Tu casa ahora"><CasaViva modo="movil" /><Cerca /></section>
-        <div className="m-cuerpo">
-          {hay && <Brota><AvisoEstado /></Brota>}
-          <Corrida E={E} piezas={P} donde={s.nombre} primeras={3} />
-        </div>
-      </main>
-      <nav className={`flota ${baja ? 'corta-b' : ''}`} aria-label="Principal"><div className="flota-b">{([['inicio', 'inicio', 'Inicio'], ['grafica', 'energia', 'Energía'], ['equipos', 'equipos', 'Equipos']] as const).map(([n, id, t]) => <button type="button" key={id} aria-current={id === 'inicio' ? 'page' : undefined} aria-label={t} onClick={() => (id === 'inicio' ? scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' }) : navega(c, id, t))}><Icono n={n} /><span>{t}</span></button>)}</div>
-        <button type="button" className="flota-f" onClick={() => irA('pedir')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
-      <Capas />
-      <Capa abierta={panel?.tipo === 'equipo'} cerrar={() => abrir(null)} lado="abajo" nombre="Ficha del equipo">{panel?.tipo === 'equipo' && <FichaEquipo id={panel.id as 'link'} />}</Capa>
-    </div>
-  )
+  return <InicioMovil titulo={`${s.nombre}, inicio`} avisos={{ cuantos: avisosDe('cliente'), nombre: `Avisos: ${avisosDe('cliente')} sin leer`, abrir: () => irA('avisos') }}
+    centro={<button type="button" className="m-sis" onClick={() => ponerMenu(true)}><span className="corta">{s.nombre}{!senal && <small><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</span><Icono n="abajo" t={18} /></button>}
+    heroe={<section className="m-heroe" aria-label="Tu casa ahora"><CasaViva modo="movil" /><Cerca /></section>}
+    destinos={[{ n: 'grafica', id: 'energia', t: 'Energía' }, { n: 'equipos', id: 'equipos', t: 'Equipos' }]} accion={{ n: 'llave', nombre: 'Pedir servicio', t: 27, hacer: () => irA('pedir') }}
+    capas={<><Capas /><Capa abierta={panel?.tipo === 'equipo'} cerrar={() => abrir(null)} lado="abajo" nombre="Ficha del equipo">{panel?.tipo === 'equipo' && <FichaEquipo id={panel.id as 'link'} />}</Capa></>}>
+    {hay && <Brota><AvisoEstado /></Brota>}
+    <Corrida E={E} piezas={P} donde={s.nombre} primeras={3} />
+  </InicioMovil>
 }

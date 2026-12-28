@@ -1,7 +1,9 @@
+import { marcable } from '../../telefono.ts'
+import { llano } from '../../texto.ts'
 import { Fragment, useMemo, useState } from 'react'
 import { usar } from '../../contexto'
 import { encendida } from '../../datos/funciones.ts'
-import { filasClientes, paraLlamar, refresca, type FilaCliente, type Pendiente } from '../../datos/clientes.ts'
+import { filasClientes, refresca, type FilaCliente, type Pendiente } from '../../datos/clientes.ts'
 import { itemPor, type Item } from '../../datos/flota.ts'
 import { num } from '../../datos/modelo.ts'
 import { fecha } from '../../datos/negocio.ts'
@@ -40,7 +42,7 @@ export function useHaz(cliente: string) {
 export const ACCESO = { entra: { n: 'hecho', t: 'Usa la app' }, invitado: { n: 'reloj', t: 'Invitado, no ha entrado' }, sin: { n: 'menos', t: 'Sin acceso a la app' } } as const
 /** Llamar, escribir por WhatsApp o por correo. Lo que falta no sale apagado: no sale. */
 export function Hablar({ telefono, correo, nombre }: { telefono: string | null; correo: string | null; nombre: string }) {
-  const t = paraLlamar(telefono)
+  const t = marcable(telefono)
   return <div className="fila cl-hab">{t && <><a className="bt chico tono" href={`tel:+${t}`}><Icono n="telefono" t={18} />Llamar</a><a className="bt chico tono" href={`https://wa.me/${t}`} target="_blank" rel="noopener noreferrer"><Icono n="chat" t={18} />WhatsApp</a></>}{correo && <a className="ic chico claro" href={`mailto:${correo}`} aria-label={`Escribir a ${correo}`} title={`Escribir a ${nombre}`}><Icono n="correo" t={20} /></a>}</div>
 }
 
@@ -51,7 +53,6 @@ const Debe = ({ q, corto }: { q: FilaCliente; corto?: boolean }) => (!q.debe.len
 type Filtro = 'todos' | 'urge' | 'debe' | 'plan' | 'app'
 const FILTROS: Record<Filtro, (q: FilaCliente) => boolean> = { todos: () => true, urge, debe: vencida, plan: (q) => q.planes.de > q.planes.vigentes, app: (q) => q.acceso.estado !== 'entra' }
 const NOMBRE_FILTRO: Record<Filtro, string> = { todos: 'Todos', urge: 'Con algo por hacer', debe: 'Deben hace más de 30 días', plan: 'Sin plan', app: 'Sin entrar a la app' }
-const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Pasados los seis meses la escala se aprieta: quien lleva un año o dos sin visita cabe igual, y en su orden. */
 const lejos = (d: number) => (d <= 182 ? d : 182 + 56 * (1 - Math.exp((182 - d) / 200)))

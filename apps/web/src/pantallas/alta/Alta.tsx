@@ -1,3 +1,4 @@
+import { llano } from '../../texto.ts'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { usar } from '../../contexto'
 import { filasClientes, type FilaCliente } from '../../datos/clientes.ts'
@@ -23,7 +24,7 @@ export function Paso({ titulo, sub, children }: { titulo: string; sub?: string; 
   if (ancha) return <Escritorio recogida titulo={<span className="migas"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} />{t}</span>}>{children}</Escritorio>
   return <div className="adm-m al-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver" onClick={volver} />{t}<BotonProblema /></header><main>{children}</main></div>
 }
-const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), TANDA = 60
+const TANDA = 60
 /** De quién es. Los que aún no tienen sistema van primero: es casi siempre a lo que se entra. */
 function Quien({ L }: { L: FilaCliente[] }) {
   const { ir, ancha } = usar(), [t, escribir] = useState(''), [hasta, mas] = useState(TANDA), campo = useRef<HTMLInputElement>(null)

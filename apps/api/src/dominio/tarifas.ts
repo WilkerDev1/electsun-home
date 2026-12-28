@@ -2,6 +2,7 @@
  * Lo que cobra cada distribuidora, como datos (`datos/tarifas.json`): cada cuadro con sus fechas, su resolución y su fuente. El
  * del trimestre siguiente es una fila más. Un periodo usa el suyo; sin él, el más cercano, y se dice.
  */
+import { llano } from './texto.ts'
 import { z } from 'zod'
 import { DISTRIBUIDORAS, type Api } from '@electsun/contratos'
 import crudo from '../datos/tarifas.json' with { type: 'json' }
@@ -76,16 +77,15 @@ const NORTE = ['santiago', 'la vega', 'duarte', 'puerto plata', 'espaillat', 'ma
 const SUR = ['san cristobal', 'san jose de ocoa', 'azua', 'san juan', 'elias pina', 'baoruco', 'bahoruco', 'independencia', 'barahona', 'pedernales', 'peravia']
 const ESTE = ['monte plata', 'hato mayor', 'san pedro de macoris', 'el seibo', 'la romana']
 const ZONA_CEPM = /punta cana|bavaro|veron|macao|cortecito|cabeza de toro|uvero alto|cap cana|bayahibe/
-const llano = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 /** El límite entre Edesur y Edeeste en la capital es la avenida Máximo Gómez. A menos de un kilómetro no se propone ninguna. */
 const MAXIMO_GOMEZ = -69.91, CERCA = 0.01
 /** La que probablemente le cobra. Es una propuesta: lo confirma quien paga. */
 export function proponer(s: { provincia: string | null; sector: string; longitud: number }): Api.Distribuidora | null {
-  const p = llano(s.provincia ?? '')
+  const p = llano(s.provincia ?? '').trim()
   if (NORTE.includes(p)) return 'EDENORTE'
   if (SUR.includes(p)) return 'EDESUR'
   if (ESTE.includes(p)) return 'EDEESTE'
-  if (p === 'la altagracia') return ZONA_CEPM.test(llano(s.sector)) ? 'CEPM' : 'EDEESTE'
+  if (p === 'la altagracia') return ZONA_CEPM.test(llano(s.sector).trim()) ? 'CEPM' : 'EDEESTE'
   if (p === 'distrito nacional' || p === 'santo domingo') return s.longitud > MAXIMO_GOMEZ + CERCA ? 'EDEESTE' : s.longitud < MAXIMO_GOMEZ - CERCA ? 'EDESUR' : null
   return null
 }

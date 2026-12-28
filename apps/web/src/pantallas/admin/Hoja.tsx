@@ -7,7 +7,7 @@ import { ABRE, CIERRA, cosaDe, cuando, deTecnico, diaMes, estadoVisita, hueco, h
 import { Icono } from '../../iconos'
 import { BotonIcono } from '../../ui/base'
 import { llama, PildoraEstado, VistaItem } from '../tecnico'
-import { Avatar, useNegocio, useOficina } from './comun'
+import { Avatar, PideMotivo, useNegocio, useOficina } from './comun'
 import { proximosDias } from './piezas'
 import { abreInforme } from '../cerrada/Cerrada'
 
@@ -35,7 +35,7 @@ export function HojaVisita({ id, cerrar, alAgendar }: { id: string; cerrar?: () 
         <div className="ad-hs-p">{horas.map((h) => <button type="button" key={h} tabIndex={-1} aria-hidden className={deTecnico(S.visitas, a.tecnico, a.dia).some((q) => q.id !== v?.id && h < q.hora + q.dura - 0.01 && h + 0.5 > q.hora + 0.01) || (a.dia === 0 && h < ahora) ? 'no' : ''} onClick={() => pon({ hora: h })} />)}<span className="ad-hs-v" style={{ left: `${((a.hora - ABRE) / (CIERRA - ABRE)) * 100}%`, width: `${(dura / (CIERRA - ABRE)) * 100}%` }} /></div><div className="ad-hs-e" aria-hidden>{[8, 10, 12, 14, 16, 18].map((h) => <span key={h}>{reloj(h, false)}</span>)}</div></div>
       <p className="ad-h-r"><b className="cifra-m">{reloj(a.hora)}</b><span className="etiqueta tinta2">{cuando(a.dia)}, {num(dura, dura % 1 ? 1 : 0)} h con {tecnico(a.tecnico).nombre}</span></p>
       {!cancela && <ol className="ad-su" aria-label={`El día de ${tecnico(a.tecnico).nombre}`}>{su.map((q) => <li key={q.id} className={q.id === yo ? 'este' : ''}><span className="etiqueta tinta2">{reloj(q.hora)}</span><b className="corta">{itemDe(q.sistema).nombre}</b><small className="tinta2 junto">{kmTexto(kmHasta(conmigo, q).km)}</small></li>)}</ol>}
-      {cancela && v ? <div className="ad-can"><b className="subtitulo">¿Por qué se cancela?</b><div className="ad-chips" role="group" aria-label="Motivo">{MOTIVOS.map((m) => <button type="button" key={m} aria-pressed={motivo === m} onClick={() => escribir(m)}>{m}</button>)}</div><input className="ad-txt" value={motivo} maxLength={500} placeholder="Otro motivo" aria-label="Otro motivo" onChange={(q) => escribir(q.target.value)} /><div className="fila"><button type="button" className="bt chico tono crece" onClick={() => cancelar(false)}>Volver</button><button type="button" className="bt chico ad-roja crece" disabled={motivo.trim().length < 3} onClick={() => O.cancelar(v.id, motivo)}>Cancelar visita</button></div></div>
+      {cancela && v ? <PideMotivo pregunta="¿Por qué se cancela?" motivos={MOTIVOS} max={500} v={motivo} poner={escribir} volver={() => cancelar(false)} boton="Cancelar visita" hacer={() => O.cancelar(v.id, motivo)} />
         : <>{v && !v.porConfirmar && a.dia !== v.dia && <p className="ad-pierde"><Icono n="telefono" t={20} /><span>Pierde la confirmación de {x.cliente}</span></p>}<div className="fila ad-h-b">{cambio ? <button type="button" className="bt en-sol crece" onClick={guarda}><Icono n="hecho" t={20} />{v ? 'Mover aquí' : 'Agendar'}</button> : v?.porConfirmar ? <button type="button" className="bt en-sol crece" onClick={() => O.confirmar(v.id)}><Icono n="hecho" t={20} />El cliente confirmó</button> : <a className="bt tono crece" href={comoLlegar(x)} target="_blank" rel="noreferrer"><Icono n="ruta" t={20} />Cómo llegar</a>}<BotonIcono n="telefono" nombre={`Llamar a ${x.cliente}`} claro onClick={() => llama(x, avisar)} />{v && <BotonIcono n="cerrar" nombre="Cancelar la visita" claro data-cancela onClick={() => cancelar(true)} />}</div></>}</>}
     {e === 'cancelada' && v && <p className="ad-h-n etiqueta">{v.cancelada}</p>}</section>
 }

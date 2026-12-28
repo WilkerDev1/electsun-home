@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { ENTRA, type TipoPaso } from '../datos/ficha.ts'
 import { num } from '../datos/modelo.ts'
-import { coloca, rotula, type Punto, type Rotulo } from '../diagrama/coloca'
+import { coloca, dosLineas, rotula, type Punto, type Rotulo } from '../diagrama/coloca'
 import { enPts, tubo } from '../diagrama/plano'
 import { Corriente } from '../escena/Corriente'
 import { Icono, type NombreIcono } from '../iconos'
@@ -82,7 +82,6 @@ export function Equipo({ t, p, partes, f, on, sel, falta, elegir, editar, aire, 
 
 // ── Lo que se lee encima ──
 const Eti = ({ x, y, clase = '', ancla = 'c', id, children }: { x: number; y: number; clase?: string; ancla?: 'c' | 'ii' | 'ia'; id?: string; children: ReactNode }) => <span className={`dg-e ${ancla} ${clase}`} data-e={id} style={{ left: x, top: y }}>{children}</span>
-const dosLineas = (t: string) => { if (t.length < 15) return t; const E = [...t.matchAll(/ /g)].map((q) => q.index); if (!E.length) return t; const k = E.reduce((a, q) => (Math.abs(q - t.length / 2) < Math.abs(a - t.length / 2) ? q : a)); return `${t.slice(0, k)}\n${t.slice(k + 1)}` }
 const anchoT = (t: string) => t.length * 7.6 + 20
 const anchoN = (t: string) => [...t].reduce((s, q) => s + (q === ',' || q === '.' ? 4.4 : 8.9), 0)
 const anchoC = (c: Cifra, icono = 0) => (c.texto ? anchoT(c.texto) + icono : (c.v === null ? 12 : anchoN(num(c.v, c.dec))) + (c.aprox ? 18 : 0) + (c.tope ? 22 : 0) + c.u.length * 8.7 + (c.van ? c.van.length * 7 + 6 : 0) + 30 + icono)

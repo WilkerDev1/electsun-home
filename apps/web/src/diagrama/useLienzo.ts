@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { quieto } from '../movimiento'
 
+export const FLECHAS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 export interface Margen { t: number; r: number; b: number; l: number }
 /**
  * Lienzo que se arrastra, se acerca con la rueda, el pellizco, el teclado o el doble toque. Mueve el DOM a mano, sin pasar por React;
@@ -47,6 +48,23 @@ export function useLienzo(W: number, H: number, m: Margen, cortes: [number, numb
     c.addEventListener('pointerdown', baja); c.addEventListener('pointermove', mueve); c.addEventListener('pointerup', sube); c.addEventListener('pointercancel', sube); c.addEventListener('click', clic, true); c.addEventListener('wheel', rueda, { passive: false }); c.addEventListener('dblclick', doble)
     return () => { c.removeEventListener('pointerdown', baja); c.removeEventListener('pointermove', mueve); c.removeEventListener('pointerup', sube); c.removeEventListener('pointercancel', sube); c.removeEventListener('click', clic, true); c.removeEventListener('wheel', rueda); c.removeEventListener('dblclick', doble) }
   }, [acerca, encaja, pinta, va]) // eslint-disable-line
+  /** Más y menos acercan. Con el foco en un equipo, las flechas van al más cercano en esa dirección; si no, mueven el plano. */
+  const tecla = (v: KeyboardEvent) => {
+    if (v.key === '+' || v.key === '=') return acerca(1.35)
+    if (v.key === '-') return acerca(1 / 1.35)
+    if (v.key === '0') return encaja()
+    const d = FLECHAS[v.key]; if (!d || (v.target as Element).closest('[role=slider]')) return
+    v.preventDefault()
+    const yo = (v.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (!yo) return desplaza(-d[0] * 80, -d[1] * 80)
+    const centro = (n: Element) => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] as const }, [x0, y0] = centro(yo)
+    let mejor: HTMLElement | null = null, menos = 1e9
+    for (const n of mundo.current!.querySelectorAll<HTMLElement>('button[data-id]')) {
+      if (n === yo) continue
+      const [x1, y1] = centro(n), x = x1 - x0, y = y1 - y0, avanza = x * d[0] + y * d[1], coste = avanza + (Math.abs(x * d[1]) + Math.abs(y * d[0])) * 2.2
+      if (avanza > 8 && coste < menos) { menos = coste; mejor = n }
+    }
+    mejor?.focus({ preventScroll: true })
+  }
   const desplaza = (dx: number, dy: number) => { const s = e.current; va(s.x + dx, s.y + dy, s.k) }
-  return { caja, mundo, visor, nivel, lejos, escala, /** Lo que mide un píxel de rótulo en el plano, a la distancia de ahora. */ z: escala ? 1 / (escala * 1.15 ** salto) : 1, encaja, acerca, centra, desplaza }
+  return { caja, mundo, visor, nivel, lejos, escala, /** Lo que mide un píxel de rótulo en el plano, a la distancia de ahora. */ z: escala ? 1 / (escala * 1.15 ** salto) : 1, encaja, acerca, centra, tecla }
 }

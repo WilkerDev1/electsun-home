@@ -1,25 +1,27 @@
 /** Las hojas de un cliente: anotarlo o corregirlo, y darle acceso a la app. */
-import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { porWhatsApp } from '../../telefono.ts'
+import { useRef, useState, type FormEvent } from 'react'
 import { usar } from '../../contexto'
-import { copia, correoVale, mensajeDe } from '../../datos/acceso.ts'
-import { fichaDeCliente, guardaCliente, invitaCliente, paraLlamar, type EntradaContacto, type Enlace, type FichaCliente } from '../../datos/clientes.ts'
+import { correoVale, mensajeDe } from '../../datos/acceso.ts'
+import { fichaDeCliente, guardaCliente, invitaCliente, type EntradaContacto, type FichaCliente } from '../../datos/clientes.ts'
 import { Icono } from '../../iconos'
 import { BotonIcono, Carga } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
+import { suelta } from '../../ui/suelta.ts'
+import { HojaEnlace } from '../HojaEnlace'
 import { rd, useNegocio } from './comun'
 
-type Abierta = { que: 'cliente'; id: string | null; luego?: (id: string) => void } | { que: 'acceso'; id: string } | null
-let abierta: Abierta = null; const oyen = new Set<() => void>()
-const pon = (a: Abierta) => { abierta = a; oyen.forEach((f) => f()) }
+type Abierta = { que: 'cliente'; id: string | null; luego?: (id: string) => void } | { que: 'acceso'; id: string }
+const { pon, use: useAbierta } = suelta<Abierta>()
 /** `null`: un cliente nuevo. `luego`: a dónde se sigue; si no, a su ficha. */
 export const abreCliente = (id: string | null, luego?: (id: string) => void) => pon({ que: 'cliente', id, luego })
 export const abreAcceso = (id: string) => pon({ que: 'acceso', id })
 
 export function HojasCliente() {
-  const a = useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierta), { ancha } = usar(), cerrar = () => pon(null)
+  const a = useAbierta(), { ancha } = usar(), cerrar = () => pon(null)
   return <Capa abierta={!!a} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} entera nombre={a?.que === 'acceso' ? 'Acceso a la app' : 'Cliente'} clase="cl-capa">{a && <Cual key={a.que + a.id} a={a} cerrar={cerrar} />}</Capa>
 }
-function Cual({ a, cerrar }: { a: NonNullable<Abierta>; cerrar: () => void }) {
+function Cual({ a, cerrar }: { a: Abierta; cerrar: () => void }) {
   const S = useNegocio(), F = a.id ? fichaDeCliente(a.id, S, rd) : null
   if (a.id && !F) return <div className="cl-h"><Carga /></div>
   return a.que === 'acceso' ? <Acceso F={F!} cerrar={cerrar} /> : <Datos F={F} cerrar={cerrar} luego={a.luego} />
@@ -52,19 +54,12 @@ function Datos({ F, cerrar, luego }: { F: FichaCliente | null; cerrar: () => voi
     {mal && <p className="etiqueta" role="alert" style={{ color: 'var(--falla)' }}>{mal}</p>}
     <div className="vi-hb"><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="submit" className="bt en-sol crece" disabled={va || !vale}>{va ? 'Guardando' : 'Guardar'}</button></div></form>
 }
-/** El enlace solo existe mientras esta hoja está abierta. */
 function Acceso({ F, cerrar }: { F: FichaCliente; cerrar: () => void }) {
-  const { avisar } = usar(), [correo, escribir] = useState(''), [q, poner] = useState<Enlace | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [aMano, mostrar] = useState(false), campo = useRef<HTMLTextAreaElement>(null), p = F.contactos[0]!, falta = !F.acceso.correo && !q
-  const pide = async (e: FormEvent) => {
-    e.preventDefault(); if (va || (falta && !correoVale(correo))) return; ir(true); fallar(null)
-    if (falta) { const r = await guardaCliente(F.id, F.nombre, deFicha(F).map((c, i) => (i === 0 ? { ...c, correo } : c))); if ('mal' in r) { ir(false); return fallar(r.mal) } }
-    const r = await invitaCliente(F.id); ir(false); if (typeof r === 'string') fallar(r); else poner(r)
+  const p = F.contactos[0]!, entra = F.acceso.estado === 'entra'
+  const crear = async (correo?: string) => {
+    if (correo) { const r = await guardaCliente(F.id, F.nombre, deFicha(F).map((c, i) => (i === 0 ? { ...c, correo } : c))); if ('mal' in r) return r.mal }
+    return invitaCliente(F.id)
   }
-  const copiar = async () => { if (await copia(q!.url)) return avisar('Enlace copiado'); mostrar(true); setTimeout(() => campo.current?.select(), 50) }
-  return <form className="cl-h vi-hoja ac-h" onSubmit={(e) => void pide(e)}><h2 className="titular">{q ? 'Enlace listo' : F.acceso.estado === 'entra' ? 'Clave nueva' : 'Dar acceso a la app'}</h2>
-    {falta ? <label className="cl-c"><span>Correo de {p.nombre}</span><input className="vi-in" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} value={correo} onChange={(e) => escribir(e.target.value)} /></label> : <p className="ac-q"><b>{p.nombre}</b><span className="tinta2">{F.acceso.correo ?? correo}</span></p>}
-    {!q && <p className="etiqueta tinta2">{F.acceso.estado === 'entra' ? 'Ya puso su clave. El enlace nuevo la cambia.' : 'Sirve 72 horas y se usa una vez.'}</p>}
-    {q && <><p className="ac-v"><Icono n="reloj" t={20} />Vale hasta {/^(hoy|mañana)/.test(q.vence) ? '' : 'el '}{q.vence}</p>{aMano && <textarea ref={campo} className="vi-in ac-u" readOnly rows={3} value={q.url} aria-label="Enlace" onFocus={(e) => e.target.select()} />}</>}
-    {mal && <p className="etiqueta" role="alert" style={{ color: 'var(--falla)' }}>{mal}</p>}
-    <div className="vi-hb">{q ? <><button type="button" className="bt tono" onClick={() => void copiar()}><Icono n="documento" t={18} />Copiar</button><a className="bt en-sol crece" href={`https://wa.me/${paraLlamar(p.telefono) ?? ''}?text=${encodeURIComponent(mensajeDe(q))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></> : <><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="submit" className="bt en-sol crece" disabled={va || (falta && !correoVale(correo))}>{va ? 'Creando' : 'Crear enlace'}</button></>}</div></form>
+  return <HojaEnlace titulo={entra ? 'Clave nueva' : 'Dar acceso a la app'} nota={entra ? 'Ya puso su clave. El enlace nuevo la cambia.' : 'Sirve 72 horas y se usa una vez.'} nombre={p.nombre} correo={F.acceso.correo} pideCorreo={`Correo de ${p.nombre}`}
+    crear={crear} whatsapp={(q) => porWhatsApp(p.telefono, mensajeDe(q))} cerrar={cerrar} />
 }

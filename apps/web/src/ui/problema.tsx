@@ -1,15 +1,13 @@
 /** «Algo va mal»: el botón, si su hoja está abierta (`pantallas/problemas/Contar.tsx`) y la foto lista para mandar. */
-import { useSyncExternalStore } from 'react'
 import { BotonIcono } from './base'
+import { suelta } from './suelta.ts'
 
 /** `roto`: se abre desde la pantalla que se rompió. */
 export type Como = 'menu' | 'roto'
-let abierto: Como | null = null
-const oyen = new Set<() => void>()
-const pon = (a: Como | null) => { abierto = a; oyen.forEach((f) => f()) }
+const { pon, use } = suelta<Como>()
 export const abreProblema = (como: Como = 'menu') => pon(como)
 export const cierraProblema = () => pon(null)
-export const useProblemaAbierto = () => useSyncExternalStore((f) => { oyen.add(f); return () => { oyen.delete(f) } }, () => abierto)
+export const useProblemaAbierto = use
 /** Para las cabeceras sin menú. */
 export const BotonProblema = () => <BotonIcono n="chat" nombre="Reportar problema" onClick={() => abreProblema()} />
 

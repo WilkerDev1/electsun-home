@@ -2,11 +2,12 @@
  * Los clientes de la oficina: la lista (`/listas/clientes`) y la ficha (`/clientes/:id`). Solo las pide el administrador.
  * Los días son enteros contados desde hoy, como en `negocio.ts`: 0 es hoy, −1 ayer.
  */
+import type { Enlace } from './acceso.ts'
 import { edadDe } from '../edad'
 import type { Api } from '@electsun/contratos'
 import { TIPO } from '../fuentes/real/adaptar/flota.ts'
 import { deTs, diaDe, nombreMes, partes, ZONA } from '../fuentes/real/adaptar/tiempo.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { caduca, falloDe, hora, leer, mandar, recibir } from '../fuentes/real/tienda.ts'
 import { encendida } from './funciones.ts'
 import { itemPor, type Item } from './flota.ts'
@@ -142,7 +143,6 @@ export const falloFichaCliente = (id: string) => { const e = falloDe('fichaClien
 // ── Escribir ──
 export interface EntradaContacto { id?: string; nombre: string; que: string; telefono: string; correo: string; sistema: string | null }
 const limpio = (c: EntradaContacto) => ({ id: c.id, nombre: c.nombre.trim(), que: c.que.trim() || null, telefono: c.telefono.trim() || null, correo: c.correo.trim().toLowerCase() || null, sistemaId: c.sistema })
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 function puesta(f: Api.FichaCliente) { recibir('fichaCliente', { id: f.id }, f); caduca('listaClientes'); caduca('flota'); caduca('buscar') }
 /** Sin `id`, lo anota. Devuelve su id, o el motivo si no se pudo. */
 export async function guardaCliente(id: string | null, nombre: string, contactos: EntradaContacto[]): Promise<{ id: string } | { mal: string }> {
@@ -151,7 +151,6 @@ export async function guardaCliente(id: string | null, nombre: string, contactos
     puesta(r); return { id: r.id }
   } catch (e) { return { mal: porque(e) } }
 }
-export interface Enlace { url: string; vence: string }
 /** Enlace de un solo uso (72 h). El anterior deja de valer. */
 export async function invitaCliente(id: string): Promise<Enlace | string> {
   try {
@@ -159,8 +158,6 @@ export async function invitaCliente(id: string): Promise<Enlace | string> {
     return { url: r.enlace, vence: `${cuando(t.dia - hora.dia).toLowerCase()} a las ${reloj(t.h)}` }
   } catch (e) { return porque(e) }
 }
-/** Solo cifras y con código de país. */
-export const paraLlamar = (t: string | null) => { const c = t?.replace(/\D/g, ''); return !c ? null : c.length === 10 ? `1${c}` : c }
 export const mesDe = (d: number) => { const p = partes(hora.dia + d); return `${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][p.mes]} de ${p.anio}` }
 /** A quién se le puede cotizar, por orden de nombre. Nulo mientras no llega la lista. */
 export interface ParaCotizar { id: string; nombre: string; telefono: string | null; sistemas: { id: string; nombre: string }[] }

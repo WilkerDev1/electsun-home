@@ -13,7 +13,7 @@ import { Capa } from '../../ui/Navegacion'
 import { Emblema } from '../../ui/Marca'
 import { FichaSistema, llama, usePuntos, VistaItem } from '../tecnico'
 import { BarraAdmin, enBarra } from './Barra'
-import { Avatar, Dinero, enDias, enMoneda, espera, Fichas, mixta, rd, suHoy, TablaA, Total, useElegido, useNegocio, useOficina, Vacio, verVisita, type ColA } from './comun'
+import { Avatar, Dinero, enDias, enMoneda, espera, Fichas, mixta, PideMotivo, rd, suHoy, TablaA, Total, useElegido, useNegocio, useOficina, Vacio, verVisita, type ColA } from './comun'
 import { edadDe } from '../../edad'
 import { Mosaico } from './Clientes'
 import { AccionesCotizacion, abreCotizar, LoDicho } from './CotizarHoja'
@@ -95,7 +95,7 @@ const POR_ANULAR = ['Duplicada', 'Monto mal', 'No se hizo']
 function Anular({ al }: { al: (motivo: string) => void }) {
   const [abre, abrir] = useState(false), [m, escribe] = useState('')
   if (!abre) return <button type="button" className="bt chico tono" onClick={() => abrir(true)}>Anular</button>
-  return <div className="ad-can"><b className="subtitulo">¿Por qué se anula?</b><div className="ad-chips" role="group" aria-label="Motivo">{POR_ANULAR.map((q) => <button type="button" key={q} aria-pressed={m === q} onClick={() => escribe(q)}>{q}</button>)}</div><input className="ad-txt" value={m} maxLength={300} placeholder="Otro motivo" aria-label="Otro motivo" onChange={(e) => escribe(e.target.value)} /><div className="fila"><button type="button" className="bt chico tono crece" onClick={() => abrir(false)}>Volver</button><button type="button" className="bt chico ad-roja crece" disabled={m.trim().length < 3} onClick={() => al(m)}>Anular factura</button></div></div>
+  return <PideMotivo pregunta="¿Por qué se anula?" motivos={POR_ANULAR} max={300} v={m} poner={escribe} volver={() => abrir(false)} boton="Anular factura" hacer={() => al(m)} />
 }
 export function Cobros() {
   const c = usar(), { ancha } = c, S = useNegocio(), O = useOficina(), P = porCobrar(S.facturas), sabe = llego('facturas'), m = mixta(S.facturas), [f, filtrar] = useState<'debe' | 'pagada' | 'anulada'>('debe'), nulas = S.facturas.filter((q) => q.anulada), [t, tramo] = useState<number | null>(null), [mes, elegirMes] = useState<number | null>(null), L = f === 'debe' ? P.filter((q) => t === null || tramoDe(q) === t) : f === 'anulada' ? nulas : S.facturas.filter((q) => q.pagada !== null), [id, elegir, cerrar] = useSel(null), viejas = [...P].sort((a, b) => a.emitida - b.emitida), q = S.facturas.find((x) => x.id === id) ?? (ancha ? viejas[0] : undefined), [dia, ponerDia] = useState(0), [forma, ponerForma] = useState<Forma>('transferencia')

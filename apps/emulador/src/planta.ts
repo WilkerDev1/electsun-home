@@ -8,7 +8,8 @@ import type { ConfigPlanta, Modo } from './config.ts'
 import { consumo, type Consumos, type Mano } from './consumo.ts'
 import { curva, mejorPunto, panelDe, puntoRecortado, type LimitesMppt, type Panel, type PuntoPv } from './panel.ts'
 import { apagonEn, red, type Red } from './red.ts'
-import { cieloClaro, enPlano, posicionSolar, turbidez, type Irradiancia, type Sol } from './sol.ts'
+import { posicionSol, type Sol } from '@electsun/sol'
+import { cieloClaro, enPlano, turbidez, type Irradiancia } from './sol.ts'
 import { deFecha, diaLocal, fechaLocal, horaLocal, mesDecimal } from './tiempo.ts'
 import { enMarca, SALTO_S } from './xts.ts'
 
@@ -217,7 +218,7 @@ export class Planta {
     // ── Ambiente
     const mes = mesDecimal(t)
     const cl = clima(c.semilla, t, control.nubes, c.inversor.gemelo !== undefined)
-    const sol = posicionSolar(t, c.latitud, c.longitud)
+    const sol = posicionSol(t * 1000, c.latitud, c.longitud)
     const claro = cieloClaro(sol, turbidez(mes))
     const irr = { dni: claro.dni * cl.directa, dhi: claro.dhi * cl.difusa, ghi: 0 }
     irr.ghi = irr.dhi + irr.dni * Math.max(0, sol.cosZ)

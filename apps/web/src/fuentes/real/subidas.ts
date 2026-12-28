@@ -4,24 +4,32 @@ import { deNota } from '../../datos/visita.ts'
 import { diaDe as numeroDe, larga } from './adaptar/tiempo.ts'
 import { almacen } from './almacen.ts'
 import { entradaDe } from './campo.ts'
-import { claseDeFallo, crearCola, fotoEn, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
+import { claseDeFallo, crearCola, fotoEn, type Correo, type Pendiente, type Puesta, type Rechazo } from './cola.ts'
 import { COPIA_VISITA, escribir, guardarCopia, leerCopia } from './copias.ts'
 import { disco } from './disco.ts'
 import { ErrorDatos, type Fuente } from './fuente.ts'
 
 const COLA = 'electsun.cola', RECHAZOS = 'electsun.rechazos', NOMBRES = 'electsun.hallazgos'
 /** Una lista guardada. Si está rota se aparta, no se pisa: ahí puede haber trabajo recuperable a mano. Nula: no hay nada que leer. */
-export async function lista<T>(clave: string): Promise<T[] | null> {
+async function lista<T>(clave: string): Promise<T[] | null> {
   const t = await disco.getItem(clave)
   if (!t) return null
   try { return JSON.parse(t) as T[] } catch { await escribir(`${clave}.rota`, t); return null }
 }
-export const conArchivo = async (p: Pendiente): Promise<Pendiente> => { const f = fotoEn(p); if (!f) return p; const uri = await almacen.leer(f.clienteId, f.uri); return uri === f.uri ? p : { ...p, foto: { ...f, uri } } as Pendiente }
+const conArchivo = async (p: Pendiente): Promise<Pendiente> => { const f = fotoEn(p); if (!f) return p; const uri = await almacen.leer(f.clienteId, f.uri); return uri === f.uri ? p : { ...p, foto: { ...f, uri } } as Pendiente }
 /** Una pestaña a la vez. `navigator.locks` solo existe con https: sin él se escribe igual, y dos envíos a la vez no duplican nada. */
-export const unaALaVez = (de: string) => async (que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> => {
+const unaALaVez = (de: string) => async (que: 'escribir' | 'enviar', f: () => Promise<void>): Promise<boolean> => {
   const L = globalThis.navigator?.locks; if (!L) { await f(); return true }
   return L.request(`${de}.${que}`, { ifAvailable: que === 'enviar' }, async (q) => { if (!q) return false; await f(); return true })
 }
+/** Dónde guarda una cola lo que espera y lo que no entró, y cómo se entera de lo que hace otra pestaña. */
+export const cajon = (espera: string, noEntro: string): Omit<Correo, 'enviar'> => ({
+  // Lo apartado, antes: si la app se cierra entre las dos, está dos veces y no ninguna.
+  async guardar({ pendientes, rechazos }) { await escribir(noEntro, JSON.stringify(rechazos)); await escribir(espera, JSON.stringify(pendientes)) },
+  async leer() { const [p, r] = await Promise.all([lista<Pendiente>(espera), lista<Rechazo>(noEntro)]); return { pendientes: p ?? [], rechazos: r ?? [], nada: !p } },
+  abrir: conArchivo, solo: unaALaVez(espera),
+  alCambiar(f) { if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === espera || e.key === noEntro) f() }) },
+})
 /** Cómo se llama en el servidor lo que nació en este aparato. Se guardan los últimos: solo hace falta mientras quede algo suyo en la cola. */
 const apuntados = async () => JSON.parse((await disco.getItem(NOMBRES)) ?? '{}') as Record<string, string>
 const apunta = async (aqui: string, alli: string) => { await disco.setItem(NOMBRES, JSON.stringify(Object.fromEntries([...Object.entries(await apuntados()), [aqui, alli]].slice(-400)))) }
@@ -132,11 +140,7 @@ export function crearSubidas(fuente: Fuente) {
       await Promise.all([...oyeEnvio].map((f) => f(p, r))).catch(() => {})
       if (noEntro) throw noEntro
     },
-    // Lo apartado, antes: si la app se cierra entre las dos, está dos veces y no ninguna.
-    async guardar({ pendientes, rechazos }) { await escribir(RECHAZOS, JSON.stringify(rechazos)); await escribir(COLA, JSON.stringify(pendientes)) },
-    async leer() { const [p, r] = await Promise.all([lista<Pendiente>(COLA), lista<Rechazo>(RECHAZOS)]); return { pendientes: p ?? [], rechazos: r ?? [], nada: !p } },
-    abrir: conArchivo, solo: unaALaVez(COLA),
-    alCambiar(f) { if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === COLA || e.key === RECHAZOS) f() }) },
+    ...cajon(COLA, RECHAZOS),
     salieron: (L) => oyeSalida.forEach((f) => f(L)),
   })
   return {

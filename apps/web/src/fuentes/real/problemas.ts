@@ -1,9 +1,8 @@
 /** La cola de «Algo va mal»: la misma de las visitas (guarda antes de mandar, cada cosa con su dueño, se puede repetir), aparte de ellas. */
 import { almacen } from './almacen.ts'
-import { crearCola, type Pendiente, type Rechazo } from './cola.ts'
-import { escribir } from './copias.ts'
+import { crearCola } from './cola.ts'
 import type { Fuente } from './fuente.ts'
-import { conArchivo, lista, unaALaVez } from './subidas.ts'
+import { cajon } from './subidas.ts'
 import { caduca } from './tienda.ts'
 
 const COLA = 'electsun.problemas', RECHAZOS = 'electsun.problemas.malos'
@@ -17,10 +16,7 @@ export function crearAvisos(fuente: Fuente) {
       if (f) await almacen.borrar(f.clienteId)
       caduca('problemas')
     },
-    async guardar({ pendientes, rechazos }) { await escribir(RECHAZOS, JSON.stringify(rechazos)); await escribir(COLA, JSON.stringify(pendientes)) },
-    async leer() { const [p, r] = await Promise.all([lista<Pendiente>(COLA), lista<Rechazo>(RECHAZOS)]); return { pendientes: p ?? [], rechazos: r ?? [], nada: !p } },
-    abrir: conArchivo, solo: unaALaVez(COLA),
-    alCambiar(f) { if (typeof addEventListener === 'function') addEventListener('storage', (e) => { if (e.key === COLA || e.key === RECHAZOS) f() }) },
+    ...cajon(COLA, RECHAZOS),
   })
   return { cola }
 }

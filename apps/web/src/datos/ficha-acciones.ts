@@ -4,7 +4,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { deTs, diaDe, fechaDe, corta, partes } from '../fuentes/real/adaptar/tiempo.ts'
-import { ErrorDatos } from '../fuentes/real/fuente.ts'
+import { porque } from '../fuentes/real/fuente.ts'
 import { caduca, conFuente, falloDe, hora, leer, mandar, quien, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { paraVer } from '../ui/mirar.ts'
@@ -13,7 +13,6 @@ import { TECNICOS } from './negocio.ts'
 import { sinEllo, type Falta } from './secciones.ts'
 import { fichaDe } from './sistemas.ts'
 
-const porque = (e: unknown) => (e instanceof ErrorDatos && e.estado === 0 ? 'Hace falta señal para esto.' : e instanceof Error ? e.message : 'No se pudo. Prueba otra vez.')
 const delTs = (t: string) => deTs(t, hora.zona).dia - hora.dia
 /** «hoy», «ayer», «12 ene», «3 mar 2025». */
 const cuando = (d: number) => (d === 0 ? 'hoy' : d === -1 ? 'ayer' : corta(hora.dia + d, partes(hora.dia + d).anio !== partes(hora.dia).anio))
