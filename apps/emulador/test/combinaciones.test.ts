@@ -145,10 +145,10 @@ describe('por la consola', () => {
     expect([antes.puerto!.baudios, (await ver()).puerto!.baudios]).toEqual([19200, 9600]) // el WeCo XTS solo habla a 9600
     await manda(RUTA, { combinacion: 'luxpower-hinaess' })
     const despues = await ver()
-    // Cada cambio adelanta la planta un segundo, aun en pausa: con sol pleno son unos vatios hora, y nada más.
-    expect(Math.abs(despues.bateria!.soc - antes.bateria!.soc)).toBeLessThan(0.15)
+    // Cada cambio adelanta la planta tres segundos, aun en pausa. Son doce: con sol pleno, 0,17 % de una batería de 16 kWh, que leído con un decimal puede ser 0,2.
+    expect(Math.abs(despues.bateria!.soc - antes.bateria!.soc)).toBeLessThan(0.25)
     expect(despues.contadores.total.pv).toBeGreaterThanOrEqual(antes.contadores.total.pv)
-    expect(despues.contadores.total.pv - antes.contadores.total.pv).toBeLessThan(0.03)
+    expect(despues.contadores.total.pv - antes.contadores.total.pv).toBeLessThan(0.04) // 11,8 kWp en doce segundos
     expect(despues.puerto!.cuentas.peticiones).toBeGreaterThan(antes.puerto!.cuentas.peticiones)
     expect(despues.puerto!.cuentas.escrituras).toBe(0)
     expect((await manda(RUTA, { combinacion: 'otra' })).status).toBe(400)
