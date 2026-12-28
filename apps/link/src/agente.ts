@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as dormir } from 'node:timers/promises'
-import type { FaseLink, MsgEstado, MsgOrden, MsgTelemetria, Perfil } from '@electsun/contratos'
+import { type FaseLink, type MsgEstado, type MsgOrden, type MsgTelemetria, type Perfil, SABE_MIRAR } from '@electsun/contratos'
 import { adaptadores, bluetoothDe, type Direccion, esDeRed, type Grabador, type Recordado, SIN_RED_V, type TramaVista, type Vuelta } from '@electsun/modbus'
 import { type Modelo, presentar } from '@electsun/perfiles'
 import type { AjustesBluetooth, InversorBluetooth } from './bluetooth.ts'
@@ -23,7 +23,8 @@ export interface OpcionesAgente {
   /** Vacío = el primer adaptador USB que aparezca. */
   destino?: string
   perfiles: readonly Perfil[]
-  mqtt: string
+  /** Nulo: sin servidor. No se conecta a ninguno ni guarda nada para después. */
+  mqtt: string | null
   datos: string
   ritmoS?: number
   lentaS?: number
@@ -247,7 +248,7 @@ export class Agente {
 
   vista(): Vista {
     return {
-      v: 1, ts: new Date().toISOString(), origen: this.#o.origen, link: this.#o.identidad.linkId, version: VERSION,
+      v: 1, ts: new Date().toISOString(), reloj: { enHora: true }, sabe: [...SABE_MIRAR], origen: this.#o.origen, link: this.#o.identidad.linkId, version: VERSION,
       fase: this.#fase, desde: this.#desde, dice: this.#dice,
       adaptador: this.#ruta ? { ruta: this.#ruta, chip: adaptadores().find((a) => a.ruta === this.#ruta)?.chip ?? null } : null,
       equipo: this.#equipo, ...this.#modelo(), busqueda: this.#busqueda,

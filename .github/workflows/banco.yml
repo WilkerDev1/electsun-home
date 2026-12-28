@@ -1,0 +1,26 @@
+# La ventana de la app de los Link (`apps/banco/src-tauri`). El resto de esa app se prueba con las demás, en `pruebas.yml`.
+name: App de los Link
+on:
+  push:
+    branches: ['prueba/**']
+    paths: ['apps/banco/src-tauri/**', 'apps/banco/pantalla/**', '.github/workflows/banco.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: banco-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ventana:
+    name: Ventana de la app de los Link
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked
+        working-directory: apps/banco/src-tauri

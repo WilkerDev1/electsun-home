@@ -13,6 +13,7 @@
 | App vieja (`apps/app`, Expo) | Retirada el 27-dic. Estuvo entera por última vez en el commit `380b4e2` (`git show 380b4e2:apps/app/…`). La app nativa de más adelante no saldrá de ella |
 | Lo que solo tenía la app vieja | Queda un resto: los mandos del emulador en la ficha del técnico, que solo sirven para la demostración |
 | Consola visual del emulador (`apps/consola`) | Rehecha para el teléfono, con combinaciones por marca, ficha del Electsun Link y planta «Real» (9a8bb8c) |
+| App de los Electsun Link (`apps/banco`) | Esqueleto: abre en Linux y enseña los Link emulados y el de este ordenador, con su cable, registro y pruebas, y la biblioteca de protocolos. USB, Bluetooth, grabar el ESP32 y fábrica, en `docs/banco-link.md`. Sin probar con un inversor real ni en Windows |
 | Integración | `apps/web/herramientas/recorrido*.mjs` recorren la app contra la demo; `recorrido.mjs` provoca en el emulador un apagón y una falla y espera a verlos en la app abierta |
 | La app con el diseño nuevo (`apps/web`) | Los tres roles con datos en vivo, hojas que suben con el dedo, zoom en las gráficas y la visita de mantenimiento entera, también sin señal. El cliente pone su clave desde su enlace. El diagrama toma el tamaño de cada pantalla y dice la corriente de cada línea. Cada aviso lleva su hora y cuánto duró. Falta lo de `apps/web/PENDIENTE.md` |
 | Agenda | Hecha: el día del técnico y la semana de la oficina, con lo que falta por agendar y por decidir. El técnico cambia de día y pone visitas sin señal (`docs/api-cambios-22.md`) |

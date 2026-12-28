@@ -1,19 +1,7 @@
+import type { EnlaceLink } from '@electsun/contratos'
 import type { TramaVista } from '@electsun/modbus'
 
-export interface VistaEnlace {
-  via: 'bluetooth' | 'cable' | 'red'
-  /** Conectado sin cortes desde. Nulo: ahora mismo suelto. */
-  desde: string | null
-  cortes: number
-  /** Lo último medido, con su hora: estando conectado no se puede volver a medir. */
-  senal: { dbm: number; ts: string } | null
-  /** Desde que arrancó. */
-  preguntas: { hechas: number; contestadas: number; ilegibles: number }
-  /** De los últimos 5 minutos. */
-  msPregunta: { ultimo: number; media: number; peor: number } | null
-  /** Hasta 120 vueltas, la más nueva al final. */
-  reciente: { ts: string; ms: number; hechas: number; contestadas: number }[]
-}
+export type VistaEnlace = EnlaceLink
 
 const RATO_MS = 5 * 60_000
 const VUELTAS = 120

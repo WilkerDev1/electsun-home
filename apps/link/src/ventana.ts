@@ -2,50 +2,12 @@
  * Una ventana para mirar el Link desde esta misma máquina: qué hace, qué lee y cada trama que pasa. La usa la consola del emulador
  * para enseñar un inversor real igual que uno emulado. Solo contesta preguntas: aquí no hay nada que cambie el Link ni el inversor.
  */
-import type { FaseLink, MsgEvento, MsgTelemetria, Perfil } from '@electsun/contratos'
+import type { Perfil, VistaLink } from '@electsun/contratos'
 import type { TramaVista } from '@electsun/modbus'
 import { createServer, type Server, type ServerResponse } from 'node:http'
-import type { VistaEnlace } from './enlace.ts'
-import type { EquipoLeido } from './inversor.ts'
-import type { VistaMaquina } from './maquina.ts'
 
-export type Fase = FaseLink
-
-export interface Vista {
-  v: 1
-  ts: string
-  origen: MsgTelemetria['origen']
-  link: string
-  version: string
-  fase: Fase
-  /** Desde cuándo está en esa fase. */
-  desde: string
-  /** Lo último que dijo del inversor o del cable, en palabras. */
-  dice: string | null
-  adaptador: { ruta: string; chip: string | null } | null
-  /**
-   * El último que contestó, también mientras se vuelve a buscar: `visto` dice de cuándo es lo suyo y `fase`, si sigue ahí.
-   * La serie, solo con sus cuatro últimas cifras.
-   */
-  equipo: (EquipoLeido & { visto: string }) | null
-  /** Solo en familias que comparten mapa: el modelo exacto, o `null` si no consta, y cómo contarlo («WeCo, modelo sin confirmar»). */
-  modelo?: { exacto: string | null; texto: string }
-  /** Mientras busca: lo que va a probar, por orden, y por cuál va (`lista[van]`). `id` null: la trama de Luxpower, que no necesita dirección. */
-  busqueda?: { van: number; lista: { baudios: number; id: number | null }[] } | null
-  ritmoS: number
-  servidor: { conectado: boolean; enCola: number }
-  /** Vueltas de lectura desde que arrancó. */
-  vueltas: { buenas: number; mudas: number; mezcladas: number }
-  ultima: { ts: string; ms: number; fallidas: string[]; ausentes: string[] } | null
-  /** Lo último que se sabe de cada métrica, con su hora. Lo que no se ha leído no está. */
-  valores: Record<string, { valor: MsgTelemetria['valores'][string]; ts: string }>
-  /** Lo que sigue activo. */
-  avisos: Omit<MsgEvento, 'v'>[]
-  /** Cómo va la conversación con el inversor. */
-  enlace?: VistaEnlace
-  /** La máquina donde corre el Link. */
-  maquina?: VistaMaquina
-}
+/** Lo que enseña: el contrato de servicio, `packages/contracts/src/link.ts`. */
+export type Vista = VistaLink
 
 const LOCALES = new Set(['127.0.0.1', 'localhost', '[::1]'])
 /** Lo que se espera a juntar tramas antes de mandarlas. */

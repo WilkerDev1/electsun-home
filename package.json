@@ -12,6 +12,7 @@
     "lab": "apps/lab/node_modules/.bin/node apps/lab/src/index.ts",
     "link": "apps/link/node_modules/.bin/node apps/link/src/index.ts",
     "emulador": "pnpm --filter @electsun/emulador inicio",
+    "banco": "pnpm --filter @electsun/banco inicio",
     "contratos": "pnpm --filter @electsun/contratos generar",
     "base": "node scripts/base.ts",
     "copia": "node --env-file-if-exists=.env scripts/copia.ts",

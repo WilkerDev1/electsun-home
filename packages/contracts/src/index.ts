@@ -1,5 +1,6 @@
 export * from './metricas.ts'
 export * from './mensajes.ts'
+export * from './link.ts'
 export * as Api from './todo.ts'
 export * from './rutas.ts'
 export * from './dinero.ts'

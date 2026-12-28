@@ -1,0 +1,788 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "VistaLink": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "number",
+          "const": 1
+        },
+        "ts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "reloj": {
+          "type": "object",
+          "properties": {
+            "enHora": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enHora"
+          ]
+        },
+        "sabe": {
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 40
+          }
+        },
+        "origen": {
+          "type": "string",
+          "enum": [
+            "real",
+            "emulado",
+            "grabado"
+          ]
+        },
+        "link": {
+          "type": "string",
+          "pattern": "^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "version": {
+          "type": "string"
+        },
+        "fase": {
+          "type": "string",
+          "enum": [
+            "arrancando",
+            "sin_adaptador",
+            "oyendo",
+            "cable_ocupado",
+            "buscando",
+            "leyendo",
+            "no_contesta",
+            "dormido",
+            "desconocido"
+          ]
+        },
+        "desde": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "dice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adaptador": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ruta": {
+                  "type": "string"
+                },
+                "chip": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "ruta",
+                "chip"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "equipo": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "idModbus": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 247
+                },
+                "perfil": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "perfilVersion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "marca": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "modelo": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "serie": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "firmware": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "puerto": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "baudios": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "paridad": {
+                          "type": "string"
+                        },
+                        "idModbus": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "baudios",
+                        "paridad",
+                        "idModbus"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "candidatos": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "perfil": {
+                        "type": "string"
+                      },
+                      "puntos": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "perfil",
+                      "puntos"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "visto": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "perfil",
+                "perfilVersion",
+                "marca",
+                "modelo",
+                "serie",
+                "firmware",
+                "puerto",
+                "visto"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modelo": {
+          "type": "object",
+          "properties": {
+            "exacto": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "texto": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "exacto",
+            "texto"
+          ]
+        },
+        "busqueda": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "van": {
+                  "type": "number"
+                },
+                "lista": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "baudios": {
+                        "type": "number"
+                      },
+                      "id": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "baudios",
+                      "id"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "van",
+                "lista"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ritmoS": {
+          "type": "number"
+        },
+        "servidor": {
+          "type": "object",
+          "properties": {
+            "conectado": {
+              "type": "boolean"
+            },
+            "enCola": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "conectado",
+            "enCola"
+          ]
+        },
+        "vueltas": {
+          "type": "object",
+          "properties": {
+            "buenas": {
+              "type": "number"
+            },
+            "mudas": {
+              "type": "number"
+            },
+            "mezcladas": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "buenas",
+            "mudas",
+            "mezcladas"
+          ]
+        },
+        "ultima": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "ts": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "ms": {
+                  "type": "number"
+                },
+                "fallidas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ausentes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "ts",
+                "ms",
+                "fallidas",
+                "ausentes"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valores": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "valor": {
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "ts": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              }
+            },
+            "required": [
+              "valor",
+              "ts"
+            ]
+          }
+        },
+        "avisos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ts": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "idModbus": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 247
+              },
+              "tipo": {
+                "type": "string",
+                "enum": [
+                  "alarma",
+                  "falla",
+                  "comunicacion",
+                  "red",
+                  "sistema"
+                ]
+              },
+              "codigo": {
+                "type": "string"
+              },
+              "texto": {
+                "type": "string"
+              },
+              "gravedad": {
+                "type": "string",
+                "enum": [
+                  "info",
+                  "aviso",
+                  "critica"
+                ]
+              },
+              "clase": {
+                "default": "equipo",
+                "type": "string",
+                "enum": [
+                  "red",
+                  "equipo",
+                  "bateria",
+                  "comunicacion"
+                ]
+              },
+              "asunto": {
+                "default": "otro",
+                "type": "string",
+                "enum": [
+                  "apagon",
+                  "voltaje_calle",
+                  "bateria_sin_lectura",
+                  "inversor_caliente",
+                  "bateria_caliente",
+                  "otro"
+                ]
+              },
+              "activo": {
+                "type": "boolean"
+              },
+              "repetido": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ts",
+              "tipo",
+              "codigo",
+              "texto",
+              "gravedad",
+              "activo"
+            ]
+          }
+        },
+        "enlace": {
+          "type": "object",
+          "properties": {
+            "via": {
+              "type": "string",
+              "enum": [
+                "bluetooth",
+                "cable",
+                "red"
+              ]
+            },
+            "desde": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cortes": {
+              "type": "number"
+            },
+            "senal": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "dbm": {
+                      "type": "number"
+                    },
+                    "ts": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "dbm",
+                    "ts"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "preguntas": {
+              "type": "object",
+              "properties": {
+                "hechas": {
+                  "type": "number"
+                },
+                "contestadas": {
+                  "type": "number"
+                },
+                "ilegibles": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "hechas",
+                "contestadas",
+                "ilegibles"
+              ]
+            },
+            "msPregunta": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ultimo": {
+                      "type": "number"
+                    },
+                    "media": {
+                      "type": "number"
+                    },
+                    "peor": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "ultimo",
+                    "media",
+                    "peor"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reciente": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ts": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ms": {
+                    "type": "number"
+                  },
+                  "hechas": {
+                    "type": "number"
+                  },
+                  "contestadas": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "ts",
+                  "ms",
+                  "hechas",
+                  "contestadas"
+                ]
+              }
+            }
+          },
+          "required": [
+            "via",
+            "desde",
+            "cortes",
+            "senal",
+            "preguntas",
+            "msPregunta",
+            "reciente"
+          ]
+        },
+        "maquina": {
+          "type": "object",
+          "properties": {
+            "arranque": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "cpuPct": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "tempC": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "memoria": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "usadaMb": {
+                      "type": "number"
+                    },
+                    "totalMb": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "usadaMb",
+                    "totalMb"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "discoLibreGb": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "bateria": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "pct": {
+                      "type": "number"
+                    },
+                    "enchufada": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "pct",
+                    "enchufada"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "red": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "via": {
+                      "type": "string",
+                      "enum": [
+                        "wifi",
+                        "cable"
+                      ]
+                    },
+                    "dbm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "via",
+                    "dbm"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "arranque",
+            "cpuPct",
+            "tempC",
+            "memoria",
+            "discoLibreGb",
+            "bateria",
+            "red"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "ts",
+        "origen",
+        "link",
+        "version",
+        "fase",
+        "desde",
+        "dice",
+        "adaptador",
+        "equipo",
+        "ritmoS",
+        "servidor",
+        "vueltas",
+        "ultima",
+        "valores",
+        "avisos"
+      ]
+    },
+    "TramaLink": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ts": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "sentido": {
+          "type": "string",
+          "enum": [
+            "rx",
+            "tx"
+          ]
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{2})*$"
+        },
+        "funcion": {
+          "type": "number"
+        },
+        "direccion": {
+          "type": "number"
+        },
+        "cantidad": {
+          "type": "number"
+        },
+        "dialecto": {
+          "type": "string",
+          "enum": [
+            "rtu",
+            "lux",
+            "tcp"
+          ]
+        },
+        "baudios": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "nota": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ms": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ts",
+        "sentido",
+        "hex",
+        "funcion",
+        "direccion",
+        "cantidad",
+        "baudios",
+        "nota"
+      ]
+    }
+  }
+}

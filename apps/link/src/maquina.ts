@@ -2,19 +2,12 @@
  * Cómo está la máquina donde corre el Link, leyendo lo que Linux deja en `/proc` y `/sys`: sin lanzar programas. Solo va a la ventana.
  * Nada que la identifique: ni su nombre, ni el de la red, ni direcciones. Lo que no se pueda medir va nulo.
  */
+import type { MaquinaLink } from '@electsun/contratos'
 import { readdirSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 import { salidaAInternet } from './red.ts'
 
-export interface VistaMaquina {
-  arranque: string
-  cpuPct: number | null
-  tempC: number | null
-  memoria: { usadaMb: number; totalMb: number } | null
-  discoLibreGb: number | null
-  bateria: { pct: number; enchufada: boolean } | null
-  red: { via: 'wifi' | 'cable'; dbm: number | null } | null
-}
+export type VistaMaquina = MaquinaLink
 
 const leer = (f: string) => { try { return readFileSync(f, 'utf8').trim() } catch { return '' } }
 const listar = (d: string) => { try { return readdirSync(d).sort() } catch { return [] } }

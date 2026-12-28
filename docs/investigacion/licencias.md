@@ -36,7 +36,7 @@ Revisado el 27 de diciembre de 2026 sobre `apps/movil/Cargo.lock` (`cargo metada
 
 | Qué | Licencia | Dónde |
 | --- | --- | --- |
-| [Tauri](https://github.com/tauri-apps/tauri) 2.13, con wry y tao | MIT o Apache-2.0 | `apps/movil`. La plantilla de `gen/android` es suya |
+| [Tauri](https://github.com/tauri-apps/tauri) 2.13, con wry y tao | MIT o Apache-2.0 | `apps/movil` y `apps/banco`. La plantilla de `gen/android` es suya |
 | `minisign-verify` 0.3 | MIT | Comprueba las firmas. `minisign`, también MIT, solo en las pruebas |
 | `ureq` 3, `rustls`, `tar`, `flate2`, `sha2`, `serde` | MIT o Apache-2.0 | Bajar y abrir los paquetes |
 | `ring` | Apache-2.0 e ISC | El cifrado de `rustls` |
@@ -117,6 +117,10 @@ Fuente: [NASA POWER](https://power.larc.nasa.gov/), parámetro `ALLSKY_SFC_SW_DW
 - **Carbón**: 9,00 × 10⁻⁴ t de CO₂ por libra quemada, 1,984 kg de CO₂ por kilo.
 
 Se aplican al CO₂ que sale del factor dominicano de arriba. Otras apps de inversores usan factores más altos (cerca de 1 kg de CO₂ por kWh y 18 kg por árbol al año), y sus cifras salen mayores con la misma energía.
+
+### La app de los Electsun Link
+
+`apps/banco` usa lo mismo de Tauri que la de Android. En Linux abre su ventana con GTK y WebKitGTK del sistema (LGPL), enlazados y sin copiar. Las herramientas que se usarán con el ESP32, con su licencia, están en `docs/banco-link.md`; aún no entra ninguna.
 
 ## Avisos de seguridad abiertos
 

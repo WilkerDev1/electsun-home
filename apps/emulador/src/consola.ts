@@ -12,13 +12,13 @@ const CONSOLA = join(APPS, 'consola')
 const SALIDA = resolve(APPS, '../packages/escenas/salida')
 /** `/escenas/casa/…` es `salida/casa/…`; `/equipos/…`, `salida/equipos/…`. */
 const RAICES: [string, RegExp][] = [['/escenas/', /^\/escenas\//], ['/equipos/', /^\//]]
-const FUENTES = ['consola/src', 'consola/fuentes', 'consola/index.html', 'consola/icono.png', 'consola/vite.config.ts', '../docs/rediseno/tokens.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
+const FUENTES = ['consola/src', 'consola/fuentes', 'consola/index.html', 'consola/links.html', 'consola/icono.png', 'consola/vite.config.ts', '../docs/rediseno/tokens.ts', '../packages/tokens/src', '../packages/modbus/src/decodificar.ts']
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
 }
 const SEGURIDAD = {
-  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
 }
 
@@ -61,8 +61,8 @@ export async function servirConsola(ruta: string, req: IncomingMessage, res: Ser
   let camino: string
   try { camino = decodeURIComponent(ruta) } catch { return false }
   if (camino.includes('\0')) return false
-  if (camino === '/' || camino === '/index.html') {
-    camino = '/index.html'
+  if (camino === '/') camino = '/index.html'
+  if (camino === '/index.html' || camino === '/links.html') {
     const fallo = await montar()
     if (fallo) console.error(`La consola no se pudo montar:\n${fallo}`)
     if (!existsSync(join(CONSOLA, 'dist/index.html'))) {
