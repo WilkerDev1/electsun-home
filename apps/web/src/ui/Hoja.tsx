@@ -7,14 +7,16 @@ import { tacto } from '../nativo/tacto.ts'
 import { useAtras, type Pieza } from './atras.ts'
 import { destino, paradasDe, type Paradas } from './paradas.ts'
 
+/** Cuántas cosas tienen quieta la página: al cerrar una, sigue quieta por las que quedan debajo. */
+let quietas = 0
 /** Mientras hay algo encima de la página: el foco no se escapa, Escape y el botón Atrás del teléfono cierran, y lo de detrás no se desplaza. */
 export function useAtrapa(abierta: boolean, ref: RefObject<HTMLElement | null>, cerrar: () => void, que: Pieza['que'] = 'todo') {
   const cierra = useRef(cerrar), sigue = useIsPresent(); cierra.current = cerrar; useAtras(abierta && sigue, cerrar, { nodo: ref, que })
   useEffect(() => {
     if (!abierta) return
     const antes = document.activeElement as HTMLElement | null, tecla = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); cierra.current() } if (e.key === 'Tab') { const f = [...(ref.current?.querySelectorAll<HTMLElement>('button, input, textarea, a[href], [tabindex="0"]') ?? [])].filter((x) => x.offsetParent !== null || x instanceof SVGElement); if (!f.length) return; const [a, z] = [f[0]!, f.at(-1)!]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus() } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus() } } }
-    document.addEventListener('keydown', tecla, true); document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
-    return () => { document.removeEventListener('keydown', tecla, true); document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
+    document.addEventListener('keydown', tecla, true); quietas++; document.documentElement.style.overflow = 'hidden'; requestAnimationFrame(() => ref.current?.focus({ preventScroll: true }))
+    return () => { document.removeEventListener('keydown', tecla, true); if (!--quietas) document.documentElement.style.overflow = ''; antes?.focus?.({ preventScroll: true }) }
   }, [abierta]) // eslint-disable-line -- solo al abrir y al cerrar: si dependiera de `cerrar`, cada redibujo le quitaría el foco a lo que se está usando
 }
 interface Props {

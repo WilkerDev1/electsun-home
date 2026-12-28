@@ -3,8 +3,8 @@ import { quieto } from '../movimiento'
 import { entre, sujeta } from './andar.ts'
 import { dedos } from './dedos.ts'
 import type { Caja, Grupo, Sitio, Vista } from './grupos.ts'
-import type { numeros } from './numeros.tsx'
-import type { traza } from './ruta.ts'
+import type { arma, cajaDeRotulo } from './encima.ts'
+import type { etiqueta } from './etiquetas.tsx'
 
 export interface Marco { /** El centro de lo que queda libre, en px desde la esquina. */ cx: number; cy: number; caja: Caja; min: number; max: number
   /** El mapa es la pantalla: un dedo lo mueve y la rueda sola acerca. Dentro de una página, eso es de la página. */ grande?: boolean }
@@ -12,9 +12,9 @@ export interface Avisos { /** Lo movió la persona. */ mio: () => void; /** Se q
 /** Lo que hay puesto en el mapa ahora mismo. */
 export interface Lienzo extends Marco { pinta: () => void; S: Sitio[]; G: Grupo[]; aw: number; ah: number; sel?: string | null; elegir: (id: string) => void; alJuntos?: (ids: string[]) => void; alVacio?: () => void; todo: () => void }
 /** Un punto del mapa que puede llevar su nombre al lado. `grave`: 0 es lo peor. */
-export interface Rotulado { id: string; nombre: string; x: number; y: number; r: number; grave: number; solo: boolean; /** El elegido o el que se señala. */ on: boolean }
+export interface Rotulado { id: string; nombre: string; x: number; y: number; r: number; grave: number; solo: boolean; /** El elegido o el que se señala. */ on: boolean; /** Lo que ocupan sus etiquetas, desde su centro. */ mas?: (readonly [number, number, number, number])[] }
 export interface Donde { w: number; h: number; cx: number; cy: number; cerca: boolean }
-export interface Mando { readonly v: Vista; pon: (z: Vista) => void; lleva: (z: Vista, s?: number, curva?: [number, number, number, number]) => void; frena: () => void; ocupado: () => boolean; quita: () => void; /** Lo tienen cogido los dedos o el ratón. */ cogido?: boolean; /** Se acerca hasta separar un grupo, o dice cuáles son. */ abre: (g: Grupo) => void; rotula: (R: Rotulado[], q: Donde) => (Rotulado & { dx: number; dy: number; an: number })[]; traza: typeof traza; numeros: typeof numeros }
+export interface Mando { readonly v: Vista; pon: (z: Vista) => void; lleva: (z: Vista, s?: number, curva?: [number, number, number, number]) => void; frena: () => void; ocupado: () => boolean; quita: () => void; /** Lo tienen cogido los dedos o el ratón. */ cogido?: boolean; /** Se acerca hasta separar un grupo, o dice cuáles son. */ abre: (g: Grupo) => void; rotula: (R: Rotulado[], q: Donde) => (Rotulado & { dx: number; dy: number; an: number })[]; arma: typeof arma; etiqueta: typeof etiqueta; caja: typeof cajaDeRotulo }
 
 /**
  * Cómo se mueve la silueta: cambia `vista` y llama a `pinta` una vez por fotograma, sin pasar por React.

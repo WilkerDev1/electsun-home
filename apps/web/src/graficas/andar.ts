@@ -29,6 +29,7 @@ export const entre = (a: Vista, z: Vista, t: number): Vista => { const k = a.k *
 /** Dónde va cada nombre. Ninguno pisa un punto con problema ni un grupo, y con el país entero van los seis más graves. */
 export function rotula(R: Rotulado[], { w, h, cx, cy, cerca }: Donde, v: Vista) {
   const en = (q: Rotulado) => [cx + (q.x - v.x) * v.k, cy + (q.y - v.y) * v.k] as const, cajas = R.filter((q) => !q.solo || q.grave < 3).map((q) => { const [x, y] = en(q); return [x - q.r, y - q.r, x + q.r, y + q.r] as const }), van: (Rotulado & { dx: number; dy: number; an: number })[] = []
+  for (const q of R) if (q.mas) { const [x, y] = en(q); cajas.push(...q.mas.map(([a, b, c, d]) => [x + a, y + b, x + c, y + d] as const)) }
   for (const q of R.filter((q) => q.solo && (q.on || cerca || (q.grave < 4 && v.k > 0.34))).sort((a, b) => +b.on - +a.on || a.grave - b.grave).slice(0, cerca ? 24 : 6)) {
     const an = q.nombre.length * 7.2 + 18, [x, y] = en(q)
     const pone = ([[q.r + 6, -11], [-q.r - 6 - an, -11], [-an / 2, -q.r - 28], [-an / 2, q.r + 5]] as const).find(([a, b]) => x + a > 4 && x + a + an < w - 4 && y + b > 2 && y + b + 22 < h - 2 && !cajas.some((c) => x + a < c[2] && x + a + an > c[0] && y + b < c[3] && y + b + 22 > c[1]))

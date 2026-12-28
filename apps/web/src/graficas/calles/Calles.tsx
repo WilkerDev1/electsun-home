@@ -8,8 +8,8 @@ import { trazo, type Forma } from '../../formas'
 import { quieto, useAncho } from '../../movimiento'
 import { abre, enGrados, kDe, vecino, zoomDe } from '../andar.ts'
 import { agrupa, encuadra, escalon, GRAVE, type Caja, type Grupo, type Vista } from '../grupos.ts'
-import { aspecto, nombreDe, type Punto, type PropsMapa } from '../Mapa'
-import { traza } from '../ruta.ts'
+import { anDe, arma, sitioDe, type Etiqueta } from '../encima.ts'
+import { ANCLA, aspecto, nombreDe, type Punto, type PropsMapa } from '../Mapa'
 import { estilo } from './estilo.ts'
 
 setWorkerUrl(obrero)
@@ -33,19 +33,24 @@ function sello(map: MapaGl, a: Aspecto, tema: string): string {
   c.fillStyle = valor(a.relleno); c.fill(p); if (a.raya) c.setLineDash([2.5, 2.5]); c.strokeStyle = valor(a.borde); c.lineWidth = a.grueso; c.stroke(p)
   map.addImage(id, c.getImageData(0, 0, t * D, t * D), { pixelRatio: D }); return id
 }
-/** El número de una parada, arriba a la derecha de un punto de radio `r`. */
-function numero(map: MapaGl, t: string, an: number, r: number, tema: string): string {
-  const id = [tema, 'n', t, r].join('|'); if (map.hasImage(id)) return id
-  const D = Math.min(3, Math.max(2, Math.ceil(devicePixelRatio))), m = Math.ceil((r * 0.8 + an / 2 + 3) * 2), n = document.createElement('canvas'); n.width = n.height = m * D
-  const c = n.getContext('2d')!; c.scale(D, D); c.translate(m / 2 + r * 0.8, m / 2 - r * 0.8); c.beginPath(); c.roundRect(-an / 2, -8.5, an, 17, 8.5)
-  c.fillStyle = valor('var(--tinta)'); c.fill(); c.strokeStyle = valor('var(--celda)'); c.lineWidth = 1.5; c.stroke(); c.fillStyle = c.strokeStyle; c.font = "700 11px 'Electsun Sans'"; c.textAlign = 'center'; c.fillText(t, 0, 4)
-  map.addImage(id, c.getImageData(0, 0, m * D, m * D), { pixelRatio: D }); return id
+/** Una etiqueta de otra capa. La misma que en la silueta (`etiquetas.tsx`), en su propia imagen: así los nombres saben cuánto ocupa. */
+function sello2(map: MapaGl, e: Etiqueta, tema: string): string {
+  const id = [tema, 'e', e.forma, e.t, e.fondo, e.borde, e.icono ? 1 : 0].join('|'); if (map.hasImage(id)) return id
+  const an = anDe(e), hoja = e.forma === 'hoja', D = Math.min(3, Math.max(2, Math.ceil(devicePixelRatio))), w = an + 6, h = 26, n = document.createElement('canvas'); n.width = w * D; n.height = h * D
+  const c = n.getContext('2d')!; c.scale(D, D); c.translate(w / 2, h / 2); c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.roundRect(-an / 2, -8.5, an, 17, hoja ? 4.5 : 8.5)
+  c.fillStyle = valor(e.fondo); c.fill(); c.strokeStyle = valor(e.borde); c.lineWidth = e.grueso; if (e.raya) c.setLineDash([3, 2.5]); c.stroke(); c.setLineDash([])
+  if (hoja) { c.lineWidth = 2; c.stroke(new Path2D(`M${-an / 4} -11v4.500M${an / 4} -11v4.500`)) }
+  if (e.icono) { c.save(); c.translate(-an / 2 + 4, -6.5); c.scale(0.54, 0.54); c.strokeStyle = valor(e.tinta); c.lineWidth = 2.6; c.stroke(new Path2D(e.icono)); c.restore() }
+  c.fillStyle = valor(e.tinta); c.font = "700 11px 'Electsun Sans'"; c.textAlign = 'center'; c.fillText(e.t, e.icono ? 7 : 0, 4)
+  map.addImage(id, c.getImageData(0, 0, w * D, h * D), { pixelRatio: D }); return id
 }
 
-export function Calles({ url, desde, tema, puntos, sel = null, elegir, ruta, margen = [0, 0, 0, 0], tapado = 0, manejo, alCercar, alJuntos, alVacio, alListo, alFallar }: PropsMapa & { url: string; desde: Vista; tema: 'dia' | 'noche'; /** Ya se ve todo: se puede quitar la silueta. */ alListo: () => void; alFallar: () => void }) {
+export function Calles({ url, desde, tema, puntos, sel = null, elegir, encima, margen = [0, 0, 0, 0], tapado = 0, manejo, alCercar, alJuntos, alVacio, alListo, alFallar }: PropsMapa & { url: string; desde: Vista; tema: 'dia' | 'noche'; /** Ya se ve todo: se puede quitar la silueta. */ alListo: () => void; alFallar: () => void }) {
   const [caja, { w, h }] = useAncho<HTMLDivElement>(360), nodo = useRef<HTMLDivElement>(null), map = useRef<MapaGl | null>(null), [vivo, vive] = useState(false), [e, ponE] = useState(() => escalon(desde.k)), [vuelta, da] = useState(0), quiere = useRef<string | null>(null)
   const [ma, md, mb, mi] = margen, aw = Math.max(80, w - mi - md), ah = Math.max(80, (h || 600) - ma - mb), pais = encuadra(PAIS, aw, ah)
-  const S = useMemo(() => puntos.map((q) => ({ id: q.x.id, estado: q.x.estado, ...enMapa(q.x.lat, q.x.lon) })), [puntos]), G = useMemo(() => agrupa(S, e, JUNTOS), [S, e]), P = useMemo(() => G.map((g) => { const L = g.de.map((i) => puntos[i]!); return { g, L, a: aspecto(L), en: enLugar(g) } }), [G, puntos]), dentro = useMemo(() => new Map(G.flatMap((g) => g.de.map((i) => [S[i]!.id, g] as const))), [G]), Z = traza(ruta, (id) => dentro.get(id)) // eslint-disable-line
+  const S = useMemo(() => puntos.map((q) => ({ id: q.x.id, estado: q.x.estado, ...enMapa(q.x.lat, q.x.lon) })), [puntos]), G = useMemo(() => agrupa(S, e, JUNTOS), [S, e]), todos = useMemo(() => G.map((g) => { const L = g.de.map((i) => puntos[i]!); return { g, L, a: aspecto(L), en: enLugar(g) } }), [G, puntos]), dentro = useMemo(() => new Map(G.flatMap((g) => g.de.map((i) => [S[i]!.id, g] as const))), [G]), ve = !encima || encima.sistemas, Z = useMemo(() => { const R = new Map(todos.map((q) => [q.g, ve ? q.a.r : ANCLA.r])); return arma(encima, (id) => dentro.get(id), { k: e, r: (g) => R.get(g) ?? ANCLA.r, G }) }, [encima, dentro]) // eslint-disable-line
+  // Con los sistemas apagados queda un punto donde haya algo de otra capa, y el elegido.
+  const P = useMemo(() => (ve ? todos : todos.filter((q) => Z.dice.has(q.g) || q.L.some((x) => x.x.id === sel)).map((q) => ({ ...q, a: ANCLA }))), [todos, ve, Z, ve ? null : sel]) // eslint-disable-line
   const f = useRef({ P, alCercar, alListo, alFallar, pais }); f.current = { P, alCercar, alListo, alFallar, pais }
   const vista = (): Vista => { const c = map.current!.getCenter(); return { ...enMapa(c.lat, c.lng), k: kDe(map.current!.getZoom()) } }
   const va = (v: Vista) => { map.current?.easeTo({ center: enLugar(v), zoom: zoomDe(v.k), duration: quieto() ? 0 : 450, essential: true }) }
@@ -84,35 +89,38 @@ export function Calles({ url, desde, tema, puntos, sel = null, elegir, ruta, mar
     const M = map.current; if (!M || !vivo) return
     const pon = () => {
       if (M.getSource('sistemas')) return
-      M.addSource('ruta', { type: 'geojson', data: NADA }); M.addSource('sistemas', { type: 'geojson', data: NADA }); M.addSource('paradas', { type: 'geojson', data: NADA })
-      M.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': valor('var(--tinta)'), 'line-width': 3, 'line-dasharray': [0, 2.4], 'line-opacity': ['case', ['get', 'pasada'], 0.35, 1] } }, /* Por debajo de los nombres. */ M.getStyle().layers.find((q) => q.type === 'symbol')?.id)
+      M.addSource('ruta', { type: 'geojson', data: NADA }); M.addSource('sistemas', { type: 'geojson', data: NADA }); M.addSource('etiquetas', { type: 'geojson', data: NADA }); M.addSource('manchas', { type: 'geojson', data: NADA })
+      M.addLayer({ id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-offset': ['get', 'aparta'], 'line-width': 3, 'line-dasharray': [0, 2.4], 'line-opacity': ['case', ['get', 'pasada'], 0.35, 1] } }, /* Por debajo de los nombres. */ M.getStyle().layers.find((q) => q.type === 'symbol')?.id)
+      M.addLayer({ id: 'manchas', type: 'circle', source: 'manchas', paint: { 'circle-radius': ['get', 'r'], 'circle-color': ['get', 'color'], 'circle-opacity': 0.26 } }, 'ruta')
       M.addLayer({ id: 'elegido', type: 'circle', source: 'sistemas', filter: ['==', ['get', 'on'], 1], paint: { 'circle-radius': ['+', ['get', 'r'], 5], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 2.5, 'circle-stroke-color': valor('var(--tinta)') } })
-      M.addLayer({ id: 'nombres', type: 'symbol', source: 'sistemas', minzoom: 11, filter: ['!', ['has', 'n']], layout: { 'text-field': ['get', 'nombre'], 'text-font': ['Electsun 700'], 'text-size': 12.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1.15, 'text-justify': 'auto', 'text-max-width': 9 }, paint: { 'text-color': valor('var(--tinta)'), 'text-halo-color': valor('var(--celda)'), 'text-halo-width': 2 } })
+      M.addLayer({ id: 'nombres', type: 'symbol', source: 'sistemas', minzoom: 11, filter: ['has', 'nombre'], layout: { 'text-field': ['get', 'nombre'], 'text-font': ['Electsun 700'], 'text-size': 12.5, 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 1.15, 'text-justify': 'auto', 'text-max-width': 9 }, paint: { 'text-color': valor('var(--tinta)'), 'text-halo-color': valor('var(--celda)'), 'text-halo-width': 2 } })
       M.addLayer({ id: 'sistemas', type: 'symbol', source: 'sistemas', layout: { 'icon-image': ['get', 'sello'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'orden'] }, paint: { 'icon-opacity': ['get', 'op'] } })
       M.addLayer({ id: 'cuantos', type: 'symbol', source: 'sistemas', filter: ['has', 'n'], layout: { 'text-field': ['to-string', ['get', 'n']], 'text-font': ['Electsun 700'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true, 'symbol-sort-key': ['get', 'orden'] }, paint: { 'text-color': ['get', 'tinta'] } })
-      M.addLayer({ id: 'paradas', type: 'symbol', source: 'paradas', layout: { 'icon-image': ['get', 'sello'], 'icon-allow-overlap': true, 'icon-ignore-placement': true }, paint: { 'icon-opacity': ['case', ['get', 'hecha'], 0.55, 1] } })
+      M.addLayer({ id: 'etiquetas', type: 'symbol', source: 'etiquetas', layout: { 'icon-image': ['get', 'sello'], 'icon-offset': ['get', 'sitio'], 'icon-padding': 0, 'icon-allow-overlap': true }, paint: { 'icon-opacity': ['get', 'op'] } })
       datos.current = ''; da((n) => n + 1)
     }
     if (puesto.current !== tema) { puesto.current = tema; M.once('styledata', pon); M.setStyle(estilo(tema), { diff: false }) } else pon()
   }, [vivo, tema]) // eslint-disable-line
   useEffect(() => {
     const M = map.current, fuente = M?.getSource('sistemas') as GeoJSONSource | undefined; if (!M || !fuente) { datos.current = ''; return }
-    const F = P.map(({ L, a, en }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: en }, properties: { sello: sello(M, a, tema), r: a.r, op: a.apagado, orden: -GRAVE[L[0]!.x.estado], nombre: L[0]!.x.nombre, tinta: valor(a.tinta), ...(L.length > 1 && { n: L.length }), ...(sel && L.some((q: Punto) => q.x.id === sel) && { on: 1, orden: 1 }) } }))
-    const R = Z.T.map(({ a, b, pasada }) => ({ type: 'Feature' as const, properties: { pasada }, geometry: { type: 'LineString' as const, coordinates: [enLugar(a), enLugar(b)] } }))
-    const N = Z.N.map(({ g, t, an, hecha }) => ({ type: 'Feature' as const, properties: { sello: numero(M, t, an, aspecto(g.de.map((i) => puntos[i]!)).r, tema), hecha }, geometry: { type: 'Point' as const, coordinates: enLugar(g) } }))
+    const F = P.map(({ L, a, en }) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: en }, properties: { sello: sello(M, a, tema), r: a.r, op: a.apagado, orden: -GRAVE[L[0]!.x.estado], tinta: valor(a.tinta), ...(L.length > 1 ? ve && { n: L.length } : { nombre: L[0]!.x.nombre }), ...(sel && L.some((q: Punto) => q.x.id === sel) && { on: 1, orden: 1 }) } }))
+    const R = Z.T.map(({ a, b, pasada, color, aparta }) => ({ type: 'Feature' as const, properties: { pasada, aparta, color: valor(color) }, geometry: { type: 'LineString' as const, coordinates: [enLugar(a), enLugar(b)] } }))
+    const radio = new Map(P.map((q) => [q.g, q.a.r])), de = (g: Grupo, properties: object) => ({ type: 'Feature' as const, properties, geometry: { type: 'Point' as const, coordinates: enLugar(g) } })
+    const N = Z.R.map((q) => de(q.g, { sello: sello2(M, q.e, tema), sitio: sitioDe(q, radio.get(q.g) ?? 5), op: q.e.op ?? 1 })), H = Z.H.map((q) => de(q.g, { r: (radio.get(q.g) ?? 5) + 13, color: valor(q.color) }))
     // Llegan lecturas cada pocos segundos: si no cambia nada de lo que se ve, no se toca.
-    const k = tema + JSON.stringify([F, R, N]); if (k === datos.current) return; datos.current = k
-    fuente.setData({ type: 'FeatureCollection', features: F }); (M.getSource('ruta') as GeoJSONSource).setData({ type: 'FeatureCollection', features: R }); (M.getSource('paradas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: N })
-  }, [P, sel, ruta, tema, vivo, vuelta]) // eslint-disable-line
+    const k = tema + JSON.stringify([F, R, N, H]); if (k === datos.current) return; datos.current = k
+    fuente.setData({ type: 'FeatureCollection', features: F }); (M.getSource('ruta') as GeoJSONSource).setData({ type: 'FeatureCollection', features: R }); (M.getSource('etiquetas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: N }); (M.getSource('manchas') as GeoJSONSource).setData({ type: 'FeatureCollection', features: H })
+  }, [P, Z, sel, tema, vivo, vuelta]) // eslint-disable-line
 
   useLayoutEffect(() => { if (manejo) manejo.current = { todo: () => va(pais), vista, cerca: () => kDe(map.current!.getZoom()) > pais.k * 1.06, pon: (v) => { map.current?.jumpTo({ center: enLugar(v), zoom: zoomDe(v.k) }) }, acerca: (x) => { map.current?.easeTo({ zoom: map.current.getZoom() + Math.log2(x), duration: quieto() ? 0 : 300 }) }, ocupado: () => !!map.current?.isMoving() } })
   // El elegido no se queda debajo de su tarjeta ni fuera.
   useEffect(() => { const M = map.current, q = sel && P.find((x) => x.L.some((y: Punto) => y.x.id === sel)); if (!M || !vivo || !q) return; const s = M.project(q.en); if (s.x < mi + 28 || s.x > w - md - 28 || s.y < ma + 28 || s.y > h - mb - tapado - 28) M.easeTo({ center: q.en, offset: [0, -tapado / 2], duration: quieto() ? 0 : 400 }) }, [sel, tapado, vivo]) // eslint-disable-line
 
   // ── Teclado y lector de pantalla: un botón sobre cada uno de los que se ven. Se colocan cuando el mapa para. ──
-  const M = map.current, ve = vivo && M ? P.map((q, i) => ({ q, i, s: M.project(q.en) })).filter(({ s }) => s.x > 0 && s.x < w && s.y > 0 && s.y < h) : [], primero = ve.find(({ q }) => q.L.some((x) => x.x.id === sel)) ?? ve[0]
-  useEffect(() => { const id = quiere.current; if (!id) return; const n = caja.current?.querySelector<HTMLElement>(`[data-id="${id}"]`); if (n) { quiere.current = null; n.focus({ preventScroll: true }) } })
-  const tecla = (ev: React.KeyboardEvent, i: number) => { const j = vecino(G, i, ev.key); if (!ev.key.startsWith('Arrow')) return; ev.preventDefault(); const q = P[j]; if (!q) return; const s = M!.project(q.en); quiere.current = q.L[0]!.x.id; if (s.x < mi || s.x > w - md || s.y < ma || s.y > h - mb) M!.easeTo({ center: q.en, duration: quieto() ? 0 : 300 }); else da((n) => n + 1) }
+  const M = map.current, visibles = vivo && M ? P.map((q, i) => ({ q, i, s: M.project(q.en) })).filter(({ s }) => s.x > 0 && s.x < w && s.y > 0 && s.y < h) : [], primero = visibles.find(({ q }) => q.L.some((x) => x.x.id === sel)) ?? visibles[0]
+  // Al abrir un grupo se espera a que se separe: su botón desaparece, y el foco pasa al que quede en su sitio.
+  useEffect(() => { const id = quiere.current; if (!id) return; const n = caja.current?.querySelector<HTMLElement>(`[data-id="${id}"]`); if (n && n !== document.activeElement) { quiere.current = null; n.focus({ preventScroll: true }) } })
+  const tecla = (ev: React.KeyboardEvent, i: number) => { const j = vecino(P.map((q) => q.g), i, ev.key); if (!ev.key.startsWith('Arrow')) return; ev.preventDefault(); const q = P[j]; if (!q) return; const s = M!.project(q.en); quiere.current = q.L[0]!.x.id; if (s.x < mi || s.x > w - md || s.y < ma || s.y > h - mb) M!.easeTo({ center: q.en, duration: quieto() ? 0 : 300 }); else da((n) => n + 1) }
   return <div ref={caja} className="calles"><div ref={nodo} className="calles-m" />
-    <div role="group" aria-label="Mapa de sistemas" className="calles-t">{ve.map(({ q, i, s }) => <button type="button" key={`${q.L[0]!.x.id}${q.L.length > 1 ? '+' : ''}`} data-id={q.L[0]!.x.id} tabIndex={i === primero?.i ? 0 : -1} aria-label={nombreDe(q.L, Z.N.find((o) => o.g === q.g)?.t)} aria-pressed={q.L.length > 1 ? undefined : q.L[0]!.x.id === sel} style={{ left: s.x, top: s.y }} onKeyDown={(ev) => tecla(ev, i)} onClick={() => { if (q.L.length > 1) quiere.current = q.L[0]!.x.id; toca(q.g) }} />)}</div></div>
+    <div role="group" aria-label="Mapa de sistemas" className="calles-t" onFocus={(ev) => { if ((ev.target as HTMLElement).dataset.id !== quiere.current) quiere.current = null }}>{visibles.map(({ q, i, s }) => <button type="button" key={`${q.L[0]!.x.id}${q.L.length > 1 ? '+' : ''}`} data-id={q.L[0]!.x.id} tabIndex={i === primero?.i ? 0 : -1} aria-label={nombreDe(q.L, Z.dice.has(q.g) ? `, ${Z.dice.get(q.g)}` : '')} aria-pressed={q.L.length > 1 ? undefined : q.L[0]!.x.id === sel} style={{ left: s.x, top: s.y }} onKeyDown={(ev) => tecla(ev, i)} onClick={() => { if (q.L.length > 1) quiere.current = q.L[0]!.x.id; toca(q.g) }} />)}</div></div>
 }
