@@ -26,7 +26,7 @@ describe('el catálogo y lo de fábrica', () => {
     expect(pide('inicio-cliente').cartas.map((q) => [q.id, q.t])).toEqual([['ahora', 0], ['casa', 0], ['bateria', 2], ['dia', 3], ['mes', 0], ['semana', 3], ['balance', 2], ['pendiente', 1]])
     expect(ids('inicio-cliente', { forma: 'movil' })).toEqual(['dia', 'pendiente', 'bateria', 'mes', 'semana'])
     expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, bateria: false } })).toEqual(['dia', 'pendiente', 'mes', 'semana', 'balance'])
-    expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, dias: 0 } })).toEqual(['pendiente', 'semana', 'equipos', 'clima'])
+    expect(ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, dias: 0 } })).toEqual(['pendiente', 'equipos', 'clima'])
   })
 
   it('la galería del inicio del cliente es la de antes, más las nuevas', () => {
@@ -41,11 +41,30 @@ describe('el catálogo y lo de fábrica', () => {
     }
   })
 
-  it('la ficha trae sus secciones partidas, con el diagrama arriba', () => {
-    expect(ids('sistema-admin')).toEqual([...FICHA])
-    expect(ids('sistema-tecnico', { forma: 'movil' })).toEqual([...FICHA])
-    // Sin Link y sin lecturas las secciones siguen, con su vacío.
-    expect(ids('sistema-tecnico', { hay: { ...HAY, dias: 0, link: false, bateria: false } })).toEqual([...FICHA])
+  it('el cliente ve lo que le sirve según lo que tiene', () => {
+    const movil = (hay: object) => ids('inicio-cliente', { forma: 'movil', hay: { ...HAY, ...hay } }), energia = (hay: object) => ids('energia-cliente', { hay: { ...HAY, ...hay } })
+    // Un local mira cómo va el mes contra el otro; una casa, lo que viene.
+    expect(movil({ negocio: true, bateria: false })).toEqual(['dia', 'pendiente', 'mes', 'comparar', 'balance'])
+    expect(ids('inicio-cliente', { hay: { ...HAY, negocio: true } })).toContain('comparar')
+    // Sin nada que contestar, pedir servicio va al final.
+    expect(movil({ espera: false }).at(-1)).toBe('pendiente')
+    expect(energia({})).toEqual(['energia', 'balance', 'historico', 'picos', 'propia'])
+    expect(energia({ calle: false })).toEqual(['energia', 'balance', 'historico', 'picos', 'autonomia'])
+    expect(energia({ negocio: true })).toEqual(['energia', 'balance', 'historico', 'picos', 'comparar'])
+    // Recién puesto, un histórico de tres días es un marco vacío.
+    expect(energia({ dias: 3 })).toEqual(['energia', 'balance', 'picos'])
+  })
+
+  it('la ficha abre lo de cada quien y recoge lo demás, con el diagrama arriba', () => {
+    const abiertas = (vista: Vista, hay: object = {}) => pide(vista, { hay: { ...HAY, ...hay } }).cartas.filter((q) => !q.recogida).map((q) => q.id)
+    expect(abiertas('sistema-admin')).toEqual(['diagrama', 'diagnostico', 'cliente', 'hallazgos', 'cotizaciones', 'historico'])
+    expect(abiertas('sistema-tecnico')).toEqual(['diagrama', 'diagnostico', 'analisis', 'strings', 'vatios', 'hallazgos'])
+    // Nada se ha perdido: lo que no está abierto está recogido.
+    for (const v of ['sistema-admin', 'sistema-tecnico'] as const) expect(ids(v).sort()).toEqual([...FICHA].sort())
+    // Sin Link y sin lecturas, lo primero es que lleguen; lo que se lee va a la galería.
+    const sin = pide('sistema-tecnico', { hay: { ...HAY, dias: 0, link: false, bateria: false } })
+    expect(sin.cartas.slice(0, 3).map((q) => q.id)).toEqual(['diagrama', 'diagnostico', 'link'])
+    expect(sin.libres).toEqual(expect.arrayContaining(['analisis', 'historico', 'llegada']))
   })
 })
 
@@ -232,6 +251,7 @@ describe('lo que ya se había ordenado', () => {
   it('las secciones primero siguen primero, en los dos', () => {
     const todos = dePrimero(['servicio', 'energia'])
     for (const forma of ['movil', 'ancho'] as const) expect(ids('sistema-admin', { capas: { todos }, forma }).slice(0, 9)).toEqual(['diagrama', 'diagnostico', 'contrato', 'cliente', 'cotizaciones', 'hallazgos', 'documentos', 'historico', 'analisis'])
+    expect(pide('sistema-admin', { capas: { todos } }).cartas.slice(0, 8).some((q) => q.recogida)).toBe(false)
     expect(dePrimero(null)).toEqual({})
   })
 })

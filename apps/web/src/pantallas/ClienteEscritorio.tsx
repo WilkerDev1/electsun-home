@@ -8,7 +8,6 @@ import { siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
 import { duracion, num, type Van } from '../datos/modelo.ts'
 import { fechaHace } from '../datos/ficha.ts'
 import { historiaDe, linkDe, type Sistema } from '../datos/sistemas.ts'
-import { fabricaDe, hayDe } from '../datos/inicio.ts'
 import { haLeido, inversionDe, malo, papelesDe } from '../datos/hogar.ts'
 import { esNoche } from '../escena/Escena'
 import { CasaViva, cieloALaDerecha } from '../escena/CasaViva'
@@ -17,11 +16,15 @@ import { Pistas } from '../graficas/Pistas'
 import { Icono, type NombreIcono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Panel } from '../panel/Panel'
+import { useVistaCliente } from '../panel/vivas'
+import { GRAFICA } from '../panel/useEditor'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia, Faltan } from '../ui/base'
 import { Escritorio } from '../ui/Escritorio'
 import { AvisoEstado, CeldaAhorro, CeldaBalance, CeldaBateria, CeldaCalle, CeldaCalor, CeldaClima, CeldaCO2, CeldaContrato, CeldaMes, CeldaPendiente, CeldaGeneracion, CeldaIndependencia, CeldaPropia, CeldaHoras, CeldaRetorno, CeldaSalud, CeldasBateria, CeldasClima, CeldasHoy, CeldaSemana, CeldaTension, CeldaVisita } from './bloques'
 import { Capas } from './cliente/Capas'
+import { CeldaAutonomia, CeldaComparar, CeldaCortes, CeldaHistorico, CeldaHuella, CeldaPicos, CeldaRecords, GraficaPropia } from './cliente/Nuevas'
+import { Tecnica } from './cliente/Tecnicas'
 import { FichaEquipo, garantia, ICONO, ImagenEquipo, lecturasDe, resumenEquipo, Senal } from './equipos'
 import { FotoEstudio } from './estudio'
 
@@ -79,7 +82,7 @@ function CeldaMejor() {
   return <div className="celda mejor"><div className="cabeza"><Insignia n="sol" de="soleada" a="galleta12" t={36} fondo="var(--sol)" tinta="#2B1700" /><h2>Tus mejores días</h2></div><ol>{D.map((d) => <li key={d.k}><span className="etiqueta tinta2">{fechaHace(d.k, false)}</span><i><em style={{ width: `${(d.pv / top) * 100}%` }} /></i><b>{num(d.pv, 1)}</b></li>)}</ol>{!D.length && <p className="etiqueta tinta2">Falta un día entero de lecturas</p>}</div>
 }
 /** Las tarjetas del cliente. La primera talla es la chica; la de fábrica se dice abajo. */
-const tarjetasDe = (s: Sistema): Tarjeta[] => {
+export const tarjetasDe = (s: Sistema): Tarjeta[] => {
   const bat = s.planta.bateriaKwh > 0, red = s.tipo !== 'aislado', link = s.equipos.some((e) => e.id === 'link'), B = (x: ReactNode, c = '') => <div className={`bloque llena ${c}`}>{x}</div>, E = 'Energía', D = 'Dinero', Q = 'Equipos', C = 'Clima', V = 'Servicio'
   const T: Tarjeta[] = [
     { id: 'casa', nombre: 'Tu casa', n: 'casa', grupo: E, tallas: [{ w: 10, h: 7 }, { w: 14, h: 8 }, { w: 24, h: 9 }], pinta: () => <Casa /> },
@@ -107,6 +110,19 @@ const tarjetasDe = (s: Sistema): Tarjeta[] => {
     { id: 'co2', nombre: 'CO₂ que evitas', n: 'hoja', grupo: D, tallas: [{ w: 4, h: 2 }], pinta: () => B(<CeldaCO2 />) },
     { id: 'hoy', nombre: 'Hoy en números', n: 'rayo', grupo: E, tallas: [{ w: 8, h: 2 }], pinta: () => B(<div className="tres"><CeldasHoy /></div>) },
     { id: 'mejor', nombre: 'Tus mejores días', n: 'sol', grupo: E, tallas: [{ w: 6, h: 4 }, { w: 8, h: 4 }], pinta: () => B(<CeldaMejor />) },
+    { id: 'historico', nombre: 'Histórico', n: 'calendario', grupo: E, tallas: [{ w: 16, h: 9 }, { w: 24, h: 9 }], pinta: () => <CeldaHistorico /> },
+    { id: 'records', nombre: 'Récords', n: 'sol', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 10, h: 6 }], pinta: () => B(<CeldaRecords />, 'rueda-v') },
+    { id: 'comparar', nombre: 'Comparar', n: 'comparar', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 12, h: 5 }], pinta: () => B(<CeldaComparar libre />) },
+    { id: 'huella', nombre: 'Tu huella', n: 'hoja', grupo: D, tallas: [{ w: 10, h: 3 }], pinta: () => B(<CeldaHuella />) },
+    { id: 'picos', nombre: 'Consumo por hora', n: 'reloj', grupo: E, tallas: [{ w: 9, h: 5 }], pinta: () => B(<CeldaPicos libre />) },
+    ...(red ? [{ id: 'cortes', nombre: 'Cortes de la red', n: 'sinluz', grupo: E, tallas: [{ w: 12, h: 5 }, { w: 16, h: 6 }], pinta: () => B(<CeldaCortes libre />) } as Tarjeta] : []),
+    ...(bat ? [{ id: 'autonomia', nombre: 'Autonomía', n: 'bateria', grupo: E, tallas: [{ w: 7, h: 5 }], pinta: () => B(<CeldaAutonomia />) } as Tarjeta] : []),
+    { id: 'grafica', nombre: 'Gráfica propia', n: 'curva', grupo: E, tallas: [{ w: 8, h: 5 }, { w: 12, h: 5 }, { w: 24, h: 6 }], pinta: (m) => B(<GraficaPropia config={m.config ?? GRAFICA} libre />) },
+    // Estas cuatro solo le llegan si la oficina se las ofrece.
+    { id: 'analisis', nombre: 'Análisis', n: 'grafica', grupo: E, tallas: [{ w: 24, h: 10 }], pinta: () => <Tecnica que="analisis" /> },
+    { id: 'strings', nombre: 'Strings, hora a hora', n: 'panel', grupo: Q, tallas: [{ w: 12, h: 5 }, { w: 16, h: 6 }], pinta: () => <Tecnica que="strings" /> },
+    { id: 'vatios', nombre: 'Vatios por panel', n: 'puntos', grupo: Q, tallas: [{ w: 8, h: 4 }, { w: 12, h: 4 }], pinta: () => <Tecnica que="vatios" /> },
+    { id: 'llegada', nombre: 'Lecturas de 14 días', n: 'pulso', grupo: Q, tallas: [{ w: 12, h: 6 }], pinta: () => <Tecnica que="llegada" /> },
     { id: 'papeles', nombre: 'Servicio y papeles', n: 'factura', grupo: V, tallas: [{ w: 12, h: 5 }, { w: 16, h: 5 }, { w: 24, h: 5 }], pinta: (m) => B(<Papeles justa={m.w < 610} />, 'rueda-v') },
   ]
   // Sin una sola lectura quedan la casa, los equipos, el clima y el servicio.
@@ -126,8 +142,7 @@ export function FichaAlLado() {
   return <AnimatePresence initial={false}>{panel?.tipo === 'equipo' && <motion.aside key={'p' + panel.id} className="t-ficha sobre-p" aria-label="Ficha del equipo" initial={quieto() ? { opacity: 0 } : { x: 60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.normal }}><div className="fila entre t-ficha-c"><span className="fila subtitulo"><Icono n={ICONO[panel.id as 'link']} t={22} />{s.equipos.find((e) => e.id === panel.id)?.nombre}</span><BotonIcono n="cerrar" nombre="Cerrar la ficha (Esc)" chico claro onClick={cerrar} /></div><FichaEquipo id={panel.id as 'link'} /></motion.aside>}</AnimatePresence>
 }
 export function ClienteEscritorio() {
-  const { sistema: s } = usarQuieto(), h = hayDe(s), T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
-  const F = useMemo(() => fabricaDe(h), [h.dias, h.bateria, h.clima]), P = usePanel(T, F) // eslint-disable-line -- lo demás no cambia qué tarjetas salen
+  const { sistema: s } = usarQuieto(), T = useMemo(() => tarjetasDe(s), [s.id, s.tipo, s.planta.bateriaKwh > 0, s.equipos.length, haLeido(s), inversionDe(s).falta]), P = usePanel(T, useVistaCliente('inicio-cliente', true)) // eslint-disable-line -- las tarjetas leen lo suyo: solo cambian si cambia lo que hay instalado
   return <Escritorio titulo={s.nombre} panel={P}>
     <Capas />
     {!P.editando && <div className="aviso-e"><AvisoEstado /></div>}

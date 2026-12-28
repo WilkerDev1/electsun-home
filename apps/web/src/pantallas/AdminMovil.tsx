@@ -5,7 +5,10 @@ import { llego, mesDeHoy, titulosDia } from '../datos/app.ts'
 import { FLOTA, totalFlota } from '../datos/flota.ts'
 import { num, reloj } from '../datos/modelo.ts'
 import { deTecnico, estadoVisita, itemDe, mesesDinero, porCobrar, TECNICOS } from '../datos/negocio.ts'
-import { Bloques } from '../panel/Bloques'
+import { Corrida } from '../panel/Corrida'
+import { delTablero, type Piezas } from '../panel/piezas'
+import { useVistaFlota } from '../panel/vivas'
+import { useTarjetas } from './AdminEscritorio'
 import { BotonIcono, Cifra } from '../ui/base'
 import { Emblema } from '../ui/Marca'
 import { Titulo } from '../ui/Titulo'
@@ -25,23 +28,23 @@ function EquipoMovil() {
 }
 export function AdminMovil() {
   const c = usar(), { ir, ponerMenu, ahora, tocarSistema } = c, S = useNegocio(), M = useMemo(() => mesesDinero(enMoneda(S.facturas)), [S.facturas]), [i, elegir] = useState<number | null>(null), T = useMemo(() => totalFlota(ahora), [ahora]), m = M[i ?? 11]!, va = (id: string) => (de?: string) => ir({ id, de }), [sel, marcar] = useState<string | null>(null)
+  const E = useVistaFlota('inicio-admin', false, (t) => !['mapa', 'ficha'].includes(t)), { tarjetas } = useTarjetas(), P: Piezas = { ...delTablero(tarjetas),
+    dinero: { w: 6, alto: 420, ve: () => <section className="bloque" aria-label="Dinero">{encendida('cobros') && <div className="celda mar"><Dinero v={llego('facturas') ? m.cobrado : null} de={monedaDe(S.facturas)} className="cifra-xl" /><p className="etiqueta tinta2">cobrados en {m.k === 0 ? mesDeHoy() : m.mes}</p><div style={{ marginTop: 14 }}><MesesDinero alto={150} elegida={i} elegir={elegir} /></div></div>}<div className={encendida('cobros') && encendida('cotizaciones') ? 'dos' : 'bloque'}>{encendida('cobros') && <button type="button" className="celda dato" onClick={() => ir({ id: 'cobros' })}><Total L={porCobrar(S.facturas)} sabe={llego('facturas')} className="cifra-m" /><span className="etiqueta tinta2">por cobrar</span></button>}{encendida('cotizaciones') && <button type="button" className="celda dato" onClick={() => ir({ id: 'cotizaciones' })}><Total L={S.cotizaciones.filter((q) => q.estado === 'enviada')} sabe={llego('cotizaciones')} className="cifra-m" /><span className="etiqueta tinta2">cotizados</span></button>}{!encendida('cobros') && encendida('planes') && <button type="button" className="celda dato" onClick={() => ir({ id: 'contratos' })}><Total L={S.contratos.filter((c) => c.vence >= 0).map((c) => ({ total: c.cuota, moneda: c.moneda }))} sabe={llego('contratos')} className="cifra-m" /><span className="etiqueta tinta2">planes, al mes</span></button>}</div></section> },
+    equipo: { w: 6, alto: 320, ve: () => <EquipoMovil /> },
+    solicitudes: { w: 6, alto: 240, ve: () => <section className="bloque"><CeldaSolicitudes abrir={va('solicitudes')} /></section> },
+    necesitan: { w: 6, alto: 260, ve: () => <section aria-label="Avisos"><TeNecesitan /></section> },
+    flota: { w: 6, alto: 420, ve: () => <section className="bloque" aria-label="La flota"><div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={T.ahora} dec={0} u="kW" /></span><span className="etiqueta tinta2">{T.incompletos ? `ahora, ${sinEnteros(T.incompletos)}` : 'ahora'}</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={T.hoy} dec={0} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={FLOTA.length} dec={0} /></span><span className="etiqueta tinta2">{num(T.kwp, 0)} kWp</span></div></div><div className="celda ad-rin"><div className="cabeza"><h2>Rendimiento</h2><button type="button" className="bt chico tono" onClick={() => ir({ id: 'rendimiento' })}>Ver todo</button></div><MatrizRinde alto={252} solo={9} sel={sel} elegir={(id) => (id === sel ? tocarSistema(id) : marcar(id))} /></div></section> },
+    hitos: { w: 6, alto: 220, ve: () => <section className="bloque hito" aria-label="Hitos"><CeldaHitos /></section> },
+    cotizado: { w: 6, alto: 300, ve: () => <EquipoMovil /> },
+    cobros: { w: 6, alto: 300, ve: () => <EquipoMovil /> },
+    contratos: { alto: 420, ve: () => <EquipoMovil /> },
+    tabla: { alto: 520, ve: () => <Sistemas /> },
+    vence: { w: 6, alto: 260, ve: () => <section className="bloque"><CeldaVence /></section> },
+    actividad: { w: 6, alto: 320, ve: () => <section className="bloque"><CeldaActividad /></section> } }
   return <div className="movil ad-mov"><header className="adm-mb"><Emblema alto={38} /><Titulo de={titulosDia()} /><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
     <main className="m-cuerpo">
       {!FLOTA.length && <PrimerPaso corta />}
-      <Bloques L={[
-            { id: 'dinero', nombre: 'Dinero', n: 'billete', ve: <section className="bloque" aria-label="Dinero">{encendida('cobros') && <div className="celda mar"><Dinero v={llego('facturas') ? m.cobrado : null} de={monedaDe(S.facturas)} className="cifra-xl" /><p className="etiqueta tinta2">cobrados en {m.k === 0 ? mesDeHoy() : m.mes}</p><div style={{ marginTop: 14 }}><MesesDinero alto={150} elegida={i} elegir={elegir} /></div></div>}<div className={encendida('cobros') && encendida('cotizaciones') ? 'dos' : 'bloque'}>{encendida('cobros') && <button type="button" className="celda dato" onClick={() => ir({ id: 'cobros' })}><Total L={porCobrar(S.facturas)} sabe={llego('facturas')} className="cifra-m" /><span className="etiqueta tinta2">por cobrar</span></button>}{encendida('cotizaciones') && <button type="button" className="celda dato" onClick={() => ir({ id: 'cotizaciones' })}><Total L={S.cotizaciones.filter((q) => q.estado === 'enviada')} sabe={llego('cotizaciones')} className="cifra-m" /><span className="etiqueta tinta2">cotizados</span></button>}{!encendida('cobros') && encendida('planes') && <button type="button" className="celda dato" onClick={() => ir({ id: 'contratos' })}><Total L={S.contratos.filter((c) => c.vence >= 0).map((c) => ({ total: c.cuota, moneda: c.moneda }))} sabe={llego('contratos')} className="cifra-m" /><span className="etiqueta tinta2">planes, al mes</span></button>}</div></section> },
-            { id: 'equipo', nombre: 'El equipo', n: 'personas', ve: <EquipoMovil /> },
-            { id: 'solicitudes', nombre: 'Solicitudes', n: 'ayuda', ve: <section className="bloque"><CeldaSolicitudes abrir={va('solicitudes')} /></section> },
-            { id: 'avisos', nombre: 'Te necesitan', n: 'alerta', ve: <section aria-label="Avisos"><TeNecesitan /></section> },
-            { id: 'flota', nombre: 'La flota', n: 'grafica', ve: <section className="bloque" aria-label="La flota"><div className="tres"><div className="celda dato"><span className="cifra-s"><Cifra v={T.ahora} dec={0} u="kW" /></span><span className="etiqueta tinta2">{T.incompletos ? `ahora, ${sinEnteros(T.incompletos)}` : 'ahora'}</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={T.hoy} dec={0} u="kWh" /></span><span className="etiqueta tinta2">hoy</span></div><div className="celda dato"><span className="cifra-s"><Cifra v={FLOTA.length} dec={0} /></span><span className="etiqueta tinta2">{num(T.kwp, 0)} kWp</span></div></div><div className="celda ad-rin"><div className="cabeza"><h2>Rendimiento</h2><button type="button" className="bt chico tono" onClick={() => ir({ id: 'rendimiento' })}>Ver todo</button></div><MatrizRinde alto={252} solo={9} sel={sel} elegir={(id) => (id === sel ? tocarSistema(id) : marcar(id))} /></div></section> },
-            { id: 'hitos', nombre: 'Hitos', n: 'hoja', ve: <section className="bloque hito" aria-label="Hitos"><CeldaHitos /></section> },
-            { id: 'cotizaciones', nombre: 'Cotizaciones', n: 'factura', ve: <section className="bloque ad-m-alto"><CeldaCotizado abrir={va('cotizaciones')} /></section> },
-            { id: 'cobros', nombre: 'Por cobrar', n: 'billete', ve: <section className="bloque"><CeldaCobros abrir={va('cobros')} /></section> },
-            { id: 'contratos', nombre: 'Contratos', n: 'documento', ve: <section className="bloque ad-m-con"><CeldaContratos abrir={va('contratos')} /></section> },
-            { id: 'sistemas', nombre: 'Sistemas', n: 'casa', ve: <Sistemas /> },
-            { id: 'vence', nombre: 'Por venir', n: 'calendario', ve: <section className="bloque"><CeldaVence /></section> },
-            { id: 'actividad', nombre: 'Actividad', n: 'pulso', ve: <section className="bloque"><CeldaActividad /></section> },
-          ]} />
+      <Corrida E={E} piezas={P} donde="Tu inicio" />
         </main>
     <BarraAdmin /></div>
 }

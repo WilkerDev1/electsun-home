@@ -19,6 +19,7 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   guardarInstalacion: 'el dibujo se guarda pieza a pieza, con `cambiarInstalacion`',
   editarCircuito: 'los tramos se anotan con `cambiarInstalacion`',
   revisarSistema: 'el sistema nace sin equipos y lo que no aguanta se ve en el taller',
+  preferencias: 'las vistas se guardan con `miVista`; la usan la app 0.5.0 y las anteriores',
   // Falta la pantalla.
   ritmoMonitoreo: 'el ritmo del Link no se cambia desde la app',
   identificarMonitoreo: 'no hay botón para que el Link vuelva a reconocer',

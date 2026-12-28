@@ -111,7 +111,8 @@ const cuandoPico = (ts: string, p: Periodo) => { const t = deTs(ts, hora.zona); 
 const esperadoHoy = (d: Dia, i: number, p: { dia: number; h: number } | null) => (d.esperado.some((x) => x !== null) ? sumaEntera(d.esperado.slice(p?.dia === hora.dia ? Math.ceil(p.h * 6) : 0, i)) : null)
 /** Qué parte del mes ha contado: el de la puesta en marcha empieza a medias y el de ahora no ha acabado. */
 const parteDelMes = (k: number, puesta: number) => { const a = primero(k), z = primero(k - 1); return Math.min(1, Math.max(0, (Math.min(z, hora.dia + hora.h / 24) - Math.max(a, puesta)) / (z - a))) }
-function relojDeCasa(s: Sistema): VistaEnergia['reloj'] {
+/** A qué hora se gasta, de media en dos semanas. */
+export function relojDeCasa(s: Sistema): VistaEnergia['reloj'] {
   const q = leer('relojCasa', { id: s.id, consulta: { dias: 14 } }, 2 * RATO), horas = Array<HoraCasa | null>(24).fill(null)
   for (const x of q?.horas ?? []) if (x.kwh !== null) { const o = origenDe(x.origenConsumo, x.kwh); horas[x.hora] = { h: x.hora, kw: x.kwh, ...(o ?? { sol: 0, bateria: 0, calle: 0, planta: 0, sin: x.kwh }) } }
   return { dias: q?.dias ?? 0, horas }

@@ -14,9 +14,13 @@ import { diasDeEnergia, fichaDe, mesesDe, type Sistema } from './sistemas.ts'
 // La composición de fábrica vive en `packages/vistas`, con la de las demás vistas.
 export { fabricaDe, SEMANA_LEIDA, type Hay }
 
+/** Un local: un edificio, un comercio o una nave. Miran la factura del mes antes que el sol de mañana. */
+export const esNegocio = (s: Sistema) => ['edificio', 'comercio', 'fabrica'].includes(s.escena)
 /** Cuándo empezó solo lo dice el servidor de los recién puestos en marcha; los demás llevan tiempo. */
 export const diasLeidos = (s: Sistema) => { if (!haLeido(s)) return 0; const p = fichaDe(s.id)?.puesta?.primeraLectura; return p ? Math.max(1, hora.dia - deTs(p, hora.zona).dia + 1) : 345 }
-export const hayDe = (s: Sistema): Hay => ({ dias: diasLeidos(s), clima: hayClima(s), bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !faltaTarifa(s), plan: !!s.contrato.nombre, visita: !!citaDe(s), papeles: papelesDe(s)?.length ?? 0 })
+/** Lo que espera respuesta o le viene encima: con eso, «Pendiente» va arriba; solo con «Pedir servicio», no. */
+export const hayDe = (s: Sistema): Hay => { const h = hayBase(s); return { ...h, espera: pendientesDe(s, h).some((p) => p.que !== 'servicio') } }
+const hayBase = (s: Sistema): Hay => ({ negocio: esNegocio(s), dias: diasLeidos(s), clima: hayClima(s), bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !faltaTarifa(s), plan: !!s.contrato.nombre, visita: !!citaDe(s), papeles: papelesDe(s)?.length ?? 0 })
 
 export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; /** Cuál abre, si es uno solo. */ de?: string; nombre: string }
 /** Este mes, día a día. `v` nulo: ese día no se leyó, o aún no llega. */

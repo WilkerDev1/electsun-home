@@ -13,7 +13,7 @@ import { Icono } from '../iconos'
 import { quieto, useAncho } from '../movimiento'
 import { Enjambre, type Grano } from '../graficas/Enjambre'
 import { Panel } from '../panel/Panel'
-import type { Puesta } from '../panel/rejilla.ts'
+import { useVistaFlota } from '../panel/vivas'
 import { usePanel, type Tarjeta } from '../panel/usePanel'
 import { BotonIcono, Cifra, Grupo, Insignia, Llena, Faltan } from '../ui/base'
 import { bajarCsv } from '../ui/csv'
@@ -123,9 +123,8 @@ export function useOperacion(sola = true) {
   ]
   return { tarjetas, doblada }
 }
-const FABRICA: Puesta[] = [['agenda', 0], ['mapa', 1], ['ficha', 1], ['tabla', 0], ['necesitan', 1], ['flota', 1], ['links', 1], ['piezas', 1], ['vence', 0], ['actividad', 0], ['atajos', 1]].map(([id, t]) => ({ id: id as string, t: t as number }))
 export function TecnicoEscritorio() {
-  const { tarjetas, doblada } = useOperacion(), P = usePanel(tarjetas, FABRICA)
+  const { tarjetas, doblada } = useOperacion(), P = usePanel(tarjetas, useVistaFlota('inicio-tecnico', true))
   return <Escritorio titulo={tituloDia(true)} panel={P}><div className="tablero-p"><Panel p={P} dobla={doblada ? 'ficha' : undefined} /></div></Escritorio>
 }
 /** La tabla entera con la ficha al lado: la pantalla «Sistemas» del técnico y del administrador. */

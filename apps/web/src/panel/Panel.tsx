@@ -7,6 +7,8 @@ import { BotonIcono } from '../ui/base'
 import { Galeria } from './Galeria'
 import { acomoda, altoDe, cierra, COLS, mete, puestoHacia, puestoPara, recoge, tallaCerca, type Pieza, type Rumbo, type Talla } from './rejilla.ts'
 import type { PanelVivo, Tarjeta } from './usePanel'
+import { AjustaGrafica } from './Ajusta'
+import { createPortal } from 'react-dom'
 
 export const JUNTA = 12
 /** Doce filas hacen la primera pantalla: lo que se ve sin bajar crece con la ventana. */
@@ -18,9 +20,9 @@ const nombreTalla = (i: number, n: number) => (n === 1 ? 'única' : n === 2 ? ['
 
 const Cuerpo = memo(({ q, w, h, t }: { q: Tarjeta; w: number; h: number; t: number }) => <>{q.pinta({ w, h, t })}</>)
 interface Mando { x: MotionValue<number>; y: MotionValue<number>; w: MotionValue<number>; h: MotionValue<number> }
-interface CajaP { q: Tarjeta; t: number; x: number; y: number; w: number; h: number; suave: boolean; editando: boolean; lleva: 'mueve' | 'estira' | null; orden: number; total: number; nace?: { x: number; y: number } | null; apunta: (id: string, m: Mando | null) => void; coge: (id: string, e: Puntero, que: 'mueve' | 'estira') => void; tecla: (id: string, e: KeyboardEvent) => void; quitar: (id: string) => void; talla: (id: string, t: number) => void }
+interface CajaP { q: Tarjeta; t: number; x: number; y: number; w: number; h: number; suave: boolean; editando: boolean; lleva: 'mueve' | 'estira' | null; orden: number; total: number; nace?: { x: number; y: number } | null; apunta: (id: string, m: Mando | null) => void; coge: (id: string, e: Puntero, que: 'mueve' | 'estira') => void; tecla: (id: string, e: KeyboardEvent) => void; quitar: (id: string) => void; talla: (id: string, t: number) => void; ajustar: (id: string) => void }
 /** Una tarjeta en su sitio. El marco se mueve con muelles; el contenido solo se vuelve a dibujar si cambia de talla. */
-const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orden, total, nace, apunta, coge, tecla, quitar, talla }: CajaP) {
+const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orden, total, nace, apunta, coge, tecla, quitar, talla, ajustar }: CajaP) {
   const X = useMotionValue(nace?.x ?? x), Y = useMotionValue(nace?.y ?? y), W = useMotionValue(w), H = useMotionValue(h), vez = useRef(!nace), n = q.tallas.length
   useLayoutEffect(() => { apunta(q.id, { x: X, y: Y, w: W, h: H }); return () => apunta(q.id, null) }, [q.id]) // eslint-disable-line
   useLayoutEffect(() => {
@@ -33,6 +35,7 @@ const Caja = memo(function Caja({ q, t, x, y, w, h, suave, editando, lleva, orde
     {editando && <><button type="button" className="tj-m" aria-roledescription="tarjeta que se mueve" aria-label={`${q.nombre}, ${orden} de ${total}, talla ${nombreTalla(t, n)}`} aria-describedby="tj-ayuda" onPointerDown={(e) => coge(q.id, e, 'mueve')} onKeyDown={(e) => tecla(q.id, e)} />
       <span className="tj-n"><Icono n={q.n} t={18} />{q.nombre}</span>
       <button type="button" className="tj-x" tabIndex={-1} aria-label={`Quitar ${q.nombre}`} title="Quitar (Supr)" onClick={() => quitar(q.id)}><Icono n="cerrar" t={18} /></button>
+      {q.config && <button type="button" className="tj-g" aria-label={`Cambiar ${q.nombre}`} title="Qué mide" onClick={() => ajustar(q.id)}><Icono n="ajustes" t={18} /></button>}
       {n > 1 && <span className="tj-t" role="group" aria-label={`Talla de ${q.nombre}`}>{q.tallas.map((z, i) => <button type="button" key={i} tabIndex={-1} aria-pressed={i === t} aria-label={`Talla ${nombreTalla(i, n)}`} title={`${nombreTalla(i, n)[0]!.toUpperCase()}${nombreTalla(i, n).slice(1)}`} onClick={() => talla(q.id, i)}><Tallita t={z} /></button>)}</span>}
       {n > 1 && <span className="tj-e" aria-hidden onPointerDown={(e) => coge(q.id, e, 'estira')}><svg viewBox="0 0 30 30"><path d="M26 6v8A12 12 0 0 1 14 26H6" fill="none" stroke="currentColor" strokeWidth="4.500" strokeLinecap="round" /></svg></span>}</>}
   </motion.section>
@@ -92,18 +95,21 @@ export function Panel({ p, dobla }: { p: PanelVivo; /** Tarjeta recogida a un ri
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); quitar(id) }
   }, [talla, quitar]) // eslint-disable-line
   /** Al pulsarla en la galería entra donde se está mirando, no al final de la página. */
-  const anadir = useCallback((id: string, t: number) => { const v = vivo.current, y = Math.max(0, -(ref.current!.getBoundingClientRect().top - 90) / v.pasoY), resto = v.p.L.map((k) => v.pieza(k.id, k.t)), i = puestoPara(resto, v.pieza(id, t), { x: 0, y }, null); v.p.poner(id, i, t); decir(`${v.p.T.get(id)!.nombre}, añadida`); ensena(id) }, []) // eslint-disable-line
+  const anadir = useCallback((id: string, t: number) => { const v = vivo.current, y = Math.max(0, -(ref.current!.getBoundingClientRect().top - 90) / v.pasoY), resto = v.p.L.map((k) => v.pieza(k.id, k.t)), i = puestoPara(resto, v.pieza(id, t), { x: 0, y }, null); const n = v.p.poner(id, i, t); decir(`${v.p.T.get(id)!.nombre}, añadida`); ensena(n) }, []) // eslint-disable-line
 
   const hueco = tira && !tira.fuera ? px(sitio.get(tira.id)!) : null, alto = altoDe(S) * pasoY - JUNTA, orden = tira?.nueva ? [...p.L, { id: tira.id, t: tira.t }] : p.L
   return <><div ref={ref} className="panel-e" data-edita={editando} style={{ height: alto + (editando ? 280 : 0), ['--col' as string]: `${pasoX}px`, ['--fil' as string]: `${pasoY}px` }}>
     {editando && <svg className="panel-r" width={ancho} height={Math.max(alto, (altoDe(S) + 3) * pasoY)} aria-hidden><defs><pattern id="celdas" width={pasoX} height={pasoY} patternUnits="userSpaceOnUse"><rect width={Math.max(1, col)} height={fila} rx="8" fill="currentColor" /></pattern></defs><rect width="100%" height="100%" fill="url(#celdas)" /></svg>}
     {hueco && <span className="tj-h" style={{ transform: `translate(${hueco.x}px, ${hueco.y}px)`, width: hueco.w, height: hueco.h }} />}
     {orden.map((q, i) => { const s = sitio.get(q.id), t = tira?.id === q.id ? tira.t : q.t, mia = tira?.id === q.id, g = gesto.current, z = s ? px(s) : px({ x: 0, y: 0, ...T.get(q.id)!.tallas[t]! }), r = ref.current?.getBoundingClientRect()
-      return <Caja key={q.id} q={T.get(q.id)!} t={t} {...z} suave={suave} editando={editando} lleva={mia ? tira!.que : null} orden={i + 1} total={orden.length} nace={mia && tira!.nueva && g && r ? { x: g.cx - r.left - g.ox, y: g.cy - r.top - g.oy } : null} apunta={apunta} coge={coge} tecla={tecla} quitar={quitar} talla={talla} /> })}
+      return <Caja key={q.id} q={T.get(q.id)!} t={t} {...z} suave={suave} editando={editando} lleva={mia ? tira!.que : null} orden={i + 1} total={orden.length} nace={mia && tira!.nueva && g && r ? { x: g.cx - r.left - g.ox, y: g.cy - r.top - g.oy } : null} apunta={apunta} coge={coge} tecla={tecla} quitar={quitar} talla={talla} ajustar={p.ajustar} /> })}
   </div>
+    {createPortal(<AjustaGrafica config={(p.ajusta && T.get(p.ajusta)?.config) || null} cerrar={(c) => { if (c && p.ajusta) p.configurar(p.ajusta, c); p.ajustar(null) }} ancha pinta={(c) => <div className="tj cr-tj" style={{ height: 300 }}><div className="tj-c" style={{ width: '100%', height: 300 }}>{T.get('grafica')?.pinta({ w: 420, h: 300, t: 0, config: c })}</div></div>} />, document.body)}
     {editando && <><p id="tj-ayuda" className="oculto">Flechas para moverla, más y menos para cambiar la talla, suprimir para quitarla, control Z para deshacer.</p><span className="oculto" role="status">{dicho}</span><Galeria p={p} saca={saca} anadir={anadir} soltar={!!tira && !tira.nueva && tira.que === 'mueve'} encima={!!tira?.fuera} pasoX={pasoX} pasoY={pasoY} /></>}</>
 }
+/** Lo que la barra de arriba necesita saber para mandar, sea un tablero o una página. */
+export interface Mandos { editando: boolean; editar: (v: boolean) => void; puedeAtras: boolean; puedeAlante: boolean; deshacer: () => void; rehacer: () => void; deFabrica: boolean; original: () => void; /** Se añade desde un cajón, y no desde la bandeja de abajo. */ abreGaleria?: ((v: boolean) => void) | undefined; libres: readonly unknown[] }
 /** Los mandos de «Personalizar», en el sitio del buscador. */
-export function BarraPanel({ p }: { p: PanelVivo }): ReactNode {
-  return <div className="panel-b"><BotonIcono n="deshacer" nombre="Deshacer (Ctrl Z)" disabled={!p.puedeAtras} onClick={p.deshacer} /><BotonIcono n="rehacer" nombre="Rehacer (Ctrl Mayús Z)" disabled={!p.puedeAlante} onClick={p.rehacer} /><button type="button" className="bt tono" disabled={p.deFabrica} onClick={p.original}>Original</button><button type="button" className="bt en-sol" onClick={() => p.editar(false)}><Icono n="hecho" t={20} />Listo</button></div>
+export function BarraPanel({ p }: { p: Mandos }): ReactNode {
+  return <div className="panel-b"><BotonIcono n="deshacer" nombre="Deshacer (Ctrl Z)" disabled={!p.puedeAtras} onClick={p.deshacer} /><BotonIcono n="rehacer" nombre="Rehacer (Ctrl Mayús Z)" disabled={!p.puedeAlante} onClick={p.rehacer} />{p.abreGaleria && <button type="button" className="bt tono" disabled={!p.libres.length} onClick={() => p.abreGaleria!(true)}><Icono n="mas" t={20} />Añadir</button>}<button type="button" className="bt tono" disabled={p.deFabrica} onClick={p.original}>Original</button><button type="button" className="bt en-sol" onClick={() => p.editar(false)}><Icono n="hecho" t={20} />Listo</button></div>
 }
