@@ -6,6 +6,7 @@
 pub mod actualiza;
 pub mod almacen;
 pub mod archivos;
+pub mod enlace;
 pub mod manifiesto;
 pub mod paquete;
 pub mod red;

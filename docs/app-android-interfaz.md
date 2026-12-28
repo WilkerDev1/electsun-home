@@ -38,6 +38,10 @@ node herramientas/mide-movil.mjs http://127.0.0.1:8150 [dist]       # lo que cue
 - **Final de una lista.** El estirón de Android 12 lo pone el WebView: que no lo quite el binario.
 - **120 Hz.** Con el panel de cuadros de Android, en el teléfono más modesto que haya: inicio del cliente, lista de Sistemas, el gesto y una hoja.
 - **Plegable.** Abrir y cerrar con una hoja y con una visita a medias.
+- **Cámara.** Que enfoque de cerca una etiqueta y una placa, la linterna, y que el punto verde se apague al bloquear y al salir.
+- **QR con poca luz.** El de un Link, pequeño, en un cuarto de máquinas: a qué distancia lee.
+- **Barras sin señal.** La serie de un equipo, en un teléfono recién instalado y en modo avión.
+- **Enlaces.** Desde WhatsApp y el correo, contra el servidor de verdad: que abran la app sin preguntar y que «recientes» no los repita.
 
 ## Al juntarlo con el binario
 

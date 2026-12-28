@@ -42,6 +42,17 @@ Si pinta mal o va lento, mira con qué dibuja: `adb shell dumpsys SurfaceFlinger
 DISPLAY=:0 ~/Android/Sdk/emulator/emulator -avd medium_phone -gpu host -no-window -no-audio -port 5554
 ```
 
+Los enlaces no se verifican contra la demo (no es pública). Para probarlos se activan a mano:
+
+```sh
+adb shell pm set-app-links-user-selection --user 0 --package net.electsun.home true 10.0.2.2
+adb shell "am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d 'http://10.0.2.2:8474/agenda'"
+```
+
+Para leer un QR con la cámara: arranca con `-camera-back virtualscene -virtualscene-poster wall=<qr.png>` y, ya en el lector, `adb emu automation play $ANDROID_HOME/emulator/resources/macros/Walk_to_image_room`.
+
+Si añades una pantalla con dirección propia, ponla en `apps/movil/enlaces.json` y en el manifiesto (se escribe solo al compilar): `apps/web/pruebas/enlaces.test.ts` los compara.
+
 ## Publicar pantallas
 
 ```sh

@@ -6,6 +6,7 @@ import type { FotoV } from '../../datos/visita.ts'
 import { Icono } from '../../iconos'
 import { claseDe, conBoton, dDe, FOTO, suave, tinta, tocado, type Toque, type Trazo } from '../../lapiz'
 import { BotonIcono } from '../../ui/base'
+import { FilaCamara } from '../../ui/FilaCamara.tsx'
 import { useBarra } from '../../nativo/barras.ts'
 import { useAtras } from '../../ui/atras.ts'
 import type { Vis } from './Campos'
@@ -47,7 +48,7 @@ export function Camara({ campo, cola, nombres, cerrar, ir, marcar, d, hacer }: V
   </div>
 }
 /** Sin cámara dentro de la app (sin https, sin permiso o sin cámara): la hace la del teléfono, o se elige una. Se ve la última que se puso, nunca una de ejemplo. */
-const SinCamara = ({ ya, elegir }: { ya?: ReactNode; elegir: () => void }) => <div className="vi-cam-i quieta sin-cam">{ya ? <div className="vi-cam-m">{ya}</div> : <p><Icono n="foto" t={52} />La foto se toma con la cámara del aparato</p>}<button type="button" className="bt" onClick={elegir}>Elegir una foto</button></div>
+const SinCamara = ({ ya, elegir }: { ya?: ReactNode; elegir: () => void }) => <div className="vi-cam-i quieta sin-cam">{ya ? <div className="vi-cam-m">{ya}</div> : <p><Icono n="foto" t={52} />La foto se toma con la cámara del aparato</p>}<FilaCamara /><button type="button" className="bt" onClick={elegir}>Elegir una foto</button></div>
 /** Lo que comparten marcar una foto y escribir a mano: el dibujo a pantalla completa, deshacer y listo. */
 function Mesa({ titulo, L, poner, listo, cerrar, otro, children }: { titulo: string; L: Trazo[]; poner: (L: Trazo[]) => void; listo: () => void; cerrar: () => void; otro: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null); useAtras(true, cerrar, { nodo: ref, que: 'todo' }); useBarra('oscuro', 2)
@@ -77,7 +78,7 @@ function EscanerDemo({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar
   // Sin lector no se abre una cámara que no va a leer nada: se dice dónde está la serie y se escribe.
   return CASO === 'sinlector' ? <SinLector cerrar={cerrar} /> : <Lector hecho={hecho} cerrar={cerrar} />
 }
-const SinLector = ({ cerrar }: { cerrar: () => void }) => <div className="vi-esc sin"><Etiqueta /><span>Este aparato no lee códigos</span><small>La serie está debajo de las barras, después de S/N</small><button type="button" className="bt en-sol" onClick={cerrar}>Escribirla</button></div>
+const SinLector = ({ cerrar }: { cerrar: () => void }) => <div className="vi-esc sin"><Etiqueta /><span>Este aparato no lee códigos</span><small>La serie está debajo de las barras, después de S/N</small><FilaCamara /><button type="button" className="bt en-sol" onClick={cerrar}>Escribirla</button></div>
 const Etiqueta = () => <svg viewBox="0 0 240 110" aria-hidden><rect x="22" y="14" width="196" height="82" rx="8" fill="#F4F6FA" />{Array.from({ length: 46 }, (_, i) => <rect key={i} x={34 + i * 3.7} y="24" width={1 + ((i * 7) % 4) * 0.62} height="46" fill="#0A1B3D" />)}<text x="120" y="87" textAnchor="middle" fontSize="12" fontWeight="600" fill="#0A1B3D">S/N de ejemplo</text></svg>
 function Lector({ hecho, cerrar }: { hecho: (serie: string) => void; cerrar: () => void }) {
   const [v, poner] = useState(false); useEffect(() => { const a = setTimeout(() => poner(true), 1500), b = setTimeout(() => hecho(`DEMO-${num(1000 + ((Date.now() / 1000) % 8999), 0).replace(/\D/g, '')}-27`), 2300); return () => { clearTimeout(a); clearTimeout(b) } }, []) // eslint-disable-line

@@ -6,6 +6,7 @@ import { qrDeFoto, useEscaner } from '../../datos/camara.ts'
 import type { Item } from '../../datos/flota.ts'
 import { Icono } from '../../iconos'
 import { Capa } from '../../ui/Navegacion'
+import { FilaCamara } from '../../ui/FilaCamara.tsx'
 import './vincular.css'
 
 const VALE = /^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$/
@@ -13,7 +14,7 @@ const VALE = /^EL-[A-Z0-9]{4}-[A-Z0-9]{4}$/
 /** La hoja, desde cualquier sitio de la app: se abre con `ponPedido`, o sola al llegar por el enlace del QR. */
 export function Vinculo() {
   const { ancha } = usar(), p = usePedido(), cerrar = () => ponPedido(null)
-  return <Capa abierta={!!p} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Vincular un Electsun Link" clase="cl-capa" entera>{p && <Hoja p={p} cerrar={cerrar} />}</Capa>
+  return <Capa abierta={!!p} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre="Vincular un Electsun Link" clase="cl-capa" entera>{p && <Hoja key={p.vez ?? 0} p={p} cerrar={cerrar} />}</Capa>
 }
 
 function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
@@ -42,7 +43,7 @@ function Hoja({ p, cerrar }: { p: Pedido; cerrar: () => void }) {
     ir(false)
     if (r) { fallar(r); corregir(true); return }
     // Ya se usó: no se queda ni en memoria.
-    ponCodigo(''); ponPedido({ sistema: d!.id, linkId: link }); ponHecho({ sistema: d!.id, linkId: link })
+    ponCodigo(''); ponPedido({ sistema: d!.id, linkId: link, vez: p.vez }); ponHecho({ sistema: d!.id, linkId: link })
   }
   const otro = () => { corregir(true); ponCodigo(''); ponPor('manual'); fallar(null) }
   const C = sistema ? null : candidatos(q)
@@ -82,7 +83,7 @@ function FotoQr({ t, foto, leyendo }: { t: string; foto: (f: File) => void; leye
 
 function Lector({ hecho, foto, cerrar }: { hecho: (texto: string) => void; foto: (f: File) => void; cerrar: () => void }) {
   const { video, estado } = useEscaner(hecho, 300, true)
-  if (estado === 'no') return <div className="vi-esc sin"><span>No se pudo abrir la cámara</span><FotoQr t="Foto del código QR" foto={foto} /><button type="button" className="bt en-sol" onClick={cerrar}>Escribirlo</button></div>
+  if (estado === 'no') return <div className="vi-esc sin"><span>No se pudo abrir la cámara</span><FilaCamara /><FotoQr t="Foto del código QR" foto={foto} /><button type="button" className="bt en-sol" onClick={cerrar}>Escribirlo</button></div>
   return <div className="vi-esc vin-v" data-leido={estado === 'leida'}><video ref={video} autoPlay muted playsInline /><span role="status">{estado === 'leida' ? 'Leído' : 'Apunta al código del Link'}</span><button type="button" className="bt tono" onClick={cerrar}>Escribirlo</button></div>
 }
 

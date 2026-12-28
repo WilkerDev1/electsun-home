@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { color, curvas, tipografia } from '../tokens'
 import { App } from './App'
+import { escuchaEnlaces } from './entrada/llegada.ts'
 import { Puerta } from './entrada/Puerta'
 import { prepararSinRed } from './entrada/sinRed'
 import { arrancaApp } from './nativo/app.ts'
@@ -45,5 +46,6 @@ document.head.prepend(hoja)
 escuchaErrores()
 arrancaApp()
 visteAlAbrir()
-createRoot(document.getElementById('raiz')!).render(<StrictMode><Puerta><App /></Puerta></StrictMode>)
+// En la app, primero el enlace con el que se abrió (si lo hay): cuenta como la dirección de la página.
+void escuchaEnlaces().finally(() => createRoot(document.getElementById('raiz')!).render(<StrictMode><Puerta><App /></Puerta></StrictMode>))
 prepararSinRed()

@@ -21,6 +21,78 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- ELECTSUN_ENLACES. AUTO-GENERATED. DO NOT REMOVE. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${enlaceEsquema}" />
+                <data android:host="${enlaceHost}" />
+                <data android:path="/" />
+                <data android:path="/acceso" />
+                <data android:pathPrefix="/acceso/" />
+                <data android:path="/agenda" />
+                <data android:pathPrefix="/agenda/" />
+                <data android:path="/ajustes" />
+                <data android:pathPrefix="/ajustes/" />
+                <data android:path="/alerta" />
+                <data android:pathPrefix="/alerta/" />
+                <data android:path="/alertas" />
+                <data android:pathPrefix="/alertas/" />
+                <data android:path="/alta" />
+                <data android:pathPrefix="/alta/" />
+                <data android:path="/ayuda" />
+                <data android:pathPrefix="/ayuda/" />
+                <data android:path="/calle" />
+                <data android:pathPrefix="/calle/" />
+                <data android:path="/clima" />
+                <data android:pathPrefix="/clima/" />
+                <data android:path="/cliente" />
+                <data android:pathPrefix="/cliente/" />
+                <data android:path="/clientes" />
+                <data android:pathPrefix="/clientes/" />
+                <data android:path="/cobros" />
+                <data android:pathPrefix="/cobros/" />
+                <data android:path="/contratos" />
+                <data android:pathPrefix="/contratos/" />
+                <data android:path="/cotizaciones" />
+                <data android:pathPrefix="/cotizaciones/" />
+                <data android:path="/dinero" />
+                <data android:pathPrefix="/dinero/" />
+                <data android:path="/documentos" />
+                <data android:pathPrefix="/documentos/" />
+                <data android:path="/energia" />
+                <data android:pathPrefix="/energia/" />
+                <data android:path="/equipos" />
+                <data android:pathPrefix="/equipos/" />
+                <data android:path="/facturas" />
+                <data android:pathPrefix="/facturas/" />
+                <data android:path="/garantias" />
+                <data android:pathPrefix="/garantias/" />
+                <data android:path="/links" />
+                <data android:pathPrefix="/links/" />
+                <data android:path="/momento" />
+                <data android:pathPrefix="/momento/" />
+                <data android:path="/problemas" />
+                <data android:pathPrefix="/problemas/" />
+                <data android:path="/rendimiento" />
+                <data android:pathPrefix="/rendimiento/" />
+                <data android:path="/sistemas" />
+                <data android:pathPrefix="/sistemas/" />
+                <data android:path="/solicitudes" />
+                <data android:pathPrefix="/solicitudes/" />
+                <data android:path="/taller" />
+                <data android:pathPrefix="/taller/" />
+                <data android:path="/tecnicos" />
+                <data android:pathPrefix="/tecnicos/" />
+                <data android:path="/vincular" />
+                <data android:pathPrefix="/vincular/" />
+                <data android:path="/visita" />
+                <data android:pathPrefix="/visita/" />
+                <data android:path="/visitas" />
+                <data android:pathPrefix="/visitas/" />
+            </intent-filter>
+            <!-- ELECTSUN_ENLACES. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>
 
         <provider

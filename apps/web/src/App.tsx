@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { muelles } from '../tokens'
 import { demo, Proveedor, usarQuieto } from './contexto'
 import { sinSistemas } from './datos/flota.ts'
+import { esApp } from './nativo/puente.ts'
+import { Enlaces } from './pantallas/Enlaces.tsx'
 import { SinCasa } from './pantallas/PrimerPaso'
 import { Demo } from './Demo'
 import { ponerQuieto, useMedia } from './movimiento'
@@ -51,7 +53,8 @@ function Pantalla() {
     <InformeCerrado />
     <HojaAlerta />
     <Vinculo />
-    <div className="avisos" ref={encima} role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>Deshacer</button>}</motion.div>}</AnimatePresence></div>
+    {esApp && <Enlaces />}
+    <div className="avisos" ref={encima} role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>{aviso.boton ?? 'Deshacer'}</button>}</motion.div>}</AnimatePresence></div>
     {demo && <Demo />}
   </>
 }

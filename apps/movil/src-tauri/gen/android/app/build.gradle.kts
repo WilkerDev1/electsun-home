@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -14,6 +15,9 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// El servidor con el que se compila (la misma variable que usan `build.rs` y la web): solo sus enlaces abren la app.
+fun servidor(siNo: String) = URI(System.getenv("ELECTSUN_SERVIDOR")?.trim()?.trimEnd('/')?.ifEmpty { null } ?: siNo)
+
 android {
     compileSdk = 37
     namespace = "net.electsun.home"
@@ -28,6 +32,7 @@ android {
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
+            servidor("http://10.0.2.2:8150").let { manifestPlaceholders["enlaceEsquema"] = it.scheme; manifestPlaceholders["enlaceHost"] = it.host }
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
@@ -39,6 +44,7 @@ android {
             }
         }
         getByName("release") {
+            servidor("https://app.electsun.net").let { manifestPlaceholders["enlaceEsquema"] = it.scheme; manifestPlaceholders["enlaceHost"] = it.host }
             optimization {
                enable = true
             }

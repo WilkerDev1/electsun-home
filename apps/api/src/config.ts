@@ -10,6 +10,13 @@ const urlDeCompose = (env: NodeJS.ProcessEnv) =>
 /** Un número con su código de país, sin signos. Vacío = no hay. */
 const cifras = (v: string | undefined) => v?.replace(/\D/g, '') || undefined
 
+/** Las huellas SHA-256 de los certificados de la app, separadas por comas. La que no lo parezca se deja aparte y se dice. */
+const huellas = (v: string | undefined) => (v ?? '').split(',').map((h) => h.trim()).filter(Boolean).flatMap((h) => {
+  const x = h.replace(/:/g, '').toUpperCase()
+  if (!/^[0-9A-F]{64}$/.test(x)) { console.error(`MOVIL_HUELLAS: esto no es una huella SHA-256: ${h.slice(0, 100)}`); return [] }
+  return [x.match(/../g)!.join(':')]
+})
+
 /** Una fecha con su hora. La que no se entiende se deja aparte y se dice: por eso no se queda sin arrancar el servidor de respaldo. */
 const instante = (nombre: string, v: string | undefined) => {
   if (!v?.trim()) return undefined
@@ -32,6 +39,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     webDir: env.WEB_DIR ? resolve(raiz, env.WEB_DIR) : undefined,
     /** Las actualizaciones de la app de Android, tal como las deja `scripts/movil-publica.ts`. Vacío: no se sirve `/movil`. */
     movilDir: env.MOVIL_DIR ? resolve(raiz, env.MOVIL_DIR) : undefined,
+    /** Con qué certificados va firmada la app de Android: con ellas sus enlaces la abren. Vacío: no hay `assetlinks.json`. */
+    movilHuellas: huellas(env.MOVIL_HUELLAS),
     /** El mapa con calles (`docs/mapa.md`). Vacío: la pantalla se queda con la silueta del país. */
     mapaDir: env.MAPA_DIR ? resolve(raiz, env.MAPA_DIR) : undefined,
     /** Los datos de ejemplo están vivos: la flota inventada manda lecturas y el clima es el simulado. */

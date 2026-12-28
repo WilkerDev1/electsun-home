@@ -58,7 +58,7 @@ import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 import { mirandoComo, pedidoDe, soloDeAqui } from './mirar.ts'
 import { mapaRutas } from './mapa.ts'
-import { corsDeLaApp, movilRutas, PERMISO_PREVIO } from './movil.ts'
+import { corsDeLaApp, enlacesRutas, movilRutas, PERMISO_PREVIO } from './movil.ts'
 
 const COOKIE = 'sesion'
 /** Lo que lleva una sesión o un enlace para entrar no se comprime: su tamaño no debe decir nada de lo que hay dentro. */
@@ -371,6 +371,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   })
 
   movilRutas(app, config.movilDir)
+  enlacesRutas(app, config.movilHuellas)
   mapaRutas(app, config.mapaDir)
   if (web) await app.register(estaticos, {
     root: web, extensions: ['html'], preCompressed: true,

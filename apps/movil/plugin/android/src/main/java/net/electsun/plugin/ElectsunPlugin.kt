@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.webkit.WebChromeClient
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.WebSettings
@@ -61,6 +62,9 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     private var fondo = 0
     private var bordes = JSONObject().put("arriba", 0).put("abajo", 0).put("izq", 0).put("der", 0).put("teclado", 0)
     private val secreto by lazy { Secreto(activity) }
+    private val permiso by lazy { Permiso(activity) }
+    /** El enlace con el que se abrió o se llamó a la app, hasta que las pantallas lo cojan. */
+    private var enlace: String? = null
     private val instalador by lazy { Instalador(activity) { estado, mensaje -> avisa("instala", JSONObject().put("estado", estado).put("mensaje", mensaje)) } }
 
     /** El gesto de atrás, solo cuando las pantallas tienen algo que cerrar. Si no, manda el sistema. */
@@ -101,9 +105,32 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         webView.setBackgroundColor(Color.TRANSPARENT)
         // La ventana todavía se está montando: el WebView aún no tiene padre.
         webView.post { miraBordes(webView) }
+        // wry pone el suyo justo después de esto: cuando corra, ya está.
+        webView.post { webView.webChromeClient?.let { webView.webChromeClient = Portero(it, permiso) } }
+        guardaEnlace(activity.intent)
 
         (activity as? AppCompatActivity)?.onBackPressedDispatcher?.addCallback(activity, atras)
         miraWebView()
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        // Se vuelve de la ventana del permiso o de los ajustes: se apunta cómo quedó.
+        permiso.estado()
+    }
+
+    /** Con la app abierta. La de arranque se mira en `load`. */
+    override fun onNewIntent(intent: Intent) {
+        if (guardaEnlace(intent)) avisa("enlace", JSONObject())
+    }
+
+    /** Un enlace es un dato: aquí solo se aparta, y quien decide si vale es Rust (`nucleo::enlace`). No se registra. */
+    private fun guardaEnlace(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_VIEW) return false
+        val url = intent.dataString ?: return false
+        // Lleva un código de un solo uso: no se queda en el intent.
+        intent.data = null
+        enlace = url
+        return true
     }
 
     /**
@@ -250,6 +277,34 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val url = datos(invoke).url
         if (Uri.parse(url).scheme?.lowercase() !in listOf("https", "http", "tel", "mailto", "geo", "sms", "whatsapp", "market")) return invoke.reject("esquema")
         activity.runOnUiThread { if (abreFuera(url)) invoke.resolve() else invoke.reject("nadie lo abre") }
+    }
+
+    @Command
+    fun camaraEstado(invoke: Invoke) {
+        invoke.resolve(JSObject().put("estado", permiso.estado()) as JSObject)
+    }
+
+    @Command
+    fun camaraAjustes(invoke: Invoke) {
+        activity.runOnUiThread {
+            try {
+                permiso.abreAjustes()
+                invoke.resolve()
+            } catch (_: ActivityNotFoundException) {
+                invoke.reject("no hay ajustes")
+            }
+        }
+    }
+
+    /** No está en la lista de las pantallas: el binario lo recoge y lo comprueba antes de dárselo. */
+    @Command
+    fun enlaceToma(invoke: Invoke) {
+        activity.runOnUiThread {
+            val r = JSObject()
+            r.put("url", enlace ?: JSONObject.NULL)
+            enlace = null
+            invoke.resolve(r)
+        }
     }
 
     @Command

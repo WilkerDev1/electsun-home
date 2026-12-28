@@ -10,6 +10,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use electsun_nucleo::{
     actualiza::{Actualizador, Ajustes as AjustesNucleo},
     archivos::{Cajon, DURA, MAX_COMPARTIR},
+    enlace,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -78,7 +79,7 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
         .js_init_script(guion)
         .invoke_handler(tauri::generate_handler![
             capa, listo, barras, tema, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
-            archivo_abre, archivo_comparte
+            archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma
         ])
         .on_navigation(|webview, url| {
             if de_la_app(url) {
@@ -272,6 +273,27 @@ async fn atras<R: Runtime>(app: AppHandle<R>, atiende: bool) -> Result<(), Strin
 #[tauri::command]
 async fn bordes<R: Runtime>(app: AppHandle<R>) -> Result<Value, String> {
     en_android(app, "bordes", json!({})).await
+}
+
+/// `dado`, `no` (Android todavía pregunta) o `nunca`.
+#[tauri::command]
+async fn camara_estado<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
+    let r = en_android(app, "camaraEstado", json!({})).await?;
+    r.get("estado").and_then(Value::as_str).map(str::to_owned).ok_or_else(|| "estado".into())
+}
+
+#[tauri::command]
+async fn camara_ajustes<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    en_android(app, "camaraAjustes", json!({})).await.map(drop)
+}
+
+/// La ruta a la que lleva el enlace con el que se abrió o se llamó a la app, si es de nuestro servidor y de una pantalla.
+/// Se da una vez. Ni la dirección ni la ruta se registran: pueden llevar un código de un solo uso.
+#[tauri::command]
+async fn enlace_toma<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
+    let servidor = app.state::<Electsun<R>>().servidor;
+    let r = en_android(app, "enlaceToma", json!({})).await?;
+    Ok(r.get("url").and_then(Value::as_str).and_then(|u| enlace::ruta(u, servidor)))
 }
 
 /// Nombres cortos y valores chicos: es para la sesión, no un almacén.

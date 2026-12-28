@@ -109,3 +109,22 @@ describe('/movil', () => {
     }
   })
 })
+
+describe('los enlaces que abren la app', () => {
+  const de = '/.well-known/assetlinks.json', huella = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, '0').toUpperCase()).join(':')
+  it('sin huellas no existe, y tampoco cae en la página de la app', async () => {
+    const r = await e.app.inject({ method: 'GET', url: de })
+    expect(r.statusCode).toBe(404)
+    expect(r.headers['content-type']).toMatch(/json/)
+  })
+  it('con ellas dice qué app y qué certificados, sin sesión; las que no lo parecen se quedan fuera', async () => {
+    const otra = huella.replace(/:/g, '').toLowerCase().replace(/^00/, 'ff')
+    const con = await crearEntorno({ env: { MOVIL_HUELLAS: ` ${huella}, ${otra} ,no-es, AA:BB ,` } })
+    try {
+      const r = await con.app.inject({ method: 'GET', url: de })
+      expect(r.statusCode).toBe(200)
+      expect(r.headers['content-type']).toMatch(/^application\/json/)
+      expect(r.json()).toEqual([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'net.electsun.home', sha256_cert_fingerprints: [huella, `FF${huella.slice(2)}`] } }])
+    } finally { await con.cerrar() }
+  }, 120_000)
+})

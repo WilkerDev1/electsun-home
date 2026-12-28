@@ -39,7 +39,7 @@ if (typeof addEventListener === 'function') addEventListener('online', vaciaAvis
 let estabaSin = false
 alPublicar(() => { const sin = red.sinDesde !== null; if (estabaSin && !sin) { if (subidas.cola.estado().pendientes.length) void subidas.cola.vaciar(); vaciaAvisos() } estabaSin = sin })
 
-export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** El WhatsApp de la empresa, si lo hay y ya se sabe. */ whatsapp: string | null; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null; /** Mirando como otro y sin poder preguntar. */ sinMirar?: boolean }
+export interface Entrada { fase: 'abriendo' | 'fuera' | 'dentro'; usuario: Api.Usuario | null; /** El servidor dejó de aceptar la sesión: se pide la clave encima de lo que hay. */ vencida: boolean; /** Además, hasta darla no se enseña nada. */ bloqueada: boolean; /** Es la demostración: se puede entrar sin clave. */ demo: boolean; /** El WhatsApp de la empresa, si lo hay y ya se sabe. */ whatsapp: string | null; /** Llegó con el enlace para poner su clave. `sin`: la dirección ya no trae el código. */ acceso: 'pone' | 'sin' | null; /** Le quitaron el acceso: lo que dijo el servidor. */ sinAcceso?: string | null; /** Cuántos enlaces de clave llegaron con la app abierta. */ vez?: number; /** Mirando como otro y sin poder preguntar. */ sinMirar?: boolean }
 // Lo primero de todo: antes de que nada mire la dirección, el código sale de ella.
 const llega = typeof location === 'undefined' ? { es: false, codigo: null } : tomaCodigo(location, history)
 let codigo = llega.codigo
@@ -121,6 +121,8 @@ export async function ponerClave(clave: string): Promise<{ mal: Mal; gastado: bo
     await abrirSesion(partes, s); dejarEnlace(); dentro(s.usuario); return null
   } catch (e) { const gastado = e instanceof ErrorDatos && e.estado === 410; if (gastado) codigo = null; return { mal: malDe(e), gastado } }
 }
+/** Otro enlace de clave con la app ya abierta (en Android): como al abrir la página con él. */
+export const llegaAcceso = (c: string | null) => { codigo = c; pon({ acceso: c ? 'pone' : 'sin', vez: (E.vez ?? 0) + 1 }) }
 /** Deja la página del enlace y sigue como siempre. */
 export const dejarEnlace = () => { codigo = null; history.replaceState(null, '', '/'); pon({ acceso: null }) }
 /** Se pregunta al enseñar la entrada: si Electsun atiende, si es la demostración y a qué WhatsApp escribir. Devuelve quién falla, o nulo si contestó. */
