@@ -10,6 +10,7 @@ import * as ficticia from '../src/fuentes/ficticia/datos/vistas.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, mandar, parar, recibir, visto } from '../src/fuentes/real/tienda.ts'
 import { capaDe, clave, copiaDe, deAqui, guardaCapa, rechazoDe, recuerda, sinEsperar, subePendientes } from '../src/fuentes/real/vistas.ts'
+import { escribe } from '../src/ui/copiaOrden.ts'
 
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', CASA = '00000000-0000-4000-8000-0000000000c1'
 const filas = new Map<string, Api.CapaGuardada>()
@@ -44,10 +45,10 @@ const reposa = () => vi.waitFor(() => new Promise((ok) => setTimeout(ok, 5)))
 const enServidor = (quienSea = A, k = `inicio-cliente:${CASA}`) => filas.get(`${quienSea}|${k}`)?.cambios
 const K = () => clave(quienEs, 'inicio-cliente', CASA)
 
-let almacen: Map<string, string>
+let almacen: Map<string, string>, lleno = false
 beforeEach(() => {
   almacen = new Map()
-  const falso = new Proxy({ getItem: (k: string) => almacen.get(k) ?? null, setItem: (k: string, v: string) => { almacen.set(k, v) }, removeItem: (k: string) => { almacen.delete(k) } }, { ownKeys: () => [...almacen.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) })
+  const falso = new Proxy({ getItem: (k: string) => almacen.get(k) ?? null, setItem: (k: string, v: string) => { if (lleno) throw new Error('QuotaExceededError'); almacen.set(k, v) }, removeItem: (k: string) => { almacen.delete(k) } }, { ownKeys: () => [...almacen.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) })
   vi.stubGlobal('localStorage', falso)
   filas.clear(); mandado = []; senal = true; niega = null; espera = null; mirarTarda = null; niegaSolo = null; niegaUna = null; sinEsperar(); entra(A)
 })
@@ -64,6 +65,17 @@ describe('lo que se cambia en una vista', () => {
     await reposa()
     expect(enServidor()).toEqual({ puestas: [{ id: 'huella' }] })
     expect(copiaDe(K())).toMatchObject({ p: false, v: 1 })
+  })
+
+  it('sin sitio en el aparato también se reintenta al volver la señal', async () => {
+    lleno = true; senal = false
+    guardaCapa(A, 'inicio-cliente', CASA, pon({}, 'huella'), undefined)
+    await reposa()
+    expect([...almacen.keys()]).toEqual([]); expect(copiaDe(K())!.p).toBe(true)
+    senal = true; sinEsperar(); subePendientes(A)
+    await reposa()
+    expect(enServidor()).toEqual({ puestas: [{ id: 'huella' }] })
+    lleno = false; escribe(K(), null)
   })
 
   it('cambiado a la vez en otro aparato: se juntan los dos', async () => {

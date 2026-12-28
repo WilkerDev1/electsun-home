@@ -130,7 +130,14 @@ describe('las capas', () => {
     expect(pide('energia-cliente', { capas: { mio } }).libres).toContain('grafica')
     // Cambiarla no la duplica; quitarla se la lleva entera.
     expect(ids('energia-cliente', { capas: { mio: pon(mio, 'grafica:a', { ...G, periodo: 'mes' }) } }).filter((x) => x.startsWith('grafica'))).toEqual(['grafica:b', 'grafica:a'])
-    expect(quita(mio, 'grafica:a')).toEqual({ puestas: [{ id: 'grafica:b', config: { ...G, forma: 'linea' } }] })
+    expect(quita(mio, 'grafica:a')).toEqual({ puestas: [{ id: 'grafica:b', config: { ...G, forma: 'linea' } }], quitadas: ['grafica:a'] })
+    // La misma está en todas mis casas o la puso la oficina, y aquí solo le cambié lo que mide: al quitarla no vuelve la de abajo.
+    const aqui = pon({}, 'grafica:a', { ...G, periodo: 'mes' })
+    for (const abajo of ['todos', 'sistema', 'plantilla'] as const) expect(ids('energia-cliente', { capas: { [abajo]: mio, mio: quita(aqui, 'grafica:a') } }).filter((x) => x.startsWith('grafica'))).toEqual(['grafica:b'])
+    // Y las quitadas no crecen sin fin.
+    let muchas: Cambios = { quitadas: ['mes'] }
+    for (let i = 0; i < 300; i++) muchas = quita(pon(muchas, `grafica:n${i}`, G), `grafica:n${i}`)
+    expect(muchas.quitadas).toHaveLength(41); expect(muchas.quitadas).toEqual(expect.arrayContaining(['mes', 'grafica:n299']))
     // Añadirla en el teléfono la pone también en la computadora, sin mover lo que había.
     const orden = ordena(mio, 'ancho', [{ id: 'picos' }, { id: 'energia' }])
     expect(ids('energia-cliente', { capas: { mio: pon(orden, 'grafica:c', G) } }).filter((x) => x !== 'grafica:c')).toEqual(ids('energia-cliente', { capas: { mio: orden } }))

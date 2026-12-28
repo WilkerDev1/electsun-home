@@ -27,10 +27,15 @@ export function pon(c: Cambios, id: string, config?: ConfigGrafica): Cambios {
   const orden = c.orden && { movil: al(c.orden.movil, (q) => q, id), ancho: al(c.orden.ancho, (q) => q.id, { id, t: 0 }) }
   return poda({ ...c, ...(orden && { orden }), quitadas: sin(c.quitadas, id), en: sinEnForma(c, 'quitadas', id), puestas: [...(c.puestas ?? []).filter((p) => p.id !== id), { id, ...(config && { config }) }] })
 }
-/** Quitarla en los dos aparatos. Una gráfica que se había puesto aquí se va entera. */
+/** De las gráficas quitadas, cuántas se recuerdan: cada una nueva estrena id, y sin tope se irían juntando. */
+const GRAFICAS_QUITADAS = 40
+/**
+ * Quitarla en los dos aparatos. También la que se puso aquí: más abajo puede estar la misma (la de todas mis casas, la de la
+ * oficina) y sin decirlo volvería a salir.
+ */
 export function quita(c: Cambios, id: string): Cambios {
-  const propia = id.includes(':') && !!c.puestas?.some((p) => p.id === id)
-  return poda({ ...c, puestas: (c.puestas ?? []).filter((p) => p.id !== id), en: sinEnForma(c, 'puestas', id), quitadas: propia ? sin(c.quitadas, id) : con(c.quitadas, id) })
+  const todas = con(c.quitadas, id), sobran = new Set(todas.filter((q) => tipoDe(q) === 'grafica').slice(0, -GRAFICAS_QUITADAS))
+  return poda({ ...c, puestas: (c.puestas ?? []).filter((p) => p.id !== id), en: sinEnForma(c, 'puestas', id), quitadas: todas.filter((q) => !sobran.has(q)) })
 }
 export const recoge = (c: Cambios, id: string, si: boolean): Cambios => poda({ ...c, recogidas: si ? con(c.recogidas, id) : sin(c.recogidas, id), abiertas: si ? sin(c.abiertas, id) : con(c.abiertas, id) })
 /**

@@ -4,7 +4,7 @@
  */
 import type { Api } from '@electsun/contratos'
 import { deBloques, dePrimero, funde, papelDe, sumaAntes, type Cambios, type Vista } from '@electsun/vistas'
-import { escribe, lee, local, marca, recupera, suya, de as duenoDe } from '../../ui/copiaOrden.ts'
+import { claves, escribe, lee, local, marca, recupera, suya, de as duenoDe } from '../../ui/copiaOrden.ts'
 import { mirando } from '../../ui/mirar.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
 import { caduca, mandar, quien, retocar, sesionDe } from './tienda.ts'
@@ -74,9 +74,7 @@ export function guardaCapa(yo: string, vista: Vista, sistema: string | null, cam
 }
 /** Todo lo de esta persona que quedó sin subir, sea de la vista que sea. */
 export function subePendientes(yo: string) {
-  let claves: string[] = []
-  try { claves = Object.keys(localStorage) } catch { return }
-  for (const k of claves) if (k.startsWith(prefijo(yo)) && copiaDe(k)?.p) {
+  for (const k of claves(prefijo(yo))) if (copiaDe(k)?.p) {
     const [vista, sistema] = k.slice(prefijo(yo).length).split(':') as [Vista, string]
     envia(yo, vista, sistema === 'todos' ? null : sistema)
   }
