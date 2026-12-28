@@ -26,6 +26,8 @@ import type { Quien, Sistema } from './sistemas.ts'
 
 const MIN = 60_000, HORA = 60 * MIN, DIA = 24 * HORA
 const PESO = { info: 1, aviso: 2, critica: 3 } as const
+/** Las tensiones de la red: la de siempre y las de las demás fases. */
+const TENSION_RED = /^red(\.\d+)?\.tension$/
 
 // ── Quitarla de las vistas previas ──
 /** A cuántos les pasa ahora. De la inestabilidad de la red, si el inversor se desconectó después. */
@@ -120,7 +122,7 @@ async function elSalto(ctx: Ctx, s: Sistema, a: Alerta, puesto: string | null): 
   for (const f of filas) {
     const ts = f.ts.getTime(), antes = Object.fromEntries([...previas].filter(([, [, x]]) => ts - x <= GOLPE.huecoMs).map(([k, [v]]) => [k, v])), v = saltoEntre(antes, f.valores)
     if (v !== null && (!mejor || Math.abs(v - a.golpe.mayorV) < Math.abs(mejor.v - a.golpe.mayorV))) {
-      const [clave] = Object.keys(f.valores).filter((k) => /^red(\.\d+)?\.tension$/.test(k) && typeof antes[k] === 'number').sort((x, y) => Math.abs(Number(f.valores[y]) - Number(antes[y])) - Math.abs(Number(f.valores[x]) - Number(antes[x])))
+      const [clave] = Object.keys(f.valores).filter((k) => TENSION_RED.test(k) && typeof antes[k] === 'number').sort((x, y) => Math.abs(Number(f.valores[y]) - Number(antes[y])) - Math.abs(Number(f.valores[x]) - Number(antes[x])))
       if (clave) mejor = { clave, v, antes: { t: previas.get(clave)![1], v: Number(antes[clave]) }, despues: { t: ts, v: Number(f.valores[clave]) } }
     }
     for (const [k, x] of Object.entries(f.valores)) previas.set(k, [x, ts])
@@ -177,10 +179,10 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   // ── La red ──
   // Cada tensión con lo suyo: entre líneas pueden ser 240 V y a neutro 120. Se habla de una: la que saltó o, si no, la que se salió.
   const par = a.codigo === GOLPE_CALLE ? await elSalto(ctx, s, a, puesto) : null
-  const lineas = x.claves.includes('red.tension') ? ['red.tension', 'red.2.tension'].flatMap((clave) => {
+  const lineas = x.claves.filter((k) => TENSION_RED.test(k)).flatMap((clave) => {
     const P = puntosDe(prueba, clave), b = bandaDe(s, P), bajo = elMenor(dentro(puntosDe(prueba, clave, 'minimos'))), alto = elMayor(dentro(puntosDe(prueba, clave, 'maximos')))
     return P.length ? [{ clave, b, bajo, alto, sale: !!b && (!!bajo && bajo.v < b.min || !!alto && alto.v > b.max) }] : []
-  }) : []
+  })
   const linea = par ? lineas.find((q) => q.clave === par.clave) : lineas.find((q) => q.sale) ?? lineas[0], b = linea?.b, bajo = linea?.bajo, alto = linea?.alto, ap = b?.estimada ? '≈' : ''
   if (prueba) prueba.banda = b ?? null
   if (bajo && alto) {
@@ -292,12 +294,9 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   } else if (a.asunto === 'sin_conexion') h.desdeHora = aLas(a.desde, zona)
   h.propio = alerta.detalle || null
 
-  // De la calle, dos tensiones de niveles distintos (la de línea y la de una fase) no caben en la misma curva sin aplastar el salto: queda aquella de la que se habla.
-  const nivel = (k: string) => { const P = puntosDe(prueba, k).map((p) => p.v).sort((p, q) => p - q); return P[Math.floor(P.length / 2)] }, v1 = nivel('red.tension'), v2 = nivel('red.2.tension')
-  if (prueba && v1 && v2 && Math.abs(v1 - v2) > 0.2 * Math.max(v1, v2)) {
-    const otra = linea?.clave === 'red.2.tension' ? 'red.tension' : 'red.2.tension'
-    prueba.series = prueba.series.filter((q) => q.clave !== otra)
-  }
+  // Dos tensiones de niveles distintos (la de línea y la de una fase) no caben en la misma curva sin aplastar el salto: quedan las del nivel de la que se habla.
+  const nivel = (k: string) => { const P = puntosDe(prueba, k).map((p) => p.v).sort((p, q) => p - q); return P[Math.floor(P.length / 2)] ?? null }, suyoV = linea ? nivel(linea.clave) : null
+  if (prueba && suyoV !== null) prueba.series = prueba.series.filter((q) => { const v = TENSION_RED.test(q.clave) ? nivel(q.clave) : null; return v === null || Math.abs(v - suyoV) <= 0.2 * Math.max(v, suyoV) })
 
   const dice = explicar(a, rol, h, !a.hasta)
   if (!dice) throw noExiste()

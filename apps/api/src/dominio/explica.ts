@@ -16,7 +16,7 @@ export interface Hacer { texto: string; quien: Api.FichaAlerta['hacer']['quien']
 /** `luego`: cuando ya pasó. Sin él, no hay nada que hacer. */
 interface Consejo { ahora: Hacer; luego?: Hacer }
 /** Qué lecturas lo prueban, de arriba abajo. `strings.*`: esa medida de cada entrada con strings, delante las que fallan. */
-export type Clave = 'red.tension' | 'red.2.tension' | 'red.potencia' | 'carga.potencia' | 'pv.potencia' | 'bateria.soc' | 'bateria.potencia' | 'bateria.temperatura' | 'inversor.temperatura' | 'strings.corriente' | 'strings.potencia'
+export type Clave = 'red.tension' | 'red.2.tension' | 'red.3.tension' | 'red.potencia' | 'carga.potencia' | 'pv.potencia' | 'bateria.soc' | 'bateria.potencia' | 'bateria.temperatura' | 'inversor.temperatura' | 'strings.corriente' | 'strings.potencia'
 export interface Explicacion {
   carril: Api.Carril
   claves: readonly Clave[]
@@ -42,7 +42,7 @@ const BATERIA = ['La batería bajó de {socAntes} a {socDespues} %.']
 
 export const POR_CODIGO: Readonly<Record<string, Explicacion>> = {
   [GOLPE_CALLE]: {
-    carril: 'red', claves: ['red.tension', 'red.2.tension', 'carga.potencia'],
+    carril: 'red', claves: ['red.tension', 'red.2.tension', 'red.3.tension', 'carga.potencia'],
     dice: [
       ['La tensión de la red {subio} {salto} V de golpe, de {antes} a {despues} V, sin cambios en el consumo: vino de fuera.', 'La tensión de la red saltó hasta {salto} V de golpe, sin cambios en el consumo: vino de fuera.', 'La tensión de la red saltó de golpe, sin cambios en el consumo: vino de fuera.'],
       ['Fueron {saltos} saltos en {dura}.'],
@@ -63,7 +63,7 @@ export const POR_CODIGO: Readonly<Record<string, Explicacion>> = {
     regla: `Dos lecturas seguidas con la red por debajo de ${SIN_CALLE_V} V, o el aviso del inversor`,
   },
   'red.voltaje': {
-    carril: 'red', claves: ['red.tension', 'red.2.tension'],
+    carril: 'red', claves: ['red.tension', 'red.2.tension', 'red.3.tension'],
     dice: [
       ['La tensión de la red llegó a {extremo} V. Lo normal es de {fueraMin} a {fueraMax} V.', 'El inversor avisó de tensión de red fuera de rango. Lo que se leyó fue de {bajo} a {alto} V, dentro de lo normal ({min} a {max} V).', 'El inversor avisó de tensión de red fuera de rango. Lo que se leyó fue de {bajo} a {alto} V.', 'El inversor avisó de tensión de red fuera de rango.'],
     ],
@@ -79,7 +79,7 @@ export const POR_CODIGO: Readonly<Record<string, Explicacion>> = {
     regla: 'Tensión de red presente y el inversor en respaldo o aislado durante 10 min seguidos',
   },
   'red.aviso': {
-    carril: 'red', claves: ['red.tension', 'red.2.tension'],
+    carril: 'red', claves: ['red.tension', 'red.2.tension', 'red.3.tension'],
     dice: ['El inversor dio un aviso de la red sin decir de qué.', ['La tensión que se leyó fue de {bajo} a {alto} V.']],
     cliente: ['El inversor dio un aviso de la red.'],
     tecnico: { ahora: nada('Si se repite, compara las horas con las alarmas del inversor.') }, oficina: { ahora: nada() }, duenio: TRANQUILO,

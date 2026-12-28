@@ -116,6 +116,18 @@ describe('la ficha', () => {
     expect(f.prueba).toMatchObject({ banda: { min: 108, max: 132 }, series: [{ clave: 'red.2.tension' }, { clave: 'carga.potencia' }] })
     expect(f.tecnico!.valores.find((x) => x.que === 'Tensión de la red')!.valor).toBe('121.0 a 123.0 V')
   })
+  it('con tres fases, un salto que solo se ve en la tercera se explica y se dibuja con ella', async () => {
+    const de = (v3: number) => ({ ...CASA, 'red.tension': 121, 'red.2.tension': 120.5, 'red.3.tension': v3 })
+    await lee(...Array.from({ length: 12 }, () => de(120)), ...Array.from({ length: 4 }, () => de(134)), ...Array.from({ length: 4 }, () => de(121)))
+    const golpe3 = await ficha((await alertas()).find((x) => x.codigo === 'red.golpe')!.id)
+    expect(golpe3.significa).toContain('subió 14.0 V de golpe, de 120.0 a 134.0 V')
+    expect(golpe3.significa).toContain('Se salió de lo normal')
+    expect([...new Set(golpe3.prueba!.puntos.map((p) => p.clave))]).toEqual(['red.3.tension'])
+    expect(golpe3.prueba!.series.map((x) => x.clave)).toEqual(['red.tension', 'red.2.tension', 'red.3.tension', 'carga.potencia'])
+    // Y un aviso de tensión no dice que todo estaba bien mirando solo la primera.
+    const f = await ficha(await pon({ desde: hace(40_000), hasta: hace(20_000), codigo: 'red.voltaje', clase: 'red', asunto: 'voltaje_calle' }))
+    expect(f.significa).toBe('La tensión de la red llegó a 134.0 V. Lo normal es de ≈108 a ≈132 V.')
+  })
   it('con la red anotada, lo normal es lo de esa red y no lleva «≈»', async () => {
     await e.ctx.bd.update(t.sistemas).set({ red: { tensionFasesV: 240, tensionNeutroV: 120, fases: 1, frecuenciaHz: 60, origen: 'anotada', anotadaPor: 'Prueba', fecha: '2026-12-01' } }).where(eq(t.sistemas.id, casa))
     const f = await ficha(await golpe())

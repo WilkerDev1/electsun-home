@@ -154,8 +154,11 @@ export function arrancar(f: Fuente, yo: Api.Usuario | null = null) {
   if (typeof document === 'undefined') return
   latido = setInterval(late, CADA); document.addEventListener('visibilitychange', late); addEventListener('online', refrescar); addEventListener('offline', alCortar)
 }
+/** Cambia cada vez que alguien sale: lo que espera turno para mandarse mira si sigue siendo de quien está dentro. */
+let sesiones = 0; export const sesionDe = () => sesiones
 /** Al salir: nada de quien estaba dentro se queda en memoria. */
 export function parar() {
+  sesiones++
   if (latido) { clearInterval(latido); latido = null; document.removeEventListener('visibilitychange', late); removeEventListener('online', refrescar); removeEventListener('offline', alCortar) }
   dejar?.(); dejar = null; seguido = null; fuente = null; quien.yo = null; casillas.clear(); vivas.clear(); enFila.length = 0; red.sinDesde = null; red.porque = 'internet'; abre(); caidas = 0; ultimo = null; contacto = 0; desvio = recordado()
 }

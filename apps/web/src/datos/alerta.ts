@@ -3,7 +3,7 @@ import type { Api } from '@electsun/contratos'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { conHora, corta, desfase, deTs, diaDe, fechaDe, msDe, partes, reloj, relojDe } from '../fuentes/real/adaptar/tiempo.ts'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
-import { caduca, cambiar, falloDe, hora, leer, mandar } from '../fuentes/real/tienda.ts'
+import { caduca, cambiar, falloDe, hora, leer, mandar, sesionDe } from '../fuentes/real/tienda.ts'
 import { mirando } from '../ui/mirar.ts'
 import { itemPor, zonaDe, type Item } from './flota.ts'
 
@@ -14,11 +14,12 @@ export type Carril = Api.Carril
 /** Mirando como otro no se le quita nada. */
 export const puedeOcultar = () => !mirando
 /** De una en una: el «Deshacer» no puede adelantar a lo que deshace. */
-let cola: Promise<unknown> = Promise.resolve()
+let cola: Promise<unknown> = Promise.resolve(), deQuien = -1
 /** Lo que el servidor tiene de las que se están mandando, y cuántas veces van. */
 const sabido = new Map<string, { oculta: boolean; leido: boolean | undefined; van: number }>()
 /** Se ve ya y se manda. Si el servidor no lo acepta, vuelve como la tiene él y se devuelve el motivo. Solo esa: mientras tanto se pudo ocultar otra. */
 export function ocultarAlerta(sistema: string, id: string, ocultas: boolean): Promise<string | null> {
+  const mia = sesionDe(), sigue = () => mia === sesionDe(); if (deQuien !== mia) { deQuien = mia; cola = Promise.resolve(); sabido.clear() }
   type Leido = boolean | undefined; const era = { oculta: false, leido: undefined as Leido }
   const deja = (si: boolean, leido: (antes: Leido) => Leido) => {
     const pon = (a: Api.Alerta): Api.Alerta => { if (a.id !== id) return a; const { oculta, ...x } = a; era.oculta ||= !!oculta; return si ? { ...x, oculta: true } : x }
@@ -28,11 +29,12 @@ export function ocultarAlerta(sistema: string, id: string, ocultas: boolean): Pr
   }, comoPide = () => deja(ocultas, (l) => ocultas || l)
   comoPide()
   const q = sabido.get(id) ?? { ...era, van: 0 }; q.van++; sabido.set(id, q)
-  const va = cola.then(() => mandar('ocultarAvisos', { entrada: { ids: [id], ocultas } }))
+  const va = cola.then(async () => { if (sigue()) await mandar('ocultarAvisos', { entrada: { ids: [id], ocultas } }) })
   cola = va.catch(() => {})
   // Con otra orden de la misma detrás, manda esa. Al entrar se pone otra vez: lo que se pidió entretanto pudo llegar sin ella.
-  return va.then(() => { q.oculta = ocultas; q.leido ||= ocultas; if (q.van === 1) comoPide(); return null }, (e: unknown) => { if (q.van === 1) deja(q.oculta, () => q.leido); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
-    .finally(() => { if (!--q.van) sabido.delete(id) })
+  // Si entró otra persona, ni se manda lo que esperaba ni se le toca nada.
+  return va.then(() => { if (!sigue()) return null; q.oculta = ocultas; q.leido ||= ocultas; if (q.van === 1) comoPide(); return null }, (e: unknown) => { if (!sigue()) return null; if (q.van === 1) deja(q.oculta, () => q.leido); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
+    .finally(() => { if (!--q.van && sabido.get(id) === q) sabido.delete(id) })
 }
 
 // ── La hora de cada cosa ──
