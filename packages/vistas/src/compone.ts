@@ -7,7 +7,8 @@
  * final: guarda su sitio y vuelve cuando aplique.
  */
 import type { Api } from '@electsun/contratos'
-import { CATALOGO, FUNCIONES, tarjetaDe, tipoDe, type Forma, type Funcion, type Papel, type Tarjeta, type Vista } from './catalogo.ts'
+import { tarjetaApagada, type Funcion } from '@electsun/contratos'
+import { CATALOGO, tarjetaDe, tipoDe, type Forma, type Papel, type Tarjeta, type Vista } from './catalogo.ts'
 import { aplica, fabricaVista, type DeFabrica, type Hay } from './fabrica.ts'
 
 export type Cambios = Api.Cambios
@@ -44,8 +45,8 @@ export interface Pedido {
   fabrica?: DeFabrica[]
   /** Lo que el servidor dijo que se puede ver. Si no se dice, sale de las capas de la oficina. */
   disponibles?: readonly string[] | undefined
-  /** Las funciones encendidas. Sin decirlo, todas. */
-  funciones?: readonly Funcion[]
+  /** Las funciones en prueba que están apagadas: lo suyo no sale ni en la galería. */
+  apagadas?: readonly Funcion[]
 }
 
 /** Qué tipos puede ver y añadir ese papel en esa vista, con lo que la oficina le abre y le oculta. */
@@ -80,7 +81,7 @@ export function intercala(base: readonly string[], O: readonly string[], quitada
 
 interface Estado { tarjeta: Tarjeta; config?: ConfigGrafica; t: number; recogida: boolean; capa: NombreCapa }
 
-export function compone({ vista, forma, papel, hay, capas = {}, fabrica, disponibles, funciones = FUNCIONES }: Pedido): Compuesta {
+export function compone({ vista, forma, papel, hay, capas = {}, fabrica, disponibles, apagadas = [] }: Pedido): Compuesta {
   const D = disponibles ? new Set(disponibles) : disponiblesDe(vista, papel, [capas.plantilla, capas.sistema])
   const puede = (id: string): Tarjeta | null => {
     const x = tarjetaDe(id)
@@ -120,7 +121,7 @@ export function compone({ vista, forma, papel, hay, capas = {}, fabrica, disponi
   }
 
   const conocidas = new Set([...(capas.todos?.conocidas ?? []), ...(capas.mio?.conocidas ?? [])].filter((id) => D.has(tipoDe(id))))
-  const vale = (x: Tarjeta) => aplica(x.necesita, hay, vista) && (!x.funcion || funciones.includes(x.funcion))
+  const vale = (x: Tarjeta) => aplica(x.necesita, hay, vista) && !tarjetaApagada(x.id, apagadas)
   const cartas = orden.flatMap((id): Carta[] => {
     const e = E.get(id)!
     if (fuera.has(id) || !vale(e.tarjeta)) return []

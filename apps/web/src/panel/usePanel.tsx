@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usarQuieto } from '../contexto'
+import { apagadas, tarjetaApagada } from '../datos/funciones.ts'
 import { useOrdenInicio } from '../datos/preferencias.ts'
 import type { NombreIcono } from '../iconos'
 import { mete, sanea, type Puesta, type Talla } from './rejilla.ts'
@@ -13,7 +14,9 @@ const igual = (a: Puesta[], b: Puesta[]) => a.length === b.length && a.every((x,
  * El panel de un papel: qué tarjetas hay, en qué orden y de qué talla. Cada cambio se guarda solo y se puede deshacer.
  * Se guarda en la cuenta de la persona, con copia en el aparato. Si nadie ha tocado nada, manda la composición de fábrica.
  */
-export function usePanel(tarjetas: Tarjeta[], fabrica: Puesta[]) {
+export function usePanel(todas: Tarjeta[], fabrica: Puesta[]) {
+  // Lo de una función apagada no está: ni puesto ni para añadir. Su sitio guardado vuelve al encenderla.
+  const fuera = apagadas(), tarjetas = useMemo(() => todas.filter((t) => !tarjetaApagada(t.id)), [todas, fuera])
   const { papel, avisar } = usarQuieto(), T = useMemo(() => new Map(tarjetas.map((t) => [t.id, t])), [tarjetas]), tallas = useMemo(() => new Map(tarjetas.map((t) => [t.id, t.tallas as Talla[]])), [tarjetas])
   const base = useMemo(() => { const v = new URLSearchParams(location.search).get('todas'); return v === null ? fabrica.filter((q) => T.has(q.id)) : tarjetas.map((q) => ({ id: q.id, t: Math.min(+v, q.tallas.length - 1) })) }, [fabrica, T]) // `todas=1`: cada tarjeta en esa talla, para revisarlas
   const [guardado, ponGuardado] = useOrdenInicio(papel), propio = useMemo(() => sanea(guardado, tallas), [guardado, tallas]), [editando, editar] = useState(() => new URLSearchParams(location.search).get('personalizar') === '1')

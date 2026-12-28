@@ -2,11 +2,12 @@ import { and, asc, eq, inArray, like, lt, ne, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { alertas, campoVisita, fotos, hallazgos, hechosVisita, links, sistemas, solicitudes, usuarios, visitas } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
+import { esta, estabaEncendida } from '../funciones.ts'
 import { TOPE_GRAVE } from '../dominio/indice.ts'
 import { saludVisita } from '../dominio/salud-visita.ts'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
-import { avance, sinRevisar, type Contexto } from '@electsun/contratos/visita'
+import { avance, esDeLaHoja, sinHoja, sinRevisar, type Contexto } from '@electsun/contratos/visita'
 import { armarPerfil, enmascarar, equipoApi, inversoresDe, nombreDe, perfilDe, type Perfil } from './equipos.ts'
 import { contactoDe, VISITA_ABIERTA } from './sistemas.ts'
 import { conHora, llegoDe, puestasDe, cargar, soltadaDe, terminoDe, type ConHora } from './agenda.ts'
@@ -89,6 +90,17 @@ export function propuestaDe(p: Perfil, v: Visita, encontrados: Pick<typeof halla
   return { resumen: (typeof texto === 'string' && texto.trim()) || null, salud: puntaje !== null && grave ? Math.min(puntaje, TOPE_GRAVE) : puntaje }
 }
 
+/**
+ * La plantilla con la que se enseña y se llena. Con el formulario de mantenimiento apagado, la corta: salvo la visita que ya
+ * tiene algo anotado en él o se empezó con él, que lo conserva entero para poder terminarlo.
+ */
+export function hojaDe(ctx: Ctx, v: Pick<Visita, 'plantilla' | 'respuestas' | 'delInversor' | 'empezada'>, fotos: { campo: string | null }[]): { plantilla: Api.Plantilla; larga: boolean } {
+  const larga = esta(ctx, 'hoja') || (!!v.empezada && estabaEncendida(ctx, 'hoja', v.empezada))
+    || Object.keys(v.respuestas).some((k) => !v.delInversor?.includes(k) && esDeLaHoja(v.plantilla, k))
+    || fotos.some((f) => !!f.campo && esDeLaHoja(v.plantilla, f.campo))
+  return { larga, plantilla: larga ? v.plantilla : sinHoja(v.plantilla) }
+}
+
 /** `rol`: a quién se le cuenta. */
 export async function resumenVisita(ctx: Ctx, v: Visita, rol: Api.Rol, perfil?: Perfil): Promise<Api.VisitaResumen> {
   const [s] = await ctx.bd.select().from(sistemas).where(eq(sistemas.id, v.sistemaId))
@@ -124,7 +136,7 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
     motivo: v.motivo, alertaId: v.alertaId, solicitudId: v.solicitudId, hallazgoId: v.hallazgoId,
     duracionMin: v.duracionMin ?? DURACION_MIN[v.tipo],
     avance: v.estado === 'cerrada' || v.estado === 'pendiente_validacion' ? 1
-      : x.perfil ? avance(v.plantilla, contextoDe(x.s.tipo, x.perfil), v.respuestas, x.fotos.map((f) => f.campo)) : 0,
+      : x.perfil ? avance(hojaDe(ctx, v, x.fotos).plantilla, contextoDe(x.s.tipo, x.perfil), v.respuestas, x.fotos.map((f) => f.campo)) : 0,
   }
 }
 
@@ -132,7 +144,7 @@ export function armarResumen(ctx: Ctx, v: ConHora<Visita>, rol: Api.Rol, x: {
  * Lo que quedó sin revisar en las visitas ya hechas de ese sistema y nadie ha contestado después. De cada pregunta manda la
  * última visita que la respondió.
  */
-async function porRevisarDe(ctx: Ctx, v: Visita): Promise<NonNullable<Api.Visita['porRevisar']>> {
+async function porRevisarDe(ctx: Ctx, v: Visita, larga: boolean): Promise<NonNullable<Api.Visita['porRevisar']>> {
   const hecha = sql<Date>`coalesce(${visitas.enviada}, ${visitas.cerrada})`
   const ultimas = ctx.bd.selectDistinctOn([sql`r.clave`], { clave: sql<string>`r.clave`.as('clave'), valor: sql`r.valor`.as('valor'), visitaId: visitas.id })
     .from(visitas).innerJoin(sql`lateral jsonb_each(${visitas.respuestas}) as r(clave, valor)`, sql`true`)
@@ -144,7 +156,7 @@ async function porRevisarDe(ctx: Ctx, v: Visita): Promise<NonNullable<Api.Visita
   const [s] = await ctx.bd.select({ tipo: sistemas.tipo, zona: sistemas.zonaHoraria }).from(sistemas).where(eq(sistemas.id, v.sistemaId))
   // Con lo que hay hoy: lo de una batería que ya no está se va con ella.
   const hoy = contextoDe(s!.tipo, await perfilVisita(ctx, v))
-  return de.flatMap((x) => sinRevisar(x.plantilla, hoy, x.respuestas).filter((q) => quedan.some((k) => k.clave === q.clave && k.visitaId === x.id))
+  return de.flatMap((x) => sinRevisar(x.plantilla, hoy, x.respuestas).filter((q) => quedan.some((k) => k.clave === q.clave && k.visitaId === x.id) && (larga || !esDeLaHoja(x.plantilla, q.clave)))
     .map((q) => ({ ...q, fecha: diaLocal((x.enviada ?? x.cerrada)!, s!.zona), visitaId: x.id })))
 }
 
@@ -199,7 +211,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     proxima = dia && (rol !== 'cliente' || dia >= hoy) ? dia : null
   }
   const otras = rol === 'cliente' ? [] : await lasDelViaje(ctx, v), nombres = await nombresDe(ctx, otras.map((x) => x.tecnicoId))
-  const paraEl = rol === 'cliente', hoja = v.plantilla.id
+  const paraEl = rol === 'cliente', hoja = v.plantilla.id, suya = hojaDe(ctx, v, suyas)
   // Lo descartado no le llega, ni sus fotos.
   const vistas = paraEl ? suyas.filter((f) => veFoto(hoja, f, encontrados)) : suyas
   return {
@@ -208,7 +220,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
       aparte: otras.map((x) => ({ id: x.id, tecnico: nombres.get(x.tecnicoId ?? '') ?? null, estado: x.estado })), cierre: await cierreDe(ctx, v),
       ...(v.llego?.faltan && { faltan: v.llego.faltan }),
     }),
-    plantilla: paraEl ? plantillaCliente(v.plantilla) : v.plantilla,
+    plantilla: paraEl ? plantillaCliente(suya.plantilla) : suya.plantilla,
     respuestas: paraEl ? respuestasCliente(hoja, v.respuestas, encontrados) : v.respuestas,
     fotos: paraEl ? vistas.map((f) => fotoCliente(f, hoja, encontrados)) : vistas.map(fotoApi),
     hallazgos: encontrados.filter((h) => !paraEl || h.estado !== 'descartado').map((h) => hallazgoApi(h, vistas, rol, hoja)),
@@ -219,7 +231,7 @@ export async function detalleVisita(ctx: Ctx, v: Visita, rol: Api.Rol): Promise<
     // Al cliente, la serie de lo que se instaló le llega enmascarada, como en la ficha del equipo.
     cambios: rol === 'cliente' ? v.cambios.map((c) => ({ ...c, nota: null, ...(c.serie && { serie: enmascarar(c.serie)! }) })) : v.cambios,
     proxima,
-    porRevisar: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : await porRevisarDe(ctx, v),
+    porRevisar: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : await porRevisarDe(ctx, v, suya.larga),
     propuesta: rol === 'cliente' || v.estado === 'cerrada' || v.estado === 'cancelada' ? null : propuestaDe(await perfilVisita(ctx, v), v, encontrados),
     sistemaInicial: foto ? {
       equipos: foto.equipos.map((e) => equipoApi(e, rol, hoy)),

@@ -117,7 +117,7 @@ export async function fichaSistema(ctx: Ctx, u: Quien, s: Sistema): Promise<Api.
   const lectura = cruda && lecturaPara(cruda, rol)
   const link = await enlaceDe(ctx, s.id)
   const todas = await alertasActivas(ctx, s.id)
-  const activas = todas.filter((a) => leToca(a, rol))
+  const activas = todas.filter((a) => leToca(a, rol, ctx.funciones.apagadas))
   const momento = { s: sistema.situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
   const vence = await proximoMantenimiento(ctx, s.id)
   const planta = await plantaDe(ctx, s.id)

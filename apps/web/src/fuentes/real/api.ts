@@ -168,5 +168,5 @@ export function leerEvento(trozo: string): Aviso | null {
     if (l.startsWith('event:')) event = l.slice(6).trim()
     else if (l.startsWith('data:')) data += l.slice(5).trim()
   }
-  return data && (event === 'lectura' || event === 'situacion' || event === 'alerta' || event === 'monitoreo') ? ({ event, data: JSON.parse(data) } as Aviso) : null
+  return data && (event === 'lectura' || event === 'situacion' || event === 'alerta' || event === 'monitoreo' || event === 'funciones') ? ({ event, data: JSON.parse(data) } as Aviso) : null
 }

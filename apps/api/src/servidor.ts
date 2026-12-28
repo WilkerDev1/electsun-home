@@ -17,6 +17,7 @@ import { abrirMqttWeb } from './mqtt-web.ts'
 import { cifrar, comprobar, huella, iguales, limitador } from './claves.ts'
 import type { Config } from './config.ts'
 import { autor, ErrorHttp, noExiste, type Ctx } from './contexto.ts'
+import { apagada, cargarFunciones, contestaApagada, recorta, sinCambios, VACIAS } from './funciones.ts'
 import { cargarCuotas } from './consultas/cuotas.ts'
 import { revisarVencimientos } from './consultas/equipos.ts'
 import { lectores } from './consultas/enlaces.ts'
@@ -55,6 +56,7 @@ import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
 import { visitaDelCambio, visitasRutas } from './rutas/visitas.ts'
 import { vistasRutas } from './rutas/vistas.ts'
+import { funcionesRutas } from './rutas/funciones.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
 import { mirandoComo, pedidoDe, soloDeAqui } from './mirar.ts'
@@ -158,9 +160,10 @@ const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undefined): 
 export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean; mensajero?: Mensajero } = {}) {
   const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: o.bdEnMemoria ? undefined : join(config.datos, 'bd') })
   const ahora = o.ahora ?? (() => new Date())
-  const parcial = { bd: base.bd, config, vivo: crearVivo(), ahora, arranque: ahora(), esperas: new Map() }
+  const parcial = { bd: base.bd, config, vivo: crearVivo(), ahora, arranque: ahora(), esperas: new Map(), funciones: sinCambios({ config }) }
   const broker = await abrirBroker(parcial, config.mqttPuerto)
   const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
+  await cargarFunciones(ctx)
   const mensajero = o.mensajero ?? (config.fcmCuenta ? await fcm(config.fcmCuenta, ahora) : null)
   const despachar = despachador(ctx, mensajero)
 
@@ -214,7 +217,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   }
   const galleta = (token: string | null, segura: boolean) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax;${segura ? ' Secure;' : ''} Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas, ...avisosRutas, ...vistasRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas, ...avisosRutas, ...vistasRutas, ...funcionesRutas }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>
@@ -235,7 +238,10 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         if (c && r.ruta.startsWith('/cotizaciones/') && !SIN_SISTEMA.includes(nombre)) throw new ErrorHttp(409, 'sin_sistema', 'Esta cotización todavía no es de un sistema.')
         const s = id !== undefined && !c && !(nombre === 'soltarVisita' && valido && await laTuvo(ctx, u!, valido)) ? (valido && await porHaberla(ctx, u!, nombre, r.ruta, valido)) || await exigirAcceso(ctx, u!, valido && await sistemaDeId(ctx, r.ruta, valido)) : undefined
         const consulta = entrada(r.consulta, req.query) as { formato?: 'json' | 'csv' } | undefined
-        const dicho = await autor.run(u?.id ?? '', async () => manejar({
+        // Escribir en una función apagada no vale; leer la que solo es suya contesta vacío.
+        const fuera = contestaApagada(ctx, nombre)
+        if (fuera && r.metodo !== 'GET') throw apagada()
+        const dicho = fuera && VACIAS[nombre] ? VACIAS[nombre]!(consulta as never) : await autor.run(u?.id ?? '', async () => manejar({
           ctx, u: u!, s: s!, c: c!, id: id!, req, token: token!,
           consulta: consulta as never,
           entrada: entrada(r.entrada, req.body) as never,
@@ -244,7 +250,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         // Lo suyo se guarda, y de una casa que ya no atiende no se le enseña nada.
         const salida = u?.rol === 'tecnico' && s && CON_LA_VISITA.includes(nombre) && !(await puedeVer(ctx, u, s.id)) ? sinLaCasa(dicho as Api.Visita) : dicho
         // La salida pasa por el contrato: un campo de más es un error, no una fuga.
-        const validada = r.salida.parse(u?.solo ? soloDeAqui(salida) : salida)
+        const validada = r.salida.parse(recorta(ctx, u?.solo ? soloDeAqui(salida) : salida))
         res.header('cache-control', 'no-store')
         if (consulta?.formato !== 'csv') {
           const texto = JSON.stringify(validada)
@@ -256,7 +262,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
         }
         const zona = s?.zonaHoraria ?? ZONA
         const exportar = EXPORTAR[nombre] as (x: unknown, lugar: Lugar, q: unknown) => Archivo
-        const a = exportar(validada, { zona, hoy: diaLocal(ctx.ahora(), zona) }, consulta)
+        const a = exportar(validada, { zona, hoy: diaLocal(ctx.ahora(), zona), apagadas: ctx.funciones.apagadas }, consulta)
         return res.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${a.nombre}"`).send(a.texto)
       },
     })
@@ -270,7 +276,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     // Escrito a mano: lo que se puso antes en la respuesta no sale por aquí, así que el origen de la app va otra vez.
     res.raw.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...corsDeLaApp(req.headers) })
     const enviar = (event: string, data: unknown) => res.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
-    let dicha = ''
+    let dicha = '', apagadas = [...ctx.funciones.apagadas].join()
     const situar = (x: Api.Situacion) => {
       const nueva = JSON.stringify(x)
       if (nueva !== dicha) enviar('situacion', x)
@@ -280,6 +286,10 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const revisar = async () => {
       try {
         u = await pide(ctx, req, token)
+        // Al apagar o encender una función se dice al momento: la app la quita o la vuelve a poner.
+        const ahora_ = [...ctx.funciones.apagadas].join()
+        if (ahora_ !== apagadas) enviar('funciones', { apagadas: [...ctx.funciones.apagadas] })
+        apagadas = ahora_
         situar(await situacionDe(ctx, await exigirAcceso(ctx, u, s.id)))
       } catch (e) {
         // Con la base caída no se corta: se vuelve a mirar en el siguiente latido.
@@ -290,7 +300,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     const dejar = ctx.vivo.escuchar(s.id, (a) => {
       if (res.raw.writableEnded) return
       if (a.event === 'lectura') enviar(a.event, lecturaPara(a.data, u.rol))
-      else if (a.event === 'alerta') { if (leToca(a.data, u.rol)) enviar(a.event, a.para(u.rol)) }
+      else if (a.event === 'alerta') { if (leToca(a.data, u.rol, ctx.funciones.apagadas)) enviar(a.event, a.para(u.rol)) }
       else if (a.event === 'situacion') situar(a.data)
       else enviar(a.event, a.data)
     }, revisar)
@@ -388,6 +398,8 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   /** Lo que no depende de que llegue nada: silencios, vencimientos y limpieza. */
   async function vigilar() {
+    // Otro proceso sobre la misma base (el de respaldo al devolverla) pudo cambiarlas.
+    await cargarFunciones(ctx)
     await alimentarFlota(ctx)
     const todos = await lectores(ctx, undefined)
     const alguno = (l: (typeof todos)[number], limite: number) => todos.some((x) => x !== l && x.link.sistemaId === l.link.sistemaId && !!x.link.ultimaLectura && x.link.ultimaLectura.getTime() > limite)

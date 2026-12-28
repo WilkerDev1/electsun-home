@@ -39,7 +39,7 @@ const GASTADO = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sir
 async function suyasDe(ctx: Ctx, u: Quien, pedidos: string[]): Promise<Alerta[]> {
   const ids = [...new Set(pedidos)], suyos = new Set((await sistemasDe(ctx, u)).map((s) => s.id))
   const filas = await ctx.bd.select().from(alertas).where(inArray(alertas.id, ids))
-  if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId) || !leToca(a, u.rol))) throw noExiste()
+  if (filas.length !== ids.length || filas.some((a) => !suyos.has(a.sistemaId) || !leToca(a, u.rol, ctx.funciones.apagadas))) throw noExiste()
   return filas
 }
 

@@ -1,6 +1,7 @@
 /** Garantías, planes y mantenimientos por fecha, con lo vencido aparte. */
 import { useMemo, useState } from 'react'
 import { usar } from '../../contexto'
+import { encendida } from '../../datos/funciones.ts'
 import { mesesPorVenir } from '../../datos/app.ts'
 import { cuantoVence, nombreVence, porVencer, preciosPorVencer, type QueVence, type Vence } from '../../datos/vencer.ts'
 import { Enjambre, type Grano } from '../../graficas/Enjambre'
@@ -25,7 +26,7 @@ export function PorVencer() {
     { id: 'fecha', t: 'Fecha', w: 104, cede: 480, val: (x) => x.dias, csv: (x) => x.fecha, pinta: (x) => <span className="tinta2">{x.fecha}</span> },
     { id: 'dias', t: 'Vence', w: 112, der: true, val: (x) => x.dias, pinta: plazo },
   ]
-  const n = (k?: QueVence) => (T ? cuantoVence(k) : undefined), fichas = <Fichas nombre="Qué vence" v={f} poner={(k) => { filtrar(k); cerrar() }} de={[['todo', 'Todo', n()], ['garantia', 'Garantías', n('garantia')], ['plan', 'Planes', n('plan')], ['mantenimiento', ancha ? 'Mantenimientos' : 'Mantenim.', n('mantenimiento')]]} />
+  const n = (k?: QueVence) => (T ? cuantoVence(k) : undefined), fichas = <Fichas nombre="Qué vence" v={f} poner={(k) => { filtrar(k); cerrar() }} de={([['todo', 'Todo', n()], ['garantia', 'Garantías', n('garantia')], ['plan', 'Planes', n('plan')], ['mantenimiento', ancha ? 'Mantenimientos' : 'Mantenim.', n('mantenimiento')]] as ['todo' | QueVence, string, number | undefined][]).filter(([k]) => k !== 'plan' || encendida('planes'))} />
   const precios = preciosPorVencer()
   const lista = !T ? <Espera /> : <>{precios.length > 0 && <div className="bloque"><div className="celda"><h2 className="subtitulo">Precios de la luz</h2><Datos d={precios.map((p) => [p.t, `${p.dias < 0 ? 'Vencidos' : 'Vencen'} el ${p.fecha}, ${enDias(p.dias)}`])} /><p className="etiqueta tinta2">Falta el cuadro siguiente de la SIE. Mientras, el ahorro sale con estos.</p></div></div>}<div className="bloque ca-eje"><div className="celda"><Enjambre d={G} a={A} b={B} pos={eje} alto={ancha ? 108 : 92} marcas={[{ v: -365, t: 'Vencido' }, { v: 0, t: 'Hoy' }, { v: 7, t: '1 sem.' }, ...mesesPorVenir()]} nombre="Lo que vence, por fecha" sel={sobre ?? (ancha ? id : null)} elegir={pasar} leer={(g) => { const x = L.find((y) => y.id === g.id); return x ? <>{x.nombre}<b>{enDias(x.dias)}</b></> : null }} /></div></div>
     <div className="bloque ad-crece"><TablaA key={f} L={L} cols={cols} orden={['dias', 1]} sel={ancha ? id : null} elegir={elegir} nombre="Por vencer" archivo="por-vencer" vacio={q ? 'Nada con ese nombre' : 'Nada por vencer'} hoy={{ t: 'Vencido', es: (x) => x.dias < 0, resto: 'Por vencer' }} cabeza={<>{ancha && fichas}<Busca v={q} poner={escribir} que="Sistema, cliente o equipo" /></>}

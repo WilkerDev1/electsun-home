@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import type { Api } from '@electsun/contratos'
 import { cotizaciones, facturas, hallazgos, hechosVisita, registro, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { esta } from '../funciones.ts'
 import { cargar, conHora, puestasDe, terminoDe, type ConHora } from './agenda.ts'
 import { apuntar, deOficina, enPlazo, FUERA_DE_PLAZO, ultimoApunte } from './deshacer.ts'
 import { candadoNumeros, numerar } from './numerar.ts'
@@ -39,6 +40,9 @@ export async function visitasDeCotizaciones(ctx: Ctx, filas: Pick<Fila, 'id' | '
     return v ? [[x.id, v] as const] : []
   }))
 }
+
+/** El cobro que se anula al deshacer la respuesta: no cuenta como apuntado. */
+export const MOTIVO_DESHECHA = 'Se deshizo la respuesta a la cotización'
 
 /** Lo aceptado deja su cobro. */
 export async function facturar(tx: Ctx, x: Fila & { sistemaId: string }, hoy: string): Promise<void> {
@@ -77,7 +81,8 @@ export async function contestar(ctx: Ctx, id: string, acepta: boolean, hoy: stri
       const [h] = x.hallazgoId ? await tx.select({ estado: hallazgos.estado }).from(hallazgos).where(eq(hallazgos.id, x.hallazgoId)) : []
       await apuntar({ ...ctx, bd: tx }, oficina.u, 'respuesta', id, { hallazgo: h?.estado ?? null })
     }
-    if (acepta && x.sistemaId) await facturar({ ...ctx, bd: tx }, { ...x, sistemaId: x.sistemaId }, hoy)
+    // Con los cobros apagados se acepta igual; el cobro queda por apuntar (`porApuntar`).
+    if (acepta && x.sistemaId && esta(ctx, 'cobros')) await facturar({ ...ctx, bd: tx }, { ...x, sistemaId: x.sistemaId }, hoy)
     // Vuelve a estar por cotizar, salvo que entretanto se resolviera o descartara.
     else if (!acepta && x.hallazgoId) await tx.update(hallazgos).set({ estado: 'abierto' }).where(and(eq(hallazgos.id, x.hallazgoId), eq(hallazgos.estado, 'en_cotizacion')))
     return x

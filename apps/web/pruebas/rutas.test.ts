@@ -13,7 +13,6 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   equipo: 'llega con `fichaSistema`',
   inversorSistema: 'lo de cada inversor llega con `fichaSistema`; a otra hora, `historiaInversores`',
   pendientes: 'las visitas del técnico salen de `miAgenda` y `flota`',
-  cobros: 'Cobros se arma con `listaFacturas` y `flota`',
   listaSistemas: 'las tablas se filtran en el aparato, sobre `flota`',
   listaCotizaciones: 'la oficina pide `listaCotizacionesTodas`; el cliente, `cotizaciones`',
   buscar: 'el buscador busca en lo que el aparato ya tiene',

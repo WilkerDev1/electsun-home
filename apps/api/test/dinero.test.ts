@@ -59,6 +59,7 @@ describe('el técnico no recibe importes', () => {
       latitud: 18.47, longitud: -69.92, equipos: [{ catalogoId: 'eq-inv-luxpower-sna-us-6k', cantidad: 1 }],
     }
     await pide('yo')
+    await pide('funciones')
     await pide('guardarPreferencia', '', { cuerpo: { orden: ['mapa'] } })
     await pide('preferencias')
     await pide('miVista', '', { vista: 'inicio-tecnico' })

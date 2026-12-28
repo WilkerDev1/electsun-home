@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Api } from '@electsun/contratos'
 import { conserva, disponiblesDe, esDeCliente, esDeSistema, excede, limpia, papelDe, recorta, VISTAS_CLIENTE } from '@electsun/vistas'
 import { plantillas, plantillasDeSistema, sistemas, vistasSistema } from '../bd/esquema.ts'
-import { deLaOficina, deLaPersona, disponiblesEnAlguno, guardaDeSistema, guardaPersonal, papelDeRol, vistaGuardada } from '../consultas/vistas.ts'
+import { deLaOficina, deLaPersona, disponiblesEnAlguno, guardaDeSistema, guardaPersonal, papelDeRol, sinApagadas, vistaGuardada } from '../consultas/vistas.ts'
 import { ErrorHttp, noExiste } from '../contexto.ts'
 import type { Manejadores, Peticion } from './tipos.ts'
 
@@ -40,10 +40,10 @@ async function guardaMia(p: Pick<Cualquiera, 'ctx' | 'u' | 'req'>, entrada: { ca
   if (papel === 'cliente') {
     // Lo que hoy no ve no le llegó, así que no lo manda de vuelta: se le guarda.
     const antes = await deLaPersona(p.ctx, p.u, vista, sistemaId)
-    cambios = conserva(cambios, (sistemaId ? antes.mio! : antes.todos).cambios, D)
+    cambios = conserva(cambios, (sistemaId ? antes.mio! : antes.todos).cambios, sinApagadas(p.ctx, D))
   }
   const r = await guardaPersonal(p.ctx, p.u.id, vista, sistemaId, cambios, entrada.version)
-  const visto = (c: Api.CapaGuardada): Api.CapaGuardada => (papel === 'cliente' ? { ...c, cambios: recorta(c.cambios, D) } : c)
+  const visto = (c: Api.CapaGuardada): Api.CapaGuardada => (papel === 'cliente' ? { ...c, cambios: recorta(c.cambios, sinApagadas(p.ctx, D)) } : c)
   if ('capa' in r) return visto(r.capa)
   // La respuesta de la vez anterior se perdió y esto es repetirlo: ya está.
   if (JSON.stringify(Api.Cambios.parse(r.hay.cambios)) === JSON.stringify(Api.Cambios.parse(cambios))) return visto(r.hay)

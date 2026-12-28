@@ -71,7 +71,7 @@ export async function detalleInversor(ctx: Ctx, s: Sistema, inversorId: string, 
       generacionKwh: !d || d.pv === null ? falta('sin_datos') : medidoDe(entero ? d.pv : null, entero ? undefined : { valor: d.pv, leidos: 0, de: 1 }),
     },
     cadenas: await cadenas(ctx, s, 'dia', dia, i.id),
-    alertas: activas.filter((a) => leToca(a, rol) && (!varios || abiertos(a)?.some((x) => x.inversorId === i.id))).map((a) => alertaApi(a, rol, momento)),
+    alertas: activas.filter((a) => leToca(a, rol, ctx.funciones.apagadas) && (!varios || abiertos(a)?.some((x) => x.inversorId === i.id))).map((a) => alertaApi(a, rol, momento)),
   }
 }
 

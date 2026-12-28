@@ -4,9 +4,10 @@
  * cobra es un dato del contrato, no algo decidido aquí.
  */
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { tareaParada, type Api } from '@electsun/contratos'
 import { facturas, registro, sistemas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { cargarFunciones } from '../funciones.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
 import { numerar } from './numerar.ts'
@@ -168,6 +169,7 @@ export async function cobrar(tx: Ctx, sistemaId: string, p: Periodo, quien = 'Au
 
 /** Apunta los cobros automáticos que faltan hasta hoy, de un sistema o de todos. Repetirlo no apunta nada dos veces. */
 export async function cargarCuotas(ctx: Ctx, sistemaId?: string): Promise<number> {
+  if (tareaParada('cuotas', ctx.funciones.apagadas)) return 0
   const lista = await ctx.bd.select({ id: sistemas.id }).from(sistemas)
     .where(and(isNotNull(sistemas.contrato), sql`${sistemas.contrato} -> 'cuota' ->> 'automatica' = 'true'`, sistemaId ? eq(sistemas.id, sistemaId) : undefined))
   let nuevos = 0
@@ -176,6 +178,9 @@ export async function cargarCuotas(ctx: Ctx, sistemaId?: string): Promise<number
       const tx = { ...ctx, bd }
       // El mismo candado que al numerar: dos rondas a la vez no miran lo cobrado antes de que la otra lo apunte.
       await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
+      // Con el candado tomado se vuelve a mirar: se pudo apagar entretanto.
+      await cargarFunciones(tx)
+      if (tareaParada('cuotas', tx.funciones.apagadas)) return 0
       // Se lee ya con el candado: quien lo para mientras tanto no recibe un cobro de después.
       const [s] = await bd.select({ zona: sistemas.zonaHoraria, contrato: sistemas.contrato }).from(sistemas).where(eq(sistemas.id, id))
       const cuota = s?.contrato?.cuota as CuotaGuardada | null | undefined

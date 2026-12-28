@@ -3,13 +3,15 @@
  * decide aquí: eso lo sigue haciendo cada ruta. Aquí, qué se le nombra a cada quien. Diseño en `docs/personalizar.md`.
  */
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { tarjetaApagada, type Api } from '@electsun/contratos'
 import { conInicio, disponiblesDe, esDeCliente, recorta, type Papel } from '@electsun/vistas'
 import { plantillas, plantillasDeSistema, preferencias, usuarios, vistasPersonales, vistasSistema } from '../bd/esquema.ts'
 import type { Ctx } from '../contexto.ts'
 import { sistemasDe, type Quien, type Sistema } from './sistemas.ts'
 
 export const papelDeRol = (rol: Api.Rol): Papel => (rol === 'administrador' ? 'admin' : rol)
+/** Sin las tarjetas de lo que está apagado. Lo guardado de ellas no se toca: vuelve al encenderlo. */
+export const sinApagadas = (ctx: Ctx, D: Set<string>) => new Set([...D].filter((id) => !tarjetaApagada(id, ctx.funciones.apagadas)))
 export const SIN_CAPA: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
 
 /** La plantilla del sistema y lo que la oficina ajustó, en esa vista. Solo las vistas de cliente las tienen. */
@@ -68,8 +70,8 @@ async function delCliente(ctx: Ctx, vista: Api.NombreVista, s: Sistema): Promise
 export async function vistaGuardada(ctx: Ctx, u: Quien, vista: Api.NombreVista, s: Sistema | null): Promise<Api.VistaGuardada> {
   const oficina = await deLaOficina(ctx, vista, s?.id ?? null), persona = await deLaPersona(ctx, u, vista, s?.id ?? null)
   // En una vista de cliente, lo que puede ver su cliente; en las demás, lo de quien pide.
-  const T = u.rol === 'cliente' ? await disponiblesEnAlguno(ctx, u, vista) : null
-  const D = !s && T ? T : disponiblesDe(vista, esDeCliente(vista) ? 'cliente' : papelDeRol(u.rol), [oficina.plantilla?.cambios, oficina.sistema?.cambios])
+  const T = u.rol === 'cliente' ? sinApagadas(ctx, await disponiblesEnAlguno(ctx, u, vista)) : null
+  const D = !s && T ? T : sinApagadas(ctx, disponiblesDe(vista, esDeCliente(vista) ? 'cliente' : papelDeRol(u.rol), [oficina.plantilla?.cambios, oficina.sistema?.cambios]))
   const comun = { vista, sistemaId: s?.id ?? null, disponibles: [...D] }
   if (u.rol !== 'cliente') return { ...comun, ...oficina, ...persona, delCliente: u.rol === 'administrador' && s && esDeCliente(vista) ? await delCliente(ctx, vista, s) : null }
   // Al cliente no se le nombra lo que no puede ver, ni la plantilla, ni quién la tocó.

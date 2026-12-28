@@ -90,6 +90,18 @@ export async function apuntaCuota(p: PeriodoC): Promise<string | null> {
   } catch (e) { caduca('flota'); return porque(e) }
 }
 
+// ── Lo aceptado sin cobro ──
+/** Se aceptó con los cobros apagados. `cubierto`: queda apuntado y no se cobra. */
+export interface AceptadaC { id: string; numero: string; sistema: string; concepto: string; total: number; moneda: Api.Cuota['moneda']; cubierto: boolean }
+export const aceptadasSinCobro = (): AceptadaC[] => (leer('cobros', {}, 60_000)?.porApuntar ?? []).map((x) => ({ id: x.cotizacionId, numero: x.numero, sistema: x.sistemaId, concepto: x.concepto, total: x.total, moneda: x.moneda, cubierto: x.cubierto }))
+export async function apuntaAceptada(q: AceptadaC): Promise<string | null> {
+  try {
+    await mandar('apuntarCobro', { id: q.id })
+    cambiar('cobros', {}, (C) => ({ ...C, porApuntar: (C.porApuntar ?? []).filter((x) => x.cotizacionId !== q.id) }))
+    caduca('cobros'); caduca('flota'); caduca('listaFacturas'); caduca('facturas', q.sistema); return null
+  } catch (e) { caduca('cobros'); return porque(e) }
+}
+
 // ── El cliente ──
 export interface MiCuotaC { automatica: boolean; proximo: number | null; puedeParar: boolean; cancelable: Api.CobroDelPlan['cancelable']; /** Con «no»: hasta cuándo y por qué, si se anotó. */ hasta: number | null; motivo: string; /** Hace cuántos días los paró. */ parado: number | null }
 export function miCuotaDe(sistema: string): MiCuotaC | null {

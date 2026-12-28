@@ -107,3 +107,21 @@ export function sugeridos(p: Api.Plantilla, c: Contexto, r: Respuestas): (Pick<A
     }
   })
 }
+
+/**
+ * La visita sin el formulario de mantenimiento (la función `hoja` apagada): lo que se anota igual en cualquier visita. Son campos de
+ * la misma plantilla, así que lo contestado vale también con el formulario entero, y la app de antes la pinta sin saber nada.
+ */
+const SIN_HOJA = new Set([
+  'reporte_cliente', 'antes_paneles', 'antes_inversor', 'potencia_fv', 'energia_hoy', 'temp_inversor', 'string_corriente', 'string_voltaje',
+  'v_l1_l2', 'v_l1_n', 'v_l2_n', 'soc', 'despues_paneles', 'despues_equipos', 'queda_operando', 'resumen_cliente', 'recomendacion', 'proxima_visita',
+])
+/** De una respuesta o una foto, su campo: sin el equipo ni la nota. */
+export const campoDe = (clave: string) => clave.split(/[#:]/)[0]!
+/** ¿Esa clave es del formulario entero? Las fotos sueltas (`+puesto`) y las de una avería no. */
+export const esDeLaHoja = (p: Api.Plantilla, clave: string) => !SIN_HOJA.has(campoDe(clave)) && p.pasos.some((x) => x.campos.some((c) => c.id === campoDe(clave)))
+/** Nada obliga salvo lo que lee el cliente. */
+export const sinHoja = (p: Api.Plantilla): Api.Plantilla => ({
+  ...p, titulo: 'Visita',
+  pasos: p.pasos.map((x) => ({ ...x, campos: x.campos.filter((c) => SIN_HOJA.has(c.id)).map((c) => ({ ...c, obligatorio: c.id === 'resumen_cliente' })) })).filter((x) => x.campos.length),
+})

@@ -13,8 +13,6 @@ export type Nivel = 'libre' | 'oficina' | 'interna'
 /** Lo que el sistema tiene que tener para que la tarjeta tenga algo que contar. */
 export type Necesita = 'lecturas' | 'bateria' | 'red' | 'link'
 /** De qué función es, si es de una que se puede apagar. */
-export type Funcion = 'cotizaciones' | 'cobros' | 'planes' | 'hoja'
-export const FUNCIONES: readonly Funcion[] = ['cotizaciones', 'cobros', 'planes', 'hoja']
 export type Grupo = 'Energía' | 'Dinero' | 'Equipos' | 'Clima' | 'Servicio' | 'Operación' | 'Flota' | 'Link' | 'Negocio' | 'Equipo'
 
 export interface Tarjeta {
@@ -30,7 +28,6 @@ export interface Tarjeta {
   necesita?: readonly Necesita[]
   repetible?: true
   config?: 'grafica'
-  funcion?: Funcion
 }
 
 export const VISTAS_CLIENTE = ['inicio-cliente', 'energia-cliente', 'equipos-cliente'] as const satisfies readonly Vista[]
@@ -43,7 +40,7 @@ export const papelDe = (v: Vista): Papel => (v.endsWith('-cliente') ? 'cliente' 
 
 const [IC, EC, QC] = VISTAS_CLIENTE, SIS = VISTAS_SISTEMA, IT = 'inicio-tecnico' as const, IA = 'inicio-admin' as const
 
-type Mas = Partial<Pick<Tarjeta, 'suyo' | 'imprescindible' | 'necesita' | 'repetible' | 'config' | 'funcion'>>
+type Mas = Partial<Pick<Tarjeta, 'suyo' | 'imprescindible' | 'necesita' | 'repetible' | 'config'>>
 const t = (id: string, nombre: string, grupo: Grupo, nivel: Nivel, vistas: readonly Vista[], mas: Mas = {}): Tarjeta => ({ id, nombre, grupo, nivel, vistas, ...mas })
 const L = ['lecturas'] as const, B = ['lecturas', 'bateria'] as const, R = ['lecturas', 'red'] as const
 
@@ -85,7 +82,7 @@ export const CATALOGO: readonly Tarjeta[] = [
   t('link', 'Electsun Link', 'Equipos', 'libre', [IC, QC, ...SIS], { necesita: ['lecturas', 'link'] }),
   t('pendiente', 'Pendiente', 'Servicio', 'libre', [IC]),
   t('visita', 'Próxima visita', 'Servicio', 'libre', [IC]),
-  t('contrato', 'Contrato', 'Servicio', 'libre', [IC, ...SIS], { suyo: 'Tu plan', funcion: 'planes' }),
+  t('contrato', 'Contrato', 'Servicio', 'libre', [IC, ...SIS], { suyo: 'Tu plan' }),
   t('papeles', 'Servicio y papeles', 'Servicio', 'libre', [IC]),
   t('clima', 'Clima', 'Clima', 'libre', [IC]),
   t('semana', 'Pronóstico de producción', 'Clima', 'libre', EN),
@@ -100,7 +97,7 @@ export const CATALOGO: readonly Tarjeta[] = [
   t('diagnostico', 'Qué pasa', 'Equipos', 'interna', SIS, { imprescindible: true }),
   t('historial', 'Historial', 'Servicio', 'interna', SIS),
   t('cliente', 'Cliente', 'Servicio', 'interna', SIS),
-  t('cotizaciones', 'Cotizaciones', 'Servicio', 'interna', SIS, { funcion: 'cotizaciones' }),
+  t('cotizaciones', 'Cotizaciones', 'Servicio', 'interna', SIS),
   t('hallazgos', 'Hallazgos abiertos', 'Servicio', 'interna', SIS),
   t('documentos', 'Documentos', 'Servicio', 'interna', SIS),
   t('senal', 'Señal del Link', 'Link', 'interna', SIS),
@@ -123,9 +120,9 @@ export const CATALOGO: readonly Tarjeta[] = [
   t('equipo', 'El equipo', 'Equipo', 'interna', [IA]),
   t('dinero', 'Dinero', 'Negocio', 'interna', [IA]),
   t('solicitudes', 'Solicitudes', 'Negocio', 'interna', [IA]),
-  t('cotizado', 'Cotizaciones', 'Negocio', 'interna', [IA], { funcion: 'cotizaciones' }),
-  t('cobros', 'Por cobrar', 'Negocio', 'interna', [IA], { funcion: 'cobros' }),
-  t('contratos', 'Contratos', 'Negocio', 'interna', [IA], { funcion: 'planes' }),
+  t('cotizado', 'Cotizaciones', 'Negocio', 'interna', [IA]),
+  t('cobros', 'Por cobrar', 'Negocio', 'interna', [IA]),
+  t('contratos', 'Contratos', 'Negocio', 'interna', [IA]),
   t('rinde', 'Rendimiento', 'Flota', 'interna', [IA]),
   t('hitos', 'Hitos', 'Flota', 'interna', [IA]),
   t('cargaeq', 'Carga del equipo', 'Equipo', 'interna', [IA]),

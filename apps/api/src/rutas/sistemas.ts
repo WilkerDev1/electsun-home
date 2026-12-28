@@ -9,6 +9,7 @@ import { cargar, enAgenda, escribirVisita, puestasDe, visitaDe } from '../consul
 import { emitirSituacion, momentoDe } from '../consultas/situacion.ts'
 import { CORREO_CON_CUENTA, CORREO_DE_EQUIPO, cuentaNueva, duenoDelCorreo, invitar, ponerCorreo } from '../consultas/cuentas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { exigir as exigirFuncion } from '../funciones.ts'
 import { anotada } from '../dominio/acometida.ts'
 import { revisar } from '../dominio/compatibilidad.ts'
 import { anotarTarifa } from '../dominio/tarifa.ts'
@@ -94,6 +95,7 @@ export const sistemasRutas: Manejadores<
     if (e.tecnicoId && u.rol === 'tecnico' && e.tecnicoId !== u.id) throw new ErrorHttp(403, 'solo_oficina', 'Solo la oficina asigna a otro técnico.')
     const tecnicoId = u.rol === 'tecnico' ? u.id : e.tecnicoId
     // Los importes son cosa de la oficina.
+    if (e.contrato) exigirFuncion(ctx, 'planes')
     if (e.contrato?.cuota && u.rol !== 'administrador') throw new ErrorHttp(403, 'solo_oficina', 'La cuota la anota la oficina.')
     const hoy = diaLocal(ctx.ahora(), 'America/Santo_Domingo')
     const contrato = e.contrato && conCuota(e.contrato, null, hoy, ctx.config.cuotaAutomatica)
@@ -305,7 +307,7 @@ export const sistemasRutas: Manejadores<
       .orderBy(desc(alertas.desde)).limit(200)
     // Activas primero; `activas=false` deja solo las pasadas.
     const ahora = await momentoDe(ctx, s.id)
-    const suyas = filas.filter((a) => leToca(a, u.rol) && (consulta.activas !== false || a.hasta)), ocultas = await ocultasDe(ctx, u.id, suyas)
+    const suyas = filas.filter((a) => leToca(a, u.rol, ctx.funciones.apagadas) && (consulta.activas !== false || a.hasta)), ocultas = await ocultasDe(ctx, u.id, suyas)
     return suyas.sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
       .map((a) => ({ ...alertaApi(a, u.rol, ahora), ...(ocultas.has(a.id) && { oculta: true as const }) }))
   },

@@ -1,7 +1,8 @@
+import { Funcion, tarjetaApagada } from '@electsun/contratos'
 /** Casos al azar, con semilla: capas con basura, internas metidas a mano, ocultas, fijas y funciones apagadas. */
 import { describe, expect, it } from 'vitest'
 import {
-  CATALOGO, compone, conserva, deInicio, ANTES, disponiblesDe, funde, FUNCIONES, poda, pon, quita, recoge, recorta, tarjetaDe, tipoDe, VISTAS_CLIENTE,
+  CATALOGO, compone, conserva, deInicio, ANTES, disponiblesDe, funde, poda, pon, quita, recoge, recorta, tarjetaDe, tipoDe, VISTAS_CLIENTE,
   type Cambios, type Forma, type Hay, type Papel, type Pedido, type Vista,
 } from '../src/index.ts'
 
@@ -32,7 +33,7 @@ function pedido(semilla: number): Pedido & { r: Azar } {
   const hay: Hay = { dias: r.uno([0, 3, 345]), clima: r.si(), bateria: r.si(), calle: r.si(0.8), link: r.si(0.8), tarifa: r.si(), plan: r.si(), visita: r.si(), papeles: r.uno([0, 5]) }
   const papel: Papel = vista.endsWith('-cliente') ? 'cliente' : vista.endsWith('-admin') ? 'admin' : 'tecnico'
   const capa = () => (r.si(0.7) ? cambios(r, vista) : undefined)
-  return { r, vista, forma: r.uno<Forma>(['movil', 'ancho']), papel, hay, capas: { plantilla: capa(), sistema: capa(), todos: capa(), mio: capa() }, ...(r.si(0.3) && { funciones: [...new Set(r.varios(FUNCIONES, 4))] }) }
+  return { r, vista, forma: r.uno<Forma>(['movil', 'ancho']), papel, hay, capas: { plantilla: capa(), sistema: capa(), todos: capa(), mio: capa() }, ...(r.si(0.3) && { apagadas: [...new Set(r.varios(Funcion.options, 4))] }) }
 }
 const CASOS = Array.from({ length: 4000 }, (_, i) => i + 1)
 
@@ -45,7 +46,7 @@ describe('al azar', () => {
         const t = tarjetaDe(q.id)
         expect(t?.vistas, `semilla ${s}: ${q.id}`).toContain(p.vista)
         if (p.papel === 'cliente') expect(t!.nivel, `semilla ${s}: ${q.id}`).not.toBe('interna')
-        if (t!.funcion) expect(p.funciones ?? FUNCIONES, `semilla ${s}`).toContain(t!.funcion)
+        expect(tarjetaApagada(t!.id, p.apagadas ?? []), `semilla ${s}`).toBe(false)
       }
       if (p.papel === 'cliente') for (const id of x.libres) expect(CATALOGO.find((c) => c.id === id)!.nivel, `semilla ${s}`).not.toBe('interna')
       if (p.vista.startsWith('sistema-')) expect(L, `semilla ${s}`).toEqual(expect.arrayContaining(['diagrama', 'diagnostico']))
@@ -74,10 +75,10 @@ describe('al azar', () => {
 
   it('repetir una capa no cambia nada, y una función apagada solo quita las suyas', () => {
     for (const s of CASOS.slice(0, 1500)) {
-      const p = pedido(s), x = compone({ ...p, funciones: FUNCIONES })
-      expect(compone({ ...p, funciones: FUNCIONES, capas: { ...p.capas, sistema: undefined, plantilla: undefined, todos: p.capas!.mio, mio: p.capas!.mio } }).cartas.map((q) => q.id), `semilla ${s}`)
-        .toEqual(compone({ ...p, funciones: FUNCIONES, capas: { mio: p.capas!.mio } }).cartas.map((q) => q.id))
-      expect(compone({ ...p, funciones: [] }).cartas.map((q) => q.id), `semilla ${s}`).toEqual(x.cartas.filter((q) => !tarjetaDe(q.id)!.funcion).map((q) => q.id))
+      const p = pedido(s), x = compone({ ...p, apagadas: [] })
+      expect(compone({ ...p, apagadas: [], capas: { ...p.capas, sistema: undefined, plantilla: undefined, todos: p.capas!.mio, mio: p.capas!.mio } }).cartas.map((q) => q.id), `semilla ${s}`)
+        .toEqual(compone({ ...p, apagadas: [], capas: { mio: p.capas!.mio } }).cartas.map((q) => q.id))
+      expect(compone({ ...p, apagadas: Funcion.options }).cartas.map((q) => q.id), `semilla ${s}`).toEqual(x.cartas.filter((q) => !tarjetaApagada(q.tarjeta, Funcion.options)).map((q) => q.id))
     }
   })
 

@@ -1,7 +1,7 @@
 /** Los menús de los tres papeles: ninguna entrada sin pantalla, y lo que se cuenta es lo que se enseña. */
 import fs from 'node:fs'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
 import { alertasAhora, alertasPasadas, antesDe, cuantasAlertas, junta, visitaPara, type Suceso } from '../src/datos/alertas.ts'
 import { cuentasMenu } from '../src/datos/app.ts'
@@ -13,16 +13,39 @@ import { cuantoVence, porVencer } from '../src/datos/vencer.ts'
 import type { Fuente } from '../src/fuentes/real/fuente.ts'
 import { arrancar, parar, poner, ponerAhora } from '../src/fuentes/real/tienda.ts'
 import { pantallaDe } from '../src/pantallas/mapa.tsx'
-import { enBuscador, NAV, OTROS, RUTAS } from '../src/ui/Navegacion.tsx'
+import { enBuscador, menuDe, NAV, OTROS, RUTAS } from '../src/ui/Navegacion.tsx'
+import { apagadas } from '../src/datos/funciones.ts'
 
 const PAPELES = ['cliente', 'tecnico', 'admin'] as const, SRC = path.join(import.meta.dirname, '../src')
 const FUENTES = (fs.readdirSync(SRC, { recursive: true }) as string[]).map((f) => f.split(path.sep).join('/')).filter((f) => /\.tsx?$/.test(f)).map((f) => ({ f, t: fs.readFileSync(path.join(SRC, f), 'utf8') }))
+
+/** Lo que diga el servidor que está apagado, como si acabara de llegar. */
+const conApagadas = (a: Api.Funciones['apagadas']) => { poner('funciones', {}, { apagadas: a }); apagadas() }
+beforeAll(() => conApagadas([]))
 
 describe.each(PAPELES)('el menú de %s', (papel) => {
   const menu = [...NAV[papel].flatMap((g) => g.de), ...OTROS[papel]].map((d) => d.id).filter((id) => id !== 'inicio')
   it('cada entrada tiene su ruta y su pantalla, en ancho y en el teléfono', () => { expect(menu.length).toBeGreaterThan(5); expect(menu.filter((id) => !RUTAS[papel].includes(id) || !pantallaDe(papel, id, true) || !pantallaDe(papel, id, false))).toEqual([]) })
   it('cada ruta tiene pantalla, y ninguna entrada sale dos veces', () => { expect(RUTAS[papel].filter((id) => !pantallaDe(papel, id, true) || !pantallaDe(papel, id, false))).toEqual([]); expect(new Set(menu).size).toBe(menu.length) })
   it('el buscador ofrece lo mismo que el menú', () => expect(enBuscador(papel).map((d) => d.id)).toEqual(menu))
+})
+describe('con todas las funciones en prueba apagadas', () => {
+  const ids = (p: (typeof PAPELES)[number]) => menuDe(p).flatMap((g) => g.de.map((d) => d.id))
+  afterEach(() => conApagadas([]))
+  it('nada suyo sale en el menú, en el buscador ni como pantalla', () => {
+    conApagadas(['cotizaciones', 'cobros', 'planes', 'hoja'])
+    for (const p of PAPELES) {
+      expect([...ids(p), ...enBuscador(p).map((d) => d.id)].filter((id) => ['cotizaciones', 'cobros', 'facturas', 'contratos'].includes(id))).toEqual([])
+      expect(['cotizaciones', 'cobros', 'facturas', 'contratos'].filter((id) => pantallaDe(p, id, true) || pantallaDe(p, id, false))).toEqual([])
+    }
+  })
+  it('a la oficina no le queda un grupo de dos: se reparte, sin perder nada de lo que sigue', () => {
+    const antes = ids('admin')
+    conApagadas(['cotizaciones', 'cobros', 'planes'])
+    expect(menuDe('admin').map((g) => g.de.length >= 3)).toEqual([true, true])
+    expect(ids('admin').sort()).toEqual(antes.filter((id) => !['cotizaciones', 'cobros', 'contratos'].includes(id)).sort())
+  })
+  it('con una sola encendida de negocio, los grupos se quedan como estaban', () => { conApagadas(['cotizaciones', 'planes']); expect(menuDe('admin').map((g) => g.grupo)).toEqual(NAV.admin.map((g) => g.grupo)) })
 })
 it('una dirección de otro papel no pinta nada', () => { expect(pantallaDe('tecnico', 'cobros', true)).toBeUndefined(); expect(pantallaDe('cliente', 'alertas', true)).toBeUndefined() })
 it('los atajos escritos en el código van a algo que existe', () => {

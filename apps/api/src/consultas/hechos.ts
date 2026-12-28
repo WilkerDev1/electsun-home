@@ -7,6 +7,7 @@ import { campos, esMala } from '@electsun/contratos/visita'
 import { alertas, cotizaciones, cubos, fotos, hallazgos, linkCortes, solicitudes, usuarios, visitas, facturas, registro } from '../bd/esquema.ts'
 import { alertaApi, episodiosDe, leToca } from '../alertas.ts'
 import type { Ctx } from '../contexto.ts'
+import { esta } from '../funciones.ts'
 import { diaLocal } from '../dominio/tiempo.ts'
 import { momentoDe } from './situacion.ts'
 import type { Quien, Sistema } from './sistemas.ts'
@@ -57,8 +58,8 @@ async function deshechos(ctx: Ctx, s: Sistema, que: 'cobro_deshecho' | 'atendida
 type DeCotizacion = Pick<Api.Hecho, 'id' | 'ts' | 'titulo' | 'detalle'> & { tipo: 'cotizacion' } & Partial<Api.Hecho>
 /** Las cotizaciones enviadas y, a la oficina, lo que se deshizo de ellas y de los cobros. Sin importes. `entregar`: quien lo pide las está viendo. */
 export async function deCotizaciones(ctx: Ctx, u: Quien, s: Sistema, entregar = false): Promise<DeCotizacion[]> {
-  const r: DeCotizacion[] = []
-  if (!u.sinDinero) {
+  const r: DeCotizacion[] = [], hay = esta(ctx, 'cotizaciones')
+  if (!u.sinDinero && hay) {
     const suyas = await ctx.bd.select().from(cotizaciones).where(and(eq(cotizaciones.sistemaId, s.id), ne(cotizaciones.estado, 'borrador')))
     if (entregar) await anotarEntregas(ctx, u, suyas)
     // Sin fecha de envío no se sabe dónde va en la línea: no se le pone una.
@@ -66,9 +67,9 @@ export async function deCotizaciones(ctx: Ctx, u: Quien, s: Sistema, entregar = 
   }
   if (u.rol === 'administrador') {
     r.push(...[
-      ...await deshechos(ctx, s, 'envio_deshecho', cotizaciones, (n) => `Se retiró la cotización ${n}`),
-      ...await deshechos(ctx, s, 'respuesta_deshecha', cotizaciones, (n) => `Se deshizo la respuesta a la cotización ${n}`),
-      ...await deshechos(ctx, s, 'cobro_deshecho', facturas, (n) => `Se deshizo el cobro ${n}`),
+      ...hay ? await deshechos(ctx, s, 'envio_deshecho', cotizaciones, (n) => `Se retiró la cotización ${n}`) : [],
+      ...hay ? await deshechos(ctx, s, 'respuesta_deshecha', cotizaciones, (n) => `Se deshizo la respuesta a la cotización ${n}`) : [],
+      ...esta(ctx, 'cobros') ? await deshechos(ctx, s, 'cobro_deshecho', facturas, (n) => `Se deshizo el cobro ${n}`) : [],
     ].map((x) => ({ ...x, tipo: 'cotizacion' as const })))
   }
   return r
@@ -121,7 +122,7 @@ export async function historial(
     const avisos = await ctx.bd.select().from(alertas).where(eq(alertas.sistemaId, s.id))
     const momento = await momentoDe(ctx, s.id)
     for (const a of avisos) {
-      if (!leToca(a, rol)) continue
+      if (!leToca(a, rol, ctx.funciones.apagadas)) continue
       if (a.asunto === 'apagon') {
         if (!quiere('apagon')) continue
         for (const e of episodiosDe(a)) {

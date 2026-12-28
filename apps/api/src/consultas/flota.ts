@@ -158,7 +158,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
     const lectura = ultimo ? lecturaDesde(ultimo, link?.equipo, ahora) : null
     const viva = lectura && !lectura.antigua ? lectura : null
     const todas = mapaAlertas.get(s.id) ?? []
-    const suyas = todas.filter((a) => leToca(a, u.rol))
+    const suyas = todas.filter((a) => leToca(a, u.rol, ctx.funciones.apagadas))
     const activas = suyas.filter((a) => !a.hasta)
     const situacion = armarSituacion(ctx, s, p, link, lectura, todas.filter((a) => !a.hasta))
     const equipoDistinto = activas.some((a) => a.codigo === EQUIPO_DISTINTO)

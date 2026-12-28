@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { usar } from '../../contexto'
 import { copia, correoVale } from '../../datos/acceso.ts'
 import { cuentas, daAccesos, enlaceDe, guardaCuenta, guardaZona, HAY_CUENTAS, marcable, mensajeEquipo, pendienteDe, ponAcceso, type Clase, type Cuenta, type Datos, type Enlace, type Pendiente } from '../../datos/cuentas.ts'
+import { FuncionesEnPrueba } from './Funciones'
 import { PROVINCIAS } from '../../datos/mapa.ts'
 import { cuantosQuedan, HAY_PROBLEMAS } from '../../datos/problemas.ts'
 import { iniciales } from '../../datos/negocio.ts'
@@ -153,6 +154,6 @@ export function Ajustes() {
   const [id, elegir] = useElegido(ancha ? (activas.find((c) => c.yo) ?? activas[0])?.id ?? null : null), c = oficina.find((q) => q.id === id)
   const nueva = daAccesos() ? <button type="button" className="bt chico en-sol" onClick={() => abreCuenta(null, 'oficina', elegir)}><Icono n="mas" t={18} />Nueva cuenta</button> : undefined
   return <><Marco titulo="Ajustes" nombre="Cuenta" clase="cu" barra={nueva} cerrar={() => ir({ id: ver.id }, true)}
-    lista={<><Mio />{HAY_PROBLEMAS && <Problemas abrir={() => ir({ id: 'problemas' })} />}{HAY_CUENTAS && <div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div>}<SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
+    lista={<><Mio />{HAY_PROBLEMAS && <Problemas abrir={() => ir({ id: 'problemas' })} />}<FuncionesEnPrueba />{HAY_CUENTAS && <div className="bloque"><div className="celda cu-lista"><div className="cabeza"><h2>Cuentas de la oficina</h2></div>{!L ? <Carga /> : activas.map((q) => <FilaCuenta key={q.id} c={q} sel={q.id === id} abrir={() => elegir(q.id)} />)}</div></div>}<SinAcceso L={oficina.filter((q) => q.fuera)} sel={id} abrir={elegir} /></>}
     detalle={c ? <div className="bloque cu-una"><FichaCuenta c={c} /></div> : null} /></>
 }

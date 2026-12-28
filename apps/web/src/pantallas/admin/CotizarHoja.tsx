@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { usar } from '../../contexto'
+import { encendida } from '../../datos/funciones.ts'
 import { llego, recuerda, recuerdaA } from '../../datos/app.ts'
 import { paraCotizar } from '../../datos/clientes.ts'
 import { num, reloj } from '../../datos/modelo.ts'
@@ -111,7 +112,7 @@ function Nueva({ a, cerrar }: { a: Pedida; cerrar: () => void }) {
 /** El camino de una avería: cotizarla, seguir su borrador o ver la cotización que ya tiene. Solo la oficina. `antes`: cerrar lo que la enseñaba. */
 export function CotizarAveria({ q, antes }: { q: Averia; antes?: () => void }) {
   const c = usar(), S = useNegocio()
-  if (c.papel !== 'admin' || !llego('cotizaciones')) return null
+  if (c.papel !== 'admin' || !encendida('cotizaciones') || !llego('cotizaciones')) return null
   const ya = cotizacionDe(S, q.id)
   return <button type="button" className="bt chico tono ct-av" onClick={() => { antes?.(); if (!ya) abreCotizar({ averia: q }); else if (ya.estado === 'borrador') abreCotizar({ borrador: ya }); else c.ir({ id: 'cotizaciones', de: ya.id }) }}><Icono n="factura" t={18} />{!ya ? 'Cotizar' : ya.estado === 'borrador' ? 'Borrador' : ya.estado === 'aceptada' ? 'Aceptada' : 'Enviada'}</button>
 }
@@ -119,7 +120,7 @@ export function CotizarAveria({ q, antes }: { q: Averia; antes?: () => void }) {
 const DICHO_POR: Record<Via, string> = { whatsapp: ' por WhatsApp', telefono: ' por teléfono', persona: ' en persona' }
 /** De una ya hecha, lo que no es el precio: quién paga, la nota que lee el cliente y quién anotó lo que contestó. */
 export function LoDicho({ q }: { q: Cotizacion }) {
-  return <>{q.cubierto && <p className="etiqueta tinta2">Lo cubre {q.cubierto === 'contrato' ? 'el contrato' : 'la garantía'}: el cliente no paga</p>}
+  return <>{q.cubierto && <p className="etiqueta tinta2">{q.cubierto === 'garantia' ? 'Lo cubre la garantía: el cliente' : encendida('planes') ? 'Lo cubre el contrato: el cliente' : 'El cliente'} no paga</p>}
     {q.nota && <p className="ct-dice"><small className="tinta2">Nota para el cliente</small>{q.nota}</p>}
     {q.anotada && <p className="etiqueta tinta2">{q.estado === 'rechazada' ? 'Dijo que no' : 'Aceptó'}{q.anotada.via && DICHO_POR[q.anotada.via]}. Lo anotó {q.anotada.quien}, {cuando(q.anotada.dia).toLowerCase()}</p>}</>
 }

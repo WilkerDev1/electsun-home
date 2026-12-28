@@ -47,6 +47,8 @@ export function leerConfig(env: NodeJS.ProcessEnv = process.env) {
     modoDemo: env.MODO_DEMO === '1',
     /** Además, se entra con un toque y sin clave. En un servidor que ve todo internet, no: `DEMO_CON_CLAVE=1`. */
     demoAbierta: env.MODO_DEMO === '1' && env.DEMO_CON_CLAVE !== '1',
+    /** Las funciones en prueba que vienen encendidas, mientras nadie las cambie en Ajustes: `todas` o una lista. De fábrica, ninguna. */
+    funciones: (env.FUNCIONES ?? '').split(',').map((f) => f.trim()).filter(Boolean),
     /** El ajuste de la empresa: con qué nace la cuota de un contrato nuevo. No toca los que ya existen. */
     cuotaAutomatica: env.CUOTA_AUTOMATICA === '1',
     claveAlta: env.CLAVE_ALTA || undefined,

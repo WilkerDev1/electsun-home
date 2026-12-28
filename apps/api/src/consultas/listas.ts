@@ -5,7 +5,7 @@
  * no encuentra lo que solo ve enmascarada.
  */
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { encendida, type Api } from '@electsun/contratos'
 import { conHora, SIN_DESHACER } from './agenda.ts'
 import { paraOficina, visitasDeCotizaciones } from './cotizaciones.ts'
 import { apuntadasDe } from './cuotas.ts'
@@ -14,6 +14,7 @@ import { anotarEntregas, plazosDe } from './deshacer.ts'
 import { alertaApi, leToca } from '../alertas.ts'
 import { alertas, asignaciones, clientes, cotizaciones, equipos, facturas, fotos, solicitudes, strings, usuarios, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
+import { esta } from '../funciones.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { ESTADO_SISTEMA, etiqueta, GRAVEDAD } from '../etiquetas.ts'
@@ -160,7 +161,8 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes,
   const deTodos = todos.map((x) => x.id)
   const [filasEquipos, abiertas, agenda, acceso, demas, resumen] = await Promise.all([
     ctx.bd.select().from(equipos).where(and(inArray(equipos.sistemaId, ids), isNull(equipos.retirado))),
-    ctx.bd.select({ s: alertas.sistemaId }).from(alertas).where(and(inArray(alertas.sistemaId, ids), isNull(alertas.hasta))),
+    ctx.bd.select({ s: alertas.sistemaId, asunto: alertas.asunto }).from(alertas).where(and(inArray(alertas.sistemaId, ids), isNull(alertas.hasta)))
+      .then((L) => L.filter((a) => a.asunto !== 'contrato' || encendida('planes', ctx.funciones.apagadas))),
     ctx.bd.select().from(visitas).where(and(inArray(visitas.sistemaId, ids), inArray(visitas.estado, [...VISITA_ABIERTA]))).then((v) => conHora(ctx, v)),
     accesosDe(ctx, deTodos), contactosDe(ctx, deTodos), resumenDe(ctx, u, lista),
   ])
@@ -184,6 +186,9 @@ export async function listaClientes(ctx: Ctx, u: Quien, c: Api.ConsultaClientes,
       ...resumen.deCliente(x, sus),
     }
   })
+  // Filtrar u ordenar por algo apagado diría lo que no se enseña.
+  if (!esta(ctx, 'cobros')) c = { ...c, debeDias: undefined, orden: /^-?debe$/.test(c.orden ?? '') ? undefined : c.orden }
+  if (!esta(ctx, 'planes')) c = { ...c, sinPlan: undefined }
   const debeDesde = (x: Api.FilaCliente) => x.debe?.map((d) => d.desde).sort()[0] ?? null
   const limite = c.debeDias === undefined ? null : sumarDias(hoy, -c.debeDias)
   const { filtradas: _, ...p } = paginar(filas, c, {
@@ -276,7 +281,7 @@ const PESO = { critica: 0, aviso: 1, info: 2 } as const
 
 export async function listaAlertas(ctx: Ctx, u: Quien, c: Api.ConsultaAlertas): Promise<Api.PaginaAlertas> {
   const { porId, ids } = await alcance(ctx, u)
-  const todas = (await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))).filter((a) => leToca(a, u.rol))
+  const todas = (await ctx.bd.select().from(alertas).where(inArray(alertas.sistemaId, ids))).filter((a) => leToca(a, u.rol, ctx.funciones.apagadas))
   const asignados = c.tecnico && u.rol !== 'cliente'
     ? new Set((await ctx.bd.select({ s: asignaciones.sistemaId }).from(asignaciones).where(and(eq(asignaciones.tecnicoId, c.tecnico), inArray(asignaciones.sistemaId, ids)))).map((x) => x.s))
     : new Set<string>()

@@ -2,6 +2,7 @@ import { AvisoValidar } from './Validar'
 import { useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { muelles } from '../../../tokens'
 import { usar } from '../../contexto'
+import { encendida, paginaApagada } from '../../datos/funciones.ts'
 import { conQueCompara, esNuevo, huecoDe, kmTexto, llego, lunes, mesDeHoy, sinRinde, tecnicoDeItem } from '../../datos/app.ts'
 import { FLOTA, vivoDe, type Item } from '../../datos/flota.ts'
 import { num, reloj } from '../../datos/modelo.ts'
@@ -41,8 +42,10 @@ export function MesesDinero({ alto, elegida, elegir, suyo }: { alto: number; ele
 }
 export function CeldaDinero({ al }: { al: (t: 'cobros' | 'cotizaciones' | 'contratos') => void }) {
   const S = useNegocio(), M = useMemo(() => mesesDinero(enMoneda(S.facturas)), [S.facturas]), [i, elegir] = useState<number | null>(null), m = M[i ?? 11]!, hay = llego('facturas'), C = S.contratos.filter((c) => c.vence >= 0)
-  return <><div className="celda mar ad-din"><Dinero v={hay ? m.cobrado : null} de={monedaDe(S.facturas)} className="cifra-l" /><p className="etiqueta tinta2">cobrados en {m.k === 0 ? mesDeHoy() : m.mes}</p><Llena min={70}>{(h) => <MesesDinero alto={h} elegida={i} elegir={elegir} />}</Llena></div>
-    <div className="tres ad-din-p">{([['cobros', porCobrar(S.facturas), 'por cobrar', hay], ['cotizaciones', S.cotizaciones.filter((c) => c.estado === 'enviada'), 'cotizados', llego('cotizaciones')], ['contratos', C.map((c) => ({ total: c.cuota, moneda: c.moneda })), 'planes, al mes', llego('contratos')]] as const).map(([k, L, t, sabe]) => <button type="button" key={k} className="celda dato" onClick={() => al(k)}><Total L={[...L]} sabe={sabe} className="cifra-s" /><span className="etiqueta tinta2">{t}</span></button>)}</div></>
+  const cobros = encendida('cobros')
+  const T = ([['cobros', porCobrar(S.facturas), 'por cobrar', hay], ['cotizaciones', S.cotizaciones.filter((c) => c.estado === 'enviada'), 'cotizados', llego('cotizaciones')], ['contratos', C.map((c) => ({ total: c.cuota, moneda: c.moneda })), 'planes, al mes', llego('contratos')]] as const).filter(([k]) => !paginaApagada(k))
+  return <>{cobros && <div className="celda mar ad-din"><Dinero v={hay ? m.cobrado : null} de={monedaDe(S.facturas)} className="cifra-l" /><p className="etiqueta tinta2">cobrados en {m.k === 0 ? mesDeHoy() : m.mes}</p><Llena min={70}>{(h) => <MesesDinero alto={h} elegida={i} elegir={elegir} />}</Llena></div>}
+    <div className={`${T.length === 3 ? 'tres' : T.length === 2 ? 'dos' : 'bloque'} ad-din-p`}>{T.map(([k, L, t, sabe]) => <button type="button" key={k} className="celda dato" onClick={() => al(k)}><Total L={[...L]} sabe={sabe} className="cifra-s" /><span className="etiqueta tinta2">{t}</span></button>)}</div></>
 }
 
 // ── Solicitudes ──

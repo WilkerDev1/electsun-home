@@ -105,12 +105,12 @@ describe('las capas', () => {
 
   it('una función apagada no sale ni en la galería, y al encenderla vuelve a su sitio', () => {
     const mio = ordena({}, 'ancho', ['cotizaciones', 'contrato', ...FICHA.filter((id) => id !== 'cotizaciones' && id !== 'contrato')].map((id) => ({ id })))
-    const apagada = pide('sistema-admin', { capas: { mio }, funciones: ['cobros', 'hoja'] })
+    const apagada = pide('sistema-admin', { capas: { mio }, apagadas: ['cotizaciones', 'planes'] })
     expect([...apagada.cartas.map((q) => q.id), ...apagada.libres]).not.toContain('cotizaciones')
     expect([...apagada.cartas.map((q) => q.id), ...apagada.libres]).not.toContain('contrato')
     expect(ids('sistema-admin', { capas: { mio } }).slice(0, 3)).toEqual(['cotizaciones', 'contrato', 'diagrama'])
     // El ahorro del cliente no es de ninguna.
-    const sin = pide('inicio-cliente', { funciones: [] })
+    const sin = pide('inicio-cliente', { apagadas: ['cotizaciones', 'cobros', 'planes', 'hoja'] })
     expect(sin.libres).toEqual(expect.arrayContaining(['ahorro', 'retorno', 'huella', 'co2']))
   })
 

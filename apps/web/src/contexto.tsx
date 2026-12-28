@@ -1,6 +1,7 @@
 import { sinToques, useTemaPuesto } from './ui/tema.ts'
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { conocidas, paginaApagada } from './datos/funciones.ts'
 import { autonomia, climaDe, hoyDe, llena, momentoDe, pideCadaUno, SISTEMAS, type Estado, type Momento, type Sistema } from './datos/sistemas.ts'
 import { balance, fraccionDia, sol, sumaEntera, type Dia } from './datos/modelo.ts'
 import { finDeSistema, SISTEMA_INICIAL } from './datos/app.ts'
@@ -76,7 +77,7 @@ const mueveReloj = (h: number) => { sinToques(); ponerAhora(h) }
 const vuelveA = (y: number, veces = 6) => { scrollTo(0, y); const q = scrollY; if (Math.abs(q - y) > 1 && veces) setTimeout(() => Math.abs(scrollY - q) < 2 && vuelveA(y, veces - 1), 60) }
 
 /** Los sitios de la barra de abajo: entre ellos se pasa de lado, sin entrar en nada. */
-const enBarra = (id: string) => ['inicio', 'agenda', 'sistemas', 'cobros'].includes(id)
+const enBarra = (id: string) => ['inicio', 'agenda', 'sistemas', 'cobros'].includes(id) || (id === 'clientes' && paginaApagada('cobros'))
 const puedeVolver = () => (globalThis as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack ?? history.length > 1
 export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boolean }) {
   const { ahora, papel, estado } = useMotor(), [sid, ponerSistema] = useState(SISTEMA_INICIAL)
@@ -90,6 +91,9 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   /** En la app, cambiar de pantalla se ve: la de antes se aparta y la nueva entra. Lo que ya venía dentro de otra transición (una casa que crece) no la repite. */
   const ir = (pedida: Ver, cambia?: boolean) => { const v = encierra(pedida); if (!v) return ponerAviso({ t: 'Solo estás viendo esta planta' }); if (!esApp || cambia || ancha) return va(v, cambia); recuerda(hondura()); if (enMedio) return va(v); document.documentElement.dataset.va = enBarra(v.id) && enBarra(ver.id) ? 'lado' : 'entra'; transita(() => va(v)) }
   const va = (v: Ver, cambia?: boolean) => { regreso.ya = false; const p = dirDe(v); if (alNavegar()) history.replaceState(null, '', p); else if (cambia) history.replaceState(history.state, '', p); else { history.replaceState({ y: scrollY }, ''); history.pushState(null, '', p) } ponerVer(v); abrir(null); mirar(null); enfocar(null); if (!cambia) scrollTo(0, 0) }
+  // Un enlace viejo a algo que está apagado lleva al inicio, y se dice.
+  const fuera = conocidas() && paginaApagada(ver.id)
+  useEffect(() => { if (!fuera) return; va({ id: 'inicio' }, true); ponerAviso({ t: 'Eso no está disponible ahora.' }) }, [fuera]) // eslint-disable-line
   /** La ficha de un sistema de la flota. `de` es la miniatura que se convierte en la cabecera. */
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null

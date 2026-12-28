@@ -9,6 +9,7 @@ import * as e from './alertas.ts'
 import * as a from './api.ts'
 import * as i from './instalacion.ts'
 import * as v from './vistas.ts'
+import { AjustesFunciones, CambioFunciones, Funciones } from './funciones.ts'
 import { LinkId } from './mensajes.ts'
 
 /** Tabla de rutas: la API la implementa, la app la consume y de aquí sale el OpenAPI. */
@@ -225,6 +226,10 @@ export const RUTAS = {
   monitoreo: { metodo: 'GET', ruta: '/sistemas/:id/monitoreo', resumen: 'El monitoreo como un equipo: conexión, disponibilidad y, en campo, diagnóstico', roles: todos, params: ID, consulta: deUnLink, salida: n.FichaMonitoreo },
   ritmoMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/ritmo', resumen: 'Cada cuánto lee el Link. No toca el inversor', roles: campo, params: ID, consulta: deUnLink, entrada: n.EntradaRitmo, salida: n.AjusteMonitoreo },
   identificarMonitoreo: { metodo: 'POST', ruta: '/sistemas/:id/monitoreo/identificar', resumen: 'El Link vuelve a reconocer el inversor. Solo lee', roles: campo, params: ID, consulta: deUnLink, salida: n.AjusteMonitoreo },
+  funciones: { metodo: 'GET', ruta: '/funciones', resumen: 'Las funciones en prueba que están apagadas', roles: todos, salida: Funciones },
+  ajustesFunciones: { metodo: 'GET', ruta: '/funciones/ajustes', resumen: 'Cada función, quién la cambió y qué lleva dentro. Solo quien da accesos', roles: admin, salida: AjustesFunciones },
+  cambiarFunciones: { metodo: 'PUT', ruta: '/funciones', resumen: 'Encender o apagar funciones, para todos. Solo quien da accesos', roles: admin, entrada: CambioFunciones, salida: AjustesFunciones },
+  apuntarCobro: { metodo: 'POST', ruta: '/cotizaciones/:id/cobro', resumen: 'Apuntar el cobro de una cotización aceptada que se quedó sin él. Repetirlo devuelve el mismo', roles: admin, params: ID, salida: a.Factura },
   buscar: { metodo: 'GET', ruta: '/buscar', resumen: 'Buscador global: sistemas, clientes, equipos y visitas que esa cuenta ve', roles: todos, consulta: l.ConsultaBusqueda, salida: l.Busqueda },
 
   semana: { metodo: 'GET', ruta: '/agenda', resumen: 'La agenda del equipo: siete días, lo que está por agendar y lo que pide una decisión', roles: admin, consulta: g.ConsultaSemana, salida: g.SemanaDeAgenda },

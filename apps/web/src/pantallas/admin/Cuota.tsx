@@ -1,8 +1,9 @@
 /** El cobro del plan, para la oficina: cuánto es, si se apunta solo, si el cliente puede pararlo y lo que falta por apuntar. */
 import { useEffect, useId, useState } from 'react'
 import { usar } from '../../contexto'
+import { encendida } from '../../datos/funciones.ts'
 import { cuando, itemDe } from '../../datos/negocio.ts'
-import { apuntaCuota, apuntadosDe, condicionesDe, creaPlan, cuotaDe, fechasDePlan, guardaCondiciones, guardaCuota, porApuntar, type CambioCuota, type Condiciones, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
+import { aceptadasSinCobro, apuntaAceptada, apuntaCuota, apuntadosDe, type AceptadaC, condicionesDe, creaPlan, cuotaDe, fechasDePlan, guardaCondiciones, guardaCuota, porApuntar, type CambioCuota, type Condiciones, type CuotaC, type PeriodoC } from '../../datos/plan.ts'
 import { Icono } from '../../iconos'
 import { rd } from './comun'
 
@@ -44,10 +45,18 @@ function Periodo({ p, casa }: { p: PeriodoC; casa?: boolean }) {
       : <button type="button" className="bt chico tono" onClick={() => pedir(true)}>Apuntar cobro</button>}</li>
 }
 
-/** En Cobros: lo que falta por apuntar en todos los planes. Sin nada, no está. */
+/** Una cotización aceptada que se quedó sin cobro. */
+function Aceptada({ q }: { q: AceptadaC }) {
+  const { avisar } = usar(), [pide, pedir] = useState(false), [va, ir] = useState(false)
+  const apunta = async () => { ir(true); const mal = await apuntaAceptada(q); ir(false); pedir(false); avisar(mal ?? (q.cubierto ? `${q.numero} apuntada, sin cobrar` : `${rd(q.total, q.moneda)} por cobrar a ${itemDe(q.sistema).nombre}`)) }
+  return <li className="ad-pa"><span className="crece"><b>{itemDe(q.sistema).nombre}</b><small className="tinta2">{q.concepto}, {q.cubierto ? 'cubierta' : rd(q.total, q.moneda)}</small></span>
+    {pide ? <span className="fila ad-pa-b"><button type="button" className="bt chico tono" disabled={va} onClick={() => pedir(false)}>Volver</button><button type="button" className="bt chico en-sol" aria-busy={va} disabled={va} onClick={() => void apunta()}>Sí, apuntar</button></span>
+      : <button type="button" className="bt chico tono" onClick={() => pedir(true)}>Apuntar cobro</button>}</li>
+}
+/** En Cobros: lo que falta por apuntar, de planes y de cotizaciones aceptadas. Sin nada, no está. */
 export function PorApuntar() {
-  usar(); const L = porApuntar(), [todos, ver] = useState(false); if (!L.length) return null
-  return <div className="bloque"><div className="celda ad-pa-c"><h2 className="subtitulo">{L.length === 1 ? 'Un cobro sin apuntar' : `${L.length} cobros sin apuntar`}</h2><ul>{(todos ? L : L.slice(0, 3)).map((p) => <Periodo key={p.sistema + p.desde} p={p} casa />)}</ul>{L.length > 3 && <button type="button" className="bt chico tono" onClick={() => ver(!todos)}>{todos ? 'Ver menos' : `Ver los ${L.length}`}</button>}</div></div>
+  usar(); const L = [...aceptadasSinCobro().map((q) => <Aceptada key={q.id} q={q} />), ...porApuntar().map((p) => <Periodo key={p.sistema + p.desde} p={p} casa />)], [todos, ver] = useState(false); if (!L.length) return null
+  return <div className="bloque"><div className="celda ad-pa-c"><h2 className="subtitulo">{L.length === 1 ? 'Un cobro sin apuntar' : `${L.length} cobros sin apuntar`}</h2><ul>{todos ? L : L.slice(0, 3)}</ul>{L.length > 3 && <button type="button" className="bt chico tono" onClick={() => ver(!todos)}>{todos ? 'Ver menos' : `Ver los ${L.length}`}</button>}</div></div>
 }
 
 const SI_NO: ['si' | 'no', string][] = [['si', 'Sí'], ['no', 'No']]
@@ -64,7 +73,7 @@ export function PlanNuevoForm({ sistema, cerrar, hecho = cerrar }: { sistema: st
     <div className="ad-cu-d"><label htmlFor={`${id}d`}>Desde<input id={`${id}d`} type="date" className="ad-txt" value={desde} onChange={(e) => ponerDesde(e.target.value)} /></label><label htmlFor={`${id}v`}>Vence<input id={`${id}v`} type="date" className="ad-txt" value={vence} onChange={(e) => ponerVence(e.target.value)} /></label></div>
     <label htmlFor={`${id}x`}>Visitas incluidas</label><input id={`${id}x`} type="number" inputMode="numeric" min="0" max="100" className="ad-txt" placeholder="Sin anotar" value={visitas} onChange={(e) => ponerVisitas(e.target.value)} />
     <label>¿Cubre el mantenimiento?</label><Chips nombre="Cubre el mantenimiento" de={SI_NO} v={cubre as 'si' | 'no'} poner={ponerCubre} />
-    <div className="mas-m"><button type="button" role="switch" aria-checked={conCuota} onClick={() => ponerConCuota(!conCuota)}><Icono n="billete" /><span className="crece">Con cuota</span><i /></button></div>
+    {encendida('cobros') && <div className="mas-m"><button type="button" role="switch" aria-checked={conCuota} onClick={() => ponerConCuota(!conCuota)}><Icono n="billete" /><span className="crece">Con cuota</span><i /></button></div>}
     {conCuota && <><label htmlFor={`${id}i`}>Importe de cada cobro</label><div className="ad-cu-i"><input id={`${id}i`} className="ad-txt" type="number" inputMode="decimal" min="0" step="0.01" value={importe} onChange={(e) => escribir(e.target.value)} /><Chips nombre="Moneda" de={MONEDAS} v={moneda} poner={ponerMoneda} /></div>
       <label>Cada</label><Chips nombre="Cada cuánto" de={CADAS} v={cada} poner={ponerCada} />
       <label htmlFor={`${id}p`}>Cobrar desde (vacío: este mes)</label><input id={`${id}p`} type="date" className="ad-txt" value={primero} onChange={(e) => ponerPrimero(e.target.value)} /></>}
@@ -79,7 +88,7 @@ function Plan({ sistema }: { sistema: string }) {
   if (edita) return <div className="celda ad-cu"><Editar sistema={sistema} cerrar={() => editar(false)} /></div>
   if (q) return <Cuota sistema={sistema} q={q} editar={() => editar(true)} />
   // Con cuota anotada y aún sin cómo se cobra, no se ofrece anotar otra encima.
-  return condicionesDe(sistema) ? null : <div className="celda ad-cu"><button type="button" className="bt chico tono" onClick={() => editar(true)}><Icono n="mas" t={18} />Anotar cuota</button></div>
+  return condicionesDe(sistema) || !encendida('cobros') ? null : <div className="celda ad-cu"><button type="button" className="bt chico tono" onClick={() => editar(true)}><Icono n="mas" t={18} />Anotar cuota</button></div>
 }
 function Cuota({ sistema, q, editar }: { sistema: string; q: CuotaC; editar: () => void }) {
   const { avisar } = usar(), [va, ir] = useState(false), [enciende, pedir] = useState(false), idHasta = useId()

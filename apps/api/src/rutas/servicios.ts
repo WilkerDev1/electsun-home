@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { importesDe, type Api } from '@electsun/contratos'
 import { alertas, cotizaciones, descartes, equipos, facturas, fotos, hallazgos, sistemas, solicitudes, visitas } from '../bd/esquema.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
+import { esta, exigir } from '../funciones.ts'
 import { aLas, diaLocal, fechaCorta, sumarDias } from '../dominio/tiempo.ts'
 import { visitaDeCotizacion } from '../consultas/para-cliente.ts'
 import { estadoGarantia, nombreDe, perfilDe, type Perfil } from '../consultas/equipos.ts'
@@ -11,7 +12,7 @@ import { calcularSalud } from '../consultas/salud.ts'
 import { fotosDe, hallazgoApi, porConfirmar } from '../consultas/visitas.ts'
 import { momentoDe } from '../consultas/situacion.ts'
 import { anotarEntregas, apuntar, deshacer } from '../consultas/deshacer.ts'
-import { contestar, importesApi, nueva, paraOficina, paraOficinaDe, visitasDeCotizaciones } from '../consultas/cotizaciones.ts'
+import { contestar, importesApi, nueva, paraOficina, paraOficinaDe, visitasDeCotizaciones, facturar, MOTIVO_DESHECHA } from '../consultas/cotizaciones.ts'
 import { alertaApi, alertasActivas, leToca } from '../alertas.ts'
 import { enlaceWhatsapp } from '../whatsapp.ts'
 import { exigirQueVaya } from '../consultas/quien-va.ts'
@@ -49,9 +50,11 @@ export async function cobertura(ctx: Ctx, s: Sistema, h: typeof hallazgos.$infer
   const vigente = (x: { vence: string }) => estadoGarantia(x.vence, hoy) !== 'vencida'
   if (h.tipo === 'mejora' || h.tipo === 'expansion') return { cubierto: null, explicacion: 'Las mejoras y ampliaciones no las cubre contrato ni garantía.' }
   if (h.tipo === 'danio_fisico') return { cubierto: null, explicacion: 'Un daño físico no lo cubre contrato ni garantía.' }
+  // Con los planes apagados lo cubierto sigue sin cobrarse, pero del contrato no se habla.
+  const hablar = esta(ctx, 'planes')
   const porContrato: Api.Cobertura = s.contrato?.cubreMantenimiento && s.contrato.vence >= hoy
-    ? { cubierto: 'contrato', explicacion: `Cubierto por ${s.contrato.nombre}.` }
-    : { cubierto: null, explicacion: s.contrato ? 'El contrato no cubre este trabajo o está vencido.' : 'No hay contrato de mantenimiento.' }
+    ? { cubierto: 'contrato', explicacion: hablar ? `Cubierto por ${s.contrato.nombre}.` : 'No se cobra.' }
+    : { cubierto: null, explicacion: !hablar ? '' : s.contrato ? 'El contrato no cubre este trabajo o está vencido.' : 'No hay contrato de mantenimiento.' }
   const faltaEquipo: Api.Cobertura = { cubierto: null, explicacion: 'Falta decir qué equipo es para mirar su garantía.', faltaEquipo: true }
   const sinGarantia: Api.Cobertura = { cubierto: null, explicacion: 'El equipo no tiene garantía vigente registrada.' }
   const soloGarantia = h.tipo === 'inversor' || h.tipo === 'bateria'
@@ -123,7 +126,7 @@ export async function visitasDe(ctx: Ctx, filas: (typeof cotizaciones.$inferSele
 
 export const serviciosRutas: Manejadores<
   'cotizaciones' | 'apuntarCuota' | 'facturas' | 'pagarFactura' | 'deshacerPago' | 'anularFactura' | 'anotarComprobante' | 'editarHallazgo' | 'quitarHallazgo' | 'coberturaHallazgo' | 'cotizarHallazgo' |
-  'responderCotizacion' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
+  'responderCotizacion' | 'apuntarCobro' | 'solicitar' | 'solicitudes' | 'atenderSolicitud' | 'deshacerAtender' | 'soporte'
 > = {
   async soporte({ ctx }) {
     return { whatsapp: ctx.config.whatsapp ?? null, telefono: ctx.config.telefono ?? null, demo: ctx.config.demoAbierta, ...(ctx.config.respaldo && { respaldo: ctx.config.respaldo }) }
@@ -152,6 +155,23 @@ export const serviciosRutas: Manejadores<
       const periodo = sinCobro(fila!.contrato, await cobradosDe(tx, s.id), diaLocal(ctx.ahora(), fila!.zonaHoraria)).find((p) => p.desde === desde)
       if (!periodo) throw new ErrorHttp(400, 'periodo_desconocido', 'No hay un período sin cobrar que empiece ese día.')
       return unCobro(tx, (await cobrar(tx, s.id, periodo, u.nombre))!)
+    })
+  },
+  async apuntarCobro({ ctx, s, id }) {
+    exigir(ctx, 'cobros')
+    return ctx.bd.transaction(async (bd) => {
+      const tx = { ...ctx, bd }
+      await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
+      const [x] = await bd.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
+      const suyos = await bd.select().from(facturas).where(eq(facturas.cotizacionId, id))
+      const ya = suyos.find((f) => !f.anulada)
+      // Repetirlo no cobra dos veces.
+      if (ya) return unCobro(tx, ya)
+      if (x!.estado !== 'aceptada') throw new ErrorHttp(409, 'no_aceptada', 'Solo se cobra lo que el cliente aceptó.')
+      if (suyos.some((f) => f.anulada!.motivo !== MOTIVO_DESHECHA)) throw new ErrorHttp(409, 'anulado', 'Su cobro se anuló.')
+      await facturar(tx, { ...x!, sistemaId: s.id }, diaLocal(ctx.ahora(), s.zonaHoraria))
+      const [f] = await bd.select().from(facturas).where(and(eq(facturas.cotizacionId, id), isNull(facturas.anulada)))
+      return unCobro(tx, f!)
     })
   },
   async facturas({ ctx, u, s }) {
@@ -290,10 +310,10 @@ export const serviciosRutas: Manejadores<
     let alerta
     if (entrada.alertaId) {
       ;[alerta] = await ctx.bd.select().from(alertas).where(and(eq(alertas.id, entrada.alertaId), eq(alertas.sistemaId, s.id)))
-      if (!alerta || !leToca(alerta, u.rol)) throw new ErrorHttp(400, 'origen_ajeno', 'Esa alerta no es de este sistema.')
+      if (!alerta || !leToca(alerta, u.rol, ctx.funciones.apagadas)) throw new ErrorHttp(400, 'origen_ajeno', 'Esa alerta no es de este sistema.')
     } else {
       alerta = (await alertasActivas(ctx, s.id))
-        .filter((a) => leToca(a, u.rol) && (a.clase !== 'garantia' || entrada.tipo === 'garantia'))
+        .filter((a) => leToca(a, u.rol, ctx.funciones.apagadas) && (a.clase !== 'garantia' || entrada.tipo === 'garantia'))
         .sort((a, b) => GRAVEDAD[b.gravedad] - GRAVEDAD[a.gravedad])[0]
     }
     if (entrada.equipoId && !p.equipos.some((e) => e.id === entrada.equipoId)) throw new ErrorHttp(400, 'origen_ajeno', 'Ese equipo no es de este sistema.')
