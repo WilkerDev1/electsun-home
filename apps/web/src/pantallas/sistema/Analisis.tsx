@@ -11,7 +11,7 @@ import { lecturasDia, parametrosDe, pistaDe, serie, type Param } from '../../dat
 import { deInversor } from '../../datos/sistemas.ts'
 import { filasMapa, TOPE_FILAS, type FilaM } from '../../graficas/filas.ts'
 import { resume, TOPE_LINEAS } from '../../graficas/muchos.ts'
-import { guardarImagen } from '../../diagrama/Unifilar'
+import { guardarImagen } from '../../ui/guardarImagen'
 import { CifraBarra, Columnas, MarcasDias, nuevoPeriodo, QueBarras, rotulos, type Rotulo } from '../../graficas/Columnas'
 import { Composicion } from '../../graficas/Composicion'
 import { horaEje, redondo, Trama, useIds } from '../../graficas/comun'

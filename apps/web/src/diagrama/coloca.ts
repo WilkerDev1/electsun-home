@@ -4,7 +4,7 @@ export interface Caja { x: number; y: number; w: number; h: number }
 /** `ancla`: lo que señala. `cable`: el suyo, el único que puede tapar. */
 export interface Pide { id: string; ancla: Punto; /** Otros puntos que valen igual: cualquier string es «los paneles». */ otras?: Punto[]; w: number; h: number; cable?: string }
 export const chocan = (a: Caja, b: Caja, aire = 0) => a.x < b.x + b.w + aire && b.x < a.x + a.w + aire && a.y < b.y + b.h + aire && b.y < a.y + a.h + aire
-export const dentroDe = (p: Punto, c: Caja) => p[0] >= c.x && p[0] <= c.x + c.w && p[1] >= c.y && p[1] <= c.y + c.h
+const dentroDe = (p: Punto, c: Caja) => p[0] >= c.x && p[0] <= c.x + c.w && p[1] >= c.y && p[1] <= c.y + c.h
 /** Cuánto de un tramo pasa por dentro de una caja. */
 function corta(a: Punto, b: Punto, c: Caja) { let t0 = 0, t1 = 1; for (const i of [0, 1] as const) { const d = b[i] - a[i], lo = i ? c.y : c.x, hi = lo + (i ? c.h : c.w); if (Math.abs(d) < 1e-6) { if (a[i] < lo || a[i] > hi) return 0; continue } const u = (lo - a[i]) / d, v = (hi - a[i]) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)) } return t1 > t0 ? (t1 - t0) * Math.hypot(b[0] - a[0], b[1] - a[1]) : 0 }
 /** De una en una, en el orden que llegan: cada marca busca el hueco más cercano a lo que señala. Tapar un cable ajeno cuesta, y también apretarse o que su hilo pase por encima de otra cosa; tapar una pieza no se permite mientras quede sitio. */

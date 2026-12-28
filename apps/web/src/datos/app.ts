@@ -4,7 +4,7 @@
  */
 import { mirando } from '../ui/mirar.ts'
 import { alertaDe, corto } from '../fuentes/real/adaptar/flota.ts'
-import { bateriaDeFicha, loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
+import { loQueHabla } from '../fuentes/real/adaptar/sistema.ts'
 import { rato } from '../fuentes/real/adaptar/historial.ts'
 import { conHora, corta, cuandoFue, deTs, diaDe, local, larga, nombreMes, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { ahoraMs, caduca, cambiar, falloDe, fallos, type Vacio, hora, leer, mandar, oir, publicar, quien, red, reintentar } from '../fuentes/real/tienda.ts'
@@ -196,9 +196,6 @@ export const modoDe = (s: Sistema, h: number): string | null | undefined => { co
 export const tension480 = (s: Sistema) => { const r = redDe(s); return r?.origen === 'anotada' && r.fases === 3 }
 /** Amperios de ahora por conductor, calculados por el servidor con la potencia y la tensión de la misma lectura. Nulo: no los da. */
 export const amperiosDe = (s: Sistema, h: number): { calle: number | null; casa: number | null; inversor: number | null } | null => { const q = ultimaDe(s.id); return q?.vale && Math.abs(h - hora.h) < 0.02 ? q.l.corrientesCalculadas ?? null : null }
-export const nominalTexto = (s: Sistema, _tri: boolean) => { const r = redDe(s), v = r && `${[r.tensionNeutroV, r.tensionFasesV].filter((q) => q !== null).join('/')} V`; return !r ? 'Red sin anotar' : r.origen === 'propuesta' ? `Sin confirmar, ≈ ${v}` : `${r.fases === 3 ? 'Trifásica, ' : ''}${v} nominales` }
-/** Tensión nominal del banco, según su ficha. */
-export const nominalBateria = (s: Sistema) => { const f = fichaDe(s.id), v = f && bateriaDeFicha(f)?.tensionV; return v ? `${num(v, v % 1 ? 1 : 0)} V` : null }
 export const limiteBateria = (s: Sistema) => limiteDe(s.id, 'bateria.temperatura')?.max ?? 45
 /** De cada entrada: cuántos paneles en serie y cuántas filas en paralelo. */
 export const filasDe = (s: Sistema, i: number) => { const e = entradasDeSistema(s)[i]; return { serie: e?.serie ?? 1, paralelo: Math.max(1, e?.ids.length ?? 1) } }

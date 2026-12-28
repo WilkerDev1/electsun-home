@@ -124,8 +124,8 @@ test('ningún <img> nuevo se salta la pieza: en la app no llevaría la sesión y
     const n = [...texto.matchAll(/<img\b|new Image\(|createElement\(['"]img['"]/g)].length
     if (n) hay[f.replaceAll(path.sep, '/')] = n
   }
-  // `diagrama/Unifilar.tsx` usa una imagen suelta para convertir su propio SVG en PNG.
-  assert.deepEqual(hay, { ...PERMITIDOS, 'diagrama/Unifilar.tsx': 1 }, 'una imagen de la API va con <FotoApi> (ui/FotoApi.tsx)')
+  // `ui/guardarImagen.ts` usa una imagen suelta para convertir su propio SVG en PNG.
+  assert.deepEqual(hay, { ...PERMITIDOS, 'ui/guardarImagen.ts': 1 }, 'una imagen de la API va con <FotoApi> (ui/FotoApi.tsx)')
 })
 
 test('en la app, los enlaces a la API no abren otra pestaña: imagen dentro, documento por el visor, «descargar» por compartir', async () => {
