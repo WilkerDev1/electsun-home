@@ -1,4 +1,6 @@
 /** Planta ficticia: de aquí salen TODAS las cifras del prototipo, para que cuadren entre sí. Paso de 10 minutos. */
+import { faseLuna } from '@electsun/sol'
+
 export const PASO = 10
 export const N = 144
 export const horaDe = (i: number) => (i * PASO) / 60
@@ -18,6 +20,8 @@ export function sol(hora: number, dia = 12) {
 export const SALE = sol(12).sale, PONE = sol(12).pone
 /** Cuándo salió y se puso el sol hace `k` días. */
 export const salePone = (k = 0): [number, number] => { const s = sol(12, 12 - k); return [s.sale, s.pone] }
+/** Cómo está la luna hoy a esa hora. */
+export const luna = (h: number) => faseLuna(Date.UTC(2027, 0, 12, 4) + h * 3_600_000)
 /** 0 al salir, 1 al ponerse; la noche se estira a los lados. Es la `d` de las escenas. */
 export const fraccionDia = (h: number) => { const d = (h - SALE) / (PONE - SALE); return d <= 1.5 ? d : d - 24 / (PONE - SALE) }
 /** W/m² sobre un techo inclinado 15° al sur, con cielo limpio. */

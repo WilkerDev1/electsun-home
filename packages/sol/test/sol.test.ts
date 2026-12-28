@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bajoNubes, enPanel, irradianciaClara, posicionSol, salidaYPuesta } from '../src/index.ts'
+import { bajoNubes, enPanel, faseLuna, irradianciaClara, posicionSol, salidaYPuesta } from '../src/index.ts'
 
 const SD = [18.47, -69.93] as const
 /** Santo Domingo no cambia la hora: siempre UTC-4. */
@@ -41,5 +41,17 @@ describe('el sol', () => {
     // Con el cielo cubierto la orientación pesa mucho menos.
     const gris = bajoNubes(irradianciaClara(s), 1)
     expect(enPanel(s, gris, 90, 25)).toBeCloseTo(enPanel(s, gris, 270, 25), 6)
+  })
+})
+
+describe('la luna', () => {
+  const luz = (s: string) => faseLuna(Date.parse(s)).luz
+  it('es nueva en los eclipses de sol y llena en los de luna', () => {
+    for (const s of ['2024-04-08T18:21Z', '2026-08-12T17:37Z', '2000-01-06T18:14Z']) expect(luz(s)).toBeLessThan(0.01)
+    for (const s of ['2025-03-14T06:55Z', '2026-08-28T04:18Z']) expect(luz(s)).toBeGreaterThan(0.99)
+  })
+  it('crece de nueva a llena y mengua después', () => {
+    expect(faseLuna(Date.parse('2026-08-19T12:00Z')).crece).toBe(true); expect(faseLuna(Date.parse('2026-09-03T12:00Z')).crece).toBe(false)
+    expect(luz('2026-08-20T02:46Z')).toBeCloseTo(0.5, 1)
   })
 })

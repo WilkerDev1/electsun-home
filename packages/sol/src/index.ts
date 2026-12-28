@@ -93,3 +93,11 @@ export function enPanel(sol: Sol, horizontal: number, azimut: number | null, inc
   const directa = 0.85 * Math.min(1, Math.max(0, ((claro > 0 ? horizontal / claro : 0) - 0.25) / 0.75))
   return sobrePlano(sol, horizontal, directa, azimut ?? 180, inclinacion)
 }
+
+/** Cómo se ve la luna: qué parte del disco está iluminada, de 0 a 1, y si va a más. Términos mayores del ángulo de fase (Meeus, cap. 48): error de menos de un punto. */
+export function faseLuna(ms: number): { luz: number; crece: boolean } {
+  const T = (ms / DIA + 2440587.5 - 2451545) / 36525
+  const D = (297.8501921 + 445267.1114034 * T) * G, M = (357.5291092 + 35999.0502909 * T) * G, L = (134.9633964 + 477198.8675055 * T) * G
+  const i = 180 - D / G - 6.289 * Math.sin(L) + 2.1 * Math.sin(M) - 1.274 * Math.sin(2 * D - L) - 0.658 * Math.sin(2 * D) - 0.214 * Math.sin(2 * L) - 0.11 * Math.sin(D)
+  return { luz: (1 + Math.cos(i * G)) / 2, crece: Math.sin(i * G) > 0 }
+}
