@@ -7,7 +7,7 @@ import { deBloques, dePrimero, funde, papelDe, sumaAntes, type Cambios, type Vis
 import { escribe, lee, local, marca, recupera, suya, de as duenoDe } from '../../ui/copiaOrden.ts'
 import { mirando } from '../../ui/mirar.ts'
 import { corteDe, ErrorDatos } from './fuente.ts'
-import { caduca, mandar, quien, retocar } from './tienda.ts'
+import { caduca, mandar, quien, retocar, sesionDe } from './tienda.ts'
 
 interface Copia { base: Cambios; mio: Cambios; v: number; /** Aún no ha llegado al servidor. */ p: boolean }
 const prefijo = (yo: string) => `vista:${yo}:`
@@ -18,32 +18,41 @@ export const copiaDe = (k: string): Copia | null => { try { return JSON.parse(le
 const pon = (k: string, c: Copia) => { escribe(k, JSON.stringify(c)); oyen.forEach((f) => f()) }
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+/** Si sigue dentro la misma persona que hizo la petición. Al volver la respuesta puede haber entrado otra en este aparato. */
+export const mismaSesion = () => { const mia = sesionDe(); return () => mia === sesionDe() }
+
 const yendo = new Set<string>(), esperar = new Map<string, number>(), rechazos = new Map<string, string>()
 /** Lo que hay en la cuenta de esa capa. */
 const enCuenta = async (vista: Vista, sistema: string | null) => (sistema ? (await mandar('vistaSistema', { id: `${sistema}/${vista}` })).mio! : (await mandar('miVista', { id: vista })).todos)
 export function envia(yo: string, vista: Vista, sistema: string | null, intento = 0): void {
   const k = clave(yo, vista, sistema), c = copiaDe(k)
   if (quien.yo?.id !== yo || mirando || !c?.p || yendo.has(k) || Date.now() < (esperar.get(k) ?? 0)) return
-  const entrada = { cambios: c.mio, version: c.v }; yendo.add(k)
+  const entrada = { cambios: c.mio, version: c.v }, sigue = mismaSesion(); yendo.add(k)
   const va = sistema ? mandar('guardarMiVistaSistema', { id: `${sistema}/${vista}`, entrada }) : mandar('guardarMiVista', { id: vista, entrada })
   va.then((r) => {
     yendo.delete(k); const ahora = copiaDe(k); if (!ahora) return
     // Mientras iba se cambió otra vez: lo de ahora parte de lo que acaba de llegar.
     if (!igual(ahora.mio, c.mio)) { pon(k, { ...ahora, base: r.cambios, v: r.version, p: true }); return envia(yo, vista, sistema) }
+    // La copia es de quien lo mandó y se puede apuntar; lo que hay en pantalla ya puede ser de otra persona.
     pon(k, { base: r.cambios, mio: r.cambios, v: r.version, p: false })
+    if (!sigue()) return
     if (sistema) retocar('vistaSistema', { id: `${sistema}/${vista}` }, (v) => ({ ...v, mio: r }))
     else { retocar('miVista', { id: vista }, (v) => ({ ...v, todos: r })); caduca('vistaSistema') }
   }, async (e: unknown) => {
     const x = e instanceof ErrorDatos ? e : null
+    // Con otra persona dentro, preguntar «qué hay en la cuenta» traería lo suyo. Queda pendiente para cuando vuelva la dueña.
+    if (!sigue()) { yendo.delete(k); return }
     try {
       if (x?.codigo === 'version_vieja' && intento < 3) {
         const hay = await enCuenta(vista, sistema), ahora = copiaDe(k)!
+        if (!sigue()) { yendo.delete(k); return }
         pon(k, { base: hay.cambios, mio: funde(ahora.base, ahora.mio, hay.cambios), v: hay.version, p: true })
         yendo.delete(k); return envia(yo, vista, sistema, intento + 1)
       }
       // Un «no» a esto en concreto (no una caída ni la sesión): no se insiste, y vuelve a mandar la cuenta.
       if (x && !corteDe(x) && x.estado >= 400 && x.estado < 500 && ![401, 409, 429].includes(x.estado)) {
         const hay = await enCuenta(vista, sistema)
+        if (!sigue()) { yendo.delete(k); return }
         rechazos.set(k, x.message); pon(k, { base: hay.cambios, mio: hay.cambios, v: hay.version, p: false })
         yendo.delete(k); return
       }
@@ -82,9 +91,10 @@ export function subeInicio(yo: string, papel: string) {
   if (!duenoDe(papel)?.p || !suya(papel, yo) || yendo.has(`inicio-${papel}`)) return
   const crudo = lee(local(papel)); let orden: { id: string; t: number }[] | null = null
   try { orden = JSON.parse(crudo ?? 'null') as typeof orden } catch { return }
-  yendo.add(`inicio-${papel}`)
+  const sigue = mismaSesion(); yendo.add(`inicio-${papel}`)
   mandar('guardarPreferencia', { id: `inicio-${papel}`, entrada: { orden } }).then(() => {
-    yendo.delete(`inicio-${papel}`); if (lee(local(papel)) === crudo) escribe(marca(papel), JSON.stringify({ u: yo, p: false }))
+    yendo.delete(`inicio-${papel}`); if (!sigue()) return
+    if (lee(local(papel)) === crudo) escribe(marca(papel), JSON.stringify({ u: yo, p: false }))
     caduca('miVista'); caduca('vistaSistema')
   }, () => { yendo.delete(`inicio-${papel}`) })
 }

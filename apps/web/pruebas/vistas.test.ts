@@ -8,27 +8,29 @@ import { pon, quita, recoge } from '@electsun/vistas'
 import * as real from '../src/datos/vistas.ts'
 import * as ficticia from '../src/fuentes/ficticia/datos/vistas.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
-import { arrancar, parar } from '../src/fuentes/real/tienda.ts'
+import { arrancar, mandar, parar, recibir, visto } from '../src/fuentes/real/tienda.ts'
 import { capaDe, clave, copiaDe, deAqui, guardaCapa, rechazoDe, recuerda, sinEsperar, subePendientes } from '../src/fuentes/real/vistas.ts'
 
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', CASA = '00000000-0000-4000-8000-0000000000c1'
 const filas = new Map<string, Api.CapaGuardada>()
-let senal = true, niega: ErrorDatos | null = null, mandado: string[] = [], quienEs = A
+let senal = true, niega: ErrorDatos | null = null, mandado: string[] = [], quienEs = A, espera: Promise<void> | null = null
 const vacia: Api.CapaGuardada = { cambios: {}, version: 0, quien: null, cuando: null }
-const fila = (k: string) => filas.get(`${quienEs}|${k}`) ?? vacia
 const fuente = {
+  // Contesta a quien preguntó, aunque la respuesta tarde y ya haya entrado otra persona.
   async pedir(n: string, p: { id?: string; entrada?: { cambios: Api.Cambios; version: number } }) {
+    const de = quienEs, fila = (k: string) => filas.get(`${de}|${k}`) ?? vacia
+    if (n.startsWith('guardar') && espera) await espera
     if (!senal) throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')
     const [sistema, vista] = p.id!.includes('/') ? p.id!.split('/') : [null, p.id!]
     const k = `${vista}:${sistema ?? 'todos'}`
     if (n === 'vistaSistema') return { mio: fila(k), todos: fila(`${vista}:todos`) }
     if (n === 'miVista') return { todos: fila(k), mio: null }
-    mandado.push(`${quienEs === A ? 'a' : 'b'} ${k}`)
+    mandado.push(`${de === A ? 'a' : 'b'} ${k}`)
     if (niega) throw niega
     const hay = fila(k)
     if (p.entrada!.version !== hay.version) throw new ErrorDatos(409, 'version_vieja', 'Alguien lo cambió mientras tanto.')
     const nueva = { ...vacia, cambios: p.entrada!.cambios, version: hay.version + 1 }
-    filas.set(`${quienEs}|${k}`, nueva)
+    filas.set(`${de}|${k}`, nueva)
     return nueva
   },
   escuchar: () => () => {},
@@ -43,7 +45,7 @@ beforeEach(() => {
   almacen = new Map()
   const falso = new Proxy({ getItem: (k: string) => almacen.get(k) ?? null, setItem: (k: string, v: string) => { almacen.set(k, v) }, removeItem: (k: string) => { almacen.delete(k) } }, { ownKeys: () => [...almacen.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) })
   vi.stubGlobal('localStorage', falso)
-  filas.clear(); mandado = []; senal = true; niega = null; sinEsperar(); entra(A)
+  filas.clear(); mandado = []; senal = true; niega = null; espera = null; sinEsperar(); entra(A)
 })
 afterEach(() => { parar(); vi.unstubAllGlobals() })
 
@@ -85,6 +87,30 @@ describe('lo que se cambia en una vista', () => {
     parar(); entra(A); subePendientes(A)
     await reposa()
     expect(enServidor(A)).toEqual({ puestas: [{ id: 'huella' }] })
+  })
+
+  // A guarda, sale y entra B antes de que conteste el servidor: la respuesta es de A y no toca lo de B.
+  describe.each([['guardado', null], ['lo había cambiado otro aparato', 'version_vieja'], ['no lo acepta', 'no_vale']] as const)('la respuesta llega con otra persona dentro (%s)', (_, codigo) => {
+    it('ni entra en su pantalla ni mezcla las dos cuentas', async () => {
+      const deB: Api.CapaGuardada = { ...vacia, cambios: { quitadas: ['mes'] }, version: 4 }
+      filas.set(`${B}|inicio-cliente:${CASA}`, deB); filas.set(`${B}|inicio-cliente:todos`, deB)
+      if (codigo === 'version_vieja') filas.set(`${A}|inicio-cliente:${CASA}`, { ...vacia, cambios: { quitadas: ['dia'] }, version: 1 })
+      if (codigo === 'no_vale') niega = new ErrorDatos(400, 'no_vale', 'No vale.')
+      let suelta = () => {}; espera = new Promise((ok) => { suelta = ok })
+      guardaCapa(A, 'inicio-cliente', CASA, pon({}, 'huella'), undefined)
+      parar(); entra(B)
+      const p = { id: `${CASA}/inicio-cliente` }
+      recibir('vistaSistema', p, await mandar('vistaSistema', p))
+      suelta(); await reposa()
+      expect(visto('vistaSistema', p)!.mio).toEqual(deB)
+      const deA = copiaDe(clave(A, 'inicio-cliente', CASA))!
+      expect(deA.mio).toEqual({ puestas: [{ id: 'huella' }] })
+      expect(deA.p).toBe(codigo !== null)
+      // Y al volver A, lo suyo sube y se junta con lo suyo.
+      niega = null; espera = null; parar(); entra(A); subePendientes(A); await reposa()
+      expect(enServidor(A)).toEqual(codigo === 'version_vieja' ? { puestas: [{ id: 'huella' }], quitadas: ['dia'] } : { puestas: [{ id: 'huella' }] })
+      expect(enServidor(B)).toEqual({ quitadas: ['mes'] })
+    })
   })
 
   it('un «no» del servidor no se repite sin fin: vuelve a mandar la cuenta y se dice por qué', async () => {

@@ -11,7 +11,7 @@ import type { Api } from '@electsun/contratos'
 import { esDeCliente, esDeSistema, papelDe, sumaAntes, type Cambios, type Capas, type Vista } from '@electsun/vistas'
 import { ErrorDatos } from '../fuentes/real/fuente.ts'
 import { caduca, leer, mandar, oir, quien, retocar, visto } from '../fuentes/real/tienda.ts'
-import { capaDe, clave, deAqui, guardaCapa, oye, rechazoDe, recuerda, subeInicio, subePendientes } from '../fuentes/real/vistas.ts'
+import { capaDe, clave, deAqui, guardaCapa, mismaSesion, oye, rechazoDe, recuerda, subeInicio, subePendientes } from '../fuentes/real/vistas.ts'
 import { escribe, lee } from '../ui/copiaOrden.ts'
 import { mirando, negar } from '../ui/mirar.ts'
 
@@ -96,17 +96,18 @@ export function useVista(vista: Vista, sistema: string | null, alcance: Alcance 
 export type Hecho<T = void> = { ok: T } | { mal: string; cambiada: boolean }
 async function intenta<T>(f: () => Promise<T>, despues: () => void): Promise<Hecho<T>> {
   if (mirando) { negar(); return { mal: 'Solo estás mirando', cambiada: false } }
-  try { const ok = await f(); despues(); return { ok } } catch (e) {
+  const sigue = mismaSesion()
+  try { const ok = await f(); if (sigue()) despues(); return { ok } } catch (e) {
     const x = e instanceof ErrorDatos ? e : null, cambiada = x?.codigo === 'version_vieja'
-    if (cambiada) despues()
+    if (cambiada && sigue()) despues()
     return { mal: x?.message ?? 'No se pudo guardar', cambiada }
   }
 }
 const otraVez = () => { caduca('vistaSistema'); caduca('plantillasVista') }
 /** Lo que ve el cliente de ese sistema. `version`: la de `ajuste` sobre la que se trabajó. */
 export const guardaAjuste = (sistema: string, vista: Vista, cambios: Cambios, version: number) => intenta(async () => {
-  const r = await mandar('guardarVistaSistema', { id: `${sistema}/${vista}`, entrada: { cambios, version } })
-  retocar('vistaSistema', { id: `${sistema}/${vista}` }, (v) => ({ ...v, sistema: r }))
+  const sigue = mismaSesion(), r = await mandar('guardarVistaSistema', { id: `${sistema}/${vista}`, entrada: { cambios, version } })
+  if (sigue()) retocar('vistaSistema', { id: `${sistema}/${vista}` }, (v) => ({ ...v, sistema: r }))
 }, otraVez)
 export function usePlantillas(): PlantillasVista | undefined {
   leer('plantillasVista')

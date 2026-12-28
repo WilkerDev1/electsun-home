@@ -143,18 +143,30 @@ function lista<T>(base: readonly T[] = [], mio: readonly T[] = [], suyo: readonl
   for (const [k, v] of M) if (!igual(B.get(k), v)) R.set(k, v)
   return [...R.values()]
 }
+const ids = (L: readonly (string | { id: string })[] | undefined) => (L ?? []).map((x) => (typeof x === 'string' ? x : x.id))
+type Lista = 'puestas' | 'quitadas' | 'recogidas' | 'abiertas' | 'fijas' | 'ocultas' | 'ofrecidas'
+/** Gestos que se deshacen uno a otro. */
+const CONTRARIA = { puestas: ['quitadas'], quitadas: ['puestas'], recogidas: ['abiertas'], abiertas: ['recogidas'], fijas: ['ocultas'], ofrecidas: ['ocultas'], ocultas: ['fijas', 'ofrecidas'] } as const satisfies Record<Lista, readonly Lista[]>
 /**
  * Dos aparatos cambiaron lo mismo: `base` es lo que tenía este antes, `mio` lo que hizo sin señal y `suyo` lo que hay ahora.
- * Cada gesto mío se aplica sobre lo suyo; lo que yo no toqué queda como él lo dejó.
+ * Cada gesto mío se aplica sobre lo suyo; lo que yo no toqué queda como él lo dejó. Si yo hice lo contrario que él con la misma
+ * tarjeta (recogerla y abrirla, ponerla y quitarla), manda lo mío y lo suyo se borra: juntas se contradirían.
  */
 export function funde(base: Cambios, mio: Cambios, suyo: Cambios): Cambios {
-  const id = (x: string) => x, porId = (x: { id: string }) => x.id
-  const de = (k: 'quitadas' | 'recogidas' | 'abiertas' | 'fijas' | 'ocultas' | 'ofrecidas' | 'conocidas') => lista(base[k], mio[k], suyo[k], id)
+  type Parte = { [K in Lista]?: Cambios[K] | undefined }
+  /** Lo que yo hice con `k` desde `base`. */
+  const hice = (k: Lista, b: Parte | undefined, m: Parte | undefined) => { const antes = ids(b?.[k]); return ids(m?.[k]).filter((q) => !antes.includes(q)) }
+  const de = <K extends Lista>(k: K, b: Parte | undefined, m: Parte | undefined, s: Parte | undefined, ademas: readonly string[] = []) => {
+    const contra = new Set([...CONTRARIA[k].flatMap((q) => hice(q, b, m)), ...ademas]), propias = new Set(ids(m?.[k]))
+    return lista<string | { id: string }>(b?.[k], m?.[k], s?.[k], (x) => ids([x])[0]!).filter((x) => { const [q] = ids([x]); return !contra.has(q!) || propias.has(q!) })
+  }
+  const todas = (k: Lista) => de(k, base, mio, suyo)
   const orden = <K extends 'movil' | 'ancho'>(k: K) => (igual(base.orden?.[k], mio.orden?.[k]) ? suyo.orden?.[k] : mio.orden?.[k])
-  const en = (f: 'movil' | 'ancho') => ({ puestas: lista(base.en?.[f]?.puestas, mio.en?.[f]?.puestas, suyo.en?.[f]?.puestas, porId), quitadas: lista(base.en?.[f]?.quitadas, mio.en?.[f]?.quitadas, suyo.en?.[f]?.quitadas, id) })
+  // Ponerla o quitarla vale en los dos aparatos: también borra lo contrario de lo que era solo de uno.
+  const en = (f: 'movil' | 'ancho') => ({ puestas: de('puestas', base.en?.[f], mio.en?.[f], suyo.en?.[f], hice('quitadas', base, mio)), quitadas: de('quitadas', base.en?.[f], mio.en?.[f], suyo.en?.[f], hice('puestas', base, mio)) })
   return poda({
-    puestas: lista(base.puestas, mio.puestas, suyo.puestas, porId), quitadas: de('quitadas'), recogidas: de('recogidas'), abiertas: de('abiertas'),
+    puestas: todas('puestas'), quitadas: todas('quitadas'), recogidas: todas('recogidas'), abiertas: todas('abiertas'),
     orden: { movil: orden('movil'), ancho: orden('ancho') }, en: { movil: en('movil'), ancho: en('ancho') },
-    fijas: de('fijas'), ocultas: de('ocultas'), ofrecidas: de('ofrecidas'), conocidas: de('conocidas'),
+    fijas: todas('fijas'), ocultas: todas('ocultas'), ofrecidas: todas('ofrecidas'), conocidas: lista(base.conocidas, mio.conocidas, suyo.conocidas, (x) => x),
   } as Cambios)
 }

@@ -1,7 +1,7 @@
 /** Casos al azar, con semilla: capas con basura, internas metidas a mano, ocultas, fijas y funciones apagadas. */
 import { describe, expect, it } from 'vitest'
 import {
-  CATALOGO, compone, conserva, deInicio, ANTES, disponiblesDe, funde, FUNCIONES, poda, recorta, tarjetaDe, tipoDe, VISTAS_CLIENTE,
+  CATALOGO, compone, conserva, deInicio, ANTES, disponiblesDe, funde, FUNCIONES, poda, pon, quita, recoge, recorta, tarjetaDe, tipoDe, VISTAS_CLIENTE,
   type Cambios, type Forma, type Hay, type Papel, type Pedido, type Vista,
 } from '../src/index.ts'
 
@@ -88,6 +88,34 @@ describe('al azar', () => {
       expect(orden(funde(base, base, otro)), `semilla ${s}`).toEqual(orden(otro))
       expect(orden(funde(base, otro, base)), `semilla ${s}`).toEqual(orden(otro))
     }
+  })
+
+  it('dos aparatos hacen lo contrario con la misma tarjeta: manda mi gesto y no quedan órdenes que se contradigan', () => {
+    let chocan = 0
+    for (const s of CASOS) {
+      const r = azar(s), DE = ['mes', 'dia', 'huella', 'grafica:a'], tocadas = new Map<string, Set<string>>()
+      const gesto = (c: Cambios, mio?: boolean): Cambios => {
+        const id = r.uno(DE), que = r.uno(['pon', 'quita', 'recoge', 'abre'] as const)
+        if (mio) tocadas.set(id, (tocadas.get(id) ?? new Set()).add(que === 'pon' || que === 'quita' ? 'puesta' : 'recogida'))
+        return que === 'pon' ? pon(c, id, id.startsWith('grafica') ? { ...G, medidas: [...G.medidas] } : undefined) : que === 'quita' ? quita(c, id) : recoge(c, id, que === 'recoge')
+      }
+      const varios = (c: Cambios, mio?: boolean) => { for (let n = r.uno([1, 2, 3]); n--;) c = gesto(c, mio); return c }
+      // Algo de lo de antes, que era de un solo aparato.
+      const base = varios(r.si(0.3) ? { en: { ancho: { quitadas: ['mes'] }, movil: { puestas: [{ id: 'huella' }] } } } : {}), mio = varios(base, true), suyo = varios(base), F = funde(base, mio, suyo)
+      const esta = (c: Cambios, id: string) => ({ puesta: `${!!c.puestas?.some((q) => q.id === id)} ${!!c.quitadas?.includes(id)}`, recogida: `${!!c.recogidas?.includes(id)} ${!!c.abiertas?.includes(id)}` })
+      for (const id of DE) {
+        expect(esta(F, id).puesta, `semilla ${s}: ${id}`).not.toBe('true true'); expect(esta(F, id).recogida, `semilla ${s}: ${id}`).not.toBe('true true')
+        for (const q of tocadas.get(id) ?? []) {
+          const [b, m, h, f] = [base, mio, suyo, F].map((c) => esta(c, id)[q as 'puesta'])
+          if (m !== b) { expect(f, `semilla ${s}: ${id}, ${q}`).toBe(m); if (h !== b && h !== m) chocan++ }
+        }
+      }
+      for (const f of ['movil', 'ancho'] as const) for (const id of DE) {
+        if (mio.quitadas?.includes(id) && !base.quitadas?.includes(id)) expect(F.en?.[f]?.puestas?.map((q) => q.id) ?? [], `semilla ${s}`).not.toContain(id)
+        if (mio.puestas?.some((q) => q.id === id) && !base.puestas?.some((q) => q.id === id)) expect(F.en?.[f]?.quitadas ?? [], `semilla ${s}`).not.toContain(id)
+      }
+    }
+    expect(chocan).toBeGreaterThan(200)
   })
 
   it('guardar lo que se ve no pierde lo que se le oculta', () => {
