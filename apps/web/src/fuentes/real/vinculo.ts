@@ -23,7 +23,7 @@ export function escribirLink(texto: string): string {
   return limpio && `EL-${limpio.slice(0, 4)}${limpio.length > 4 ? `-${limpio.slice(4)}` : ''}`
 }
 
-export interface Pedido { sistema?: string; linkId?: string; codigo?: string; /** Cómo se supo cuál es. */ por?: 'qr' }
+export interface Pedido { sistema?: string; linkId?: string; codigo?: string; /** Cómo se supo cuál es. */ por?: 'qr'; /** Cambia con cada enlace que llega con la app abierta. */ vez?: number }
 /** Saca el enlace de la dirección y la deja limpia en el acto. Nulo: no se abrió esa página. */
 export function tomaVinculo(d: Pick<Location, 'pathname' | 'search' | 'hash'>, h: Pick<History, 'replaceState'>): Pedido | null {
   if (d.pathname.replace(/\/+$/, '') !== '/vincular') return null

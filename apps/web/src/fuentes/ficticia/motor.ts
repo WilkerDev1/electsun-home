@@ -18,6 +18,7 @@ export const useEntrada = () => DENTRO
 export const mirarServicio = async (): Promise<'internet' | 'servidor' | null> => null, entrarComo = async (_p: Papel): Promise<Mal | null> => null
 export const mirarAcceso = async (): Promise<{ nombre: string | null } | { gastado: true } | { corte: 'internet' | 'servidor' }> => ({ nombre: null })
 export const abrir = async () => {}, entrar = async (_c: string, _k: string): Promise<Mal | null> => null, salir = async () => {}, otraCuenta = async () => {}
+export const atiendeEnlace = (_d: URL) => false
 export const ponerClave = async (_k: string): Promise<{ mal: Mal; gastado: boolean } | null> => null, dejarEnlace = () => {}
 /** Las direcciones del prototipo: todo va en la consulta. */
 const leeDir = (d: { search: string }): Ver => { const p = new URLSearchParams(d.search); return { id: p.get('ver') ?? 'inicio', de: p.get('de') ?? undefined, eq: p.get('eq') ?? undefined } }

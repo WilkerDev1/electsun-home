@@ -30,6 +30,21 @@ const TIPOS: Record<string, string> = { json: 'application/json; charset=utf-8',
 /** El paquete de pantallas lleva su número en el nombre: ese no cambia nunca. El manifiesto y su firma, siempre al día. */
 const guardado = (n: string) => (/\.(json|minisig)$/.test(n) ? 'no-store' : /^pantallas-[a-z]+-\d+\.tar\.gz$/.test(n) ? 'public, max-age=31536000, immutable' : 'no-cache')
 
+export const PAQUETE_APP = 'net.electsun.home'
+
+/**
+ * Lo que Android lee para que los enlaces de este servidor abran la app (`autoVerify`): qué app y con qué certificados va
+ * firmada. Sin huellas, no existe.
+ */
+export function enlacesRutas(app: FastifyInstance, huellas: string[]) {
+  app.get('/.well-known/assetlinks.json', async (_req, res) => {
+    if (!huellas.length) throw noExiste()
+    return res.header('cache-control', 'public, max-age=300').send([
+      { relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: PAQUETE_APP, sha256_cert_fingerprints: huellas } },
+    ])
+  })
+}
+
 /** Solo archivos de esa carpeta, sin listar, sin seguir enlaces. */
 export function movilRutas(app: FastifyInstance, carpeta: string | undefined) {
   app.get('/movil/:nombre', async (req, res) => {

@@ -13,6 +13,8 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
     capa: () => ({ capa: 2, version: '0.0.0', paquete: null, canal: 'pruebas' }), atras: (c) => { M.atiende = !!c.atiende }, barras: (c) => { M.fondo = String(c.fondo); dibuja() },
     actualiza_mira: () => (G.__novedad as object | undefined) ?? { pantallas: null, apk: null, fallo: null }, actualiza_instala: () => ({ que: 'nada' }),
     archivo_abre: () => undefined, archivo_comparte: () => undefined,
+    camara_estado: () => (G.__camara as string | undefined) ?? 'dado', camara_ajustes: () => undefined,
+    enlace_toma: () => { const e = (G.__enlace as string | undefined) ?? null; delete G.__enlace; return e },
     secreto_lee: (c) => caja.get(String(c.clave)) ?? null, secreto_guarda: (c) => { caja.set(String(c.clave), String(c.valor)) }, secreto_borra: (c) => { caja.delete(String(c.clave)) },
   }
   const pide = (orden: string, con: Record<string, unknown> = {}) => { M.ordenes.push({ orden, con }); if (M.ordenes.length > 400) M.ordenes.shift(); return Promise.resolve(hace[orden]?.(con) ?? null) }
@@ -21,6 +23,7 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
     secreto: { lee: (clave: string) => pide('secreto_lee', { clave }), guarda: (clave: string, valor: string) => pide('secreto_guarda', { clave, valor }), borra: (clave: string) => pide('secreto_borra', { clave }) },
     actualiza: { mira: () => pide('actualiza_mira'), instala: () => pide('actualiza_instala') },
     archivos: { abre: (c: Record<string, unknown>) => pide('archivo_abre', c), comparte: (c: Record<string, unknown>) => pide('archivo_comparte', c) },
+    camara: { estado: () => pide('camara_estado'), ajustes: () => pide('camara_ajustes') }, enlace: { toma: () => pide('enlace_toma') },
     al: (que: string, f: (x: unknown) => void) => { (C[que] ??= []).push(f); if (que === 'bordes') queueMicrotask(() => f({ ...B })); return () => { C[que] = C[que]!.filter((q) => q !== f) } },
   }
   G.__movil = M

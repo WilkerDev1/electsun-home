@@ -13,6 +13,8 @@ const oyen = new Set<() => void>(), avisa = () => oyen.forEach((f) => f())
 /** Lo de encima del todo, y avisar cuando cambia: es lo que decide si el gesto de atrás es de las pantallas o del sistema. */
 export const loDeEncima = () => pila.at(-1)
 export const alCambiarEncima = (f: () => void) => { oyen.add(f); return () => { oyen.delete(f) } }
+/** Cierra todo lo que haya encima, de arriba abajo. */
+export const cierraTodo = () => { for (const q of [...pila].reverse()) q.cierra() }
 /** Cuántas entradas del historial son de cosas de encima, contando desde la de ahora. */
 export const hondura = hondo
 /** Deja el historial con tantas entradas como cosas hay encima. Espera a que todo se asiente: cerrar una y abrir otra a la vez no toca nada. */

@@ -64,6 +64,10 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `secreto.lee(clave)`, `guarda(clave, valor)`, `borra(clave)` | La sesión, cifrada con la llave del teléfono. `lee` da nulo si no hay; `valor`, hasta 8 KB. Guardar o borrar `electsun.sesion` borra además lo bajado |
 | `archivos.abre({ ruta, para: 'abrir' \| 'compartir' })` | Un documento del servidor. `ruta`, solo `/api/documentos/…` o `/api/fotos/…`. El binario lo baja con la sesión guardada (hasta 20 MB, sin seguir desvíos; PDF, JPEG o PNG) y lo pasa al visor del teléfono o a la hoja de compartir, que incluye guardar. Falla con `red`, `sesion`, `no_existe`, `grande`, `sin_visor`, `pedido` o `disco` |
 | `archivos.comparte({ nombre, tipo, datos })` | Algo hecho en las pantallas, en base64 (hasta 8 MB), a la hoja de compartir. `tipo`: `text/csv`, `image/png`, `image/jpeg` o `application/pdf`; el nombre se limpia y se le pone la extensión de su tipo |
+| `camara.estado()` | `'dado'`, `'no'` (Android todavía pregunta) o `'nunca'` (solo se cambia en los ajustes) |
+| `camara.ajustes()` | Abre los ajustes de la app, para dar el permiso |
+| `enlace.toma()` | La pantalla del enlace que abrió la app (`/agenda`, `/vincular?l=…#c=…`), una sola vez, o nulo |
+| aviso `enlace` | Llegó un enlace con la app abierta: hay que recogerlo con `toma()` |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
 | aviso `instala` | `{ estado: 'pide' \| 'bien' \| 'mal', mensaje }`: el teléfono pide confirmar el APK, entró o no. Al entrar, Android cierra la app y no la vuelve a abrir, así que `bien` casi nunca llega a verse: hay que avisarlo antes de llamar a `instala()` |
@@ -74,6 +78,21 @@ Dos cosas se dicen por atributos de la página y las recoge el puente, sin orden
 - `data-arranque`, que lo pone el binario: el logotipo ya está puesto desde la ventana de arranque y el de la página no nace otra vez.
 
 Lo de fuera (WhatsApp, teléfono, correo, mapas) no pasa por aquí: un enlace normal lo abre el teléfono y la app se queda donde estaba.
+
+## Cámara, QR y enlaces
+
+Desde la 0.4.0, sin subir `capa`: las pantallas miran si el binario lo tiene.
+
+- **Cámara**: se pide al usarla, nunca al abrir la app. Solo vídeo y solo a las pantallas de la app; el micrófono y lo demás se niegan. Sin permiso queda elegir una foto. Al bloquear o salir se suelta.
+- **QR**: el del Link lo lee el lector propio, sin Google y sin señal. Las barras de una serie las lee el de Android, que depende de Google Play Services: en un teléfono sin él, o antes de que baje su módulo, esa serie se escribe.
+- **Enlaces**: abren la app los de `apps/movil/enlaces.json` en el servidor con que se compiló; nunca `/api`, `/movil`, `/mapa` ni archivos. Solo cambian de pantalla. Con una hoja, una visita o un alta delante, sale «Llegó un enlace» y decide quien la tiene en la mano. Los códigos de vincular y de acceso no se guardan.
+
+### Lo que necesita el servidor para los enlaces
+
+1. `MOVIL_HUELLAS` en su `.env`: la huella SHA-256 del certificado del APK (`apksigner verify --print-certs app.apk`); varias, con comas. Con ella sirve `/.well-known/assetlinks.json`; sin ella, 404 y los enlaces abren el navegador.
+2. Por HTTPS y sin desvíos, en el mismo nombre que `ELECTSUN_SERVIDOR` (y que `URL_APP`, que es el de los enlaces que manda).
+
+**Si cambia la clave de firma**, añade la huella nueva **antes** de repartir el APK, y deja la vieja mientras quede alguien con él. Android lo comprueba al instalar y al actualizar.
 
 ## Fotos, documentos y descargas
 

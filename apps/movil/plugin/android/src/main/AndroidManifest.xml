@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Fotos y códigos QR. Sin micrófono. Hay tabletas sin cámara: ninguna de sus partes es obligatoria. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Desde Android 11, sin decirlo wry no encuentra ninguna app de cámara y «hacer una foto» abre los archivos. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application>
         <!-- Para abrir o compartir un documento: cada vez se da permiso de leer ese archivo, y solo ese. -->

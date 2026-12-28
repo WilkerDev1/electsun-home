@@ -9,7 +9,7 @@ import { usePedido } from '../datos/vinculo.ts'
 import { sol } from '../datos/modelo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
-import { abrir, decir, dejarDeMirar, dejarEnlace, demo, dirDe, entrar, entrarComo, mirarAcceso, mirarServicio, otraCuenta, ponerClave, refrescar, salir, useEntrada, useMotor, verDe, type Mal, type Papel } from '../fuentes/motor.ts'
+import { abrir, decir, dejarDeMirar, dejarEnlace, dirDe, entrar, entrarComo, mirarAcceso, mirarServicio, otraCuenta, ponerClave, refrescar, salir, useEntrada, useMotor, verDe, type Mal, type Papel } from '../fuentes/motor.ts'
 import { Icono } from '../iconos'
 import { quieto, useMedia } from '../movimiento'
 import { Contar } from '../pantallas/problemas/Contar'
@@ -21,7 +21,8 @@ import { tacto } from '../nativo/tacto.ts'
 import { cieloArriba, useBarra } from '../nativo/barras.ts'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { abreProblema } from '../ui/problema.tsx'
-import { Capa, RUTAS } from '../ui/Navegacion'
+import { Capa } from '../ui/Navegacion'
+import { malEnlace } from './llegada.ts'
 import type { Corte } from '../ui/reintento.ts'
 import { useTemaPuesto } from '../ui/tema.ts'
 import { AvisoCorte, Falla, useReintento, useUna } from './Corte'
@@ -114,8 +115,8 @@ class Red extends Component<{ children: ReactNode; /** Quien atiende puede conta
 function useEnlace(listo: boolean, papel: Papel) {
   const visto = useRef(false)
   if (!listo || visto.current) return
-  visto.current = true; if (demo) return
-  const v = verDe(location), mal = v.id === 'sistema' ? (FLOTA.some((x) => x.id === v.de) ? null : 'Ese sistema no está en tu lista') : v.id === 'inicio' || RUTAS[papel].includes(v.id) ? null : 'Esa página no existe'
+  visto.current = true
+  const mal = malEnlace(verDe(location), papel)
   if (mal) { history.replaceState(null, '', dirDe({ id: 'inicio' })); setTimeout(() => decir(mal), 400) }
 }
 /** Al pie: no se está hablando con Electsun, o algo no se pudo poner al día. */
@@ -155,7 +156,8 @@ export function Puerta({ children }: { children: ReactNode }) {
   const E = useEntrada()
   useEffect(() => { if (!abierta) { abierta = true; void abrir() } }, [])
   if (E.fase === 'abriendo') return <main className="pu-espera"><Carga marca /></main>
-  if (E.acceso) return <Portal><PonerClave sin={E.acceso === 'sin'} /></Portal>
+  // Con otro enlace de clave empieza de cero.
+  if (E.acceso) return <Portal><PonerClave key={E.vez ?? 0} sin={E.acceso === 'sin'} /></Portal>
   if (E.sinMirar) return <main className="pu-espera"><Emblema alto={56} /><div className="pu-nada" role="status"><h1 className="titular">Hace falta señal</h1><p className="tinta2">Ver como otro no funciona sin conexión.</p></div><button type="button" className="bt" onClick={() => location.reload()}>Probar ahora</button><button type="button" className="bt tono" onClick={dejarDeMirar}>Salir</button></main>
   if (E.fase === 'fuera') return <Portal><h1 className="oculto">Entrar</h1><Formulario /></Portal>
   const vuelve = <><h1 className="titular">Vuelve a entrar</h1>{E.sinAcceso ? <p role="alert">{E.sinAcceso}</p> : <p className="tinta2">Tu sesión venció. Todo sigue como estaba.</p>}<Formulario key="v" de={E.usuario?.correo} /><button type="button" className="bt tono" onClick={() => void otraCuenta()}>Usar otra cuenta</button></>

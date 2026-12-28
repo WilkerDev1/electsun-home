@@ -35,8 +35,8 @@ interface Contexto {
   tocarSistema: (id: string, en?: Element | null) => void
   menu: boolean; ponerMenu: (v: boolean) => void
   buscador: boolean; ponerBuscador: (v: boolean) => void
-  /** El aviso de abajo. Con `deshacer`, lleva su botón y dura más. */
-  aviso: { t: string; deshacer?: () => void } | null; avisar: (t: string | null, deshacer?: () => void) => void
+  /** El aviso de abajo. Con `deshacer`, lleva su botón y dura más; `boton`, si ese botón hace otra cosa que deshacer. */
+  aviso: { t: string; deshacer?: () => void; boton?: string } | null; avisar: (t: string | null, deshacer?: () => void, boton?: string) => void
   ancha: boolean
 }
 const C = createContext<Contexto>(null!)
@@ -81,7 +81,7 @@ const puedeVolver = () => (globalThis as { navigation?: { canGoBack: boolean } }
 export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boolean }) {
   const { ahora, papel, estado } = useMotor(), [sid, ponerSistema] = useState(SISTEMA_INICIAL)
   const [mirada, mirar] = useState<number | null>(null), [foco, enfocar] = useState<Foco>(null), [panel, abrir] = useState<Panel>(null)
-  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void) => { if (t) tacto(deAviso(t)); ponerAviso(t ? { t, deshacer } : null) }
+  const [menu, ponerMenu] = useState(false), [buscador, ponerBuscador] = useState(false), [aviso, ponerAviso] = useState<Contexto['aviso']>(null), avisar = (t: string | null, deshacer?: () => void, boton?: string) => { if (t) tacto(deAviso(t)); ponerAviso(t ? { t, deshacer, boton } : null) }
   const [ver, ponerVer] = useState<Ver>(() => verDe(location))
   useEffect(() => { history.scrollRestoration = 'manual'; const f = (e: PopStateEvent) => { if (eraDeEncima()) return; regreso.ya = true; if (esApp) document.documentElement.dataset.va = 'vuelve'; const v = verDe(location), antes = verAhora.current, vuelve = antes.id === 'sistema' && v.id !== 'sistema' ? antes.de : undefined
     transita(() => { verAhora.current = v; ponerVer(v); abrir(vuelve && ancha ? { tipo: 'sistema', id: vuelve } : null); mirar(null) }, null, vuelve ? () => [...document.querySelectorAll(`[data-escena="${vuelve}"]`)].find((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }) ?? null : undefined, () => vuelveA((e.state as { y?: number } | null)?.y ?? 0)) }; addEventListener('popstate', f); return () => removeEventListener('popstate', f) }, [ancha])

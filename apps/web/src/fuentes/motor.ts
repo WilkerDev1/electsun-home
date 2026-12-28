@@ -3,7 +3,9 @@ import { useSyncExternalStore } from 'react'
 import { decir } from '../datos/negocio.ts'
 import type { Estado } from '../datos/sistemas.ts'
 import { alNegar, encierra, mirando, type Como } from '../ui/mirar.ts'
-import { entrarDemo, leeEntrada, oyeEntrada } from './real/entrada.ts'
+import { tomaCodigo } from './real/acceso.ts'
+import { entrarDemo, leeEntrada, llegaAcceso, oyeEntrada } from './real/entrada.ts'
+import { ponPedido, tomaVinculo } from './real/vinculo.ts'
 import { prefijo, sinPrefijo, verComo as entraAVer } from './real/mirar.ts'
 import { hora, oir, red, refrescar, seguir } from './real/tienda.ts'
 
@@ -31,6 +33,18 @@ export { refrescar, seguir }
 export { abrir, dejarEnlace, entrar, mirarAcceso, mirarServicio, otraCuenta, ponerClave, salir, type Entrada, type Mal } from './real/entrada.ts'
 export const entrarComo = (p: Papel) => entrarDemo(p === 'admin' ? 'administrador' : p)
 export const useEntrada = () => useSyncExternalStore(oyeEntrada, leeEntrada)
+/**
+ * Un enlace de fuera con la app de Android abierta. Vincular y poner la clave se leen como al cargar la página con esa dirección
+ * (sin tocar la de ahora) y queda dicho; lo demás es una pantalla y devuelve que no.
+ */
+export function atiendeEnlace(d: URL): boolean {
+  const nada = { replaceState: () => {} }, v = tomaVinculo(d, nada)
+  // Con un número para que la hoja que ya estuviera abierta empiece de cero.
+  if (v) { ponPedido({ ...v, vez: Date.now() }); return true }
+  const a = tomaCodigo(d, nada)
+  if (a.es) llegaAcceso(a.codigo)
+  return a.es
+}
 /** Una dirección mal copiada («%zz») no tumba la pantalla: se queda como vino y no será ninguna. */
 const descifra = (t: string) => { try { return decodeURIComponent(t) } catch { return t } }
 /** Las direcciones de la app: `/`, `/sistemas`, `/sistemas/<id>/<equipo>` y `/<pantalla>/<elegido>`. Se pueden compartir. */

@@ -18,6 +18,9 @@
     "electsun:allow-actualiza-mira",
     "electsun:allow-actualiza-instala",
     "electsun:allow-archivo-abre",
-    "electsun:allow-archivo-comparte"
+    "electsun:allow-archivo-comparte",
+    "electsun:allow-camara-estado",
+    "electsun:allow-camara-ajustes",
+    "electsun:allow-enlace-toma"
   ]
 }

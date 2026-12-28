@@ -17,12 +17,18 @@ export interface Novedad { pantallas: { numero: number; version: string } | null
 /** Cómo va el APK: el teléfono pide confirmarlo, entró o no. */
 export interface Instala { estado: 'pide' | 'bien' | 'mal'; mensaje: string | null }
 
+/** El permiso de la cámara: `no`, sin él pero Android todavía pregunta; `nunca`, ya solo se cambia en los ajustes. */
+export type PermisoCamara = 'dado' | 'no' | 'nunca'
+
 interface Nativo {
+  /** Desde la app 0.4.0: con un binario de antes no están. */
+  camara?: { estado: () => Promise<PermisoCamara>; ajustes: () => Promise<unknown> }
+  enlace?: { toma: () => Promise<string | null> }
   capa: () => Promise<Capa>; listo: () => Promise<unknown>; barras: (o: { fondo: Fondo }) => Promise<unknown>; vibra: (o: { tipo: Vibra }) => Promise<unknown>; atras: (o: { atiende: boolean }) => Promise<unknown>
   secreto: { lee: (clave: string) => Promise<string | null>; guarda: (clave: string, valor: string) => Promise<unknown>; borra: (clave: string) => Promise<unknown> }
   actualiza: { mira: () => Promise<Novedad>; instala: () => Promise<{ que: 'apk' | 'pantallas' | 'nada' }> }
   archivos: { abre: (o: { ruta: string; para: Para }) => Promise<unknown>; comparte: (o: { nombre: string; tipo: TipoArchivo; datos: string }) => Promise<unknown> }
-  al: <T>(aviso: 'atras' | 'bordes' | 'instala', f: (x: T) => void) => () => void
+  al: <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace', f: (x: T) => void) => () => void
 }
 /** Con un documento del servidor: verlo con lo que tenga el teléfono, o mandarlo a la hoja de compartir (que incluye guardarlo). */
 export type Para = 'abrir' | 'compartir'
@@ -34,7 +40,7 @@ const N = (globalThis as { electsunNativo?: Nativo }).electsunNativo
 /** Las pantallas van dentro de la app de Android. No cambia mientras están abiertas. */
 export const esApp = !!N
 async function pide<T>(f: (n: Nativo) => Promise<T>, si: T): Promise<T> { if (!N) return si; try { return (await f(N)) ?? si } catch { return si } }
-const oye = <T>(aviso: 'atras' | 'bordes' | 'instala', f: (x: T) => void) => { try { return N?.al(aviso, f) ?? (() => {}) } catch { return () => {} } }
+const oye = <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace', f: (x: T) => void) => { try { return N?.al(aviso, f) ?? (() => {}) } catch { return () => {} } }
 
 export const capa = () => pide<Capa | null>((n) => n.capa(), null)
 /** Las pantallas arrancaron bien: el paquete se queda. */
@@ -54,6 +60,14 @@ export const secreto = {
   guarda: async (clave: string, valor: string) => { if (N) await pide<unknown>((n) => n.secreto.guarda(clave, valor), null); else try { almacen()?.setItem(clave, valor) } catch { /* lleno o cerrado: vale mientras esté abierta */ } },
   borra: async (clave: string) => { if (N) await pide<unknown>((n) => n.secreto.borra(clave), null); else try { almacen()?.removeItem(clave) } catch { /* igual */ } },
 }
+export const camara = {
+  /** Nulo en el navegador y en una app que no lo diga. */
+  estado: () => pide<PermisoCamara | null>((n) => n.camara!.estado(), null),
+  ajustes: () => pide<unknown>((n) => n.camara!.ajustes(), null),
+}
+/** La ruta del enlace de fuera con el que se abrió o se llamó a la app; se da una sola vez. Ya viene comprobada por el binario. */
+export const tomaEnlace = () => pide<string | null>((n) => n.enlace!.toma(), null)
+export const alEnlace = (f: () => void) => oye('enlace', f)
 export const actualiza = {
   /** Lo nuevo que hay, o nulo. En el navegador se actualiza solo al recargar. */
   mira: () => pide<Novedad | null>((n) => n.actualiza.mira(), null),
