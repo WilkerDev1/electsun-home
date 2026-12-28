@@ -52,6 +52,8 @@ function carga() {
 export const libretaSinDisco = () => sinEscribir.size > 0
 const guarda = (de: string) => { if (!hay()) return; const antes = [...sinEscribir]; sinEscribir.add(de); void escribir(CLAVE, JSON.stringify(T)).then(() => { for (const k of [...antes, de]) sinEscribir.delete(k) }, () => {}) }
 export const libretaDe = (yo: string, id: string): Libreta => { carga(); return T[yo]?.[id] ?? {} }
+/** Cómo se llama en el servidor una foto hecha en este aparato. */
+export const allaDe = (yo: string | null, id: string) => { const N = Object.entries(yo ? (libretaDe(yo, id).nombres ?? {}) : {}); return (f: string) => N.find(([, c]) => c === f)?.[0] ?? f }
 export const libretasDe = (yo: string): Record<string, Libreta> => { carga(); return T[yo] ?? {} }
 export function anota(yo: string, id: string, f: (l: Libreta) => Libreta) { carga(); if (hay()) T = relee(); T = { ...T, [yo]: { ...T[yo], [id]: f(T[yo]?.[id] ?? {}) } }; guarda(`${yo}|${id}`) }
 /** Las fotos que solo están aquí, de cualquiera: al cambiar de cuenta no se tiran. */

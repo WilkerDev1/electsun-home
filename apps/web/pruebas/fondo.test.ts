@@ -1,5 +1,8 @@
 /** Lo pendiente con la app de Android cerrada: qué sale, con qué cuenta y qué se le contesta al binario. */
+import fs from 'node:fs'
+import type { Api } from '@electsun/contratos'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { SIN_CAMPO } from '../src/fuentes/real/campo.ts'
 import { crearCola, type EnDisco, type Pendiente } from '../src/fuentes/real/cola.ts'
 import { subeTodo } from '../src/fuentes/real/fondo.ts'
 import { ErrorDatos } from '../src/fuentes/real/fuente.ts'
@@ -49,6 +52,30 @@ it('trae de nuevo las copias que había de lo que tocó, y ninguna más', async 
   deja(marca('a')); tel.set('electsun.copia.visita|v1|', '{"guardada":1,"dato":"vieja"}'); tel.set('electsun.copia.visita|v2|', '{"guardada":1,"dato":"otra"}')
   const r = await corre((n) => (n === 'visita' ? { nueva: true } : null)); expect(r.pedidos).toEqual(['yo', 'marcar a', 'visita v1'])
   expect(JSON.parse(tel.get('electsun.copia.visita|v1|')!).dato).toEqual({ nueva: true }); expect(tel.get('electsun.copia.visita|v2|')).toContain('otra'); expect(tel.has('electsun.copia.campoVisita|v1|')).toBe(false)
+})
+it('la señal se va justo después de subir: sin red, la app sigue enseñando lo hecho', async () => {
+  const ejemplo = (n: string) => JSON.parse(fs.readFileSync(new URL(`./respuestas/${n}.json`, import.meta.url), 'utf8')) as never
+  const v = ejemplo('gazcue-visita') as Api.Visita, m = ejemplo('mi-agenda') as Api.MiAgenda, de = { visitaId: v.id, de: 'ana' }, T = '2026-12-28T12:00:00Z', dia = m.agenda.visitas.find((q) => q.dia)!
+  const copia = (k: string, dato: unknown) => tel.set(`electsun.copia.${k}`, JSON.stringify({ guardada: 1, dato })), lee = <T2,>(k: string) => (JSON.parse(tel.get(`electsun.copia.${k}`)!) as { dato: T2 }).dato
+  copia(`visita|${v.id}|`, v); copia(`campoVisita|${v.id}|`, SIN_CAMPO); copia('miAgenda||', m)
+  deja({ tipo: 'respuestas', respuestas: { cielo: 'nublado' }, hecho: T, ...de, n: 'r' }, { tipo: 'campo', hecho: T, datos: { 'notas.tablero': 'Una nota' }, ...de, n: 'c' },
+    { tipo: 'hallazgo', hallazgo: { clienteId: 'h1', tipo: 'averia', severidad: 'media', titulo: 'Un breaker flojo', descripcion: '' }, ...de, n: 'h' }, { tipo: 'soltar', soltada: { id: 's', dia: dia.dia, motivo: 'x' }, visitaId: dia.id, de: 'ana', n: 's' },
+    { tipo: 'enviar', termine: { id: 'fin', visitaId: v.id, visita: v.id, que: 'termine', cuando: T, resueltos: [] }, ...de, n: 'e' })
+  // Cada copia se escribe antes de que lo suyo salga de la cola.
+  const orden: string[] = [], pon = localStorage.setItem.bind(localStorage); vi.spyOn(localStorage, 'setItem').mockImplementation((k, x) => { orden.push(k.startsWith('electsun.copia.') ? 'copia' : k === 'electsun.cola' ? `cola ${(JSON.parse(x) as unknown[]).length}` : ''); pon(k, x) })
+  const r = await corre((n) => {
+    if (n === 'responder') return { ...v, respuestas: { ...v.respuestas, cielo: 'nublado' } }
+    if (n === 'guardarCampo') return { atrasadas: [] }
+    if (n === 'anotarHallazgo') return { id: 'h9', titulo: 'Un breaker flojo', estado: 'abierto', fotos: [] }
+    // Ya estaba enviada: no contesta la visita. Y a partir de ahí, sin red.
+    if (n === 'enviarVisita') return falla(409, 'enviada')
+    return ['visita', 'campoVisita', 'miAgenda'].includes(n) ? falla(0, 'sin_internet') : null
+  })
+  vi.restoreAllMocks(); expect(r.quedo).toBe('listo'); expect(cola()).toEqual([])
+  const q = lee<Api.Visita>(`visita|${v.id}|`); expect(q.respuestas.cielo).toBe('nublado'); expect(q.hallazgos.map((h) => h.id)).toContain('h9'); expect(q.estado).toBe('pendiente_validacion')
+  expect(lee<Api.CampoVisita>(`campoVisita|${v.id}|`).notas).toEqual({ tablero: 'Una nota' })
+  const g = lee<Api.MiAgenda>('miAgenda||').agenda; expect(g.hechos.map((h) => h.id)).toContain('fin'); expect(g.visitas.find((x) => x.id === dia.id)!.dia).toBeNull()
+  for (const queda of [4, 3, 2, 1, 0]) { const i = orden.indexOf(`cola ${queda}`), antes = orden.slice(orden.indexOf(`cola ${queda + 1}`) + 1, i); expect(i).toBeGreaterThan(-1); expect(antes, `antes de quedar ${queda}`).toContain('copia') }
 })
 it('si sale o entra otra persona mientras las trae, no deja nada suyo', async () => {
   deja(marca('a')); tel.set('electsun.copia.visita|v1|', '{"guardada":1,"dato":"vieja"}')

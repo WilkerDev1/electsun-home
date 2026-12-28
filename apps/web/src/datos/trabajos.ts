@@ -13,8 +13,9 @@ import { llevarDe } from '../fuentes/real/adaptar/llevar.ts'
 import { diaDe as numeroDe, fechaDe, local, larga, corta, medianoche } from '../fuentes/real/adaptar/tiempo.ts'
 import { traeDibujos } from '../fuentes/real/dibujos.ts'
 import { conNombres, junta, SIN_CAMPO, type Datos } from '../fuentes/real/campo.ts'
-import { anota, anotaSubido, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
+import { allaDe, anota, anotaSubido, libretaDe, libretasDe, libretaSinDisco, ponUrl, urlDe, type Libreta } from '../fuentes/real/libreta.ts'
 import { DE_AQUI, NO_VALE } from '../fuentes/real/subidas.ts'
+import * as subido from '../fuentes/real/subido.ts'
 import { ahoraMs, alPublicar, caduca, enLinea, falloDe, hora, leer, mandar, publicar, quien, recibir, red, retocar } from '../fuentes/real/tienda.ts'
 import { uuid } from '../fuentes/real/uuid.ts'
 import { dDe, type Trazo } from '../lapiz.ts'
@@ -51,30 +52,23 @@ function mete(a: Accion) {
 /** Hasta que pasa su «Deshacer», lo que no tiene vuelta atrás no sale. */
 const LUEGO = 7500
 subidas.cola.escuchar(cambio)
-const conHecho = (m: Api.MiAgenda, h: Api.EntradaHecho): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, hechos: [...m.agenda.hechos.filter((q) => q.id !== h.id), { ...h, tecnico: yo() ?? h.tecnico ?? '', cuando: Date.parse(h.cuando) }] } })
+const conHecho = (m: Api.MiAgenda, h: Api.EntradaHecho) => subido.conHecho(m, h, yo())
 /** Lo del dibujo de un sistema no es de ninguna visita: de eso se ocupa `instalacion.ts`. */
 const DE_SISTEMA = new Set<Pendiente['tipo']>(['instalacion', 'dibujo', 'lectura', 'fotoPieza'])
 subidas.alEnviar((p, r) => {
   if (DE_SISTEMA.has(p.tipo)) return
-  const id = p.visitaId, u = yo(), mia = (f: (m: Api.MiAgenda) => Api.MiAgenda) => { retocar('miAgenda', {}, f); caduca('miAgenda') }, suya = (f: (v: Api.Visita) => Api.Visita) => { if (!retocar('visita', { id }, f)) caduca('visita', id) }
+  const id = p.visitaId, u = yo(), suya = () => { if (!retocar('visita', { id }, (v) => subido.enVisita(v, p, r))) caduca('visita', id) }
   corregido(p); if (u) anotaSubido(u, p, r)
+  // La visita que se iba a mover ya no estaba para moverla.
+  if (p.tipo === 'mover' && !r) return
+  if (DEL_DIA.has(p.tipo)) { retocar('miAgenda', {}, (m) => subido.enAgenda(m, p, r, u, casaNueva, hora.zona)); caduca('miAgenda'); caduca('flota') }
   switch (p.tipo) {
-    case 'foto': { const f = r as Api.Foto; suya((v) => ({ ...v, fotos: [...v.fotos.filter((q) => q.id !== f.id), f] })); break }
-    case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => junta(c, conNombres(p.datos, alla(id)), p.hecho))) caduca('campoVisita', id); break
-    case 'quitarFoto': suya((v) => ({ ...v, fotos: v.fotos.filter((q) => q.id !== p.id) })); break
-    case 'hallazgo': case 'editarHallazgo': { const h = r as Api.Hallazgo; suya((v) => ({ ...v, hallazgos: v.hallazgos.some((q) => q.id === h.id) ? v.hallazgos.map((q) => (q.id === h.id ? h : q)) : [...v.hallazgos, h] })); break }
-    case 'quitarHallazgo': suya((v) => ({ ...v, hallazgos: v.hallazgos.filter((h) => h.id !== p.id) })); break
-    case 'hecho': mia((m) => conHecho(m, p.hecho)); caduca('flota'); break
-    case 'desmarcar': mia((m) => ({ ...m, agenda: { ...m.agenda, hechos: m.agenda.hechos.filter((h) => h.id !== p.id) } })); caduca('flota'); break
-    case 'soltar': mia((m) => sinEsas(m, [id])); caduca('flota'); break
-    case 'noPuedo': mia((m) => dejadoElDia(m, p.ausencia)); caduca('flota'); break
-    case 'mover': { const v = r as Api.VisitaResumen | null; if (v) { mia((m) => conOtroDia(m, id, v.dia ?? null, minutoDe(v.programada))); suya((q) => ({ ...q, ...v, id: q.id })); caduca('flota'); caduca('fichaSistema', v.sistemaId) } break }
-    case 'agendar': { const v = r as Api.VisitaResumen; mia((m) => conNueva(m, p, v.id)); caduca('flota'); caduca('fichaSistema', p.sistema); caduca('historial'); break }
-    default: {
-      if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id)
-      if (p.tipo === 'preparar') { const v = r as Api.Visita; mia((m) => conPreparado({ ...m, visitas: m.visitas.map((q) => (q.id === id ? { ...q, llevar: v.llevar ?? q.llevar } : q)) }, id, p.entrada)); caduca('flota') }
-      if (p.tipo === 'enviar') { mia((m) => conHecho(m, p.termine)); caduca('flota'); caduca('historial') }
-    }
+    case 'foto': case 'quitarFoto': case 'hallazgo': case 'editarHallazgo': case 'quitarHallazgo': suya(); break
+    case 'campo': if ((r as Api.GuardadoCampo).atrasadas.length || !retocar('campoVisita', { id }, (c) => subido.enCampo(c, p, alla(id)))) caduca('campoVisita', id); break
+    case 'hecho': case 'desmarcar': case 'soltar': case 'noPuedo': break
+    case 'mover': suya(); caduca('fichaSistema', (r as Api.VisitaResumen).sistemaId); break
+    case 'agendar': caduca('fichaSistema', p.sistema); caduca('historial'); break
+    default: if (r) recibir('visita', { id }, r as Api.Visita); else caduca('visita', id); if (p.tipo === 'enviar') caduca('historial')
   }
 })
 /** Lo mandó otra pestaña: se da por hecho aquí también, y se pregunta de nuevo. */
@@ -196,23 +190,10 @@ export function apuntaVisita(id: string, sistema: string, entrada: Extract<Accio
 }
 
 // ── El día ──
-const conPreparado = (m: Api.MiAgenda, id: string, e: Api.EntradaPreparacion): Api.MiAgenda => (e.duracionMin === undefined ? m : { ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.id === id ? { ...v, minutos: e.duracionMin! } : v)) } })
-/** Lo que no ha empezado de esos días vuelve a la oficina. */
-const dejadoElDia = (m: Api.MiAgenda, x: Api.EntradaNoPuedo): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.dia && v.dia >= x.desde && v.dia <= x.hasta && !m.agenda.hechos.some((h) => h.visita === v.id && h.que !== 'salgo') ? { ...v, dia: null, tecnico: null } : v)) } })
-/** Solo esas vuelven a la oficina. */
-const sinEsas = (m: Api.MiAgenda, ids: readonly string[]): Api.MiAgenda => ({ ...m, agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (ids.includes(v.id) ? { ...v, dia: null, tecnico: null } : v)) } })
-/** El minuto del día de una hora universal, allí. */
-const minutoDe = (ts: string) => Math.round(local(Date.parse(ts), hora.zona).h * 60)
-/** Otro día: lo que se le había dicho al cliente del anterior ya no vale, y hay que volver a preguntarle. */
-const conOtroDia = (m: Api.MiAgenda, id: string, dia: string | null, orden: number): Api.MiAgenda => ({ ...m, visitas: m.visitas.map((v) => (v.id === id ? { ...v, confirmada: false } : v)), agenda: { ...m.agenda, visitas: m.agenda.visitas.map((v) => (v.id === id && v.dia !== dia ? { ...v, dia, orden, dicho: null, confirmada: null } : v)) } })
-/** La visita que se acaba de poner, en mi día antes de que el servidor la sepa. */
-function conNueva(m: Api.MiAgenda, p: Extract<Accion, { tipo: 'agendar' }>, id: string): Api.MiAgenda {
-  if (m.agenda.visitas.some((v) => v.id === id)) return m
-  const x = itemPor(p.sistema) ?? { ...SIN_ITEM, id: p.sistema }, casa = m.agenda.casas.some((c) => c.id === p.sistema)
-  return { ...m, visitas: [...m.visitas, { id, tipo: p.entrada.tipo, informe: 'programada', avance: 0, sistema: x.nombre, sector: x.sector, contacto: null, con: [], confirmada: false, llevar: [] }],
-    agenda: { ...m.agenda, casas: casa ? m.agenda.casas : [...m.agenda.casas, { id: p.sistema, nombre: x.nombre, lugar: { latitud: x.lat, longitud: x.lon }, instalo: null }],
-      visitas: [...m.agenda.visitas, { id, casa: p.sistema, tecnico: yo(), dia: p.dia, orden: minutoDe(p.entrada.programada), dicho: null, confirmada: null, cancelada: null, motivos: [], minutos: p.entrada.duracionMin ?? null, sigue: null }] } }
-}
+const { conPreparado, dejadoElDia, sinEsas, conOtroDia } = subido
+const minutoDe = (ts: string) => subido.minutoDe(ts, hora.zona)
+const casaNueva = (sistema: string) => itemPor(sistema) ?? { ...SIN_ITEM, id: sistema }
+const conNueva = (m: Api.MiAgenda, p: Extract<Accion, { tipo: 'agendar' }>, id: string) => subido.conNueva(m, p, id, yo(), casaNueva(p.sistema), hora.zona)
 /** Mi agenda con lo que marqué, haya subido o no, y a la hora de ahora. */
 function mia(): Api.MiAgenda | null {
   if (!yo()) return null
@@ -316,7 +297,7 @@ export const entraEn = (id: string) => { clearTimeout(saliendo.get(id)); saliend
 export const saleDe = (id: string) => { clearTimeout(saliendo.get(id)); saliendo.set(id, setTimeout(() => { salidas.set(id, (salidas.get(id) ?? 0) + 1); cambio() }, 30)) }
 const enviando = new Set<string>()
 /** Cómo se llama en el servidor una foto hecha aquí. */
-const alla = (id: string) => { const N = Object.entries(yo() ? (libretaDe(yo()!, id).nombres ?? {}) : {}); return (f: string) => N.find(([, c]) => c === f)?.[0] ?? f }
+const alla = (id: string) => allaDe(yo(), id)
 /** Lo anotado fuera de la hoja: lo que tiene el servidor, también de otro aparato, con lo que aún no ha salido encima. */
 export function campoDe(id: string): Api.CampoVisita { const n = alla(id); return pendientes().reduce((c, p) => (p.tipo === 'campo' && p.visitaId === id ? junta(c, conNombres(p.datos, n), p.hecho) : c), leer('campoVisita', { id }, 5 * 60_000) ?? SIN_CAMPO) }
 /** Lo que el reloj de este aparato se aparta del del servidor: la espera del corte se cuenta con el de aquí. */

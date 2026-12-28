@@ -100,7 +100,7 @@ Desde la 0.4.0, sin subir `capa`: las pantallas miran si el binario lo tiene.
 Desde la 0.5.0, sin subir `capa`. Es una ayuda: si no corre, todo sigue guardado y sube al abrir la app.
 
 - **Quién avisa**: las pantallas, cuando la cola pasa de vacía a no y al revés. Sin nada por subir no hay trabajo, y no hay nada periódico.
-- **Quién sube**: la cola de siempre. Un trabajo de WorkManager espera a que haya red y abre un WebView sin pantalla con `subir.html`: la cola y la sesión, sin React. La página contesta `listo`, `queda` (otra vez más tarde) o `para` (esa sesión no vale: hasta que alguien entre).
+- **Quién sube**: la cola de siempre, y cada cosa deja al día las copias del teléfono antes de salir de ella: sin red, lo hecho se sigue viendo. Un trabajo de WorkManager espera a que haya red y abre un WebView sin pantalla con `subir.html`: la cola y la sesión, sin React. La página contesta `listo`, `queda` (otra vez más tarde) o `para` (esa sesión no vale: hasta que alguien entre).
 - **Cuándo**: en cuanto hay red. Desde Android 12 va como trabajo urgente, sin aviso fijo; uno normal puede quedarse esperando media hora a juntarse con otros. En Android 10 y 11 es normal.
 - **Si no entra**: con el servidor caído, el segundo intento es al minuto y cada espera suma otro; Android puede alargarlas. Si se va la red a mitad, empieza de cero en cuanto vuelve.
 - **Con la app abierta** sube ella y el trabajo espera. Si coinciden, `navigator.locks` deja enviar a uno solo, y la app relee lo guardado: no repite lo que el otro ya mandó.
