@@ -39,3 +39,19 @@ export const nombreMes = (mes: number) => MES[((mes % 12) + 12) % 12]!
 export const nombreDia = (dia: number) => SEMANA[partes(dia).semana]!
 /** «Sábado 26», o «Sábado 26 de diciembre». */
 export const larga = (dia: number, mes?: boolean) => { const p = partes(dia); return `${SEMANA[p.semana]} ${p.n}${mes ? ` de ${MESES[p.mes]}` : ''}` }
+
+// ── El Historial ──
+const semana3 = (dia: number) => SEMANA[partes(dia).semana]!.slice(0, 3).toLowerCase()
+/** «Hoy», «Ayer», «sáb 26 dic» y, de otro año, «sáb 26 dic 2025». */
+export const diceDia = (dia: number, hoy: number) => (dia === hoy ? 'Hoy' : dia === hoy - 1 ? 'Ayer' : `${semana3(dia)} ${corta(dia, partes(dia).anio !== partes(hoy).anio)}`)
+/** Lo que se ve de un eje, en palabras: «12 – 18 dic», «28 nov – hoy», «sáb 26 dic, 2:10 pm – 8:10 pm». `hoyMs`: ahora; de ahí en adelante no hay nada que decir. */
+export function diceTramo(a: number, b: number, hoyMs: number, zona = ZONA): string {
+  const hoy = local(hoyMs, zona).dia, fin = Math.max(a, Math.min(b, hoyMs)), A = local(a, zona), Z = local(Math.max(a, fin - 1), zona), otro = partes(A.dia).anio !== partes(hoy).anio
+  // De menos de un día, con sus horas; de un día justo, su nombre.
+  if (b - a < 0.9 * DIA) { const u = b - a > 2 * HORA ? 5 : 1, h = (q: number) => reloj((Math.round((q * 60) / u) * u) / 60), y = local(fin, zona), F = y.h < 1e-6 && y.dia > A.dia ? { dia: y.dia - 1, h: 24 } : y; return A.dia === F.dia ? `${diceDia(A.dia, hoy)}, ${h(A.h)} – ${h(F.h)}` : `${corta(A.dia, otro)}, ${h(A.h)} – ${F.dia === hoy ? 'hoy' : corta(F.dia, false)}, ${h(F.h)}` }
+  if (A.dia === Z.dia) return diceDia(A.dia, hoy)
+  // Un día a medias entre dos: con la hora en punto, que al correrlo se vea moverse.
+  if (b - a < 1.6 * DIA && Math.abs(A.h - Math.round(A.h / 24) * 24) > 0.02) { const h = (q: number) => reloj(Math.round(q) % 24).replace(':00', ''), y = local(fin, zona); const q = partes(y.dia); return `${!otro && y.dia !== hoy && q.mes === partes(A.dia).mes ? partes(A.dia).n : corta(A.dia, otro)}, ${h(A.h)} – ${y.dia === hoy ? 'hoy' : corta(y.dia, false)}, ${h(y.h)}` }
+  const p = partes(A.dia), q = partes(Z.dia), anio = q.anio !== partes(hoy).anio ? ` ${q.anio}` : ''
+  return `${p.anio !== q.anio ? corta(A.dia) : p.mes === q.mes && Z.dia !== hoy ? p.n : corta(A.dia, false)} – ${Z.dia === hoy ? 'hoy' : `${q.n} ${MES[q.mes]}${anio}`}`
+}

@@ -3,8 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Api } from '@electsun/contratos'
-import { claveMomento, diasConEventos, diasMarcados, eventosDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
-import { casoDe, sucesosDe } from '../src/datos/ficha.ts'
+import { claveMomento, diasConEventos, diasMarcados, eventosDe, tramoDe, fichaDeAlerta, horaEnFila, inicioHace, marcasDe, momentoDeClave, ocultarAlerta, relojS, type EventoL } from '../src/datos/alerta.ts'
+import { casoDe, sabeSucesos, sucesosDe } from '../src/datos/ficha.ts'
 import { fuenteFina } from '../src/datos/finas.ts'
 import { FLOTA } from '../src/datos/flota.ts'
 import { ErrorDatos, type Fuente } from '../src/fuentes/real/fuente.ts'
@@ -12,7 +12,6 @@ import { fechaDe, msDe } from '../src/fuentes/real/adaptar/tiempo.ts'
 import { arrancar, hora, leer, parar, poner, ponerAhora, publicar } from '../src/fuentes/real/tienda.ts'
 import { trozoDias } from '../src/graficas/ventana.ts'
 import { claveDe, vecinos } from '../src/pantallas/alerta/vecinos.ts'
-import { grupos } from '../src/pantallas/alerta/Linea.tsx'
 
 const lee = (n: string): unknown => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'respuestas', `${n}.json`), 'utf8'))
 const FLOTA0 = Api.Flota.parse(lee('flota')), FICHA = Api.FichaSistema.parse(lee('naco-ficha')), ID = FICHA.sistema.id, Z = 'America/Santo_Domingo'
@@ -30,12 +29,24 @@ afterEach(parar)
 // La primera: las que dejan peticiones sin contestar ocupan el turno de las demás.
 it('la que ya no está, o no es suya, lo dice', async () => { responde = () => Promise.reject(new ErrorDatos(404, 'no_existe', 'No')); fichaDeAlerta(ID, id(7)); await new Promise((ok) => setTimeout(ok, 20)); expect(fichaDeAlerta(ID, id(7))).toBe('Esta alerta ya no está') })
 
+const conCaso = () => ({ ...FICHA, casos: [{ clave: 'voltaje_calle', gravedad: 'aviso', titulo: 'Tensión de red', desde: a(1), alertaId: id(1) }] }) as unknown as Api.FichaSistema
+it('si no se puede saber cuáles ocultó, las de hoy salen', async () => {
+  responde = () => Promise.reject(new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')); poner('fichaSistema', { id: ID }, conCaso()); publicar()
+  sucesosDe(x(), hora.h); await new Promise((ok) => setTimeout(ok, 20)); expect(sucesosDe(x(), hora.h).map((q) => q.id)).toContain(id(1)); expect(sabeSucesos(x())).toBe(false)
+})
+
 describe('lo que se ve de un vistazo', () => {
   it('una informativa no sale en rojo, y cada una sabe cuál es para abrirla', () => {
     pon([alerta(1), alerta(2, { desde: a(2), hasta: a(2.5), gravedad: 'critica', asunto: 'falla_equipo', titulo: 'Falla' })])
     const S = sucesosDe(x(), hora.h).filter((q) => q.id === id(1) || q.id === id(2)); expect(S.map((q) => [q.id, q.g])).toEqual([[id(1), 'info'], [id(2), 'critica']])
   })
   it('la oculta sigue en la gráfica, marcada como oculta', () => { pon([alerta(1, { oculta: true })]); expect(sucesosDe(x(), hora.h).find((q) => q.id === id(1))).toMatchObject({ oculta: true, g: 'info' }) })
+  it('al recargar no sale ninguna hasta saber cuáles ocultó', () => {
+    poner('fichaSistema', { id: ID }, conCaso()); publicar(); expect(sucesosDe(x(), hora.h)).toEqual([])
+    // Y mientras no se sepa, no se dice que no hay nada.
+    expect(sabeSucesos(x())).toBeNull()
+    pon([alerta(1, { oculta: true })]); expect(sucesosDe(x(), hora.h).filter((q) => q.id === id(1)).map((q) => q.oculta)).toContain(true)
+  })
   it('treinta en un día salen las treinta: recortar es cosa de la pantalla, que dice cuántas faltan', () => { pon(Array.from({ length: 30 }, (_, i) => alerta(i + 1, { desde: a(i * 0.02), hasta: a(i * 0.02 + 0.005) }))); expect(sucesosDe(x(), hora.h).filter((q) => q.id && q.g === 'info')).toHaveLength(30) })
   it('ocultar se ve ya, se manda y no cambia el estado del sistema', async () => {
     pon([alerta(1)]); const antes = casoDe(x(), hora.h)?.titulo; responde = (r) => (r === 'ocultarAvisos' ? Promise.resolve(null) : nunca())
@@ -75,7 +86,7 @@ describe('ir a ese momento', () => {
     const m = momentoDeClave(k, ID)!; expect(m.ms).toBe(Date.parse('2026-12-24T03:30:20Z')); expect(m.h).toBeCloseTo(23.5 + 20 / 3600)
   })
   it('de una a la siguiente se pasa por todas, también las del mismo minuto y las del mismo segundo', () => {
-    const e = (n: number, hora_: string, q: Partial<EventoL> = {}): EventoL => ({ id: `e${n}`, carril: 'red', t: `Alerta ${n}`, desde: Date.parse(`2026-12-23T${hora_}Z`), hasta: 0, abierto: false, g: 'info', alerta: `${n}`.repeat(8), visita: null, cuando: '', lapso: '', ...q })
+    const e = (n: number, hora_: string, q: Partial<EventoL> = {}): EventoL => ({ id: `e${n}`, carril: 'red', t: `Alerta ${n}`, desde: Date.parse(`2026-12-23T${hora_}Z`), hasta: 0, abierto: false, g: 'info', alerta: `${n}`.repeat(8), visita: null, cuando: '', lapso: '', hora: '', k: 0, dato: '', ...q })
     const visita = { g: null, alerta: null, visita: 'a'.repeat(8) }, L = [e(1, '16:34:40'), e(2, '16:35:10.2'), e(3, '16:35:10.7'), e(4, '16:35:10.7'), e(5, '17:00:00', { ...visita, carril: 'cambios' }), e(6, '17:00:00', { ...visita, carril: 'visitas' }), e(7, '18:00:00')]
     const en = (k: string) => vecinos(L, ID, k, momentoDeClave(k, ID)!.ms), anda = (de: EventoL, a: 'antes' | 'luego') => { const r = [de.t]; for (let q = en(claveDe(de, ID))[a]; q && r.length < 20; q = en(claveDe(q, ID))[a]) { expect(en(claveDe(q, ID)).este).toBe(q); r.push(q.t) } return r }
     expect(anda(L[0]!, 'luego')).toEqual([1, 2, 3, 4, 6, 7].map((n) => `Alerta ${n}`)); expect(anda(L[6]!, 'antes')).toEqual([7, 6, 4, 3, 2, 1].map((n) => `Alerta ${n}`))
@@ -106,11 +117,22 @@ describe('la línea de tiempo', () => {
     expect(diasMarcados(ID, [6, 5, 4, 3, 2, 1, 0].map((k) => d(k, 0)))).toEqual([undefined, undefined, undefined, { g: 'critica', n: 2 }, undefined, { g: 'aviso', n: 1 }, undefined])
     expect(horaEnFila(Date.parse(d(5, 6)), 6, ID)).toBeCloseTo(30); expect(inicioHace(6, ID)).toBe(Date.parse(d(6, 0)))
   })
-  it('las que caen juntas van en un grupo con su número; al acercarse se separan; una larga no se traga a las de dentro', () => {
-    const E = Array.from({ length: 200 }, (_, i) => ({ e: { id: String(i) } as never, a: i * 3.6, b: i * 3.6 })), G = grupos(E, (h) => 100 + h, 0, 720, 24, 100, 820)
-    expect(G.length).toBeLessThanOrEqual(31); expect(G.reduce((n, g) => n + g.E.length, 0)).toBe(200); expect(G.every((g, i) => !i || g.x0 - G[i - 1]!.x0 >= 24)).toBe(true)
-    expect(grupos(E, (h) => 100 + h * 40, 0, 18, 24, 100, 820).every((g) => g.E.length === 1)).toBe(true)
-    const L = grupos([{ e: { id: 'larga' } as never, a: 0, b: 500 }, { e: { id: 'corta' } as never, a: 300, b: 301 }], (h) => 100 + h, 0, 720, 24, 100, 820); expect(L.map((g) => g.E.length)).toEqual([1, 1]); expect(L[0]!.x1).toBeLessThan(L[1]!.x0)
+  it('la que ya terminó no sigue abierta porque el bloque viejo aún no lo sepa', () => {
+    const i = Math.floor(hora.dia / 28), dia = (n: number) => msDe(n, 0, Z), pon = (k: number, L: Api.Evento[]) => poner('eventos', { id: ID, consulta: { desde: new Date(dia(k * 28)).toISOString(), hasta: new Date(dia((k + 1) * 28)).toISOString() } }, { eventos: L, faltan: 0 } as never)
+    const de = new Date(dia(i * 28) - 864e5).toISOString(), fin = new Date(dia(i * 28) + 36e5).toISOString()
+    pon(i - 1, [evento(1, de, { hasta: null, abierto: true })]); pon(i, [evento(1, de, { hasta: fin })])
+    expect(tramoDe(ID, dia(i * 28) - 2 * 864e5, hora.ms).L).toMatchObject([{ abierto: false, hasta: Date.parse(fin) }])
+  })
+  it('un día con más de lo que cabe en una respuesta se parte por horas: no se pierde ni se calla nada', () => {
+    const da = (de: number, a: number, L: Api.Evento[], faltan = 0) => poner('eventos', { id: ID, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString() } }, { eventos: L, faltan } as never), dia = (n: number) => msDe(n, 0, Z)
+    // El bloque de cuatro semanas, sus mitades hasta llegar al día, y ese día: siempre hay más de lo que vino.
+    let de = Math.floor(hora.dia / 28) * 28, n = 28; const lleno = de; da(dia(de), dia(de + n), [], 9); while (n > 1) { const m = n >> 1; da(dia(de), dia(de + m), [], 9); da(dia(de + m), dia(de + n), []); n = m }
+    const x = dia(lleno), media = x + 12 * 36e5, ve = () => tramoDe(ID, x, x + 864e5 - 1)
+    da(x, media, [evento(1, new Date(x + 36e5).toISOString())])
+    // La tarde aún no llega: se sabe que falta, y hasta dónde.
+    expect(ve().falta).toEqual([[media, x + 864e5]]); expect(ve().L).toHaveLength(1)
+    da(media, x + 864e5, [evento(2, new Date(media + 36e5).toISOString()), evento(1, new Date(x + 36e5).toISOString())])
+    expect(ve().falta).toEqual([]); expect(ve().L.map((e) => e.id)).toEqual([evento(1, '').id, evento(2, '').id])
   })
 })
 

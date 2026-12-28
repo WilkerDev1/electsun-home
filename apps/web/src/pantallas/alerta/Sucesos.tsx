@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { usarQuieto } from '../../contexto'
 import { ocultarAlerta, puedeOcultar } from '../../datos/alerta.ts'
 import { sinLecturas } from '../../datos/app.ts'
-import { sucesosDe, type Suceso } from '../../datos/ficha.ts'
+import { sabeSucesos, sucesosDe, type Suceso } from '../../datos/ficha.ts'
 import type { Item } from '../../datos/flota.ts'
 import { PONE, reloj, SALE } from '../../datos/modelo.ts'
 import { NOMBRE_TONO, PESO_TONO } from '../../graficas/tono.ts'
@@ -28,7 +28,7 @@ export function useOcultar() {
  * Tocarla abre su ficha; la X la quita de aquí, y solo a quien la toca.
  */
 export function Sucesos({ x, tramo, masEnHistorial }: { x: Item; tramo: Tramo; masEnHistorial?: () => void }) {
-  const [vista, pon] = useTramo(tramo), { ahora, sistema: s, mirar } = usarQuieto(), [ve, enseñar] = useState(false), T = sucesosDe(x, ahora), tapadas = T.filter((q) => q.oculta), S = ve ? T : T.filter((q) => !q.oculta), ocultar = useOcultar(), puede = puedeOcultar()
+  const [vista, pon] = useTramo(tramo), { ahora, sistema: s, mirar } = usarQuieto(), [ve, enseñar] = useState(false), T = sucesosDe(x, ahora), sabe = sabeSucesos(x), tapadas = T.filter((q) => q.oculta), S = ve ? T : T.filter((q) => !q.oculta), ocultar = useOcultar(), puede = puedeOcultar()
   const [ref, { w }] = useAncho<HTMLDivElement>(600), dedo = useMedia('(pointer: coarse)'), paso = dedo ? 47 : 31, equis = dedo ? 44 : 27, W = w - 46, X = (h: number) => 38 + (h / 24) * W, mano = useRef<{ x: number; v: Ventana } | null>(null), cerca = !esDia(vista), nada = s.tipo === 'aislado' ? 'Sin avisos hoy' : 'Sin avisos ni cortes de red hoy', suelta = () => { mano.current = null }
   const dice = (q: Suceso) => [q.cuando ?? reloj(q.h), q.dura].filter(Boolean).join(', '), ocupa = (q: Suceso, t: string, cierra: boolean) => 40 + (q.t.length + t.length) * 7.2 + (cierra ? equis : 12)
   // Lo más grave y lo más reciente eligen sitio primero; dos seguidos no se tapan: el otro baja un renglón. Lo que no cabe se cuenta.
@@ -42,7 +42,7 @@ export function Sucesos({ x, tramo, masEnHistorial }: { x: Item; tramo: Tramo; m
     {F.map(({ q, x0, izq, largo, fila, cierra, pie }) => <span key={`${q.id ?? ''}${q.t}${q.h}`} className={`suc ${q.g} ${izq ? 'izq' : ''} ${q.oculta ? 'tapada' : ''}`} style={{ left: x0, width: largo, top: 1 + fila * paso, height: paso - 2 }} onPointerEnter={() => mirar(q.h)} onPointerLeave={() => mirar(null)}>
       <button type="button" className="suc-a" onClick={() => toca(q)} aria-label={`${q.g === 'bien' ? '' : `${NOMBRE_TONO[q.g]}: `}${q.t}, ${dice(q)}`}><Icono n={q.n} t={15} /><b>{q.t}</b><small>{pie}</small></button>
       {cierra && <button type="button" className="suc-x" style={{ width: equis }} aria-label={q.oculta ? `Volver a mostrar ${q.t}` : `Ocultar ${q.t}`} title={q.oculta ? 'Volver a mostrar' : 'Ocultar'} onClick={() => ocultar(x.id, q.id!, !q.oculta)}><Icono n={q.oculta ? 'ojo' : 'cerrar'} t={14} /></button>}</span>)}
-    {!S.length && <span className="suc-0">{sinLecturas(x) ? 'Sin lecturas hoy' : tapadas.length ? 'Nada más hoy' : nada}</span>}
+    {!S.length && sabe !== null && <span className="suc-0">{!sabe ? '—' : sinLecturas(x) ? 'Sin lecturas hoy' : tapadas.length ? 'Nada más hoy' : nada}</span>}
     {cerca && <span className="carril-v" style={{ left: X(vista[0]), width: Math.max(14, X(vista[1]) - X(vista[0])) }} onPointerDown={(e: PointerEvent) => { mano.current = { x: e.clientX, v: vista }; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={(e: PointerEvent) => { const m = mano.current; if (m) pon(corre(m.v, ((e.clientX - m.x) / W) * 24)) }} onPointerUp={suelta} onPointerCancel={suelta} />}</div>
     {(tapadas.length > 0 || faltan > 0) && <div className="suc-p">{faltan > 0 && (masEnHistorial ? <button type="button" onClick={masEnHistorial}>y {faltan} más</button> : <span>y {faltan} más</span>)}{tapadas.length > 0 && <button type="button" aria-pressed={ve} onClick={() => enseñar(!ve)}><Icono n={ve ? 'ojono' : 'ojo'} t={15} />{ve ? 'Dejar de verlas' : tapadas.length === 1 ? '1 oculta' : `${tapadas.length} ocultas`}</button>}</div>}</div>
 }

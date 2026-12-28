@@ -4,7 +4,8 @@ import type { Foto, Hallazgo, Hecho } from '../../../datos/ficha.ts'
 import { duracion, num } from '../../../datos/modelo.ts'
 import { conHora, deTs, diaDe, relojDe } from './tiempo.ts'
 
-export const TIPOS = 'visita,cambio,hallazgo,alerta,cotizacion'
+/** Sin las alertas: con cientos en un mes, las visitas no cabían en la primera página. Esas van por `eventos`. */
+export const TIPOS = 'visita,cambio,hallazgo,cotizacion'
 const ESTADO: Record<string, Hallazgo['estado']> = { abierto: 'abierto', en_cotizacion: 'en cotización', resuelto: 'resuelto', descartado: 'resuelto' }
 export const hallazgoDe = (h: Api.FichaSistema['hallazgos'][number]): Hallazgo => ({ titulo: h.titulo, gravedad: h.severidad, estado: ESTADO[h.estado] ?? 'abierto', eq: '' })
 export const fotoDe = (f: Api.PaginaFotos['filas'][number]): Foto => ({ t: f.rotulo.split(': ').at(-1)!.split(' · ')[0]!, url: f.url, antes: f.tipo === 'antes', lugar: f.campo?.replace(/^(antes|despues)_/, '') })

@@ -13,7 +13,7 @@ import { Icono, type NombreIcono } from '../../iconos'
 import { useAncho } from '../../movimiento'
 import { Carga } from '../../ui/base'
 import { Acciones, Datos, Marca, type Tono } from '../campo/comun'
-import { cierraAlerta, ICONO_CARRIL } from './abre.ts'
+import { abreAlerta, cierraAlerta, ICONO_CARRIL } from './abre.ts'
 import { useOcultar } from './Sucesos'
 
 const TONO: Record<Gravedad, Tono> = { critica: 'mal', aviso: 'sol', info: 'cal' }
@@ -37,6 +37,16 @@ export function Ficha({ sistema, id, elegir, dentro }: { sistema: string; id: st
     <Otras f={f} elegir={elegir} />
     {campo && f.x && <Acciones x={f.x} visita={f.abierta} />}
   </div>
+}
+/** Lo mismo en corto, para la tarjeta del Historial: qué significa, su curva y por dónde seguir. */
+export function Corta({ sistema, id }: { sistema: string; id: string }) {
+  const f = fichaDeAlerta(sistema, id), { ir } = usar(), [mira, mirar] = useState<number | null>(null)
+  if (!f) return <div className="celda ht-c espera"><Carga t={36} /></div>
+  if (typeof f === 'string') return <div className="celda ht-c"><p>{f}</p><div className="ht-b"><button type="button" className="bt chico tono" onClick={() => reintentarFicha(sistema, id)}>Probar otra vez</button></div></div>
+  const p = f.prueba?.hay ? f.prueba : null, u = p?.series[0]?.u, S = p?.series.filter((s) => s.u === u) ?? []
+  return <div className={`celda ht-c alt-g ${f.g}`}><p>{f.significa}</p>
+    {p && u && <div className="alt-u"><span className="mini tinta2">{NOMBRE_U[u] ?? S[0]!.nombre}, {u}{S.length > 1 ? ` (${S.map((s) => s.nombre).join(', ')})` : ''}</span><Rato S={S} p={p} u={u} zona={f.zona} desde={f.desde} hasta={f.hasta} alto={112} mira={mira} mirar={mirar} nombre={`${NOMBRE_U[u] ?? S[0]!.nombre}, ${f.titulo}`} /></div>}
+    <div className="ht-b"><button type="button" className="bt chico en-sol" onClick={() => abreAlerta(sistema, id)}>Ver detalles</button><button type="button" className="bt chico tono" onClick={() => ir({ id: 'momento', de: sistema, eq: claveMomento(f.desde, sistema, id) })}><Icono n="grafica" t={18} />Ver en la gráfica</button></div></div>
 }
 /** Al cliente, pedir la revisión desde aquí, si toca y no la ha pedido. */
 function Pide({ id, sistema }: { id: string; sistema: string }) {

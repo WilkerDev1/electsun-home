@@ -4,13 +4,14 @@ import { BotonGarantias } from './Garantias'
 import { TecnicoDelSistema } from './Tecnico'
 import { EdificioDelSistema } from './Edificio'
 import { Cambios } from './Cambios'
-import { abreAlerta } from '../alerta/abre.ts'
-import { LineaTiempo } from '../alerta/Linea'
+import { inicioHace, type EventoL } from '../../datos/alerta.ts'
+import { Historia } from '../alerta/Historia'
+import type { Propio } from '../alerta/Tarjeta'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { usarQuieto } from '../../contexto'
 import { LinkDelSistema } from '../vincular/Vincular'
 import { anioEn, enlaceDe, escanea, escaneoDe, escribeA, estaSinLink, haceDe, puertoDe, pulsa, rejillaDe, type SeccionE } from '../../datos/app.ts'
-import { abiertosDe, cortesDe, fechaHace, haceTexto, historialDe, linkDatos, NOMBRE_CORTE, puestosDe, servicioDe, type Foto, type Hecho, linksDe, type LinkUno } from '../../datos/ficha.ts'
+import { abiertosDe, cortesDe, fechaHace, haceTexto, hechosHasta, historialDe, linkDatos, NOMBRE_CORTE, puestosDe, servicioDe, type Foto, type Hecho, linksDe, type LinkUno } from '../../datos/ficha.ts'
 import { comoLlegar, type Item } from '../../datos/flota.ts'
 import { duracion, num, reloj } from '../../datos/modelo.ts'
 import { stringsDe } from '../../datos/sistemas.ts'
@@ -19,7 +20,7 @@ import type { Forma } from '../../formas'
 import { horaEje } from '../../graficas/comun'
 import { Icono, type NombreIcono } from '../../iconos'
 import { quieto, useAncho } from '../../movimiento'
-import { BotonIcono, Cifra, Insignia } from '../../ui/base'
+import { BotonIcono, Carga, Cifra, Insignia } from '../../ui/base'
 import { FotoEstudio, piezaDe } from '../estudio'
 import { Senal } from '../equipos'
 import { nombreRed } from '../../datos/red.ts'
@@ -44,9 +45,6 @@ export function Equipos({ x, sel, elegir }: { x: Item; sel: string | null; elegi
 }
 
 // ── Historial ──
-const QUE: Record<Hecho['que'], [NombreIcono, Forma, string, string]> = { visita: ['visita', 'galleta4', 'var(--bienCaja)', 'var(--sobreBien)'], puesta: ['sol', 'soleada', 'var(--sol)', '#2B1700'], cambio: ['llave', 'galleta6', 'var(--bateriaCaja)', 'var(--sobreBateria)'], aviso: ['alerta', 'pentagono', 'var(--solCaja)', 'var(--sobreSol)'], cotizacion: ['factura', 'pentagono', 'var(--celda3)', 'var(--tinta)'] }
-/** Un aviso lleva la cara de su gravedad. */
-const AVISO: Record<NonNullable<Hecho['g']>, (typeof QUE)['aviso']> = { critica: ['alerta', 'estallido', 'var(--fallaViva)', '#1A0300'], aviso: QUE.aviso, info: ['info', 'galleta6', 'var(--calleCaja)', 'var(--sobreCalle)'] }
 /** Foto de una visita. En el prototipo la hacen el estudio y la escena; en la app, las que subió el técnico. */
 export function FotoVisita({ f, x, alto }: { f: Foto; x: Item; alto: number }) {
   const { ahora } = usarQuieto()
@@ -59,22 +57,27 @@ function AntesDespues({ a, b, x, alto }: { a: Foto; b: Foto; x: Item; alto: numb
   const [k, poner] = useState(50), ref = useRef<HTMLDivElement>(null), va = (cx: number) => { const r = ref.current!.getBoundingClientRect(); poner(Math.min(96, Math.max(4, ((cx - r.left) / r.width) * 100))) }
   return <div ref={ref} className="ad" style={{ height: alto }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); va(e.clientX) }} onPointerMove={(e) => e.buttons && va(e.clientX)}><FotoVisita f={b} x={x} alto={alto} /><div style={{ clipPath: `inset(0 ${100 - k}% 0 0)` }}><FotoVisita f={a} x={x} alto={alto} /></div><span className="ad-t">Antes</span><span className="ad-t der">Después</span><button type="button" className="ad-b" role="slider" aria-label="Corte entre antes y después" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k)} style={{ left: `${k}%` }} onKeyDown={(e) => { const d = { ArrowLeft: -5, ArrowRight: 5 }[e.key]; if (d) { e.preventDefault(); poner(Math.min(96, Math.max(4, k + d))) } }}><i><Icono n="comparar" t={18} /></i></button></div>
 }
-/** `partida`: con mucho ancho, las fotos a un lado y lo medido al otro. */
-function Detalle({ q, x, elegir, partida = 0 }: { q: Hecho; x: Item; elegir: (id: string) => void; /** El alto que tiene al lado: con él, las fotos van a la izquierda y lo llenan. */ partida?: number }) {
+/** Una visita, un cambio o una cotización por dentro. `partida`: con mucho ancho, las fotos a un lado y lo medido al otro. */
+function Detalle({ q, x, elegir, partida = 0, suelto }: { q: Hecho; x: Item; elegir: (id: string) => void; /** El alto que tiene al lado: con él, las fotos van a la izquierda y lo llenan. */ partida?: number; /** Su tarjeta ya dice qué es y cuándo. */ suelto?: boolean }) {
   const F = q.fotos ?? [], par = (a: Foto) => F.some((f) => !f.antes && (f.pieza ?? f.lugar) === (a.pieza ?? a.lugar)), a = F.find((f) => f.antes && par(f)) ?? F.find((f) => f.antes), b = a && F.find((f) => !f.antes && (f.pieza ?? f.lugar) === (a.pieza ?? a.lugar)), resto = F.filter((f) => f !== a && f !== b), top = Math.max(...(q.strings ?? [1])), caras = q.caras ? [...new Set(q.caras)] : [''], dos = partida > 0 && F.length > 0, filas = 1 + +!!q.de + +!!q.medidas + (q.hallazgos?.length ?? 0) + +((q.que === 'visita' || q.que === 'puesta') && !!q.visita), pila = dos && partida > 440 && !!a && resto.length > 0, alto = !dos ? 190 : pila ? (partida - 32) / 2 : Math.max(230, partida - 24)
-  return <div className="bloque hist-d" data-dos={dos || undefined} data-pila={pila || undefined} style={{ ['--n' as string]: filas, ['--m' as string]: filas - 1 }}><div className="celda"><div className="fila entre" style={{ alignItems: 'flex-start', gap: 12 }}><div className="crece"><h3 className="titular">{q.titulo}</h3><p className="etiqueta tinta2">{q.cuando ? `${q.cuando}${q.hasta ? ` a ${q.hasta}` : ''}` : q.hace < 1 ? 'Hoy' : `${fechaHace(q.hace)}, ${haceTexto(q.hace)}`}</p></div>{q.salud && <span className="hist-s"><Aro f={q.salud / 100} t={40} c={q.salud > 84 ? 'var(--bien)' : 'var(--sol)'} /><b>{q.salud}</b></span>}</div><p className="fila hist-q"><Icono n={q.que === 'aviso' ? 'reloj' : 'personas'} t={18} />{q.lapso ? `${q.lapso[0]!.toUpperCase()}${q.lapso.slice(1)}${q.quien && `, ${q.quien}`}` : q.quien}{q.dura ? `, ${duracion(Math.round(q.dura * 12) / 12)}` : ''}</p></div>
+  return <div className="bloque hist-d" data-dos={dos || undefined} data-pila={pila || undefined} style={{ ['--n' as string]: filas, ['--m' as string]: filas - 1 }}>{(!suelto || q.quien || q.salud || q.detalle) && <div className="celda"><div className="fila entre" style={{ gap: 12 }}><div className="crece">{!suelto && <><h3 className="titular">{q.titulo}</h3><p className="etiqueta tinta2">{q.hace < 1 ? 'Hoy' : `${fechaHace(q.hace)}, ${haceTexto(q.hace)}`}</p></>}{q.quien && <p className="fila hist-q"><Icono n="personas" t={18} />{q.quien}{q.dura ? `, ${duracion(Math.round(q.dura * 12) / 12)}` : ''}</p>}{q.detalle && <p className="hist-q">{q.detalle}</p>}</div>{q.salud && <span className="hist-s"><span><Aro f={q.salud / 100} t={44} c={q.salud > 84 ? 'var(--bien)' : 'var(--sol)'} /><b>{q.salud}</b></span><small className="tinta2">Salud</small></span>}</div></div>}
     {q.de && <div className="celda cambio"><span><small className="tinta2">Retirado</small><b>{q.de}</b></span><Icono n="derecha" t={22} /><span><small className="tinta2">Instalado</small><b>{q.a}</b></span></div>}
     {F.length > 0 && <div className="celda fotos">{a && b && <AntesDespues a={a} b={b} x={x} alto={alto} />}<div className="fotos-r" data-n={(a && b ? resto : F).length}>{(a && b ? resto : F).map((f) => <figure key={f.t}><FotoVisita f={f} x={x} alto={alto} /><figcaption>{f.t}</figcaption></figure>)}</div></div>}
     {q.medidas && <div className="celda med-c" data-muchas={q.medidas.length > 4 || undefined}><div className="med-v">{q.medidas.map((m) => <span key={m.t}><small className="tinta2">{m.t}</small><b>{m.v}</b></span>)}</div>{q.strings && <div className="med-s" role="img" aria-label={`Corriente por string: ${q.strings.map((v) => num(v)).join(', ')} A`}><small className="tinta2">Corriente por string, A</small><div>{caras.map((k) => { const G = q.strings!.map((v, i) => ({ v, i })).filter(({ i }) => !k || q.caras![i] === k), alto = Math.max(...G.map((z) => z.v)); return <div key={k} className="med-g" style={{ flexGrow: G.length }}><div>{G.map(({ v, i }) => <span key={i} className={v < alto * 0.7 ? 'mal' : ''}><i style={{ height: `${(v / top) * 34}px` }} />{num(v, 0)}</span>)}</div>{k && <small className="tinta2">{k}</small>}</div> })}</div></div>}</div>}
     {q.hallazgos?.map((h, i) => <button type="button" className="celda hall" key={`${i}${h.titulo}`} onClick={() => elegir(h.eq === 'paneles' ? 's0' : h.eq)}><span className={`t-est ${h.estado === 'resuelto' ? 'bien' : 'aviso'}`}><Icono n={h.estado === 'resuelto' ? 'hecho' : 'alerta'} t={16} /></span><span className="crece">{h.titulo}</span><span className="pildora">{h.estado === 'resuelto' ? 'Resuelto' : 'Abierto'}</span></button>)}
     {(q.que === 'visita' || q.que === 'puesta') && q.visita && <div className="celda" style={{ flexDirection: 'row', gap: 8 }}><button type="button" className="bt chico tono" onClick={() => abreInforme(q.visita!)}><Icono n="documento" t={18} />Informe</button></div>}</div>
 }
+/** Lo de una visita, un cambio o un papel, que llega aparte de la lista. */
+function DeEse({ e, x, elegir, ancho }: { e: EventoL; x: Item; elegir: (id: string) => void; ancho: number }) {
+  const { M, falta } = hechosHasta(x, e.desde), q = M.get(e.id), { papel, ir } = usarQuieto(), coti = papel === 'admin' && /^cotizacion:(.+)/.exec(e.id)?.[1]
+  if (!q && falta) return <div className="celda ht-c espera"><Carga t={36} /></div>
+  return <>{q ? <Detalle q={q} x={x} elegir={elegir} suelto={!ancho} partida={ancho > 980 ? 440 : 0} /> : <div className="celda ht-c">{ancho > 0 && <h3 className="titular">{e.t}</h3>}<p>{[e.cuando, e.dato].filter(Boolean).join(', ')}</p></div>}{coti && <div className="celda ht-c"><div className="ht-b"><button type="button" className="bt chico tono" onClick={() => ir({ id: 'cotizaciones', de: coti })}><Icono n="factura" t={18} />Ver cotización</button></div></div>}</>
+}
+/** Lo que una visita dejó abierto, a la vista sin abrirla. */
+function Abiertos({ e, x }: { e: EventoL; x: Item }) { const n = hechosHasta(x, e.desde).M.get(e.id)?.hallazgos?.filter((h) => h.estado !== 'resuelto').length; return n ? <span className="pildora aviso">{n} abierto{n > 1 && 's'}</span> : null }
 export function Historial({ x, elegir, pide }: { x: Item; elegir: (id: string) => void; pide?: string | null }) {
-  const L = historialDe(x), [ref, { w }] = useAncho<HTMLDivElement>(900), ancha = w > 720, [id, abrir] = useState<string | null>(null), actual = L.find((q) => q.id === id) ?? (ancha ? L.find((q) => q.fotos) ?? L[0] ?? null : null)
-  useEffect(() => { if (pide) abrir(pide) }, [pide])
-  const linea = <LineaTiempo sistema={x.id} />
-  if (!L.length) return <>{linea}<div ref={ref} className="bloque"><div className="celda b-nada nada-g"><Icono n="reloj" t={30} />Sin visitas ni cambios anotados</div></div><Cambios x={x} /></>
-  return <>{linea}<div ref={ref} className="hist" data-ancha={ancha}><ol className="bloque hist-l"><li className="celda" style={{ padding: 8 }}>{L.map((q) => { const [n, f, c, t] = q.g ? AVISO[q.g] : QUE[q.que], on = actual?.id === q.id, abiertos = q.hallazgos?.filter((h) => h.estado !== 'resuelto').length; return <div key={q.id}><button type="button" className="hecho-b" aria-pressed={on} aria-expanded={ancha ? undefined : on} onClick={() => { const a = /^(?:alerta|apagon):([^:]+)/.exec(q.id)?.[1]; if (a) return abreAlerta(x.id, a); abrir(on && !ancha ? null : q.id) }}><Insignia n={n} de={f} a="circulo" t={40} fondo={c} tinta={t} icono={20} activa={on} /><span className="crece"><b>{q.titulo}</b><small className="tinta2">{q.cuando ? [q.cuando, q.lapso].filter(Boolean).join(', ') : q.hace < 1 ? 'Hoy' : fechaHace(q.hace)}</small></span>{!!abiertos && <span className="pildora aviso">{abiertos}<span className="ab-t"> abierto{abiertos > 1 && 's'}</span></span>}{q.salud && <span className="hist-n">{q.salud}</span>}</button>{!ancha && on && <Detalle q={q} x={x} elegir={elegir} />}</div> })}{!L.length && <p className="vacia"><Icono n="reloj" t={22} />Nada anotado</p>}</li></ol>{ancha && actual && <Detalle key={actual.id} q={actual} x={x} elegir={elegir} partida={w > 1560 ? Math.min(620, Math.max(300, L.length * 60 + 16)) : 0} />}</div><Cambios x={x} /></>
+  const propio: Propio = { dentro: (e, ancho) => (e.alerta || e.carril === 'conexion' ? null : <DeEse key={e.id} e={e} x={x} elegir={elegir} ancho={ancho} />), marca: (e) => e.carril === 'visitas' && <Abiertos e={e} x={x} /> }, q = pide ? historialDe(x).find((h) => h.id === pide) : undefined
+  return <><Historia key={x.id} sistema={x.id} papeles propio={propio} pide={q ? { id: q.id, ms: inicioHace(q.hace, x.id) + 432e5 } : null} /><Cambios x={x} /></>
 }
 
 // ── Servicio ──

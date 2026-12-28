@@ -178,7 +178,7 @@ describe('la ficha', () => {
 })
 
 describe('los eventos de un rato', () => {
-  const eventos = (desde: Date, hasta: Date, token = tecnico) => e.ok<Api.EventosSistema>('GET', `/sistemas/${casa}/eventos?desde=${desde.toISOString()}&hasta=${hasta.toISOString()}`, { token })
+  const eventos = (desde: Date, hasta: Date, token = tecnico, mas = '') => e.ok<Api.EventosSistema>('GET', `/sistemas/${casa}/eventos?desde=${desde.toISOString()}&hasta=${hasta.toISOString()}${mas}`, { token })
   it('cada cosa en su carril, cada corte en su sitio, y lo que empezó antes también entra', async () => {
     const d = (h: number) => hace(h * HORA), iso = (h: number) => d(h).toISOString()
     await pon({ desde: d(100) })
@@ -204,6 +204,52 @@ describe('los eventos de un rato', () => {
     const r = await eventos(m(4000), m(0)), suyo = await eventos(m(4000), m(0), cliente), otros = r.eventos.filter((x) => x.carril !== 'red').length
     expect([r.eventos.length, r.eventos.at(-1)!.titulo, r.faltan]).toEqual([2000, 'Corte de red', 2 + otros])
     expect([suyo.eventos.filter((x) => x.carril === 'red').map((x) => x.titulo), suyo.faltan]).toEqual([['Corte de red', 'Corte de red'], 0])
+  })
+  it('cada una lleva su dato corto, sacado de lo guardado o de sus lecturas; el cliente no recibe lo del fabricante', async () => {
+    await lee(CASA)
+    const d = (min: number) => hace(min * MIN), lecturas = (desde: number, V: Record<string, number>[]) => e.ctx.bd.insert(t.crudo).values(V.map((v, i) => ({ sistemaId: casa, ts: new Date(d(desde).getTime() + i * MIN), origen: 'emulado' as const, valores: { ...CASA, ...v }, fallidas: [] })))
+    await lecturas(300, [{ 'bateria.soc': 14 }, { 'bateria.soc': 10 }, { 'bateria.soc': 12 }]); await lecturas(200, [{ 'red.tension': 104.2 }, { 'red.tension': 108.7 }]); await lecturas(100, [{ 'bateria.temperatura': 51.4 }, { 'bateria.temperatura': 49 }])
+    await pon({ desde: d(300), hasta: d(297), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
+    await pon({ desde: d(200), hasta: d(198), codigo: 'red.voltaje', clase: 'red', asunto: 'voltaje_calle' })
+    await pon({ desde: d(150), hasta: d(149), codigo: 'red.golpe', clase: 'red', gravedad: 'info', asunto: 'voltaje_calle', titulo: 'Inestabilidad en la red', golpe: { saltos: 3, mayorV: 6.2 } as Fila['golpe'] })
+    await pon({ desde: d(100), hasta: d(98), codigo: 'bateria_caliente', clase: 'bateria', asunto: 'bateria_caliente' })
+    await pon({ desde: d(50), hasta: d(40), tecnico: 'F12 Texto del fabricante' })
+    // Sin lecturas de ese rato no se dice nada: ni cero ni inventado.
+    await pon({ desde: d(30 * 24 * 60), hasta: d(30 * 24 * 60 - 5), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
+    const de = async (token: string) => (await eventos(hace(40 * DIA), hace(0), token)).eventos.filter((x) => x.alertaId).map((x) => x.dato)
+    expect(await de(tecnico)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', '3 saltos, hasta 6.2 V', 'llegó a 51.4 °C', 'F12 Texto del fabricante'])
+    expect(await de(cliente)).toEqual([null, 'bajó a 10 %', '104.2 a 108.7 V', 'llegó a 51.4 °C', null])
+  })
+  it('la que volvió a pasar lleva en cada vez lo suyo, y lo que sale de medias va con ≈', async () => {
+    await lee(CASA)
+    const d = (min: number) => hace(min * MIN), soc = (desde: number, V: number[]) => e.ctx.bd.insert(t.crudo).values(V.map((v, i) => ({ sistemaId: casa, ts: new Date(d(desde).getTime() + i * MIN), origen: 'emulado' as const, valores: { ...CASA, 'bateria.soc': v }, fallidas: [] })))
+    await soc(300, [14, 10, 12]); await soc(200, [19, 18, 19])
+    await pon({ desde: d(300), hasta: d(198), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja', veces: 2, episodios: [[d(300).toISOString(), d(298).toISOString()], [d(200).toISOString(), null]] })
+    await pon({ desde: d(150), hasta: d(120), codigo: 'red.golpe', clase: 'red', gravedad: 'info', asunto: 'voltaje_calle', titulo: 'Inestabilidad en la red', veces: 2, golpe: { saltos: 3, mayorV: 6.2 } as Fila['golpe'], episodios: [[d(150).toISOString(), d(149).toISOString()], [d(121).toISOString(), null]] })
+    // De hace un mes solo queda el cubo, que es una media: 15 puede haber sido 10 y 20.
+    const viejo = new Date(Math.floor(d(30 * 24 * 60).getTime() / (5 * MIN)) * 5 * MIN)
+    await e.ctx.bd.insert(t.cubos).values({ ...(await e.ctx.bd.select().from(t.cubos).where(eq(t.cubos.sistemaId, casa)).limit(1))[0]!, ts: viejo, soc: 15, origen: 'emulado' })
+    await pon({ desde: viejo, hasta: new Date(viejo.getTime() + 10 * MIN), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' })
+    const datos = async (a: Date, b: Date) => (await eventos(a, b)).eventos.filter((x) => x.alertaId).map((x) => x.dato)
+    expect(await datos(hace(40 * DIA), hace(0))).toEqual(['bajó a ≈ 15 %', 'bajó a 10 %', 'bajó a 18 %', null, '3 saltos, hasta 6.2 V'])
+    // Pidiendo solo la segunda, lo suyo.
+    expect(await datos(d(210), d(190))).toEqual(['bajó a 18 %'])
+  })
+  it('la cuenta por días dice lo mismo que los eventos, con lo que cada quien ve, y cuánto llegó a durar', async () => {
+    const dias = (token: string, papeles = '') => e.ok<Api.DiasEventos>('GET', `/sistemas/${casa}/eventos/dias${papeles}`, { token }), d = (h: number) => hace(h * HORA)
+    await pon({ desde: d(24 * 200), hasta: d(24 * 190), gravedad: 'critica' })
+    await pon({ desde: d(8), hasta: d(2), codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', veces: 2, episodios: [[d(8).toISOString(), d(7).toISOString()], [d(3).toISOString(), null]] })
+    await pon({ desde: d(5), hasta: d(5), codigo: 'red.golpe', clase: 'red', gravedad: 'info', titulo: 'Inestabilidad en la red' })
+    await pon({ desde: d(4), codigo: 'garantia.x.0', clase: 'garantia', asunto: 'garantia' })
+    for (const token of [tecnico, cliente]) for (const p of ['', '?papeles=true']) {
+      const r = await dias(token, p), todos = (await eventos(hace(399 * DIA), hace(-HORA), token, p.replace('?', '&'))).eventos, suma = (L: { carril: string; n: number }[]) => L.reduce<Record<string, number>>((m, x) => ({ ...m, [x.carril]: (m[x.carril] ?? 0) + x.n }), {})
+      const desde = hace(398 * DIA).toISOString().slice(0, 10)
+      expect(suma(r.dias.filter((x) => x.dia >= desde))).toEqual(suma(todos.map((x) => ({ carril: x.carril, n: 1 }))))
+      expect(!!suma(r.dias).papeles).toBe(!!p)
+      expect(suma(r.dias).red).toBe(token === tecnico ? 3 : 2)
+    }
+    const larga = (await dias(tecnico)).dias.find((x) => x.gravedad === 'critica')!
+    expect((Date.parse(larga.hasta!) - Date.parse(larga.dia)) / DIA).toBe(10)
   })
   it('un rango al revés o de más de 400 días, no', async () => {
     for (const [x, y] of [[0, 5], [500 * 24, 0]] as const) expect((await e.pedir('GET', `/sistemas/${casa}/eventos?desde=${hace(x * HORA).toISOString()}&hasta=${hace(y * HORA).toISOString()}`, { token: tecnico })).estado).toBe(400)

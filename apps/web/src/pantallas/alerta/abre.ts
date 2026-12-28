@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import type { Carril } from '../../datos/alerta.ts'
 import type { NombreIcono } from '../../iconos'
 /** La cara de cada carril, igual en la ficha y en la línea de tiempo. */
-export const ICONO_CARRIL: Record<Carril, NombreIcono> = { red: 'poste', inversor: 'inversor', bateria: 'bateria', strings: 'panel', conexion: 'link', visitas: 'llave', cambios: 'recoger' }
+export const ICONO_CARRIL: Record<Carril, NombreIcono> = { red: 'poste', inversor: 'inversor', bateria: 'bateria', strings: 'panel', conexion: 'link', visitas: 'llave', cambios: 'recoger', papeles: 'documento' }
 export interface Cual { sistema: string; id: string }
 let abierta: Cual | null = null; const oyen = new Set<() => void>()
 const pon = (q: Cual | null) => { abierta = q; oyen.forEach((f) => f()) }

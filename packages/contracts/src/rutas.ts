@@ -123,6 +123,7 @@ export const RUTAS = {
   alertas: { metodo: 'GET', ruta: '/sistemas/:id/alertas', resumen: 'Alertas activas y pasadas', roles: todos, params: ID, consulta: z.strictObject({ activas: z.stringbool().optional() }), salida: z.array(a.Alerta) },
   fichaAlerta: { metodo: 'GET', ruta: '/sistemas/:id/alertas/:alerta', resumen: 'Una alerta con lo que significa, la curva que la prueba y las otras veces', roles: todos, params: ID.extend({ alerta: z.uuid() }), salida: e.FichaAlerta },
   eventos: { metodo: 'GET', ruta: '/sistemas/:id/eventos', resumen: 'Todo lo que le pasó entre dos momentos, hasta 400 días, por carriles', roles: todos, params: ID, consulta: e.ConsultaEventos, salida: e.EventosSistema },
+  diasEventos: { metodo: 'GET', ruta: '/sistemas/:id/eventos/dias', resumen: 'Cuántas cosas pasaron cada día, por carriles, desde la primera', roles: todos, params: ID, consulta: e.ConsultaDiasEventos, salida: e.DiasEventos },
 
   visitas: { metodo: 'GET', ruta: '/sistemas/:id/visitas', resumen: 'Historial de mantenimiento. El cliente ve las cerradas y, sin su contenido, las que están por hacer o en marcha', roles: todos, params: ID, salida: z.array(a.VisitaResumen) },
   crearVisita: { metodo: 'POST', ruta: '/sistemas/:id/visitas', resumen: 'Programar una visita, también desde una alerta, solicitud o hallazgo', roles: campo, params: ID, entrada: a.EntradaVisita, salida: a.VisitaResumen },

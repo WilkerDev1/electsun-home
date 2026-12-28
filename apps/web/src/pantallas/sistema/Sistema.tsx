@@ -87,8 +87,13 @@ export function Averiar({ a, cerrar }: { a: Acciones; cerrar: () => void }) {
 export function ConItem({ x, children }: { x: Item; children: ReactNode }) { const { ahora } = usarQuieto(); return <ConSistema sistema={sistemaDe(x)} dia={diaFlota(x, ahora)} estado={estadoDe(x)}>{children}</ConSistema> }
 /** Anterior y siguiente en el mismo orden en que estaba la lista. */
 export function useVecinos(id: string) { const L = recordado<string[]>('tec-orden', FLOTA.map((x) => x.id)), O = L.includes(id) ? L : FLOTA.map((x) => x.id), i = O.indexOf(id); return { i, n: O.length, antes: O[(i - 1 + O.length) % O.length]!, luego: O[(i + 1) % O.length]! } }
+/** De unas secciones con su sitio en la pantalla, cuál se está viendo. */
+export function seccionVista(R: { s: string; a: number; b: number }[], arriba: number, alto: number, raya: number): string | undefined {
+  const i = R.findLastIndex((r) => r.a <= raya), q = R[i], z = R[i + 1], seVe = (r: { a: number; b: number }) => Math.max(0, Math.min(alto, r.b) - Math.max(arriba, r.a))
+  return q && z && q.a < arriba - 8 && seVe(q) < (q.b - q.a) / 2 && seVe(z) > alto * 0.3 && seVe(z) > seVe(q) ? z.s : q?.s
+}
 /**
- * Qué sección se está viendo: la que cruza una línea que va arriba y, en la última pantalla, baja hasta el borde de abajo. `activa` cambia cuando se cambian las secciones por otras: hay que volver a mirarlas. Así una
+ * Qué sección se está viendo: la que cruza una línea que va arriba y, en la última pantalla, baja hasta el borde de abajo. Si de la de arriba solo queda el final y la siguiente ya ocupa más, es la siguiente. `activa` cambia cuando se cambian las secciones por otras: hay que volver a mirarlas. Así una
  * última sección corta también se marca. La que se tocó en las pestañas se queda marcada hasta que se desplace a mano.
  */
 export function useSeccion(activa: string | boolean, lista: readonly string[], arriba: number) {
@@ -96,7 +101,7 @@ export function useSeccion(activa: string | boolean, lista: readonly string[], a
   useEffect(() => {
     if (!activa) return
     let pedida: string | null = null, cuadro = 0
-    const mide = () => { cuadro = 0; if (pedida) return; const falta = document.documentElement.scrollHeight - innerHeight - scrollY, baja = scrollY > 4 ? Math.min(1, Math.max(0, 1 - falta / innerHeight)) : 0, raya = arriba + 40 + baja * (innerHeight - arriba - 40); let p = lista[0]!; for (const s of lista) { const n = document.getElementById(`sec-${s}`); if (n && n.getBoundingClientRect().top <= raya) p = s } poner(p) }
+    const mide = () => { cuadro = 0; if (pedida) return; const falta = document.documentElement.scrollHeight - innerHeight - scrollY, baja = scrollY > 4 ? Math.min(1, Math.max(0, 1 - falta / innerHeight)) : 0, raya = arriba + 40 + baja * (innerHeight - arriba - 40); const R = lista.flatMap((s) => { const r = document.getElementById(`sec-${s}`)?.getBoundingClientRect(); return r ? [{ s, a: r.top, b: r.bottom }] : [] }); poner(seccionVista(R, arriba, innerHeight, raya) ?? lista[0]!) }
     const rueda = () => { cuadro ||= requestAnimationFrame(mide) }, pide = (e: Event) => { pedida = (e as CustomEvent<string>).detail; if (lista.includes(pedida)) poner(pedida); else pedida = null }, suelta = (e: Event) => { if (e.type === 'keydown' && !/^(Arrow|Page|Home|End| )/.test((e as KeyboardEvent).key)) return; pedida = null }
     mide(); addEventListener('scroll', rueda, { passive: true }); addEventListener('resize', rueda); addEventListener('seccion', pide); for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) addEventListener(t, suelta, { passive: true })
     return () => { cancelAnimationFrame(cuadro); removeEventListener('scroll', rueda); removeEventListener('resize', rueda); removeEventListener('seccion', pide); for (const t of ['wheel', 'touchmove', 'keydown', 'pointerdown']) removeEventListener(t, suelta) }

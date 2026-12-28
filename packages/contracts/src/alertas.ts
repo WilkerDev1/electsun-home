@@ -10,8 +10,8 @@ const id = z.uuid()
 const ts = z.iso.datetime()
 const numero = z.number().nullable()
 
-/** Por dónde va cada cosa en la línea de tiempo. */
-export const Carril = z.enum(['red', 'inversor', 'bateria', 'strings', 'conexion', 'visitas', 'cambios'])
+/** Por dónde va cada cosa en la línea de tiempo. `papeles`: cotizaciones y lo que está por vencer; solo llega si se pide. */
+export const Carril = z.enum(['red', 'inversor', 'bateria', 'strings', 'conexion', 'visitas', 'cambios', 'papeles'])
 export const Evento = z.strictObject({
   id: z.string(),
   carril: Carril,
@@ -25,8 +25,10 @@ export const Evento = z.strictObject({
   /** La ficha que se abre al tocarlo. */
   alertaId: id.nullable(),
   visitaId: id.nullable(),
+  /** Lo que lo explica en pocas letras, según quién pregunta: «bajó a 10 %», «3 saltos, hasta 6.2 V». Nulo: no hay nada corto que decir. */
+  dato: z.string().nullable(),
 })
-export const ConsultaEventos = z.strictObject({ desde: ts, hasta: ts })
+export const ConsultaEventos = z.strictObject({ desde: ts, hasta: ts, papeles: z.stringbool().optional() })
 export const EventosSistema = z.strictObject({
   desde: ts,
   hasta: ts,
@@ -34,6 +36,19 @@ export const EventosSistema = z.strictObject({
   eventos: z.array(Evento),
   /** Los que no caben, siempre los más antiguos. */
   faltan: z.int(),
+})
+
+/** Cuánto pasó cada día desde el principio, sin decir qué: para ver dónde se junta y llegar a una fecha sin pedirlo todo. */
+export const ConsultaDiasEventos = z.strictObject({ papeles: z.stringbool().optional() })
+export const DiasEventos = z.strictObject({
+  /** Lo primero que hay. Nulo: nada. */
+  primero: ts.nullable(),
+  /** Del más antiguo al más reciente. Cada cosa cuenta una vez, el día en que empezó. */
+  dias: z.array(z.strictObject({
+    dia: z.iso.date(), carril: Carril, gravedad: Gravedad.nullable(), n: z.int(),
+    /** Hasta qué día llegó la más larga. Nulo: ninguna pasó de ese día al siguiente. */
+    hasta: z.iso.date().nullable(),
+  })),
 })
 
 /** La curva de lo que activó una alerta, desde un poco antes hasta un poco después. */
@@ -83,5 +98,6 @@ type S<T extends z.ZodType> = z.output<T>
 export type Carril = S<typeof Carril>
 export type Evento = S<typeof Evento>
 export type EventosSistema = S<typeof EventosSistema>
+export type DiasEventos = S<typeof DiasEventos>
 export type PruebaAlerta = S<typeof PruebaAlerta>
 export type FichaAlerta = S<typeof FichaAlerta>

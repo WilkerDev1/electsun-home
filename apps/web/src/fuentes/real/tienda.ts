@@ -28,7 +28,7 @@ const RELOJ = 'electsun.reloj', recordado = () => { try { return Number(localSto
 let fuente: Fuente | null = null, desvio = recordado(), contacto = 0, enCurso = 0, avisado: ReturnType<typeof setTimeout> | null = null, latido: ReturnType<typeof setInterval> | null = null, dejar: (() => void) | null = null, seguido: string | null = null
 const enFila: (() => void)[] = [], A_LA_VEZ = 4
 /** Lo que se guarda para verlo sin señal. Las curvas largas se vuelven a pedir. */
-const CON_COPIA = new Set<NombreRuta>(['listaCotizacionesTodas', 'listaFacturas', 'listaSolicitudes', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'solicitudes', 'fichaCliente', 'sistema', 'semana', 'tecnicos', 'rendimientoFlota', 'flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo', 'rendimiento', 'ahorro', 'calle', 'calor', 'relojCasa', 'clima', 'bateria', 'visitas', 'proximaVisita', 'cotizaciones', 'facturas', 'documentos', 'miVista', 'vistaSistema', 'plantillasVista'])
+const CON_COPIA = new Set<NombreRuta>(['listaCotizacionesTodas', 'listaFacturas', 'listaSolicitudes', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos', 'solicitudes', 'fichaCliente', 'sistema', 'semana', 'tecnicos', 'rendimientoFlota', 'flota', 'fichaSistema', 'instalacion', 'historia', 'historial', 'alertas', 'eventos', 'diasEventos', 'pronostico', 'miAgenda', 'visita', 'campoVisita', 'catalogo', 'rendimiento', 'ahorro', 'calle', 'calor', 'relojCasa', 'clima', 'bateria', 'visitas', 'proximaVisita', 'cotizaciones', 'facturas', 'documentos', 'miVista', 'vistaSistema', 'plantillasVista'])
 
 export const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
 /** `f` corre en cada publicación, en el orden en que se apuntó, antes de que se repinte nada. */
@@ -105,7 +105,8 @@ export function fallos(): { vacio: Vacio | null; caido: boolean; viejo: number |
 /** «Reintentar»: lo que falló se pide ya, y mientras va se vuelve a ver que carga. */
 export function reintentar() { abre(); for (const c of casillas.values()) if (c.error) { c.error = null; c.intentos = 0; c.en = 0; c.espera = 0 } publicar() }
 /** Que se vuelva a pedir la próxima vez que alguien lo lea; lo que había se sigue viendo. */
-export function caduca(n: NombreRuta, id?: string) { for (const [k, c] of casillas) if (k.startsWith(`${n}|${id ?? ''}`)) { c.en = 0; c.espera = 0 } pronto() }
+/** Lo que se ve en el Historial sale de tres peticiones: cambia una, cambian las tres. */
+export function caduca(n: NombreRuta, id?: string) { if (n === 'historial') { caduca('eventos', id); caduca('diasEventos', id) } for (const [k, c] of casillas) if (k.startsWith(`${n}|${id ?? ''}`)) { c.en = 0; c.espera = 0 } pronto() }
 
 const turno = (f: () => Promise<void>) => { const va = () => { enCurso++; void f().finally(() => { enCurso--; enFila.shift()?.() }) }; enCurso < A_LA_VEZ ? va() : enFila.push(va) }
 async function pide<N extends NombreRuta>(n: N, p: Peticion<N>, k: string, c: Casilla) {
@@ -191,6 +192,8 @@ export function recibir<N extends NombreRuta>(n: N, p: Peticion<N>, v: Salida<N>
 }
 /** Pone al día lo que se sabe con algo que ya entró en el servidor. Falso: no se tenía. */
 export function retocar<N extends NombreRuta>(n: N, p: Peticion<N>, f: (v: Salida<N>) => Salida<N>): boolean { const c = casillas.get(claveDe(n, p)); if (c?.v === undefined) return false; recibir(n, p, f(c.v as Salida<N>)); return true }
+/** Deja en el aparato lo que se cambió aquí y el servidor ya aceptó. Sin esto, al volver a abrir saldría un momento lo de antes. */
+export function copiar<N extends NombreRuta>(n: N, p: Peticion<N> = {}) { const k = claveDe(n, p), v = casillas.get(k)?.v; if (v !== undefined && CON_COPIA.has(n)) void guardarCopia(COPIA_DATO + k, v) }
 /** La hora de verdad, también sin señal: lo que alguien hace ahora pasa ahora, aunque lo que se ve sea de antes. */
 export const ahoraMs = () => Date.now() + desvio
 /** Lo que no va en JSON, como subir un documento: con la sesión de quien está dentro. */

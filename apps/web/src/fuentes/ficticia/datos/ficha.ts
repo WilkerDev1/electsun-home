@@ -245,6 +245,8 @@ export function hechosDe(x: Item, ahora: number): Hecho[] {
   const c = x.sinLink ? null : casoEntero(x, ahora), t = c && c.prueba !== 'puesta' ? cuandoCaso(c) : null
   return t ? [{ id: 'abierto', hace: 0, ...t, lapso: `sigue abierto, ${t.lapso}`, que: 'aviso', titulo: c!.titulo, quien: '' }, ...historialDe(x)] : historialDe(x)
 }
+export const ultimoAvisoDe = (x: Item): Hecho | undefined => historialDe(x).find((q) => q.que === 'aviso')
+export function hechosHasta(x: Item, _ms: number): { M: Map<string, Hecho>; falta: boolean } { return { M: new Map(historialDe(x).map((q) => [q.id, q])), falta: false } }
 export const abiertosDe = (x: Item) => historialDe(x).flatMap((q) => (q.hallazgos ?? []).filter((z) => z.estado !== 'resuelto').map((z, i) => ({ ...z, id: `${q.id}-${i}`, hace: q.hace })))
 
 // ── Servicio ──
@@ -272,6 +274,7 @@ export function cortesDe(x: Item, ahora: number): Corte[] {
 export const NOMBRE_CORTE = { luz: 'Sin red eléctrica', internet: 'Sin internet', inversor: 'El inversor no contestó' }
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. */
 export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'poste' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; g: 'critica' | 'aviso' | 'info' | 'bien'; id?: string; oculta?: boolean; cuando?: string; dura?: string }
+export const sabeSucesos = (_x: Item): boolean | null => true
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const L: Suceso[] = []
   if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, g: 'critica' })
