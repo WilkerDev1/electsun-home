@@ -139,6 +139,16 @@ describe('la ficha', () => {
     expect(f.hacer.quien).toBe('nadie')
     expect(f.prueba === null || (f.prueba.fuente === null && !f.prueba.series.length && !f.prueba.puntos.length)).toBe(true)
   })
+  it('con más lecturas de las que caben en la curva, los extremos son los leídos y no la media de su grupo', async () => {
+    await lee(CASA)
+    const id = await pon({ desde: hace(80 * MIN), hasta: hace(5 * MIN), codigo: 'bateria_baja', clase: 'bateria', asunto: 'bateria_baja' }), corte = await pon({ desde: hace(40 * MIN), hasta: hace(5 * MIN), codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon' }), d = hace(40 * MIN).getTime()
+    // Una cada 5 s; una sola al 10 %, y la red cae a mitad de un grupo.
+    await e.ctx.bd.insert(t.crudo).values(Array.from({ length: 1190 }, (_, i) => { const ts = hace(100 * MIN - i * 5000); return { sistemaId: casa, ts, origen: 'emulado' as const, valores: { ...CASA, 'bateria.soc': i === 700 ? 10 : 20, 'red.tension': ts.getTime() < d ? 121 : 0 }, fallidas: [] } }))
+    const f = await ficha(id)
+    expect(f.prueba!.series.find((x) => x.clave === 'bateria.soc')!.agrupada).toBe(true)
+    expect(f.significa).toContain('bajó al 10 %')
+    expect((await ficha(corte)).significa).toContain('venía dando 121 V')
+  })
   it('una que dura tres semanas y sigue abierta', async () => {
     await lee(CASA)
     const f = await ficha(await pon({ desde: hace(21 * DIA) }))

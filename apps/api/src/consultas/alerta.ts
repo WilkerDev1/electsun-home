@@ -176,7 +176,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
 
   // ── La red ──
   // Cada tensión con lo suyo: entre líneas pueden ser 240 V y a neutro 120. Se habla de una: la que saltó o, si no, la que se salió.
-  const par = a.codigo === GOLPE_CALLE ? await elSalto(ctx, s, a, puesto) : null, V = puntosDe(prueba, 'red.tension')
+  const par = a.codigo === GOLPE_CALLE ? await elSalto(ctx, s, a, puesto) : null
   const lineas = x.claves.includes('red.tension') ? ['red.tension', 'red.2.tension'].flatMap((clave) => {
     const P = puntosDe(prueba, clave), b = bandaDe(s, P), bajo = elMenor(dentro(puntosDe(prueba, clave, 'minimos'))), alto = elMayor(dentro(puntosDe(prueba, clave, 'maximos')))
     return P.length ? [{ clave, b, bajo, alto, sale: !!b && (!!bajo && bajo.v < b.min || !!alto && alto.v > b.max) }] : []
@@ -218,7 +218,8 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
       marca(linea!.clave, lejos)
     } else if (rango) Object.assign(h, rango)
   } else if (a.asunto === 'apagon') {
-    const E = episodiosDe(a), antes = V.filter((p) => p.t < d0 && p.t >= d0 - 15 * MIN && p.v >= SIN_CALLE_V).at(-1)
+    // Lo último entero antes del corte: un tramo que ya lo pisa daría una media de los dos.
+    const E = episodiosDe(a), ancho = (prueba?.cadaMin ?? 0) * MIN, antes = puntosDe(prueba, 'red.tension', 'maximos').filter((p) => p.t < d0 && p.t + ancho <= d0 && p.t >= d0 - 15 * MIN && p.v >= SIN_CALLE_V).at(-1)
     if (antes) {
       h.antes = entero(antes.v)
       marca('red.tension', antes)
@@ -242,10 +243,11 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
     }
   }
   if (a.asunto === 'bateria_baja') {
-    const m = elMenor(dentro(soc)), umbral = ctx.config.socBajo
+    const m = elMenor(dentro(puntosDe(prueba, 'bateria.soc', 'minimos'))), umbral = ctx.config.socBajo
     h.umbral = String(umbral)
     if (m) {
-      h.minimo = entero(m.v)
+      // Con medias, lo más bajo pudo ser menos: por encima del aviso no se dice cuánto fue.
+      if (m.v <= umbral || prueba?.fuente === 'lecturas') h.minimo = entero(m.v)
       marca('bateria.soc', m)
     }
     if (prueba) prueba.limite = { valor: umbral, nombre: `Se avisa a ${umbral} %` }
