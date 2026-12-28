@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CATALOGO, conInicio, conoce, conserva, deBloques, deInicio, dePrimero, disponiblesDe, excede, fabricaVista, FICHA, funde, limpia, marca, ordena, pon, quita, recoge, recorta, tarjetaDe,
+  abre, CATALOGO, conInicio, conoce, conserva, deBloques, deInicio, dePrimero, disponiblesDe, excede, fabricaVista, FICHA, funde, limpia, marca, ordena, pon, quita, recoge, recorta, tarjetaDe,
   VISTAS_CLIENTE, type Cambios, type ConfigGrafica, type Vista,
 } from '../src/index.ts'
 import { HAY, ids, pide } from './ayuda.ts'
@@ -178,8 +178,8 @@ describe('lo que se acepta guardar', () => {
     expect(limpia({ puestas: [{ id: 'grafica:a' }] }, { vista: 'energia-cliente', papel: 'cliente' }).medidas).toEqual(['grafica:a'])
   })
 
-  it('la de oficina ofrece solo lo que es de oficina y no oculta lo imprescindible', () => {
-    const r = limpia({ ofrecidas: ['analisis', 'mes'], ocultas: ['mes'], fijas: ['balance'], conocidas: ['mes'] }, { vista: 'energia-cliente', papel: 'admin', oficina: true })
+  it('la de oficina no ofrece lo interno ni oculta lo imprescindible', () => {
+    const r = limpia({ ofrecidas: ['analisis', 'diagnostico'], ocultas: ['mes'], fijas: ['balance'], conocidas: ['mes'] }, { vista: 'energia-cliente', papel: 'admin', oficina: true })
     expect(r.cambios).toEqual({ ofrecidas: ['analisis'], ocultas: ['mes'], fijas: ['balance'] })
   })
 
@@ -200,6 +200,26 @@ describe('lo que se acepta guardar', () => {
     expect(recorta(habia, D)).toEqual({ orden: { movil: ['mes', 'balance'] } })
     expect(conserva({ orden: { movil: ['balance', 'mes'] } }, habia, D)).toEqual({ orden: { movil: ['balance', 'mes', 'analisis'] }, recogidas: ['analisis'] })
     expect(conserva({}, habia, D)).toEqual({})
+  })
+
+  it('en un sistema se le retira lo que su plantilla ofrece y se le devuelve lo que oculta', () => {
+    const plantilla: Cambios = { ofrecidas: ['strings'], ocultas: ['huella'] }, V = 'energia-cliente' as const
+    const puede = (c: Cambios) => { const D = disponiblesDe(V, 'cliente', [plantilla, limpia(c, { vista: V, papel: 'admin', oficina: true }).cambios]); return [D.has('strings'), D.has('huella')] }
+    expect(puede({})).toEqual([true, false])
+    const c = abre(abre({}, plantilla, V, 'strings', false), plantilla, V, 'huella', true)
+    expect(puede(c)).toEqual([false, true])
+    // Y de vuelta no queda nada apuntado: es lo de la plantilla.
+    expect(abre(abre(c, plantilla, V, 'strings', true), plantilla, V, 'huella', false)).toEqual({})
+    // Sin plantilla, lo de siempre.
+    expect([abre({}, null, V, 'strings', true), abre({}, null, V, 'huella', false)]).toEqual([{ ofrecidas: ['strings'] }, { ocultas: ['huella'] }])
+  })
+
+  it('una fija que se quitó en un sistema no vuelve al pasar lo suyo a la plantilla', () => {
+    const c = funde({}, quita({}, 'balance'), { fijas: ['balance', 'energia'] })
+    expect(c).toEqual({ quitadas: ['balance'], fijas: ['energia'] })
+    expect(ids('energia-cliente', { capas: { plantilla: c } })).not.toContain('balance')
+    // Y al revés, fijarla la devuelve.
+    expect(funde({}, marca(pon({}, 'balance'), 'balance', 'fijas', true), { quitadas: ['balance'] })).toEqual({ puestas: [{ id: 'balance' }], fijas: ['balance'] })
   })
 
   it('dos aparatos a la vez: cada gesto se conserva', () => {

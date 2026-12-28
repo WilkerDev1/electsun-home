@@ -39,6 +39,8 @@ const suma = (a: { asunto: Api.Asunto; codigo: string }) => a.asunto in CALOR ||
 const iguales = (a: string[], b: string[] | null) => !!b && a.length === b.length && a.every((x) => b.includes(x))
 
 /** Lo que ve cada rol: el cliente nunca recibe el texto del fabricante. */
+/** Las de antes guardaron la hora en crudo dentro del texto, y ya la dice `desde`. */
+export const sinSello = (t: string | null) => t && t.replace(/ desde \d{4}-\d\d-\d\dT[\d:.]+Z$/, '')
 export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
   // Se escribe al leerla, también la pasada: el edificio se puede cambiar después.
   const t = textoAlerta(a, ahora.escena, a.hasta ? undefined : ahora, rol !== 'cliente') ?? a
@@ -52,7 +54,7 @@ export function alertaApi(a: Alerta, rol: Api.Rol, ahora: Momento): Api.Alerta {
   const accion = !(a.asunto in CALOR) ? t.accion : a.gravedad === 'critica' ? 'contactar' : 'esperar'
   return {
     id: a.id, codigo: a.codigo, asunto: a.asunto, gravedad: a.gravedad, titulo: titulo + quienes + veces, detalle: t.detalle, accion,
-    tecnico: rol === 'cliente' ? null : a.tecnico,
+    tecnico: rol === 'cliente' ? null : sinSello(a.tecnico),
     desde: a.desde.toISOString(), hasta: a.hasta?.toISOString() ?? null,
     ...(a.afectados && { afectados: a.afectados.map(({ tecnico: _, fuentes: __, ...x }) => x) }),
     ...(a.golpe && { golpe: a.golpe }),
@@ -547,12 +549,12 @@ export const MINUTOS_SIN_COMUNICACION = 10
 
 export const abrirSinComunicacion = (ctx: Ctx, sistemaId: string, desde: Date) =>
   abrirAlerta(ctx, sistemaId, {
-    codigo: SIN_COMUNICACION, clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', tecnico: `Sin telemetría desde ${desde.toISOString()}`,
+    codigo: SIN_COMUNICACION, clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', tecnico: 'Sin telemetría',
   }, desde)
 
 /** De varios inversores, a uno no se le oye y a los demás sí. */
 export async function abrirCallado(ctx: Ctx, sistemaId: string, linkId: string, desde: Date, canal = 0): Promise<void> {
   const p = await plantaDe(ctx, sistemaId), suyo = p.links.find((l) => l.link.linkId === linkId && l.canal === canal)?.inversorId, quien = nombresDeInversores(p).find((i) => i.inversorId === suyo)
   if (p.inversores.length < 2 || !quien) return
-  await abrirDeUno(ctx, sistemaId, quien, { codigo: INVERSOR_CALLADO, clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', accion: 'esperar', tecnico: `Sin lecturas desde ${desde.toISOString()}` }, desde)
+  await abrirDeUno(ctx, sistemaId, quien, { codigo: INVERSOR_CALLADO, clase: 'comunicacion', gravedad: 'aviso', asunto: 'sin_conexion', accion: 'esperar', tecnico: 'Sin lecturas' }, desde)
 }

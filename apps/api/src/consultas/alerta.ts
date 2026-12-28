@@ -6,7 +6,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArra
 import { z } from 'zod'
 import { Api } from '@electsun/contratos'
 import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas, type Oculta } from '../bd/esquema.ts'
-import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, type Alerta } from '../alertas.ts'
+import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, sinSello, type Alerta } from '../alertas.ts'
 import { noExiste, type Ctx } from '../contexto.ts'
 import { enElBreaker, propuesta } from '../dominio/acometida.ts'
 import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
@@ -317,7 +317,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
     sistema: { id: s.id, nombre: s.nombre, zona }, alerta, carril, veces: a.veces,
     episodios: episodiosDe(a).map((e) => ({ desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null })),
     significa, hacer: dice.hacer, prueba,
-    tecnico: cliente ? null : { regla: llenar(x.regla, { umbral: String(ctx.config.socBajo), ...h }) ?? x.regla, codigo: a.codigo, fabricante: a.tecnico, valores },
+    tecnico: cliente ? null : { regla: llenar(x.regla, { umbral: String(ctx.config.socBajo), ...h }) ?? x.regla, codigo: a.codigo, fabricante: sinSello(a.tecnico), valores },
     otras: { cuantas: Number(total!.n), lista: lista.map((r) => ({ id: r.id, desde: r.desde.toISOString(), hasta: r.hasta?.toISOString() ?? null, gravedad: r.gravedad })) },
   }
 }

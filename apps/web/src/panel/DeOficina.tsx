@@ -12,7 +12,7 @@ import { BotonIcono, Grupo } from '../ui/base'
 import { mirando, NOMBRE_COMO } from '../ui/mirar.ts'
 import { Capa } from '../ui/Navegacion'
 import { esApp } from '../nativo/puente.ts'
-import { corrigePlantilla, descartaAjuste, editorDe, empiezaAjuste, enMarco, guardaTodo, loCambiado, nuevaPlantilla, ponAjuste, ponPlantilla, quitaPlantilla, tocadas, useAjuste, VISTAS_C, type Ajuste, type VistaC } from './ajuste.ts'
+import { corrigePlantilla, descartaAjuste, editorDe, eligePlantilla, empiezaAjuste, enMarco, guardaTodo, haySinGuardar, loCambiado, nuevaPlantilla, plantillaDe, ponAjuste, ponPlantilla, quitaPlantilla, useAjuste, VISTAS_C, type Ajuste, type VistaC } from './ajuste.ts'
 import { iconoDe } from './piezas'
 import type { Editor } from './useEditor'
 
@@ -32,7 +32,7 @@ const llevaA = (id: string, a: Window) => a.dispatchEvent(new CustomEvent('panta
 export function Franja() {
   const A = useAjuste(), pc = useMedia('(min-width: 900px)') && !esApp, telefono = pc && A.telefono, marco = useRef<HTMLIFrameElement>(null), [hoja, abrir] = useState<'opciones' | 'salir' | null>(null), puede = puedeAjustar() && !enMarco
   useEffect(() => { if (pedido && puede) { pedido = false; void empiezaAjuste() } }, [puede])
-  const sucio = A.activo && tocadas(A).length > 0
+  const sucio = A.activo && haySinGuardar(A)
   useEffect(() => { if (!sucio || enMarco) return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f) }, [sucio])
   if (!mirando || enMarco) return null
   const planta = FLOTA.find((x) => x.id === mirando!.sistema)?.nombre ?? 'Mirando'
@@ -66,23 +66,23 @@ export function OpcionesCarta({ E, id, cerrar, ancha }: { E: Editor; id: string 
   const ultima = useRef(id); if (id) ultima.current = id; const q = E.cartas.find((x) => x.id === ultima.current), t = q ? E.nombre(q.id) : ''
   const fila = (n: 'candado' | 'menos' | 'ampliar' | 'ojono', que: string, dice: string, f: () => void) => <button type="button" onClick={() => { f(); cerrar() }}><Icono n={n} /><span className="crece">{que}<small className="tinta2">{dice}</small></span></button>
   return createPortal(<Capa abierta={!!id && !!q} cerrar={cerrar} lado={ancha ? 'der' : 'abajo'} nombre={t}>{q && <div className="hoja-m of-c"><h2 className="titular">{t}</h2><div className="mas-m" style={{ marginTop: 14 }}>
-    {fila('candado', q.fija ? 'Soltar' : 'Fijar', q.fija ? 'El cliente la podrá quitar' : 'El cliente no la puede quitar', () => E.fijar(q.id, !q.fija))}
+    {E.deLaPlantilla(q.id) ? <button type="button" disabled><Icono n="candado" /><span className="crece">Fija<small className="tinta2">La fija su plantilla</small></span></button> : fila('candado', q.fija ? 'Soltar' : 'Fijar', q.fija ? 'El cliente la podrá quitar' : 'El cliente no la puede quitar', () => E.fijar(q.id, !q.fija))}
     {E.vista !== 'inicio-cliente' || !ancha ? fila(q.recogida ? 'ampliar' : 'menos', q.recogida ? 'Abrir' : 'Recoger', q.recogida ? 'Se ve entera' : 'Una fila con su dato', () => E.recoger(q.id, !q.recogida)) : null}
-    {!q.config && fila('ojono', 'Ocultar', 'Ni la ve ni la puede añadir', () => E.ocultar(q.tarjeta, true))}</div></div>}</Capa>, document.body)
+    {!q.config && fila('ojono', 'Ocultar', 'Ni la ve ni la puede añadir', () => E.ocultar(q.tarjeta))}</div></div>}</Capa>, document.body)
 }
 
 function Opciones({ A, vista, planta }: { A: Ajuste; vista: VistaC; planta: string }) {
   const u = A.vistas[vista]!, E = editorDe(vista), [paso, ir] = useState<'nueva' | 'poner' | null>(null), [mal, decir] = useState<string | null>(null), [va, llevar] = useState(false)
-  const D = disponiblesDe(vista, 'cliente', [u.de.plantilla?.cambios, u.mio]), puestas = new Set(E?.cartas.map((q) => q.tarjeta)), suya = CATALOGO.filter((x) => x.vistas.includes(vista) && x.nivel !== 'interna' && !x.config && !puestas.has(x.id)), hace = async (f: () => Promise<string | null>) => { llevar(true); const m = await f(); llevar(false); decir(m); return !m }
-  const P = A.plantillas?.plantillas ?? [], de = u.de.plantilla, deEl = P.find((p) => p.id === de?.id), sucio = VISTAS_C.some(([v]) => Object.keys(A.vistas[v]?.mio ?? {}).length > 0)
+  const de = plantillaDe(A, vista), D = disponiblesDe(vista, 'cliente', [de?.cambios, u.mio]), puestas = new Set(E?.cartas.map((q) => q.tarjeta)), suya = CATALOGO.filter((x) => x.vistas.includes(vista) && x.nivel !== 'interna' && !x.config && !puestas.has(x.id)), hace = async (f: () => Promise<string | null>) => { llevar(true); const m = await f(); llevar(false); decir(m); return !m }
+  const P = A.plantillas?.plantillas ?? [], deEl = P.find((p) => p.id === de?.id), sucio = VISTAS_C.some(([v]) => Object.keys(A.vistas[v]?.mio ?? {}).length > 0)
   if (paso) return <ConSistemas A={A} nueva={paso === 'nueva'} de={deEl ?? null} planta={planta} hace={hace} mal={mal} va={va} volver={() => { decir(null); ir(null) }} />
   return <div className="gh-d of-o"><h2 className="titular">Opciones</h2>
     {u.de.delCliente.map((q) => <section key={q.quien}><h3 className="etiqueta tinta2">Lo que cambió {q.quien}</h3><div className="of-cam"><ul>{loCambiado([q.todos, q.mio]).map((t) => <li key={t}>{t}</li>)}</ul><small className="tinta2">Se queda como lo dejó.</small><button type="button" className="bt chico tono" aria-pressed={!A.editando && A.con === q.quien} onClick={() => ponAjuste(A.con === q.quien && !A.editando ? { con: null, editando: true } : { con: q.quien, editando: false })}>{A.con === q.quien && !A.editando ? 'Volver a editar' : 'Verla como la tiene'}</button></div></section>)}
-    <section><h3 className="etiqueta tinta2">Plantilla</h3><div className="mas-m">{[{ id: null, nombre: 'Ninguna', sistemas: null }, ...P].map((p) => { const si = (de?.id ?? null) === p.id; return <button type="button" key={p.id ?? ''} role="radio" aria-checked={si} disabled={va} onClick={() => { if (!si) void hace(() => ponPlantilla(p.id, [mirando!.sistema])) }}><span className="crece">{p.nombre}{p.sistemas && <small className="tinta2">{deQue(p.sistemas.length, 'sistema', 'sistemas')}</small>}</span>{si && <Icono n="hecho" />}</button> })}</div>
+    <section><h3 className="etiqueta tinta2">Plantilla</h3><div className="mas-m">{[{ id: null, nombre: 'Ninguna', sistemas: null }, ...P].map((p) => { const si = (de?.id ?? null) === p.id; return <button type="button" key={p.id ?? ''} role="radio" aria-checked={si} disabled={va} onClick={() => eligePlantilla(p.id)}><span className="crece">{p.nombre}{p.sistemas && <small className="tinta2">{deQue(p.sistemas.length, 'sistema', 'sistemas')}</small>}</span>{si && <Icono n="hecho" />}</button> })}</div>
       <div className="of-p"><button type="button" className="bt chico tono" disabled={va} onClick={() => ir('nueva')}><Icono n="mas" t={18} />Guardar como plantilla</button>
         {deEl && <button type="button" className="bt chico tono" disabled={va} onClick={() => ir('poner')}>Sus sistemas</button>}
         {deEl && sucio && <button type="button" className="bt chico tono" disabled={va} onClick={() => void hace(() => corrigePlantilla(deEl.id))}>{`Pasar esto a «${deEl.nombre}», ${deQue(deEl.sistemas.length, 'sistema', 'sistemas')}`}</button>}</div></section>
-    {E && suya.length > 0 && <section><h3 className="etiqueta tinta2">Lo que puede añadir</h3><div className="aj-m">{suya.map((x) => { const si = D.has(x.id); return <button type="button" key={x.id} role="checkbox" aria-checked={si} onClick={() => (x.nivel === 'oficina' ? E.ofrecer(x.id, !si) : E.ocultar(x.id, si))}><i style={{ ['--c' as string]: 'var(--primario)' }}>{si && <Icono n="hecho" t={13} />}</i><Icono n={iconoDe(x.id)} t={18} />{E.nombre(x.id)}</button> })}</div></section>}
+    {E && suya.length > 0 && <section><h3 className="etiqueta tinta2">Lo que puede añadir</h3><div className="aj-m">{suya.map((x) => { const si = D.has(x.id); return <button type="button" key={x.id} role="checkbox" aria-checked={si} onClick={() => E.abrir(x.id, !si)}><i style={{ ['--c' as string]: 'var(--primario)' }}>{si && <Icono n="hecho" t={13} />}</i><Icono n={iconoDe(x.id)} t={18} />{E.nombre(x.id)}</button> })}</div></section>}
     {mal && <p className="of-mal" role="alert">{mal}</p>}</div>
 }
 /** El nombre de una plantilla nueva, o en qué sistemas va la que hay. */

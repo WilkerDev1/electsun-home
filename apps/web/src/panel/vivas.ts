@@ -6,19 +6,19 @@ import type { Item } from '../datos/flota.ts'
 import { sistemaDe } from '../datos/flota.ts'
 import { diasLeidos, hayDe } from '../datos/inicio.ts'
 import { useVista } from '../datos/vistas.ts'
-import { apuntaEditor, cambiaAjuste, enMarco, ponAjuste, sueltaEditor, useAjuste } from './ajuste.ts'
+import { apuntaEditor, cambiaAjuste, enMarco, plantillaDe, ponAjuste, sueltaEditor, useAjuste } from './ajuste.ts'
 import { FLOTA_HAY, useEditor, type Fuente } from './useEditor'
 
 const forma = (ancha: boolean) => (ancha ? 'ancho' as const : 'movil' as const)
 export function useVistaCliente(vista: Extract<Vista, `${string}-cliente`>, ancha: boolean) {
   const { sistema: s } = usarQuieto(), suya = useVista(vista, s.id || null), A = useAjuste(), u = A.activo ? A.vistas[vista] : undefined
-  const fuente = useMemo((): Fuente => {
+  const P = u ? plantillaDe(A, vista) : null, fuente = useMemo((): Fuente => {
     if (!u) return suya
     // Editando se ve lo que pone la oficina; al mirar, si se pide, con lo que cambió encima una de sus cuentas.
     const c = A.editando ? null : u.de.delCliente.find((q) => q.quien === A.con), guarda = (x: Cambios) => cambiaAjuste(vista, x)
-    return { capas: { plantilla: u.de.plantilla?.cambios ?? null, sistema: u.mio, ...(c && { todos: c.todos, mio: c.mio }) }, disponibles: undefined, mio: u.mio, rechazo: null, guarda, original: () => { guarda({}); return () => guarda(u.mio) }, oficina: true }
-  }, [u, A.editando, A.con, suya, vista])
-  const E = useEditor({ vista, forma: forma(ancha), hay: hayDe(s), fuente, tiene: () => true, ...(u && { editando: A.editando && (enMarco || !A.telefono), alEditar: (v: boolean) => ponAjuste({ editando: v }) }) })
+    return { capas: { plantilla: P?.cambios ?? null, sistema: u.mio, ...(c && { todos: c.todos, mio: c.mio }) }, disponibles: undefined, mio: u.mio, rechazo: null, guarda, original: () => { guarda({}); return () => guarda(u.mio) }, oficina: true }
+  }, [u, A.elegida, A.plantillas, A.editando, A.con, suya, vista])
+  const E = useEditor({ vista, casa: s.id, forma: forma(ancha), hay: hayDe(s), fuente, tiene: () => true, ...(u && { editando: A.editando && (enMarco || !A.telefono), alEditar: (v: boolean) => ponAjuste({ editando: v }) }) })
   // Con el teléfono delante, la página de detrás no cuenta.
   const cuenta = !!u && (enMarco || !A.telefono)
   useEffect(() => { if (cuenta) apuntaEditor(vista, E) })

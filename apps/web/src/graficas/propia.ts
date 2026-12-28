@@ -25,6 +25,13 @@ export function cambiaG(c: ConfigGrafica, q: Partial<ConfigGrafica>, enKwh: (cla
   return cuadra(n, enKwh)
 }
 
+/** Cómo se llama una medida dicha sola, en un título: «Potencia de la batería», no «Batería, potencia», que entre comas parecen dos. */
+export function nombreSolo(m: { nombre: string; grupo: string }): string {
+  const [de, que] = m.nombre.split(', ')
+  if (que) return `${que[0]!.toUpperCase()}${que.slice(1)} ${de === 'Batería' ? 'de la batería' : `del ${de![0]!.toLowerCase()}${de!.slice(1)}`}`
+  return ['Temperatura', 'Tensión', 'Corriente', 'Carga'].includes(m.nombre) ? `${m.nombre} ${m.grupo === 'Batería' ? 'de la batería' : 'del inversor'}` : m.nombre
+}
+
 export type Dato = 'sol' | 'casa' | 'comprado' | 'vendido'
 export interface Contra { k: Dato; este: number; otro: number; /** Días que entran, los mismos en los dos. */ dias: number; aprox: boolean }
 /**

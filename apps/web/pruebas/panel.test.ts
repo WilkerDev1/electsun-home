@@ -10,7 +10,8 @@ let fuera: Funcion[] = []
 vi.mock('../src/datos/funciones.ts', () => ({ apagadas: () => fuera }))
 const { useEditor, FLOTA_HAY, PAPEL } = await import('../src/panel/useEditor.ts')
 const { empuje, enFilas, enTramos, porColumnas, puestoEn } = await import('../src/panel/filas.ts')
-const { cambiaG, cuadra, enfrenta } = await import('../src/graficas/propia.ts')
+const { valorFinal } = await import('../src/graficas/ventana.ts')
+const { cambiaG, cuadra, enfrenta, nombreSolo } = await import('../src/graficas/propia.ts')
 beforeEach(() => { fuera = []; vi.stubGlobal('location', { search: '' }) })
 
 const CASA: Hay = { dias: 200, clima: true, bateria: true, calle: true, link: true, tarifa: true, plan: true, visita: true, papeles: 3 }
@@ -87,6 +88,14 @@ describe('gráfica propia', () => {
     }
   })
   it('lo que se acaba de pedir se respeta y lo demás lo sigue', () => { expect(cambiaG({ ...base, medidas: ['pv.potencia'] }, { forma: 'barras' }, kwh)).toMatchObject({ forma: 'barras', periodo: 'semana' }); expect(cambiaG({ medidas: ['pv.potencia'], periodo: 'anio', forma: 'barras' }, { forma: 'linea' }, kwh)).toMatchObject({ forma: 'linea', periodo: 'mes' }) })
+  it('en el título cada medida se lee como una sola cosa', () => {
+    const n = (nombre: string, grupo = 'Batería') => nombreSolo({ nombre, grupo })
+    expect([n('Batería, potencia'), n('String 1, corriente', 'Paneles'), n('Carga'), n('Temperatura', 'Inversor'), n('Paneles', 'Paneles')]).toEqual(['Potencia de la batería', 'Corriente del string 1', 'Carga de la batería', 'Temperatura del inversor', 'Paneles'])
+  })
+  it('en reposo se dice lo último leído, y no algo de hace días como si fuera de ahora', () => {
+    const f = (v: (number | null)[]) => ({ desde: 0, paso: 1, v })
+    expect([valorFinal(f([1, 2, null]), 2.5), valorFinal(f([1, 2, 4]), 2), valorFinal(f([7, ...Array<null>(30).fill(null)]), 30)]).toEqual([2, 4, null])
+  })
   it('dos meses se comparan solo con los días leídos enteros en los dos', () => {
     const d = (sol: number | null, faltan = 0) => ({ sol, casa: null, comprado: null, vendido: null, faltan, calculada: false }) as never
     expect(enfrenta([d(10), d(null), d(5), d(9)], [d(8), d(7), d(4, 1), d(9)], 3, ['sol', 'casa'])).toMatchObject([{ k: 'sol', este: 10, otro: 8, dias: 1 }])

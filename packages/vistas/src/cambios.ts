@@ -57,6 +57,12 @@ export function marca(c: Cambios, id: string, que: 'fijas' | 'ocultas' | 'ofreci
   return poda({ ...limpio, [que]: si ? con(limpio[que], id) : sin(limpio[que], id) })
 }
 
+/** La oficina deja o no que el cliente la añada en este sistema. Dice lo contrario que la plantilla solo si hace falta. */
+export function abre(c: Cambios, plantilla: Cambios | null | undefined, vista: Vista, tipo: string, si: boolean): Cambios {
+  const n = marca(c, tipo, si ? 'ocultas' : 'ofrecidas', false)
+  return disponiblesDe(vista, 'cliente', [plantilla, n]).has(tipo) === si ? n : marca(n, tipo, si ? 'ofrecidas' : 'ocultas', true)
+}
+
 export interface Para { vista: Vista; /** Quién escribe la capa. */ papel: Papel; /** Es de la plantilla o del sistema, no de una persona. */ oficina?: boolean; /** Lo que a un cliente se le deja ver. */ disponibles?: ReadonlySet<string> }
 export interface Limpia { cambios: Cambios; /** Intentó algo que no puede ver. */ prohibidas: string[]; /** Una gráfica mide algo que no le toca o viene sin qué medir. */ medidas: string[] }
 const ROL = { cliente: 'cliente', tecnico: 'tecnico', admin: 'administrador' } as const satisfies Record<Papel, Api.Rol>
@@ -91,7 +97,8 @@ export function limpia(c: Cambios, { vista, papel, oficina = false, disponibles 
       en: oficina ? undefined : c.en && { movil: enUna(c.en.movil), ancho: enUna(c.en.ancho) },
       fijas: oficina ? nombres(c.fijas) : undefined,
       ocultas: oficina ? tipos(c.ocultas, (x) => !x.imprescindible && !(cliente && x.nivel === 'interna')) : undefined,
-      ofrecidas: oficina ? tipos(c.ofrecidas, (x) => x.nivel === 'oficina') : undefined,
+      // Una libre también: su plantilla la oculta y en este sistema se devuelve.
+      ofrecidas: oficina ? tipos(c.ofrecidas, (x) => cliente && x.nivel !== 'interna') : undefined,
       conocidas: oficina ? undefined : nombres(c.conocidas),
     } as Cambios),
     prohibidas, medidas,
@@ -151,7 +158,7 @@ function lista<T>(base: readonly T[] = [], mio: readonly T[] = [], suyo: readonl
 const ids = (L: readonly (string | { id: string })[] | undefined) => (L ?? []).map((x) => (typeof x === 'string' ? x : x.id))
 type Lista = 'puestas' | 'quitadas' | 'recogidas' | 'abiertas' | 'fijas' | 'ocultas' | 'ofrecidas'
 /** Gestos que se deshacen uno a otro. */
-const CONTRARIA = { puestas: ['quitadas'], quitadas: ['puestas'], recogidas: ['abiertas'], abiertas: ['recogidas'], fijas: ['ocultas'], ofrecidas: ['ocultas'], ocultas: ['fijas', 'ofrecidas'] } as const satisfies Record<Lista, readonly Lista[]>
+const CONTRARIA = { puestas: ['quitadas'], quitadas: ['puestas', 'fijas'], recogidas: ['abiertas'], abiertas: ['recogidas'], fijas: ['ocultas', 'quitadas'], ofrecidas: ['ocultas'], ocultas: ['fijas', 'ofrecidas'] } as const satisfies Record<Lista, readonly Lista[]>
 /**
  * Dos aparatos cambiaron lo mismo: `base` es lo que tenía este antes, `mio` lo que hizo sin señal y `suyo` lo que hay ahora.
  * Cada gesto mío se aplica sobre lo suyo; lo que yo no toqué queda como él lo dejó. Si yo hice lo contrario que él con la misma

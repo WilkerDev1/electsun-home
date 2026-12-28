@@ -14,8 +14,9 @@ interface Una { de: ParaAjustar; mio: Cambios }
 export interface Ajuste {
   activo: boolean; /** Colocando tarjetas; si no, se ve tal como la verá. */ editando: boolean; cargando: boolean; guardando: boolean; mal: string | null
   vistas: Partial<Record<VistaC, Una>>; plantillas: PlantillasVista | null; telefono: boolean; /** La vista que se tiene delante. */ donde: VistaC | null; /** Al mirar, con lo que cambió esta cuenta suya. */ con: string | null
+  /** La plantilla que se le quiere poner, aún sin guardar; nulo, ninguna. Sin decirlo, la que tiene. */ elegida: string | null | undefined
 }
-const NADA: Ajuste = { activo: false, editando: false, cargando: false, guardando: false, mal: null, vistas: {}, plantillas: null, telefono: false, donde: null, con: null }
+const NADA: Ajuste = { activo: false, editando: false, cargando: false, guardando: false, mal: null, vistas: {}, plantillas: null, telefono: false, donde: null, con: null, elegida: undefined }
 class Borrador {
   /** Quién coloca las tarjetas de cada vista ahora: la página, o el teléfono del marco. Por ahí pasa todo, para que «Deshacer» lo sepa. */ manos = new Map<string, Editor>()
   e = NADA; private oyen = new Set<() => void>()
@@ -43,11 +44,22 @@ export const ponAjuste = (n: Partial<Ajuste>) => B.pon(n)
 const igual = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export const tocadas = (e: Ajuste) => VISTAS_C.map(([v]) => v).filter((v) => e.vistas[v] && !igual(e.vistas[v]!.mio, e.vistas[v]!.de.ajuste.cambios))
 
+/** La plantilla con la que se está viendo: la elegida, o la que ya tiene. */
+export function plantillaDe(e: Ajuste, v: VistaC): ParaAjustar['plantilla'] {
+  if (e.elegida === undefined) return e.vistas[v]?.de.plantilla ?? null
+  const p = e.plantillas?.plantillas.find((q) => q.id === e.elegida); return p ? { id: p.id, nombre: p.nombre, cambios: p.vistas[v] ?? {} } : null
+}
+const laSuya = (e: Ajuste) => VISTAS_C.map(([v]) => e.vistas[v]?.de.plantilla).find((p) => p)?.id ?? null
+/** Se ve ya con ella; al cliente le llega al guardar. */
+export const eligePlantilla = (id: string | null) => B.pon({ elegida: id === laSuya(B.e) ? undefined : id, mal: null })
+export const haySinGuardar = (e: Ajuste) => e.elegida !== undefined || tocadas(e).length > 0
+
 async function trae(guarda: boolean): Promise<string | null> {
   const s = mirando?.sistema; if (!s) return 'No hay ningún sistema'
   const [P, ...R] = await Promise.all([traePlantillas(), ...VISTAS_C.map(([v]) => traeParaAjustar(s, v))]), vistas: Ajuste['vistas'] = {}
   for (const [i, r] of R.entries()) { if ('mal' in r) return r.mal; const v = VISTAS_C[i]![0], ya = B.e.vistas[v]; vistas[v] = { de: r.ok, mio: guarda && ya ? funde(ya.de.ajuste.cambios, ya.mio, r.ok.ajuste.cambios) : r.ok.ajuste.cambios } }
-  B.pon({ vistas, plantillas: 'ok' in P ? P.ok : B.e.plantillas }); return null
+  const plantillas = 'ok' in P ? P.ok : B.e.plantillas, sigue = B.e.elegida === null || !!plantillas?.plantillas.some((p) => p.id === B.e.elegida)
+  B.pon({ vistas, plantillas }); B.pon({ elegida: sigue && B.e.elegida !== laSuya(B.e) ? B.e.elegida : undefined }); return null
 }
 export async function empiezaAjuste() {
   if (!puedeAjustar() || B.e.activo || B.e.cargando) return
@@ -55,11 +67,16 @@ export async function empiezaAjuste() {
   B.pon(mal ? { cargando: false, mal } : { cargando: false, activo: true, editando: true })
 }
 export const cambiaAjuste = (v: VistaC, mio: Cambios) => { const u = B.e.vistas[v]; if (u) B.pon({ vistas: { ...B.e.vistas, [v]: { ...u, mio } }, mal: null }) }
-export const descartaAjuste = () => B.pon({ vistas: Object.fromEntries(Object.entries(B.e.vistas).map(([v, u]) => [v, { ...u!, mio: u!.de.ajuste.cambios }])), mal: null })
+export const descartaAjuste = () => B.pon({ vistas: Object.fromEntries(Object.entries(B.e.vistas).map(([v, u]) => [v, { ...u!, mio: u!.de.ajuste.cambios }])), elegida: undefined, mal: null })
 /** Verdadero si todo quedó guardado. Si otro lo cambió antes, se junta lo suyo con el borrador y se pide mirar otra vez. */
 export async function guardaTodo(): Promise<boolean> {
   const s = mirando?.sistema; if (!s || B.e.guardando) return false
   B.pon({ guardando: true, mal: null }); let mal: string | null = null
+  if (B.e.elegida !== undefined) {
+    const r = await aplicarPlantilla(B.e.elegida, [s]); if ('mal' in r) { B.pon({ guardando: false, mal: r.mal }); return false }
+    const P = await traePlantillas(), e = B.e
+    B.pon({ vistas: Object.fromEntries(Object.entries(e.vistas).map(([v, u]) => [v, { ...u!, de: { ...u!.de, plantilla: plantillaDe(e, v as VistaC) } }])), elegida: undefined, ...('ok' in P && { plantillas: P.ok }) })
+  }
   for (const v of tocadas(B.e)) {
     const u = B.e.vistas[v]!, r = await guardaAjuste(s, v, u.mio, u.de.ajuste.version)
     if ('ok' in r) { const a = B.e.vistas[v]!; B.pon({ vistas: { ...B.e.vistas, [v]: { mio: a.mio, de: { ...a.de, ajuste: { cambios: u.mio, version: r.ok } } } } }) } else { mal = r.cambiada ? 'Alguien lo cambió antes. Mira cómo queda y guarda otra vez.' : r.mal; if (r.cambiada) await trae(true); break }
@@ -69,13 +86,14 @@ export async function guardaTodo(): Promise<boolean> {
 
 // ── Plantillas ──
 /** Lo de la plantilla de ahora con lo ajustado encima: lo que verían los demás si se les pone. */
-export const juntas = (e: Ajuste): VistasDePlantilla => Object.fromEntries(VISTAS_C.flatMap(([v]) => { const u = e.vistas[v]; if (!u) return []; const c = funde({}, u.mio, u.de.plantilla?.cambios ?? {}); return Object.keys(c).length ? [[v, c]] : [] }))
+export const juntas = (e: Ajuste): VistasDePlantilla => Object.fromEntries(VISTAS_C.flatMap(([v]) => { const u = e.vistas[v]; if (!u) return []; const c = funde({}, u.mio, plantillaDe(e, v)?.cambios ?? {}); return Object.keys(c).length ? [[v, c]] : [] }))
 /** El ajuste propio ya va dentro de la plantilla: se quita, para que lo que se corrija en ella le llegue. */
 async function sinPropio(): Promise<boolean> { B.pon({ vistas: Object.fromEntries(Object.entries(B.e.vistas).map(([v, u]) => [v, { ...u!, mio: {} }])) }); return guardaTodo() }
 /** `sistemas`: a cuáles se les pone, además de este. */
 export async function nuevaPlantilla(nombre: string, sistemas: string[]): Promise<string | null> {
   const s = mirando!.sistema, r = await crearPlantilla(nombre, juntas(B.e)); if ('mal' in r) return r.mal
   const a = await aplicarPlantilla(r.ok.id, [...new Set([s, ...sistemas])]); if ('mal' in a) return a.mal
+  B.pon({ elegida: undefined })
   return (await sinPropio()) ? trae(false) : B.e.mal
 }
 /** Lo de este cliente pasa a ser la plantilla: cambia en todos los que la usan. */

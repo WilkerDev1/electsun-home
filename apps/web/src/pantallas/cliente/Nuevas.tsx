@@ -15,11 +15,11 @@ import { Cortes } from '../../graficas/Cortes'
 import { SinDias } from '../../graficas/DiasCliente'
 import type { Cual } from '../../graficas/EntraSale'
 import { LadoALado } from '../../graficas/LadoALado'
-import { cuadra, enfrenta, type Dato } from '../../graficas/propia.ts'
-import { recordesDe } from '../../graficas/records.ts'
+import { cuadra, enfrenta, nombreSolo, type Dato } from '../../graficas/propia.ts'
+import { aprox, recordesDe } from '../../graficas/records.ts'
 import { Seguida, useJuntas, useSeguidas, type CurvaS } from '../../graficas/Seguida'
 import { Traza } from '../../graficas/Traza'
-import { horaFina, valorSuelto } from '../../graficas/ventana.ts'
+import { horaFina, valorFinal, valorSuelto } from '../../graficas/ventana.ts'
 import { Carga, Grupo, Llena } from '../../ui/base'
 import { Huella } from '../../ui/Huella'
 import { HistorialEnergia } from '../sistema/HistorialEnergia'
@@ -68,7 +68,7 @@ export function CeldaCortes({ libre }: { libre?: boolean }) {
     <div className="sc-lees">{c ? <><b className="sc-lee-t">{c.cuando}</b><Lee t={c.abierto ? 'lleva' : 'duró'} texto={c.dura} />{c.cubrio && <Lee c={c.cubrio === 'si' ? 'var(--bateria)' : 'var(--fallaViva)'} t={c.cubrio === 'si' ? 'La batería lo cubrió' : 'La casa se quedó sin energía'} texto="" />}</> : <><Lee c="var(--fallaViva)" t="Cortes" v={d.cuantos} />{(d.cuantos ?? 0) > 0 && <Lee t="Sin red" texto={d.horas === null ? '—' : duracion(Math.round(d.horas * 60) / 60)} />}{!!d.cubrio?.si && <Lee c="var(--bateria)" t="Cubrió la batería" v={d.cubrio.si} />}{d.leido !== null && d.leido < 98.5 && <Lee t="Leído" v={d.leido} u="%" />}</>}</div>
     <Hasta libre={libre} alto={260} min={170}>{(h) => <Cortes d={d.columnas} cortes={d.cortes} sueltos={d.sueltos} porHora={d.porHora} rejilla={null} alto={h} sel={sel} elegir={elegir} />}</Hasta></>}</div>
 }
-export function CeldaPicos({ libre }: { libre?: boolean }) { const { sistema: s, ancha } = usarQuieto(), reloj = relojDeCasa(s); return reloj.horas.some((q) => q && q.kw > 0) ? <Horas d={{ reloj, calle: s.tipo !== 'aislado', bateria: s.planta.bateriaKwh > 0 }} ancha={ancha || !!libre} /> : <div className="celda nv-0"><div className="cabeza"><h2>Consumo por hora</h2></div><Nada que={reloj.dias ? 'Sin lecturas todavía' : 'Falta un día entero de lecturas'} /></div> }
+export function CeldaPicos({ libre }: { libre?: boolean }) { const { sistema: s, ancha } = usarQuieto(), reloj = relojDeCasa(s); return reloj.horas.some((q) => q && q.kw > 0) ? <Horas d={{ reloj, calle: s.tipo !== 'aislado', bateria: s.planta.bateriaKwh > 0 }} ancha={ancha || !!libre} /> : <div className="celda nv-0"><div className="cabeza"><h2>Consumo por hora</h2></div><Nada que={reloj.leyendo ? 'cargando' : reloj.dias ? 'Sin lecturas todavía' : 'Falta un día entero de lecturas'} /></div> }
 
 const SEMANA = 7
 /** Para cuánto hay si se va la luz, y hasta dónde bajó la batería cada día. */
@@ -83,8 +83,10 @@ export function CeldaAutonomia() {
 /** Lo que mide, con el periodo y el dibujo que se eligieron. Las de distinta unidad, una debajo de otra. */
 export function GraficaPropia({ config, libre, alto = 230 }: { config: ConfigGrafica | undefined; libre?: boolean; alto?: number }) {
   const { sistema: s, estado } = usarQuieto(), T = useMemo(() => medidasDe(s, estado), [s, estado]), c = config && cuadra(config, (k) => !!T.find((m) => m.clave === k)?.energiaDe), M = c?.medidas.flatMap((k) => T.find((m) => m.clave === k) ?? []) ?? []
-  const nombres = M.map((m) => (m.nombre === 'Temperatura' || m.nombre === 'Tensión' || m.nombre === 'Corriente' || m.nombre === 'Carga' ? `${m.nombre} ${m.grupo === 'Batería' ? 'de la batería' : 'del inversor'}` : m.nombre)), titulo = nombres.map((n, i) => (i ? n[0]!.toLowerCase() + n.slice(1) : n)).join(', ').replace(/, ([^,]*)$/, M.length > 1 ? ' y $1' : ', $1')
-  return <div className="celda nv-g"><div className="cabeza"><h2>{titulo || 'Gráfica propia'}</h2><span className="etiqueta tinta2">{c && { dia: 'Hoy', semana: '7 días', mes: '30 días', anio: '12 meses' }[c.periodo]}</span></div>
+  // Las barras son las del mes o el año del calendario, y se dice cuál; las líneas, los últimos días.
+  const H = c?.forma === 'barras' && M.length ? historialDe(s, c.periodo as 'mes', 0) : null, cuando = !c ? '' : H ? (typeof H === 'string' ? '' : H.titulo) : { dia: 'Hoy', semana: '7 días', mes: '30 días', anio: '' }[c.periodo]
+  const nombres = M.map(nombreSolo), titulo = nombres.map((n, i) => (i ? n[0]!.toLowerCase() + n.slice(1) : n)).join(', ').replace(/, ([^,]*)$/, M.length > 1 ? ' y $1' : ', $1')
+  return <div className="celda nv-g"><div className="cabeza"><h2>{titulo || 'Gráfica propia'}</h2><span className="etiqueta tinta2">{cuando}</span></div>
     {!c || !M.length ? <Nada que="Este sistema no mide eso" alto={alto} /> : <Hasta libre={libre} alto={alto}>{(h) => (c.forma === 'barras' ? <EnBarras M={M} periodo={c.periodo as 'mes'} alto={h} /> : c.periodo === 'dia' ? <DeHoy M={M} area={c.forma === 'area'} alto={h} /> : <DeDias M={M} n={c.periodo === 'semana' ? 7 : 30} area={c.forma === 'area'} alto={h} />)}</Hasta>}</div>
 }
 const porUnidad = (M: MedidaP[]) => [...new Set(M.map((m) => m.pista))].map((k) => M.filter((m) => m.pista === k))
@@ -99,13 +101,13 @@ function DeHoy({ M, area, alto }: { M: MedidaP[]; area: boolean; alto: number })
 function DeDias({ M, n, area, alto }: { M: MedidaP[]; n: number; area: boolean; alto: number }) {
   const { sistema: s, fin } = usar(), tramo = useMemo(() => nuevoPeriodo(n), [n]), [mirada, mirar] = useState<number | null>(null), S = useSeguidas(s.id, M.map((m) => m.id), n - 1, n, tramo, fin, true, n > 7), J = useJuntas(S), G = porUnidad(M), hasta = (n - 1) * 24 + fin
   if (!S.base) return <SinDias S={S} alto={alto} />
-  return <><Leyendas M={M} lee={(m) => (J[m.id] ? valorSuelto(J[m.id]!, mirada ?? hasta) : null)} />{G.map((Q) => { const t = pistaDe(s, Q[0]!.pista, Q.map((m) => m.id)), L = Q.flatMap((m): CurvaS[] => (J[m.id]?.v.some((v) => v !== null) ? [{ id: m.id, nombre: m.nombre, color: tinte(M, m), relleno: area, ...(m.punteada && !area && { punteada: true }), f: J[m.id]! }] : [])); return <Seguida key={t.nombre} {...t} L={L} n={n} k0={n - 1} dia={(i) => nombreDe('dia', n - 1 - i).medio} tramo={tramo} mirada={mirada} mirar={mirar} fin={hasta} alto={reparte(alto, G.length)} nombre={t.nombre} /> })}</>
+  return <><Leyendas M={M} lee={(m) => (J[m.id] ? (mirada === null ? valorFinal(J[m.id]!, hasta) : valorSuelto(J[m.id]!, mirada)) : null)} />{G.map((Q) => { const t = pistaDe(s, Q[0]!.pista, Q.map((m) => m.id)), L = Q.flatMap((m): CurvaS[] => (J[m.id]?.v.some((v) => v !== null) ? [{ id: m.id, nombre: m.nombre, color: tinte(M, m), relleno: area, ...(m.punteada && !area && { punteada: true }), f: J[m.id]! }] : [])); return <Seguida key={t.nombre} {...t} L={L} n={n} k0={n - 1} dia={(i) => nombreDe('dia', n - 1 - i).medio} tramo={tramo} mirada={mirada} mirar={mirar} fin={hasta} alto={reparte(alto, G.length)} nombre={t.nombre} /> })}</>
 }
 function EnBarras({ M, periodo, alto }: { M: MedidaP[]; periodo: 'semana' | 'mes' | 'anio'; alto: number }) {
   const { sistema: s } = usarQuieto(), h = historialDe(s, periodo, 0), d = typeof h === 'string' ? [] : h.d, n = d.length, [sel, elegir] = useState<number | null>(null), [sobre, mirar] = useState<number | null>(null), tramo = useMemo(() => nuevoPeriodo(Math.max(1, n)), [n, periodo]), ve = M.flatMap((m) => m.energiaDe ?? [])
   if (typeof h === 'string') return <Nada que={h} alto={alto} />
   const x = d[sobre ?? sel ?? -1] ?? h.total, q = d[sobre ?? sel ?? -1]
-  return <><div className="sc-lees">{q && <b className="sc-lee-t">{q.largo}</b>}{ve.flatMap((c) => (c === 'sol' ? [['sol', 'Producido', 'var(--sol)']] : c === 'casa' ? [['casa', 'Consumido', 'var(--casa)']] : c === 'red' ? [['comprado', 'Comprado', 'var(--calle)'], ['vendido', 'Vendido', 'var(--calle)']] : [['descarga', 'De la batería', 'var(--bateria)'], ['carga', 'A la batería', 'var(--bateria)']]) as [keyof BarraH & ('sol' | 'casa' | 'comprado'), string, string][]).map(([k, t, col]) => <Lee key={k} c={col} t={t} v={x[k]} dec={(x[k] ?? 0) >= 100 ? 0 : 1} u="kWh" aprox={k === 'casa' && x.calculada} />)}</div>
+  return <><div className="sc-lees">{q && <b className="sc-lee-t">{q.largo}</b>}{ve.flatMap((c) => (c === 'sol' ? [['sol', 'Producido', 'var(--sol)']] : c === 'casa' ? [['casa', 'Consumido', 'var(--casa)']] : c === 'red' ? [['comprado', 'Comprado', 'var(--calle)'], ['vendido', 'Vendido', 'var(--calle)']] : [['descarga', 'De la batería', 'var(--bateria)'], ['carga', 'A la batería', 'var(--bateria)']]) as [keyof BarraH & ('sol' | 'casa' | 'comprado'), string, string][]).map(([k, t, col]) => <Lee key={k} c={col} t={t} v={x[k]} dec={(x[k] ?? 0) >= 100 ? 0 : 1} u="kWh" aprox={aprox(x, k)} />)}</div>
     <LadoALado d={d} ve={ve} alto={Math.max(120, alto - 34)} sel={sel} elegir={elegir} sobre={sobre} mirar={mirar} tramo={tramo} rotulo={periodo === 'semana' ? rotulos(n, (i) => ({ corto: d[i]!.corto, medio: d[i]!.medio })) : (i) => ({ corto: d[i]!.corto, medio: d[i]!.medio })} nombre={titulosDe(M)} /></>
 }
 const titulosDe = (M: MedidaP[]) => M.map((m) => m.nombre).join(', ')
