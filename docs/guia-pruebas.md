@@ -25,7 +25,7 @@ Lo más cómodo es la computadora. En el teléfono, abre el menú del navegador 
 **Solo administradores**
 
 - **Darle entrada a alguien:** en **Técnicos → Nuevo técnico**, elige si entra como técnico, oficina o administrador. Guarda, toca **Crear enlace** y mándaselo por **WhatsApp**.
-- **Que alguien pruebe como cliente:** en **Clientes**, abre uno inventado, toca **Invitar** o **Clave nueva**, crea el enlace y cópialo para esa persona.
+- **Que alguien pruebe como cliente:** en **Clientes**, abre uno inventado, toca **Invitar** o **Clave nueva** y crea el enlace. Cópialo y mándaselo junto con el correo de ese cliente.
 - **Ver lo que ha reportado la gente:** en **Ajustes → Problemas**.
 
 **Si algo va mal,** en el menú toca **Reportar problema** y cuéntalo en una frase. La pantalla y el aparato van solos; si puedes, añade una captura.
@@ -69,7 +69,7 @@ Es una prueba. La casa que vas a ver es inventada, y sus números también. Úsa
 **Para entrar**
 
 1. Te llega un enlace. Ábrelo en el teléfono, pon una clave de 8 caracteres o más y toca **Guardar y entrar**. Vale 72 horas y sirve una sola vez.
-2. Apunta el correo que sale en esa pantalla: con él y tu clave entras las próximas veces, en [app.electsun.net](https://app.electsun.net).
+2. Guarda el correo que te mandaron con el enlace: con él y tu clave entras las próximas veces, en [app.electsun.net](https://app.electsun.net).
 3. En el menú del navegador, elige **Añadir a pantalla de inicio**. Así abre como una app.
 
 **Qué probar**
