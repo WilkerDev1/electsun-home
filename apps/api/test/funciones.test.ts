@@ -1,9 +1,11 @@
 /** Las funciones en prueba: apagadas no están, encendidas es como siempre, y en medio no se pierde nada. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { encendida, EN_PRUEBA, Funcion, rutaApagada, RUTAS, tarjetaApagada, type Api, type DeUnaFuncion } from '@electsun/contratos'
 import * as t from '../src/bd/esquema.ts'
 import { cargarCuotas } from '../src/consultas/cuotas.ts'
+import { leerMotivos } from '../src/consultas/motivos.ts'
+import { cargarFunciones, sinCambios } from '../src/funciones.ts'
 import { crearEntorno, type Entorno } from './ayuda.ts'
 
 const TODAS = Funcion.options
@@ -59,11 +61,11 @@ const LLAVES = /^(cotizaciones|cotizacionId|facturas|cobros|contrato|contratos|p
 const vacio = (v: unknown) => v === null || v === 0 || v === false || (Array.isArray(v) && !v.length) || ['{"monedas":[]}', '{"vigentes":0,"de":0}'].includes(JSON.stringify(v))
 /** Todo lo de una función apagada que se cuele en una respuesta. */
 function colado(x: unknown, camino = ''): string[] {
-  // Los documentos se quedan, se llamen como se llamen; la nota de la tarifa es la factura de la EDE; el id de un motivo de agenda nadie lo lee.
+  // Los documentos se quedan, se llamen como se llamen; la nota de la tarifa es la factura de la EDE y el contrato del servicio, el número de la suya; el id de un motivo de agenda nadie lo lee.
   if (typeof x === 'string') return NOMBRA.test(x) && !/^[a-z_]+:[0-9a-f-]{36}/.test(x) && !/\/documentos\.\d+\.(tipo|nombre)$|fuenteTarifa\.nota$/.test(camino) ? [`${camino} = ${x.slice(0, 90)}`] : []
   if (Array.isArray(x)) return x.flatMap((v, i) => colado(v, `${camino}.${i}`))
   if (!x || typeof x !== 'object') return []
-  return Object.entries(x).flatMap(([k, v]) => (LLAVES.test(k) ? (vacio(v) ? [] : [`${camino}.${k} = ${JSON.stringify(v).slice(0, 90)}`]) : colado(v, `${camino}.${k}`)))
+  return Object.entries(x).flatMap(([k, v]) => (LLAVES.test(k) && !(k === 'contrato' && camino.endsWith('.servicio')) ? (vacio(v) ? [] : [`${camino}.${k} = ${JSON.stringify(v).slice(0, 90)}`]) : colado(v, `${camino}.${k}`)))
 }
 /** Lo que cambia solo con mirar no cuenta al comparar. */
 const quieto = (x: unknown) => JSON.stringify(x, (k, v) => (['abierta', 'vista', 'leido', 'hace', 'ultimoAcceso', 'entregada', 'seguimiento', 'deshacerHasta'].includes(k) ? undefined : v))
@@ -173,8 +175,8 @@ describe('los interruptores', () => {
 
 // ── Los cruces ──
 const COMBINACIONES = Array.from({ length: 16 }, (_, i) => TODAS.filter((_, b) => i & (1 << b)))
+const lineas = [{ concepto: 'Protector de voltaje', cantidad: 1, precio: 100 }]
 describe('los cruces, en las 16 combinaciones', () => {
-  const lineas = [{ concepto: 'Protector de voltaje', cantidad: 1, precio: 100 }]
   let cotizadas: string[] = [], visita: string
   beforeAll(async () => {
     await pon([])
@@ -222,6 +224,79 @@ describe('los cruces, en las 16 combinaciones', () => {
     expect([await cargarCuotas(e.ctx, conPlan), await cuantas()]).toEqual([0, antes])
     const s = await e.ok<Api.Sistema>('GET', `/sistemas/${conPlan}`, { token: admin })
     expect(s.cobroDelPlan!.sinCobro!.length).toBeGreaterThanOrEqual(3)
+  })
+  it('tampoco si vuelven sin pasar por Ajustes, con `FUNCIONES` o al sacarlas de prueba', async () => {
+    const cuantas = async () => (await e.ctx.bd.select().from(t.facturas).where(eq(t.facturas.sistemaId, conPlan))).length, deAntes = e.ctx.config.funciones
+    await pon([])
+    await cargarCuotas(e.ctx, conPlan)
+    const antes = await cuantas(), cambios = await e.ctx.bd.select().from(t.funcionesCambios)
+    try {
+      // Apagadas de fábrica y sin que nadie las haya tocado, con la ronda de cada seis horas mirando.
+      await e.ctx.bd.delete(t.funcionesCambios)
+      ;(e.ctx.config as { funciones: string[] }).funciones = []
+      await cargarFunciones(e.ctx)
+      expect(e.ctx.funciones).toEqual(sinCambios(e.ctx))
+      await pasan(95)
+      expect(await cargarCuotas(e.ctx)).toBe(0)
+      ;(e.ctx.config as { funciones: string[] }).funciones = ['todas']
+      await cargarFunciones(e.ctx)
+      expect([await cargarCuotas(e.ctx, conPlan), await cuantas()]).toEqual([0, antes])
+      // Y el mes que viene se cobra uno, no los que faltan.
+      await pasan(32)
+      expect(await cargarCuotas(e.ctx, conPlan)).toBeLessThanOrEqual(2)
+      expect(await cuantas()).toBeGreaterThan(antes)
+    } finally {
+      ;(e.ctx.config as { funciones: string[] }).funciones = deAntes
+      await e.ctx.bd.delete(t.funcionesCambios)
+      if (cambios.length) await e.ctx.bd.insert(t.funcionesCambios).values(cambios.map(({ id: _, ...x }) => x))
+      await cargarFunciones(e.ctx)
+    }
+  })
+  it('otro proceso apagó los cobros: aceptar aquí, que aún no lo sabe, no deja uno', async () => {
+    await pon([])
+    const [s] = await e.ctx.bd.select({ c: t.sistemas.clienteId }).from(t.sistemas).where(eq(t.sistemas.id, conPlan))
+    const nueva = async (sistemaId?: string) => (await e.ok<Api.CotizacionCliente>('POST', `/clientes/${s!.c}/cotizaciones`, { token: admin, cuerpo: { motivo: 'Desde otro proceso', ...(sistemaId && { sistemaId }), lineas, vence: '2031-06-01' } })).id
+    const suya = await nueva(conPlan), suelta = await nueva()
+    await e.ok('POST', `/cotizaciones/${suelta}/dicho`, { token: admin, cuerpo: { acepta: true } })
+    await e.ctx.bd.insert(t.funcionesCambios).values({ funcion: 'cobros', encendida: false, cuando: e.ctx.ahora(), quien: 'Otro proceso' })
+    await e.ok('POST', `/cotizaciones/${suya}/respuesta`, { token: cliente, cuerpo: { acepta: true } })
+    await e.ok('PUT', `/cotizaciones/${suelta}/sistema`, { token: admin, cuerpo: { sistemaId: conPlan } })
+    for (const id of [suya, suelta]) expect(await e.ctx.bd.select().from(t.facturas).where(eq(t.facturas.cotizacionId, id))).toEqual([])
+    await cargarFunciones(e.ctx)
+    await pon([])
+  })
+})
+
+// ── Lo que no es de ninguna y pasa por el mismo sitio ──
+describe('lo que no se apaga', () => {
+  it('el número de contrato de la distribuidora sigue, y guardar la instalación no lo borra', async () => {
+    const ruta = `/sistemas/${conPlan}/instalacion`
+    await pon([])
+    await e.ok('POST', `${ruta}/cambios`, { token: admin, cuerpo: { cambios: [{ id: crypto.randomUUID(), cuando: e.ctx.ahora().toISOString(), que: 'servicio', datos: { contrato: '1234567' } }] } })
+    await pon(['planes'])
+    const x = await e.ok<Api.InstalacionSistema>('GET', ruta, { token: admin })
+    expect(x.servicio!.contrato).toBe('1234567')
+    await e.ok('PUT', ruta, { token: admin, cuerpo: { id: crypto.randomUUID(), version: x.version, piezas: x.piezas, cables: x.cables, servicio: x.servicio } })
+    expect((await e.ok<Api.InstalacionSistema>('GET', ruta, { token: admin })).servicio!.contrato).toBe('1234567')
+    expect((await e.ok<Api.Sistema>('GET', `/sistemas/${conPlan}`, { token: admin })).contrato).toBeNull()
+    await pon([])
+  })
+  it('una avería ya cotizada sigue en la agenda y se puede descartar; esa cotización ya no se acepta', async () => {
+    await pon([])
+    const [v] = await e.ctx.bd.select().from(t.visitas).where(and(eq(t.visitas.sistemaId, conPlan), eq(t.visitas.estado, 'cerrada')))
+    const [h] = await e.ctx.bd.insert(t.hallazgos).values({ visitaId: v!.id, tipo: 'inversor', severidad: 'alta', titulo: 'Ventilador parado', descripcion: '', estado: 'abierto' }).returning()
+    const c = await e.ok<Api.Cotizacion>('POST', `/hallazgos/${h!.id}/cotizacion`, { token: admin, cuerpo: { lineas, vence: '2031-06-01' } })
+    const enAgenda = async () => (await leerMotivos(e.ctx, await e.ctx.bd.select().from(t.sistemas), [], new Set(), [])).some((m) => m.id === `hallazgo:${h!.id}` && !m.resuelto)
+    // Con las cotizaciones encendidas se espera a que contesten.
+    expect(await enAgenda()).toBe(false)
+    expect((await e.pedir('PUT', `/hallazgos/${h!.id}`, { token: admin, cuerpo: { descartar: { motivo: 'Ya no hace falta' } } })).cuerpo.codigo).toBe('cotizado')
+    await pon(['cotizaciones'])
+    expect(await enAgenda()).toBe(true)
+    await e.ok('PUT', `/hallazgos/${h!.id}`, { token: admin, cuerpo: { descartar: { motivo: 'Ya no hace falta' } } })
+    expect(await enAgenda()).toBe(false)
+    await pon([])
+    expect((await e.pedir('POST', `/cotizaciones/${c.id}/respuesta`, { token: cliente, cuerpo: { acepta: true } })).cuerpo.codigo).toBe('no_pendiente')
+    expect(await e.ctx.bd.select().from(t.facturas).where(eq(t.facturas.cotizacionId, c.id))).toEqual([])
   })
 })
 

@@ -57,7 +57,8 @@ export function recorta(ctx: Ctx, x: unknown): unknown {
     const r: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(o)) {
       if ((k === 'cobroDelPlan' && (sin.planes || sin.cobros)) || (k === 'porApuntar' && (sin.cobros || sin.cotizaciones))) continue
-      if (k === 'contrato' && sin.planes) r[k] = null
+      // El plan de la casa es un objeto; el `contrato` del servicio es el número de la distribuidora y no es de aquí.
+      if (k === 'contrato' && sin.planes && v && typeof v === 'object') r[k] = null
       else if (k === 'contratos' && sin.planes && Array.isArray(v)) r[k] = []
       else if (k === 'planes' && sin.planes && v && typeof v === 'object') r[k] = { vigentes: 0, de: 0 }
       else if ((k === 'facturas' && sin.cobros && Array.isArray(v)) || (k === 'debe' && sin.cobros && Array.isArray(v)) || (k === 'cotizaciones' && sin.cotizaciones && Array.isArray(v))) r[k] = []
@@ -72,12 +73,17 @@ export function recorta(ctx: Ctx, x: unknown): unknown {
   return va(x)
 }
 
-/** Con los cobros automáticos parados un tiempo, al volver no se cobran de golpe: desde hoy. Lo de en medio queda «sin apuntar». */
-async function desdeHoy(tx: Ctx): Promise<void> {
+/**
+ * Con los cobros automáticos parados un tiempo, al volver no se cobran de golpe: desde hoy. Lo de en medio queda «sin apuntar».
+ * Se anota al encenderlos aquí y también en cada ronda mientras están parados (`cargarCuotas`): pueden volver sin pasar por Ajustes,
+ * con `FUNCIONES` o al sacar la función de prueba. Con el candado de `numerar` ya tomado.
+ */
+export async function desdeHoy(tx: Ctx): Promise<void> {
   const lista = await tx.bd.select({ id: sistemas.id, zona: sistemas.zonaHoraria, contrato: sistemas.contrato }).from(sistemas)
     .where(and(isNotNull(sistemas.contrato), sql`${sistemas.contrato} -> 'cuota' ->> 'automatica' = 'true'`)).for('update')
   for (const s of lista) {
     const c = s.contrato!, hoy = diaLocal(tx.ahora(), s.zona)
+    if (((c.cuota as { automaticaDesde?: string }).automaticaDesde ?? '') >= hoy) continue
     await tx.bd.update(sistemas).set({ contrato: { ...c, cuota: { ...c.cuota!, automaticaDesde: hoy } as typeof c.cuota } }).where(eq(sistemas.id, s.id))
   }
 }

@@ -77,6 +77,19 @@ export function sanea(L: unknown, tallas: Map<string, Talla[]>): Puesta[] | null
   if (!Array.isArray(L)) return null; const visto = new Set<string>()
   return L.flatMap((q) => { const id = (q as Puesta)?.id, T = tallas.get(id), t = (q as Puesta)?.t; if (!T || visto.has(id)) return []; visto.add(id); return [{ id, t: Number.isInteger(t) && t >= 0 && t < T.length ? t : 0 }] })
 }
+/**
+ * Al guardar `L`, que es lo que se ve, se le devuelve lo que `entero` tenía y hoy no sale, detrás de su vecina de antes: una tarjeta de una
+ * función apagada no pierde el sitio porque se mueva otra.
+ */
+export function conserva<T>(L: readonly T[], entero: readonly T[], id: (x: T) => string, sale: (id: string) => boolean): T[] {
+  const R = [...L]
+  entero.forEach((x, i) => {
+    if (sale(id(x))) return
+    let k = -1; for (let j = i - 1; j >= 0 && k < 0; j--) k = R.findIndex((q) => id(q) === id(entero[j]!))
+    R.splice(k + 1, 0, x)
+  })
+  return R
+}
 /** Una tarjeta recogida a un riel de dos columnas: las que la tocan por el costado se ensanchan hasta ella. */
 export function recoge(S: Sitio[], id: string, riel = 2): Sitio[] {
   const r = S.find((s) => s.id === id); if (!r || r.w <= riel) return S

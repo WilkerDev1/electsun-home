@@ -9,7 +9,7 @@ import { apuntar, deshacer } from '../consultas/deshacer.ts'
 import { candadoNumeros } from '../consultas/numerar.ts'
 import type { Cliente } from '../consultas/sistemas.ts'
 import { ErrorHttp, noExiste, type Ctx } from '../contexto.ts'
-import { esta } from '../funciones.ts'
+import { cargarFunciones, esta } from '../funciones.ts'
 import { diaLocal, sumarDias, ZONA } from '../dominio/tiempo.ts'
 import { cobertura, cotizacionApi, visitasDe } from './servicios.ts'
 import type { Manejadores } from './tipos.ts'
@@ -222,12 +222,16 @@ export const clientesRutas: Manejadores<'crearCliente' | 'fichaCliente' | 'edita
     if (!a) throw new ErrorHttp(400, 'sistema_ajeno', 'Ese sistema no es de este cliente.')
     const hoy = diaLocal(ctx.ahora(), a.zonaHoraria)
     const x = await ctx.bd.transaction(async (tx) => {
+      const enTx = { ...ctx, bd: tx }
+      // Como al contestarla: los cobros se miran con el candado puesto.
+      await candadoNumeros(enTx)
+      await cargarFunciones(enTx)
       const [x] = await tx.select().from(cotizaciones).where(eq(cotizaciones.id, id)).for('update')
       // Repetirlo no cobra dos veces.
       if (x!.sistemaId === a.id) return x!
       if (x!.sistemaId) throw new ErrorHttp(409, 'con_sistema', 'Ya es de otro sistema.')
       const [suya] = await tx.update(cotizaciones).set({ sistemaId: a.id, clienteId: null }).where(eq(cotizaciones.id, id)).returning()
-      if (suya!.estado === 'aceptada' && esta(ctx, 'cobros')) await facturar({ ...ctx, bd: tx }, { ...suya!, sistemaId: a.id }, hoy)
+      if (suya!.estado === 'aceptada' && esta(enTx, 'cobros')) await facturar(enTx, { ...suya!, sistemaId: a.id }, hoy)
       return suya!
     })
     return { ...cotizacionApi(x, hoy), clienteId: suyo, ...(await paraOficinaDe(ctx, x, hoy)) }

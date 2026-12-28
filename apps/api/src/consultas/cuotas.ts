@@ -7,10 +7,10 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { tareaParada, type Api } from '@electsun/contratos'
 import { facturas, registro, sistemas } from '../bd/esquema.ts'
 import { ErrorHttp, type Ctx } from '../contexto.ts'
-import { cargarFunciones } from '../funciones.ts'
+import { cargarFunciones, desdeHoy } from '../funciones.ts'
 import { redondo } from '../dominio/dato.ts'
 import { diaLocal, sumarDias, sumarMeses } from '../dominio/tiempo.ts'
-import { numerar } from './numerar.ts'
+import { candadoNumeros, numerar } from './numerar.ts'
 
 /** Un período con lo que se cobra por él. */
 export type Periodo = Api.PeriodoSinCobro
@@ -169,7 +169,15 @@ export async function cobrar(tx: Ctx, sistemaId: string, p: Periodo, quien = 'Au
 
 /** Apunta los cobros automáticos que faltan hasta hoy, de un sistema o de todos. Repetirlo no apunta nada dos veces. */
 export async function cargarCuotas(ctx: Ctx, sistemaId?: string): Promise<number> {
-  if (tareaParada('cuotas', ctx.funciones.apagadas)) return 0
+  // Parada: no se cobra, y se corre la fecha desde la que se cobrará para que lo de estos días no caiga de golpe al volver.
+  if (tareaParada('cuotas', ctx.funciones.apagadas) && await ctx.bd.transaction(async (bd) => {
+    const tx = { ...ctx, bd }
+    await candadoNumeros(tx)
+    await cargarFunciones(tx)
+    const parada = tareaParada('cuotas', tx.funciones.apagadas)
+    if (parada) await desdeHoy(tx)
+    return parada
+  })) return 0
   const lista = await ctx.bd.select({ id: sistemas.id }).from(sistemas)
     .where(and(isNotNull(sistemas.contrato), sql`${sistemas.contrato} -> 'cuota' ->> 'automatica' = 'true'`, sistemaId ? eq(sistemas.id, sistemaId) : undefined))
   let nuevos = 0
@@ -177,7 +185,7 @@ export async function cargarCuotas(ctx: Ctx, sistemaId?: string): Promise<number
     nuevos += await ctx.bd.transaction(async (bd) => {
       const tx = { ...ctx, bd }
       // El mismo candado que al numerar: dos rondas a la vez no miran lo cobrado antes de que la otra lo apunte.
-      await bd.execute(sql`select pg_advisory_xact_lock(7001)`)
+      await candadoNumeros(tx)
       // Con el candado tomado se vuelve a mirar: se pudo apagar entretanto.
       await cargarFunciones(tx)
       if (tareaParada('cuotas', tx.funciones.apagadas)) return 0

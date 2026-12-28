@@ -92,7 +92,7 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
     })
   }
 
-  const aceptadas = en('cotizacion'), conCotizacion = new Set<string>()
+  const aceptadas = en('cotizacion'), conCotizacion = new Set<string>(), conCotizaciones = esta(ctx, 'cotizaciones')
   const cotizado = await ctx.bd.select({ id: cotizaciones.id, sistemaId: cotizaciones.sistemaId, motivo: cotizaciones.motivo, hallazgoId: hallazgos.id, tipo: hallazgos.tipo, estado: hallazgos.estado, emitida: facturas.emitida, enviada: cotizaciones.enviada, duracionMin: cotizaciones.duracionMin })
     .from(cotizaciones).innerJoin(hallazgos, eq(cotizaciones.hallazgoId, hallazgos.id)).leftJoin(facturas, and(eq(facturas.cotizacionId, cotizaciones.id), isNull(facturas.anulada)))
     .where(or(and(eq(cotizaciones.estado, 'aceptada'), notInArray(hallazgos.estado, ['resuelto', 'descartado'])), aceptadas ? inArray(cotizaciones.id, aceptadas) : undefined))
@@ -101,15 +101,15 @@ export async function leerMotivos(ctx: Ctx, sistemas: Pick<Sistema, 'id' | 'esce
     if (!c.sistemaId || conCotizacion.has(c.hallazgoId)) continue
     conCotizacion.add(c.hallazgoId)
     // Sin cotizaciones es la avería que hay que arreglar.
-    pon(`cotizacion:${c.id}`, c.sistemaId, esta(ctx, 'cotizaciones') ? 'cotizacion' : 'averia', c.motivo, c.emitida ? inicioDia(c.emitida, ZONA) : c.enviada ?? ahora, { minutos: c.duracionMin ?? DURACION_MIN.correctiva, techo: EN_EL_TECHO.includes(c.tipo), resuelto: c.estado === 'resuelto' || c.estado === 'descartado' })
+    pon(`cotizacion:${c.id}`, c.sistemaId, conCotizaciones ? 'cotizacion' : 'averia', c.motivo, c.emitida ? inicioDia(c.emitida, ZONA) : c.enviada ?? ahora, { minutos: c.duracionMin ?? DURACION_MIN.correctiva, techo: EN_EL_TECHO.includes(c.tipo), resuelto: c.estado === 'resuelto' || c.estado === 'descartado' })
   }
 
   const anotados = en('hallazgo')
   const averias = await ctx.bd.select({ h: hallazgos, sistemaId: visitas.sistemaId, enviada: visitas.enviada, cerrada: visitas.cerrada }).from(hallazgos).innerJoin(visitas, eq(hallazgos.visitaId, visitas.id)).where(or(
     // Lo que quedó arreglado allí no pide volver.
-    and(eq(hallazgos.estado, 'abierto'), sql`${hallazgos.queda} is distinct from 'aqui'`, inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
-      // Un borrador aún no se le ha ofrecido a nadie: la avería sigue por atender.
-      sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id} and ${cotizaciones.estado} <> 'borrador')`),
+    and(conCotizaciones ? eq(hallazgos.estado, 'abierto') : inArray(hallazgos.estado, ['abierto', 'en_cotizacion']), sql`${hallazgos.queda} is distinct from 'aqui'`, inArray(hallazgos.tipo, [...ROTO]), inArray(visitas.estado, ['pendiente_validacion', 'cerrada']),
+      // Un borrador aún no se le ha ofrecido a nadie: la avería sigue por atender. Con las cotizaciones apagadas nadie va a contestar ninguna.
+      !conCotizaciones ? undefined : sql`not exists (select 1 from ${cotizaciones} where ${cotizaciones.hallazgoId} = ${hallazgos.id} and ${cotizaciones.estado} <> 'borrador')`),
     anotados ? inArray(hallazgos.id, anotados) : undefined,
   ))
   for (const { h, sistemaId, enviada, cerrada } of averias) {

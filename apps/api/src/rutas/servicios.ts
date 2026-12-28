@@ -106,7 +106,7 @@ export function cotizacionApi<C extends FilaDeCotizacion>(c: C, hoy: string, vis
 /** Lo que dice se corrige mientras la visita está abierta para esa cuenta, y nunca lo que ya se cotizó. */
 async function exigirCorregible(tx: Ctx, u: { id: string; rol: Api.Rol }, h: typeof hallazgos.$inferSelect, visitaId: string, cotizado: string): Promise<void> {
   const [c] = await tx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(eq(cotizaciones.hallazgoId, h.id)).limit(1)
-  if (c) throw new ErrorHttp(409, 'cotizado', cotizado)
+  if (c) throw new ErrorHttp(409, 'cotizado', esta(tx, 'cotizaciones') ? cotizado : 'Este ya no se cambia. Se puede descartar con motivo.')
   // La fila queda tomada: no se corrige a la vez que se envía.
   const [v] = await tx.bd.select().from(visitas).where(eq(visitas.id, visitaId)).for('update')
   exigirQueVaya(v!, u)
@@ -223,7 +223,8 @@ export const serviciosRutas: Manejadores<
       if (h.estado === 'resuelto') throw new ErrorHttp(409, 'resuelto', 'Ya está resuelto.')
       const [vigente] = await ctx.bd.select({ id: cotizaciones.id }).from(cotizaciones).where(and(
         eq(cotizaciones.hallazgoId, id), inArray(cotizaciones.estado, ['enviada', 'aceptada']), gte(cotizaciones.vence, diaLocal(ctx.ahora(), s.zonaHoraria))))
-      if (h.estado === 'en_cotizacion' && vigente) throw new ErrorHttp(409, 'cotizado', 'Tiene una cotización en curso.')
+      // Con las cotizaciones apagadas la avería se ve abierta: se puede descartar, y esa ya no se podrá aceptar (`contestar`).
+      if (h.estado === 'en_cotizacion' && vigente && esta(ctx, 'cotizaciones')) throw new ErrorHttp(409, 'cotizado', 'Tiene una cotización en curso.')
     }
     const nuevo = await ctx.bd.transaction(async (tx) => {
       if (corrige) {
