@@ -8,7 +8,7 @@ import { efectos } from '../src/datos/jornada.ts'
 import { alAbrir, alCerrar, alProbar, enCero, estadoCorte, planDe, quedaEspera, type PlanCorte } from '../src/datos/corte.ts'
 import { abiertaDe, ahora, cambia, cambiaEquipo, diaDe, empieza, envia, guardaFoto, marcaHecho, motivosDe, noPuedo, porQueVa, quitaCambio, quitaFoto, SUMADO, sumadosA, suelta, supon, suponDejada, trabajoDe } from '../src/datos/trabajos.ts'
 import { informeDe } from '../src/datos/informe.ts'
-import { averiaDe, borradorDe, camposDe, contesta, corteDePlantilla, cuentaDe, faltaHueco, notaDe, nuevo, plantillaDe, puestosCon, puestosDe, SIN_CORTE, type HallazgoV } from '../src/datos/visita.ts'
+import { averiaDe, borradorDe, camposDe, contesta, corteDePlantilla, cuentaDe, faltaHueco, faltaResumen, notaDe, nuevo, plantillaDe, puestosCon, puestosDe, SIN_CORTE, type HallazgoV } from '../src/datos/visita.ts'
 import { subidas } from '../src/fuentes/real/entrada.ts'
 import { entradaDe, SIN_CAMPO } from '../src/fuentes/real/campo.ts'
 import { anota, libretaDe } from '../src/fuentes/real/libreta.ts'
@@ -140,12 +140,20 @@ describe('el corte', () => {
     const o = { t: nuevo('x'), P: a.P, c: a.c, item: a.x, equipos: [], tipo: 'Preventiva', fecha: '', tecnico: { nombre: '', ini: '' }, resumen: '', piezas: [], proxima: (v: string) => v }, n = a.aplazado!.reduce((k, q) => k + q.que.length, 0)
     expect(informeDe({ ...o, aplazado: a.aplazado }).pendientes - informeDe(o).pendientes).toBe(n); expect(JSON.stringify(informeDe({ ...o, aplazado: a.aplazado }).revisado)).toContain('Pendiente')
   })
+  it('sin nada anotado no hay borrador para el cliente: se pide, que sin él el servidor no la acepta', () => {
+    const a = abiertaDe(ID)!, t = nuevo('x'); expect(borradorDe(a.c, t)).toBe(''); expect(faltaResumen(borradorDe(a.c, t)).map((f) => f.clave)).toEqual(['resumen_cliente']); expect(faltaResumen('  ')).toHaveLength(1)
+    expect(faltaResumen(borradorDe(a.c, contesta(t, a.P, 'queda_operando', true)))).toEqual([])
+    const de = (v: number[]) => borradorDe({ ...a.c, string: v.map((_, i) => ({ id: `s${i}`, nombre: '' })) } as typeof a.c, { ...t, r: Object.fromEntries(v.map((x, i) => [`string_corriente#s${i}`, x])) })
+    expect(de([8, 7.8])).toContain('rinden igual'); expect(de([8, 3])).toBe('') // otra orientación: no es una avería
+  })
   it('con él, lo que toca bornes queda cerrado hasta medir cero', () => { const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x, true).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), L = puestosDe(P, a.c), t = nuevo('x'), k = L.find((q) => q.id === 'tablero')!; expect(L.some((q) => q.id === 'corte')).toBe(true); expect(k.K.map((h) => h.clave)).toContain('terminales_ok'); expect(contesta(t, P, 'terminales_ok', true).r).toEqual({}); expect(cuentaDe(k, P, t).F.length).toBeGreaterThan(0) })
 })
 
 it('en el informe del cliente, de lo que no se pudo mirar no se dice que se revisó', () => {
   const a = abiertaDe(ID)!, P = plantillaDe(VISITA.plantilla, a.x).pasos.filter((p) => p.aplicaA.includes(a.x.tipo)), q = puestosDe(P, a.c).find((z) => z.id === 'link')!, k = [...q.H, ...q.V][0]!.clave
   const con = (r: Record<string, unknown>) => informeDe({ t: { ...nuevo('x'), r } as never, P, c: a.c, item: a.x, equipos: [], tipo: 'Preventiva', fecha: '', tecnico: { nombre: '', ini: '' }, resumen: '', piezas: [], proxima: (v) => v }).revisado
+  const S = P.flatMap((p) => camposDe(p, a.c)).filter((h) => h.campo.id === 'string_corriente').map((h) => h.clave), da = (v: number) => con(Object.fromEntries(S.map((c, i) => [c, i ? 8 : v]))).find((z) => z.id === 'strings')
+  expect(S.length).toBeGreaterThan(1); expect(da(3)).toMatchObject({ nota: 'bien', dice: `${S.length} medidos` }); expect(da(0.2)).toMatchObject({ nota: 'mal', dice: 'Uno no produce' }) // otra orientación no es una falla; uno muerto, sí
   expect(con({})).toEqual([]); expect(con({ [k]: true })).toMatchObject([{ id: 'link', nota: 'bien' }]); expect(con({ [k]: { noMedido: 'Sin acceso' } })).toMatchObject([{ id: 'link', nota: 'sin', dice: 'No se pudo revisar' }])
 })
 describe('lo que se sumó a la visita', () => {

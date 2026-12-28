@@ -4,8 +4,8 @@ import type { Equipo } from './sistemas.ts'
 import { num } from './modelo.ts'
 import { camposDe, noMedido, puestosDe, type Contexto, type FotoV, type HallazgoV, type PasoV, type Trabajo } from './visita.ts'
 
-/** Un grupo de paneles que da menos que esto, contra el mejor, da menos: ni la gráfica ni el resumen del informe lo dan por bueno. */
-export const FLOJO = 0.8
+/** Un grupo de paneles que da menos que esto, contra el mejor, no está produciendo: el informe no lo da por bueno. Entre esto y el mejor no se juzga, que con otra orientación es lo normal; si es una avería, la anota el técnico. */
+export const MUERTO = 0.1
 interface RevisadoI { id: string; nombre: string; dice: string; nota: 'bien' | 'aviso' | 'mal' | 'sin' }
 export interface DatosInforme {
   titulo: string; fecha: string; tecnico: { nombre: string; ini: string }; item: Item; equipos: Equipo[]; dura: number | null
@@ -30,7 +30,7 @@ export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; 
     ...pon('tablero', 'Protecciones', [si('tierra_ok') && 'Tierra bien', si('reapriete_hecho') && 'conexiones apretadas']),
     ...pon('medidor', 'Red eléctrica', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
     ...pon('link', 'Electsun Link', [(si('monitoreo_en_linea') || t.lecturas.length > 0) && 'En línea']),
-  ].map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: 'Uno rinde menos' })).map((q): RevisadoI => { const z = o.aplazado?.find((w) => w.puesto === q.id); return !z ? q : { ...q, nota: q.nota === 'mal' ? 'mal' : 'sin', dice: `Pendiente: ${z.que.join(', ').toLowerCase()}` } }).filter((q) => q.dice)
+  ].map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * MUERTO ? q : { ...q, nota: 'mal', dice: 'Uno no produce' })).map((q): RevisadoI => { const z = o.aplazado?.find((w) => w.puesto === q.id); return !z ? q : { ...q, nota: q.nota === 'mal' ? 'mal' : 'sin', dice: `Pendiente: ${z.que.join(', ').toLowerCase()}` } }).filter((q) => q.dice)
   return {
     titulo: o.tipo === 'Preventiva' ? 'Mantenimiento' : o.tipo === 'Correctiva' ? 'Reparación' : o.tipo, fecha: o.fecha, tecnico: o.tecnico, item, equipos: o.equipos, dura: t.llego !== undefined && t.termino !== undefined ? t.termino - t.llego : null,
     pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length + (o.aplazado ?? []).reduce((a, q) => a + q.que.length, 0), apagado: t.apagado ?? null, resumen: o.resumen, revisado,

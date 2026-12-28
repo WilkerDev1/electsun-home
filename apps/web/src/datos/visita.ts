@@ -82,7 +82,9 @@ function faltaEn(paso: PasoV, c: Contexto, t: Trabajo, corte?: PasoV, ms = Date.
   if (paso.clase === 'enciende') return corteEn(corte, t, ms) === 'encendido' || t.apagado ? [] : [{ paso: paso.id, clave: 'enciende', texto: 'Volver a encender' }]
   return camposDe(paso, c).filter((h) => visible(h, t.r)).flatMap((h) => faltaHueco(h, t))
 }
-/** El resumen siempre tiene borrador, así que nunca falta. */
+/** Lo que se le va a mandar al cliente está en blanco: no se anotó nada con qué hacer el borrador, o se borró. Es lo único que el servidor exige siempre. */
+export const faltaResumen = (texto: string): Falta[] => (texto.trim() ? [] : [{ paso: 'cierre', clave: 'resumen_cliente', texto: 'Lo que lee el cliente' }])
+/** El resumen no se mira aquí: su borrador sale de toda la visita (`faltaResumen`). */
 export function faltaHueco(h: Hueco, t: Trabajo): Falta[] {
     const F: Falta[] = [], pon = (texto: string, clave = h.clave) => F.push({ paso: h.paso.id, clave, texto })
     if (h.campo.id === 'resumen_cliente') return F
@@ -205,11 +207,11 @@ export const MOTIVOS = ['Sin red eléctrica', 'Sin sol', 'Sin acceso', 'No era s
 export const FRASES: Record<string, string[]> = {
   averia: ['Flojo', 'Quemado', 'Oxidado', 'Mojado', 'Roto', 'Mal instalado'], sombra: ['Creció una mata', 'Construyeron al lado', 'Antena o tinaco'], danio_fisico: ['Cristal roto', 'Punto caliente', 'Marco doblado'], inversor: ['Ventilador ruidoso', 'Huele a quemado', 'Temperatura alta'], bateria: ['Borne flojo', 'Bornes sulfatados', 'Hinchada', 'Golpeada', 'Temperatura alta'], monitoreo: ['Sin Wi-Fi', 'Cambiaron la clave', 'Cable desconectado'], suciedad: ['Polvo', 'Hojas', 'Polvo químico'], aves: ['Nidos debajo', 'Excremento'], otro: ['Flojo', 'Roto', 'Falta'],
 }
-/** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. */
+/** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. Que un string dé menos no se dice: con otra orientación es lo normal, y si es una avería se anota como tal. */
 export function borradorDe(c: Contexto, t: Trabajo, aplazado: Aplazado[] | null = null): string {
   const F: string[] = [], bien = (k: string) => t.r[k] === true
   if (bien('limpieza_hecha')) F.push('Se lavaron los paneles.'); if (bien('reapriete_hecho')) F.push('Se apretaron todas las conexiones.')
-  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0) F.push(Math.min(...s) > Math.max(...s) * 0.9 ? `Los ${s.length} grupos de paneles rinden igual.` : 'Un grupo de paneles rinde menos que los demás.')
+  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0 && Math.min(...s) > Math.max(...s) * 0.9) F.push(`Los ${s.length} grupos de paneles rinden igual.`)
   const A = t.hallazgos.filter((h) => h.queda === 'aqui'); if (A.length) F.push(`Encontramos y arreglamos: ${A.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   const P = t.hallazgos.filter((h) => h.queda === 'pendiente'); if (P.length) F.push(`Queda pendiente: ${P.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   if (aplazado) F.push(`Queda para otra visita: ${aplazado.flatMap((q) => q.que).map((q) => q.toLowerCase()).join('; ')}.`)
