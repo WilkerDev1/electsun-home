@@ -1,4 +1,4 @@
-/** Escribe los esquemas JSON que usan Rust y Python, y el OpenAPI. `pnpm contratos` */
+/** Escribe en `generado/` (fuera de git) los esquemas JSON y el OpenAPI, para quien los quiera en otro lenguaje. `pnpm contratos` */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
