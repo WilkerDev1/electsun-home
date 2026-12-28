@@ -33,8 +33,8 @@ export class ErrorHttp extends Error {
   codigo: string
   faltan?: { campo: string; texto: string }[]
   /** Lo demás que la respuesta lleva, según el código. */
-  mas?: Pick<Api.ErrorApi, 'visita' | 'espera'> | undefined
-  constructor(estado: number, codigo: string, mensaje: string, faltan?: { campo: string; texto: string }[], mas?: Pick<Api.ErrorApi, 'visita' | 'espera'>) {
+  mas?: Pick<Api.ErrorApi, 'visita' | 'espera' | 'actual'> | undefined
+  constructor(estado: number, codigo: string, mensaje: string, faltan?: { campo: string; texto: string }[], mas?: Pick<Api.ErrorApi, 'visita' | 'espera' | 'actual'>) {
     super(mensaje)
     this.estado = estado
     this.codigo = codigo

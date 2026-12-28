@@ -927,3 +927,44 @@ export const avisos = pgTable('avisos', {
   visto: ts(),
   descartado: ts(),
 }, (t) => [primaryKey({ columns: [t.usuarioId, t.llave] }), index().on(t.ref), index().on(t.numero), index().on(t.para).where(sql`empujado is null and descartado is null`)])
+
+// ── Las vistas personalizadas (`docs/personalizar.md`). Cada fila es una capa: solo lo que cambia. ──
+/** Lo de cada persona: para un sistema, o (sin él) para todos. */
+export const vistasPersonales = pgTable('vistas_personales', {
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  vista: text().$type<Api.NombreVista>().notNull(),
+  sistemaId: uuid().references(() => sistemas.id, { onDelete: 'cascade' }),
+  cambios: jsonb().$type<Api.Cambios>().notNull(),
+  version: integer().notNull(),
+  cuando: ts().notNull(),
+}, (t) => [unique('vistas_personales_una').on(t.usuarioId, t.vista, t.sistemaId).nullsNotDistinct()])
+
+/** Lo que la oficina ajustó para lo que ve el cliente de un sistema. */
+export const vistasSistema = pgTable('vistas_sistema', {
+  sistemaId: sistemaRef(),
+  vista: text().$type<Api.NombreVista>().notNull(),
+  cambios: jsonb().$type<Api.Cambios>().notNull(),
+  version: integer().notNull(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  /** Se conserva aunque la cuenta se borre. */
+  quien: text().notNull(),
+  cuando: ts().notNull(),
+}, (t) => [primaryKey({ columns: [t.sistemaId, t.vista] })])
+
+export const plantillas = pgTable('plantillas_vista', {
+  id: id(),
+  nombre: text().notNull(),
+  vistas: jsonb().$type<Api.VistasDePlantilla>().notNull(),
+  version: integer().notNull(),
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'set null' }),
+  quien: text().notNull(),
+  cuando: ts().notNull(),
+})
+
+/** Qué plantilla usa cada sistema. Sin fila, ninguna. */
+export const plantillasDeSistema = pgTable('plantillas_vista_sistema', {
+  sistemaId: uuid().primaryKey().references(() => sistemas.id, { onDelete: 'cascade' }),
+  plantillaId: uuid().notNull().references(() => plantillas.id, { onDelete: 'cascade' }),
+  quien: text().notNull(),
+  cuando: ts().notNull(),
+}, (t) => [index().on(t.plantillaId)])

@@ -218,6 +218,9 @@ importers:
       '@electsun/sol':
         specifier: workspace:*
         version: link:../../packages/sol
+      '@electsun/vistas':
+        specifier: workspace:*
+        version: link:../../packages/vistas
       '@fastify/multipart':
         specifier: ^10.1.10
         version: 10.1.10
@@ -403,6 +406,9 @@ importers:
       '@electsun/sol':
         specifier: workspace:*
         version: link:../../packages/sol
+      '@electsun/vistas':
+        specifier: workspace:*
+        version: link:../../packages/vistas
       maplibre-gl:
         specifier: ^6.23.1
         version: 6.23.1(@types/react@19.3.4)(react@19.3.0)
@@ -488,6 +494,12 @@ importers:
   packages/sol: {}
 
   packages/tokens: {}
+
+  packages/vistas:
+    dependencies:
+      '@electsun/contratos':
+        specifier: workspace:*
+        version: link:../contracts
 
 packages:
 

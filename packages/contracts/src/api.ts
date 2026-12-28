@@ -53,6 +53,8 @@ export const ErrorApi = z.strictObject({
   visita: z.strictObject({ id: z.uuid(), tipo: z.enum(['puesta_en_marcha', 'preventiva', 'correctiva']), dia: z.iso.date().nullable(), tecnico: z.string().nullable() }).optional(),
   /** Con `demasiados_intentos` al entrar: segundos hasta que se pueda volver a probar. */
   espera: z.number().int().positive().optional(),
+  /** Con `version_vieja` al guardar una vista o una plantilla: lo que hay ahora (`CapaGuardada` o `PlantillaVista`), para no pisarlo. */
+  actual: z.looseObject({ version: z.int() }).optional(),
 })
 
 // ── Sistema ────────────────────────────────────────────────────────────────

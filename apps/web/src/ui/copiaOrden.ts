@@ -10,6 +10,12 @@ export const local = (papel: string) => `panel-${papel}`, marca = (papel: string
 const sinSitio = new Map<string, string | null>()
 export const lee = (k: string) => { if (mirando) return null; if (sinSitio.has(k)) return sinSitio.get(k)!; try { return localStorage.getItem(k) } catch { return null } }
 export const escribe = (k: string, v: string | null) => { if (mirando) return; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); sinSitio.delete(k) } catch { sinSitio.set(k, v) } }
+/** Las claves que empiezan así, también las que no cupieron en el aparato. */
+export const claves = (prefijo: string): string[] => {
+  let enSitio: string[] = []
+  try { enSitio = Object.keys(localStorage) } catch { /* sin almacén, lo que haya en memoria */ }
+  return [...new Set([...enSitio, ...sinSitio.keys()])].filter((k) => k.startsWith(prefijo) && lee(k) !== null)
+}
 export const de = (papel: string): De | null => { try { return JSON.parse(lee(marca(papel)) ?? 'null') as De | null } catch { return null } }
 /** Una copia sin marca es de antes de guardarse en la cuenta: es de quien la ordenó en este aparato. */
 export const suya = (papel: string, yo: string) => { const m = de(papel); return !m || m.u === yo }

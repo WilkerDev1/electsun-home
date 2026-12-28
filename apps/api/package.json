@@ -22,6 +22,7 @@
     "@electsun/instalacion": "workspace:*",
     "@electsun/perfiles": "workspace:*",
     "@electsun/sol": "workspace:*",
+    "@electsun/vistas": "workspace:*",
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
     "aedes": "^2.2.1",

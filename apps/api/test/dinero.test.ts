@@ -42,9 +42,9 @@ afterAll(async () => {
 describe('el técnico no recibe importes', () => {
   it('ninguna de sus rutas trae dinero', async () => {
     const vistas: [NombreApi, unknown][] = []
-    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string; alerta?: string } = {}): Promise<T> {
+    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string; alerta?: string; vista?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':inversor', x.inversor ?? '').replace(':alerta', x.alerta ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':vista', x.vista ?? '').replace(':inversor', x.inversor ?? '').replace(':alerta', x.alerta ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -61,6 +61,10 @@ describe('el técnico no recibe importes', () => {
     await pide('yo')
     await pide('guardarPreferencia', '', { cuerpo: { orden: ['mapa'] } })
     await pide('preferencias')
+    await pide('miVista', '', { vista: 'inicio-tecnico' })
+    await pide('guardarMiVista', '', { vista: 'inicio-tecnico', cuerpo: { cambios: { quitadas: ['mapa'] }, version: 0 } })
+    await pide('vistaSistema', casa, { vista: 'inicio-cliente' })
+    await pide('guardarMiVistaSistema', casa, { vista: 'sistema-tecnico', cuerpo: { cambios: { recogidas: ['equipos'] }, version: 0 } })
     await pide('sistemas')
     await pide('catalogo')
     await pide('revisarSistema', '', { cuerpo: nuevo })

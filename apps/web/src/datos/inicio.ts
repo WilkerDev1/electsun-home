@@ -2,7 +2,7 @@
  * El inicio del cliente en escritorio, tal como viene: qué tarjetas y en qué orden según lo que esa casa tiene que contar.
  * Una tarjeta sin nada que contar no se pone vacía: se encoge, se junta con otra o espera a tener algo. Cada tramo cierra sus 24 columnas.
  */
-import type { Puesta } from '../panel/rejilla.ts'
+import { fabricaDe, SEMANA_LEIDA, type Hay } from '@electsun/vistas'
 import { deTs, partes } from '../fuentes/real/adaptar/tiempo.ts'
 import { hora } from '../fuentes/real/tienda.ts'
 import { fechaHace } from './ficha.ts'
@@ -11,31 +11,12 @@ import { misSolicitudes } from './mio.ts'
 import type { Van } from './modelo.ts'
 import { diasDeEnergia, fichaDe, mesesDe, type Sistema } from './sistemas.ts'
 
-export interface Hay {
-  /** Días con lecturas. Cero: todavía no ha llegado ninguna. */ dias: number
-  /** Hay pronóstico de su zona. */ clima: boolean; bateria: boolean; calle: boolean; link: boolean
-  /** Hay tarifa anotada, y se sabe quién la dijo. */ tarifa: boolean
-  plan: boolean; visita: boolean; /** Cuántos renglones trae «Servicio y papeles». */ papeles: number
-}
-/** Con menos de una semana, una gráfica de 30 días o de horas por día es un marco vacío. */
-export const SEMANA_LEIDA = 7
+// La composición de fábrica vive en `packages/vistas`, con la de las demás vistas.
+export { fabricaDe, SEMANA_LEIDA, type Hay }
+
 /** Cuándo empezó solo lo dice el servidor de los recién puestos en marcha; los demás llevan tiempo. */
 export const diasLeidos = (s: Sistema) => { if (!haLeido(s)) return 0; const p = fichaDe(s.id)?.puesta?.primeraLectura; return p ? Math.max(1, hora.dia - deTs(p, hora.zona).dia + 1) : 345 }
 export const hayDe = (s: Sistema): Hay => ({ dias: diasLeidos(s), clima: hayClima(s), bateria: s.planta.bateriaKwh > 0, calle: s.tipo !== 'aislado', link: s.equipos.some((e) => e.id === 'link'), tarifa: !faltaTarifa(s), plan: !!s.contrato.nombre, visita: !!citaDe(s), papeles: papelesDe(s)?.length ?? 0 })
-
-const P = (...L: [id: string, t: number][]): Puesta[] => L.map(([id, t]) => ({ id, t }))
-/**
- * El inicio contesta lo de hoy y nada más: qué pasa ahora, cómo va el día, cuánto llevo este mes, qué viene y qué espera respuesta.
- * Entre cinco y ocho piezas, y como mucho pantalla y media a 1440 × 900. Lo demás vive en su página y en «Personalizar».
- */
-export function fabricaDe(h: Hay): Puesta[] {
-  // Ni una lectura: la casa, el cielo y sus equipos.
-  if (!h.dias) return h.clima ? P(['casa', 1], ['clima', 2], ['horas', 0], ['equipos', 0], ['pendiente', 2]) : P(['casa', 1], ['pendiente', 2], ['equipos', 2])
-  const arriba = P(['ahora', 0], ['casa', 0], h.bateria ? ['bateria', 2] : h.dias >= SEMANA_LEIDA ? ['mes', 1] : ['semana', 0])
-  // Con pocos días, un mes de barras es un marco vacío: su sitio lo toma el balance de hoy.
-  if (h.dias < SEMANA_LEIDA) return [...arriba, ...P(['dia', 3], ['balance', 0]), ...(h.bateria ? P(['semana', 4], ['pendiente', 2]) : P(['equipos', 0], ['pendiente', 2]))]
-  return h.bateria ? [...arriba, ...P(['dia', 3], ['mes', 0], ['semana', 3], ['balance', 2], ['pendiente', 1])] : [...arriba, ...P(['dia', 3], ['balance', 0], ['semana', 4], ['pendiente', 2])]
-}
 
 export interface Pendiente { id: string; que: 'cotizacion' | 'factura' | 'visita' | 'plan' | 'tarifa' | 'servicio'; t: string; d: string; /** Lo que se lee a la derecha. */ v?: string; /** Espera una respuesta: es lo único con color. */ pide?: boolean; ve: string; /** Cuál abre, si es uno solo. */ de?: string; nombre: string }
 /** Este mes, día a día. `v` nulo: ese día no se leyó, o aún no llega. */
