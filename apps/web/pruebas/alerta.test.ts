@@ -46,6 +46,14 @@ describe('lo que se ve de un vistazo', () => {
     pon([alerta(1)]); responde = (r) => (r === 'ocultarAvisos' ? Promise.reject(new ErrorDatos(500, 'interno', 'No se pudo')) : nunca())
     expect(await ocultarAlerta(ID, id(1), true)).toBe('No se pudo'); expect(leer('alertas', { id: ID })![0]).not.toHaveProperty('oculta')
   })
+  it('si falla una de dos, solo vuelve esa; y si fallan la orden y su «Deshacer», queda como la tiene el servidor', async () => {
+    const oculta = (n: number) => !!leer('alertas', { id: ID })!.find((q) => q.id === id(n))!.oculta, falla = new Set([id(1)]); pon([alerta(1), alerta(2), alerta(3, { oculta: true })])
+    responde = (r, p) => (r !== 'ocultarAvisos' ? nunca() : falla.has((p.entrada as { ids: string[] }).ids[0]!) ? Promise.reject(new ErrorDatos(500, 'interno', 'No se pudo')) : Promise.resolve(null))
+    const [uno, dos] = [ocultarAlerta(ID, id(1), true), ocultarAlerta(ID, id(2), true)]; expect([oculta(1), oculta(2)]).toEqual([true, true])
+    expect([await uno, await dos]).toEqual(['No se pudo', null]); expect([1, 2, 3].map(oculta)).toEqual([false, true, true])
+    await Promise.all([ocultarAlerta(ID, id(1), true), ocultarAlerta(ID, id(1), false)]); expect(oculta(1)).toBe(false)
+    falla.add(id(3)); await Promise.all([ocultarAlerta(ID, id(3), false), ocultarAlerta(ID, id(3), true), ocultarAlerta(ID, id(3), false)]); expect([1, 2, 3].map(oculta)).toEqual([false, true, true])
+  })
   it('«Deshacer» espera a lo que deshace: no llega antes', async () => {
     pon([alerta(1)]); let suelta!: () => void; responde = (r, p) => (r === 'ocultarAvisos' ? ((p.entrada as { ocultas: boolean }).ocultas ? new Promise<null>((ok) => { suelta = () => ok(null) }) : Promise.resolve(null)) : nunca())
     const uno = ocultarAlerta(ID, id(1), true), dos = ocultarAlerta(ID, id(1), false), mandados = () => pedidos.filter((q) => q.ruta === 'ocultarAvisos').map((q) => (q.p.entrada as { ocultas: boolean }).ocultas)

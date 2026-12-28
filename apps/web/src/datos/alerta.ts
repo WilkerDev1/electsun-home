@@ -15,17 +15,24 @@ export type Carril = Api.Carril
 export const puedeOcultar = () => !mirando
 /** De una en una: el «Deshacer» no puede adelantar a lo que deshace. */
 let cola: Promise<unknown> = Promise.resolve()
-/** Se ve ya y se manda. Si el servidor no lo acepta, vuelve como estaba y se devuelve el motivo. */
+/** Lo que el servidor tiene de las que se están mandando, y cuántas veces van. */
+const sabido = new Map<string, { oculta: boolean; leido: boolean | undefined; van: number }>()
+/** Se ve ya y se manda. Si el servidor no lo acepta, vuelve como la tiene él y se devuelve el motivo. Solo esa: mientras tanto se pudo ocultar otra. */
 export function ocultarAlerta(sistema: string, id: string, ocultas: boolean): Promise<string | null> {
-  const pon = (a: Api.Alerta): Api.Alerta => { if (a.id !== id) return a; const { oculta: _, ...x } = a; return ocultas ? { ...x, oculta: true } : x }
-  const atras = [
-    cambiar('flota', {}, (f) => ({ ...f, alertas: f.alertas.map((q) => (q.alerta.id === id ? { ...q, alerta: pon(q.alerta), leido: ocultas || q.leido } : q)) })),
-    cambiar('alertas', { id: sistema }, (L) => L.map(pon)),
-    cambiar('fichaAlerta', { id: `${sistema}/${id}` }, (f) => ({ ...f, alerta: pon(f.alerta) })),
-  ]
+  type Leido = boolean | undefined; const era = { oculta: false, leido: undefined as Leido }
+  const deja = (si: boolean, leido: (antes: Leido) => Leido) => {
+    const pon = (a: Api.Alerta): Api.Alerta => { if (a.id !== id) return a; const { oculta, ...x } = a; era.oculta ||= !!oculta; return si ? { ...x, oculta: true } : x }
+    cambiar('flota', {}, (f) => ({ ...f, alertas: f.alertas.map((q) => { if (q.alerta.id !== id) return q; era.leido = q.leido; return { ...q, alerta: pon(q.alerta), leido: leido(q.leido) } }) }))
+    cambiar('alertas', { id: sistema }, (L) => L.map(pon))
+    cambiar('fichaAlerta', { id: `${sistema}/${id}` }, (f) => ({ ...f, alerta: pon(f.alerta) }))
+  }, comoPide = () => deja(ocultas, (l) => ocultas || l)
+  comoPide()
+  const q = sabido.get(id) ?? { ...era, van: 0 }; q.van++; sabido.set(id, q)
   const va = cola.then(() => mandar('ocultarAvisos', { entrada: { ids: [id], ocultas } }))
   cola = va.catch(() => {})
-  return va.then(() => null, (e: unknown) => { atras.forEach((f) => f()); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
+  // Con otra orden de la misma detrás, manda esa. Al entrar se pone otra vez: lo que se pidió entretanto pudo llegar sin ella.
+  return va.then(() => { q.oculta = ocultas; q.leido ||= ocultas; if (q.van === 1) comoPide(); return null }, (e: unknown) => { if (q.van === 1) deja(q.oculta, () => q.leido); caduca('alertas', sistema); return e instanceof ErrorDatos ? e.message : 'No se pudo. Prueba otra vez.' })
+    .finally(() => { if (!--q.van) sabido.delete(id) })
 }
 
 // ── La hora de cada cosa ──
