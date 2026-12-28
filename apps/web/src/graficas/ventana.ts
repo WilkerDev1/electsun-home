@@ -95,7 +95,9 @@ export const MINIMO_DIAS = 3
  */
 export function trozoDias([a, b]: Ventana, T: number): { de: Ventana; lecturas: boolean } | null {
   const t = b - a, corta = (c: number, aire: number): Ventana => [Math.max(0, Math.floor((a - aire) / c) * c), Math.min(T, Math.ceil((b + aire) / c) * c)]
+  if (t <= 1.5) return { de: corta(1, 0.1), lecturas: true }
   if (t <= 12) return { de: corta(6, 1), lecturas: true }
+  if (T <= 36) return null
   if (t <= 36) return { de: corta(12, 2), lecturas: false }
   return t <= 130 && T > 200 ? { de: corta(24, 5), lecturas: false } : null
 }

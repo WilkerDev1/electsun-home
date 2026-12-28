@@ -84,7 +84,9 @@ export function fuenteApi(base: string): Fuente & { /** «Ver como»: desde aqu�
       const r: Ruta = RUTAS[nombre]
       if (r.metodo !== 'GET') soloMirar()
       const consulta = Object.entries(p.consulta ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')
-      const url = `${base}${r.ruta.replace(/:\w+/, encodeURIComponent(p.id ?? ''))}${consulta ? `?${consulta}` : ''}`
+      // Las que llevan dos, «sistema/alerta», cada uno en su sitio.
+      const dos = (r.ruta.match(/:\w+/g)?.length ?? 0) > 1, ids = dos ? (p.id ?? '').split('/') : [p.id ?? '']
+      const url = `${base}${r.ruta.replace(/:\w+/g, () => encodeURIComponent(ids.shift() ?? ''))}${consulta ? `?${consulta}` : ''}`
       const usado = nombre === 'entrar' || nombre === 'entrarDemo' ? null : token
       const senal = p.senal ?? (r.metodo === 'GET' ? AbortSignal.timeout(MUDA) : undefined)
       const cuerpo = await leer(() => fetch(url, { method: r.metodo, headers: cabeceras(p.entrada === undefined ? undefined : { 'content-type': 'application/json' }), body: p.entrada === undefined ? undefined : JSON.stringify(p.entrada), signal: senal }), usado, [r.metodo, r.ruta], senal)

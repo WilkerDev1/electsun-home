@@ -1,0 +1,360 @@
+/**
+ * Una alerta por dentro: lo que significa con sus propios números (`dominio/explica.ts`), la curva que lo prueba y las otras
+ * veces. Y todo lo que le pasó al sistema en un rato, por carriles. Lo que no se puede saber no se dice.
+ */
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { Api } from '@electsun/contratos'
+import { alertas, avisosLeidos, crudo, crudoInversor, cubos, linkCortes, visitas, type Oculta } from '../bd/esquema.ts'
+import { abiertos, alertaApi, episodiosDe, leToca, nombresDeInversores, REGLAS, SIN_COMUNICACION, SIN_CORRIENTE, type Alerta } from '../alertas.ts'
+import { noExiste, type Ctx } from '../contexto.ts'
+import { enElBreaker, propuesta } from '../dominio/acometida.ts'
+import { entradasDe, GOLPE_CALLE } from '../dominio/entradas.ts'
+import { carrilDe, explicacionDe, explicar, llenar, type Clave, type Huecos } from '../dominio/explica.ts'
+import { GOLPE, saltoEntre } from '../dominio/golpe.ts'
+import { RUIDO_W, SIN_CALLE_V } from '../dominio/situacion.ts'
+import { aLas, diaLocal, fechaCorta, hora12 } from '../dominio/tiempo.ts'
+import { cuandoFue } from './agenda.ts'
+import { deVisita } from './casos.ts'
+import { perfilDe } from './equipos.ts'
+import { duracionDe, NOMBRE_VISITA, PARPADEO_MS, visibles } from './hechos.ts'
+import { origenActual } from './historia.ts'
+import { plantaDe, puestoDe } from './planta.ts'
+import { detalle, disponiblesDe, series } from './series.ts'
+import { momentoDe } from './situacion.ts'
+import type { Quien, Sistema } from './sistemas.ts'
+
+const MIN = 60_000, HORA = 60 * MIN, DIA = 24 * HORA
+const PESO = { info: 1, aviso: 2, critica: 3 } as const
+
+// ── Quitarla de las vistas previas ──
+/** A cuántos les pasa ahora. De la inestabilidad de la red, si el inversor se desconectó después. */
+const cuantos = (a: Pick<Alerta, 'afectados' | 'strings' | 'golpe'>) =>
+  (abiertos(a)?.length ?? 0) + (a.strings?.length ?? 0) + (a.golpe?.soltado ? 1 : 0)
+export const comoEsta = (a: Pick<Alerta, 'veces' | 'gravedad' | 'afectados' | 'strings' | 'golpe'>): Oculta => ({ veces: a.veces, gravedad: a.gravedad, cuantos: cuantos(a) })
+/** Sigue oculta mientras no se haya repetido ni empeorado desde que la quitó. */
+export function sigueOculta(o: Oculta | null | undefined, a: Parameters<typeof comoEsta>[0]): boolean {
+  return !!o && o.veces >= a.veces && PESO[o.gravedad] >= PESO[a.gravedad] && o.cuantos >= cuantos(a)
+}
+/** De estas alertas, las que esa cuenta tiene ocultas. */
+export async function ocultasDe(ctx: Ctx, usuarioId: string, A: Alerta[]): Promise<Set<string>> {
+  if (!A.length) return new Set()
+  const filas = await ctx.bd.select({ id: avisosLeidos.alertaId, oculta: avisosLeidos.oculta }).from(avisosLeidos)
+    .where(and(eq(avisosLeidos.usuarioId, usuarioId), inArray(avisosLeidos.alertaId, A.map((a) => a.id)), sql`${avisosLeidos.oculta} is not null`))
+  const de = new Map(filas.map((f) => [f.id, f.oculta]))
+  return new Set(A.filter((a) => sigueOculta(de.get(a.id), a)).map((a) => a.id))
+}
+
+// ── Los números ──
+const uno = (v: number) => v.toFixed(1)
+const entero = (v: number) => String(Math.round(v))
+const kw = (w: number) => (w / 1000).toFixed(w >= 10_000 ? 0 : 1)
+/** Uno o dos por su nombre, y hasta tres; más, cuántos son. */
+const juntos = (L: string[], que: string) => (!L.length ? null : L.length > 3 ? `${L.length} ${que}` : L.length === 1 ? L[0]! : `${L.slice(0, -1).join(', ')} y ${L.at(-1)}`)
+export function enTiempo(ms: number): string {
+  const min = Math.round(ms / MIN)
+  if (min < 1) return 'menos de un minuto'
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 48) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`
+  return `${Math.round(h / 24)} días`
+}
+
+interface Punto { t: number; v: number }
+/** Los puntos de una serie con su hora. `extremo`: de una agrupada, lo más bajo o lo más alto de cada tramo. */
+const puntosDe = (p: Api.PruebaAlerta | null, clave: string, que: 'valores' | 'minimos' | 'maximos' = 'valores'): Punto[] => {
+  const s = p?.series.find((x) => x.clave === clave), V = s?.[que] ?? s?.valores, t0 = p ? Date.parse(p.desde) : 0
+  return !s ? [] : s.t.flatMap((t, i) => { const v = V![i]; return typeof v === 'number' ? [{ t: t0 + t * 1000, v }] : [] })
+}
+const elMayor = (P: Punto[]) => P.reduce<Punto | null>((a, b) => (!a || b.v > a.v ? b : a), null)
+const elMenor = (P: Punto[]) => P.reduce<Punto | null>((a, b) => (!a || b.v < a.v ? b : a), null)
+const media = (P: Punto[]) => (P.length ? P.reduce((s, x) => s + x.v, 0) / P.length : null)
+
+/** Cuánto se enseña antes y después. */
+const margen = (dura: number) => (dura <= 2 * MIN ? 5 * MIN : dura <= 20 * MIN ? 10 * MIN : Math.min(6 * HORA, Math.max(15 * MIN, dura / 4)))
+
+/** Las claves de esta alerta: de los strings, primero la entrada que falla y luego las demás. */
+async function clavesDe(ctx: Ctx, s: Sistema, a: Alerta, claves: readonly Clave[], inversorId: string | null) {
+  const deStrings = claves.find((k) => k.startsWith('strings.'))
+  if (!deStrings) return { claves: [...claves] as string[], malas: new Set<string>(), nombres: new Map<string, string>() }
+  const medida = deStrings.slice(8), suyos = new Set(a.afectados?.find((x) => x.inversorId === inversorId)?.strings.map((x) => x.id))
+  const E = entradasDe(await perfilDe(ctx, s.id)).filter((e) => !inversorId || e.inversorId === null || e.inversorId === inversorId)
+  const falla = (e: (typeof E)[number]) => (a.afectados ? e.ids.some((id) => suyos.has(id)) : e.nombre.split(' y ').some((n) => a.strings?.includes(n)))
+  const en = (L: typeof E) => L.map((e) => `pv.${e.mppt}.${medida}`), malas = en(E.filter(falla))
+  return { claves: [...malas, ...en(E.filter((e) => !falla(e)))].slice(0, 4), malas: new Set(malas), nombres: new Map(E.map((e) => [`pv.${e.mppt}.${medida}`, e.nombre])) }
+}
+
+/** La curva, con lo más fino que quede de ese rato. */
+async function curvaDe(ctx: Ctx, s: Sistema, rol: Api.Rol, claves: string[], desde: number, hasta: number, inversor: string | undefined): Promise<Pick<Api.PruebaAlerta, 'fuente' | 'cadaMin' | 'series' | 'desde' | 'hasta'>> {
+  const q = { claves: claves.join(','), desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(), ...(inversor && { inversor }) }
+  const nada = { desde: q.desde, hasta: q.hasta, fuente: null, cadaMin: null, series: [] }
+  if (hasta - desde <= 2 * DIA) {
+    const d = await detalle(ctx, s, rol, { ...q, puntos: 400 }), con = d.series.filter((x) => x.t.length)
+    return !con.length ? nada : { desde: d.desde, hasta: d.hasta, fuente: d.fuente === 'lecturas' ? 'lecturas' : 'medias', cadaMin: d.fuente === 'lecturas' ? null : 5, series: con }
+  }
+  const d = await series(ctx, s, rol, q), t0 = Date.parse(d.desde), T = d.ts.map((t) => Math.max(0, (Date.parse(t) - t0) / 1000))
+  const con = d.series.filter((x) => x.valores.some((v) => v !== null)).map((x): Api.SerieDetalle => ({ clave: x.clave, etiqueta: x.etiqueta, unidad: x.unidad, motivo: null, pasoS: d.intervaloMin * 60, agrupada: true, t: T, valores: x.valores, min: x.min, max: x.max }))
+  return !con.length ? nada : { desde: d.desde, hasta: d.hasta, fuente: 'medias', cadaMin: d.intervaloMin, series: con }
+}
+
+/** Lo que se da por normal en esa red: lo anotado o, sin anotar, lo que sugiere lo medido. */
+function bandaDe(s: Sistema, P: Punto[]): Api.PruebaAlerta['banda'] {
+  const V = P.map((x) => x.v).sort((a, b) => a - b), mide = V[Math.floor(V.length / 2)]
+  if (mide === undefined) return null
+  const anotada = s.red?.origen === 'anotada' ? s.red : null, red = anotada ?? propuesta(mide, null)
+  const rangos = (enElBreaker(red && { ...red, origen: 'anotada' }, (c) => deVisita(c).esperado) ?? []).flatMap(({ esperado: { min, max } }) => (min === null || max === null ? [] : [{ min, max }]))
+  // De dos tensiones de servicio, la que mide este equipo.
+  const cerca = rangos.sort((a, b) => Math.abs(mide - (a.min + a.max) / 2) - Math.abs(mide - (b.min + b.max) / 2))[0]
+  return cerca && Math.abs(mide - (cerca.min + cerca.max) / 2) < mide * 0.35 ? { ...cerca, estimada: !anotada } : null
+}
+
+/** Las dos lecturas entre las que saltó la tensión, si aún se conservan. */
+async function elSalto(ctx: Ctx, s: Sistema, a: Alerta, puesto: string | null): Promise<{ clave: string; antes: Punto; despues: Punto } | null> {
+  const t = puesto ? crudoInversor : crudo, origen = await origenActual(ctx, s.id)
+  if (origen === null || !a.golpe) return null
+  const desde = new Date(a.desde.getTime() - GOLPE.huecoMs), hasta = new Date(Math.min(a.hasta!.getTime(), a.desde.getTime() + 2 * HORA) + GOLPE.huecoMs)
+  const filas = await ctx.bd.select({ ts: t.ts, valores: t.valores }).from(t)
+    .where(and(eq(t.sistemaId, s.id), eq(t.origen, origen), gte(t.ts, desde), lte(t.ts, hasta), puesto ? eq(crudoInversor.puesto, puesto) : undefined)).orderBy(asc(t.ts)).limit(3000)
+  const previas = new Map<string, [number | string, number]>()
+  let mejor: { clave: string; antes: Punto; despues: Punto; v: number } | null = null
+  for (const f of filas) {
+    const ts = f.ts.getTime(), antes = Object.fromEntries([...previas].filter(([, [, x]]) => ts - x <= GOLPE.huecoMs).map(([k, [v]]) => [k, v])), v = saltoEntre(antes, f.valores)
+    if (v !== null && (!mejor || Math.abs(v - a.golpe.mayorV) < Math.abs(mejor.v - a.golpe.mayorV))) {
+      const [clave] = Object.keys(f.valores).filter((k) => /^red(\.\d+)?\.tension$/.test(k) && typeof antes[k] === 'number').sort((x, y) => Math.abs(Number(f.valores[y]) - Number(antes[y])) - Math.abs(Number(f.valores[x]) - Number(antes[x])))
+      if (clave) mejor = { clave, v, antes: { t: previas.get(clave)![1], v: Number(antes[clave]) }, despues: { t: ts, v: Number(f.valores[clave]) } }
+    }
+    for (const [k, x] of Object.entries(f.valores)) previas.set(k, [x, ts])
+  }
+  // Otro salto que no es el que se apuntó no lo prueba.
+  return mejor && Math.abs(mejor.v - a.golpe.mayorV) < 0.15 ? mejor : null
+}
+
+/** Qué equipo habla, cuando el aviso es suyo. */
+const quienHabla = (a: Alerta, nombres: string | null) => nombres ?? (a.clase === 'bateria' ? 'La batería' : 'El inversor')
+
+export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: string): Promise<Api.FichaAlerta> {
+  // Viene de una dirección: puede ser cualquier cosa.
+  if (!z.uuid().safeParse(alertaId).success) throw noExiste()
+  const [a] = await ctx.bd.select().from(alertas).where(and(eq(alertas.id, alertaId), eq(alertas.sistemaId, s.id)))
+  // La que no es suya, o la que es solo de la casa: como si no existiera.
+  if (!a || !leToca(a, u.rol)) throw noExiste()
+  const zona = s.zonaHoraria, ahora = ctx.ahora().getTime(), rol = u.rol, x = explicacionDe(a), cliente = rol === 'cliente'
+  const [momento, planta, ocultas] = await Promise.all([momentoDe(ctx, s.id), plantaDe(ctx, s.id), ocultasDe(ctx, u.id, [a])])
+  const alerta = { ...alertaApi(a, rol, momento), ...(ocultas.has(a.id) && { oculta: true as const }) }
+
+  // Con varios inversores, la curva es la de uno: del que habla la alerta, o del que lleva la pinza si va de la red.
+  const varios = planta.inversores.length > 1, carril = carrilDe(a)
+  const suyo = !varios ? null : (abiertos(a)?.[0] ?? a.afectados?.[0])?.inversorId ?? (carril === 'red' ? planta.inversores.find((i) => i.conPinza)?.id ?? null : null)
+  const inversorId = suyo && planta.inversores.some((i) => i.id === suyo) ? suyo : null, puesto = inversorId ? await puestoDe(ctx, s.id, inversorId) : null
+  const d0 = a.desde.getTime(), h0 = a.hasta?.getTime() ?? ahora, M = margen(h0 - d0)
+
+  let prueba: Api.PruebaAlerta | null = null, malas = new Set<string>()
+  if (x.claves.length) {
+    const quiere = await clavesDe(ctx, s, a, x.claves, inversorId), hay = new Set((await disponiblesDe(ctx, s.id, rol, puesto)).map((k) => k.clave))
+    malas = quiere.malas
+    const claves = quiere.claves.filter((k) => hay.has(k)), desde = d0 - M, hasta = Math.min(h0 + M, ahora)
+    const c = claves.length ? await curvaDe(ctx, s, rol, claves, Math.max(desde, hasta - 400 * DIA), hasta, inversorId ?? undefined) : null
+    // Un string se llama como en la ficha, no por su entrada.
+    for (const q of c?.series ?? []) q.etiqueta = quiere.nombres.get(q.clave) ?? q.etiqueta
+    prueba = {
+      desde: new Date(desde).toISOString(), hasta: new Date(hasta).toISOString(), fuente: null, cadaMin: null, series: [], ...c, malas: claves.filter((k) => malas.has(k)),
+      inversor: inversorId ? nombresDeInversores(planta).find((i) => i.inversorId === inversorId)?.nombre ?? null : null, banda: null, limite: null, puntos: [],
+    }
+  }
+  const dentro = (P: Punto[]) => { const holgura = (prueba?.cadaMin ?? 0) * MIN; return P.filter((p) => p.t >= d0 - holgura && p.t <= h0) }
+  const marca = (clave: string, p: Punto | null | undefined) => { if (p && prueba) prueba.puntos.push({ clave, ts: new Date(p.t).toISOString(), valor: p.v }) }
+  const valores: NonNullable<Api.FichaAlerta['tecnico']>['valores'] = []
+  const exacto = (que: string, valor: string | null) => { if (valor !== null) valores.push({ que, valor }) }
+  const aLaHora = (t: number) => { const f = new Date(t); return `${fechaCorta(diaLocal(f, zona))}, ${segundos(f, zona)}` }
+  exacto('Empezó', aLaHora(d0))
+  if (a.hasta) exacto('Terminó', aLaHora(h0))
+
+  const h: Huecos = { hay: a.hasta ? 'Había' : 'Hay', esta: a.hasta ? 'estaba' : 'está', iba: a.hasta ? 'iba' : 'va', equipo: null }
+  const lugar = Api.LUGAR[s.escena][cliente ? 'suyo' : 'del']
+  h.sitio = lugar[0]!.toUpperCase() + lugar.slice(1)
+  h.sitioMin = lugar
+
+  // ── La red ──
+  const V = puntosDe(prueba, 'red.tension')
+  if (prueba && V.length && x.claves.includes('red.tension')) prueba.banda = bandaDe(s, V)
+  const b = prueba?.banda, ap = b?.estimada ? '≈' : ''
+  const bajo = elMenor(dentro(puntosDe(prueba, 'red.tension', 'minimos'))), alto = elMayor(dentro(puntosDe(prueba, 'red.tension', 'maximos')))
+  if (bajo && alto) {
+    h.bajo = uno(bajo.v)
+    h.alto = uno(alto.v)
+    exacto('Tensión de la red', `${uno(bajo.v)} a ${uno(alto.v)} V`)
+  }
+  const rango = b && { min: `${ap}${entero(b.min)}`, max: `${ap}${entero(b.max)}` }, fuera = (v: number) => !!b && (v < b.min || v > b.max)
+  if (a.codigo === GOLPE_CALLE && a.golpe) {
+    const g = a.golpe, par = await elSalto(ctx, s, a, puesto)
+    h.salto = uno(g.mayorV)
+    h.saltos = g.saltos > 1 ? String(g.saltos) : null
+    h.dura = enTiempo(h0 - d0)
+    exacto('Saltos', String(g.saltos))
+    exacto('El mayor', `${uno(g.mayorV)} V`)
+    if (par) {
+      h.antes = uno(par.antes.v)
+      h.despues = uno(par.despues.v)
+      h.subio = par.despues.v > par.antes.v ? 'subió' : 'bajó'
+      marca(par.clave, par.antes)
+      marca(par.clave, par.despues)
+      exacto('Antes', `${uno(par.antes.v)} V · ${segundos(new Date(par.antes.t), zona)}`)
+      exacto('Después', `${uno(par.despues.v)} V · ${segundos(new Date(par.despues.t), zona)}`)
+    }
+    const vistos = [bajo?.v, alto?.v, par?.antes.v, par?.despues.v].filter((v) => v !== undefined)
+    if (rango && vistos.length) Object.assign(h, vistos.some(fuera) ? { fueraMin: rango.min, fueraMax: rango.max } : rango)
+    if (g.soltado) {
+      h.soltadoHora = aLas(new Date(g.soltado.ts), zona)
+      h.soltado = g.soltado.sinLuz ? 'se cortó la red' : 'el inversor se desconectó de la red'
+    }
+  } else if (a.asunto === 'voltaje_calle' && bajo && alto) {
+    const lejos = !b ? null : b.min - bajo.v > alto.v - b.max ? bajo : alto
+    if (rango && lejos && fuera(lejos.v)) {
+      Object.assign(h, { extremo: uno(lejos.v), fueraMin: rango.min, fueraMax: rango.max })
+      marca('red.tension', lejos)
+    } else if (rango) Object.assign(h, rango)
+  } else if (a.asunto === 'apagon') {
+    const E = episodiosDe(a), antes = V.filter((p) => p.t < d0 && p.t >= d0 - 15 * MIN && p.v >= SIN_CALLE_V).at(-1)
+    if (antes) {
+      h.antes = entero(antes.v)
+      marca('red.tension', antes)
+    }
+    if (E.length > 1) {
+      h.veces = String(E.length)
+      h.total = E.every((e) => e.hasta) ? enTiempo(E.reduce((t, e) => t + e.hasta!.getTime() - e.desde.getTime(), 0)) : null
+    }
+    // Siguió con energía si se leyó gasto durante el corte, y no una vez suelta.
+    const enCorte = (p: Punto) => E.some((e) => p.t >= e.desde.getTime() + 30_000 && p.t < (e.hasta?.getTime() ?? ahora)), C = puntosDe(prueba, 'carga.potencia').filter(enCorte)
+    if (!C.length || C.filter((p) => p.v > RUIDO_W).length < C.length * 0.9) h.sitio = null
+  }
+
+  // ── La batería y el calor ──
+  const soc = puntosDe(prueba, 'bateria.soc')
+  if (soc.length && carril !== 'inversor') {
+    const de = soc.filter((p) => p.t <= d0 + MIN && p.t >= d0 - 15 * MIN).at(-1) ?? dentro(soc)[0], a2 = dentro(soc).at(-1)
+    if (de && a2 && Math.round(de.v) > Math.round(a2.v)) {
+      h.socAntes = entero(de.v)
+      h.socDespues = entero(a2.v)
+    }
+  }
+  if (a.asunto === 'bateria_baja') {
+    const m = elMenor(dentro(soc)), umbral = ctx.config.socBajo
+    h.umbral = String(umbral)
+    if (m) {
+      h.minimo = entero(m.v)
+      marca('bateria.soc', m)
+    }
+    if (prueba) prueba.limite = { valor: umbral, nombre: `Se avisa a ${umbral} %` }
+  }
+  const regla = REGLAS.find((r) => r.codigo === a.asunto)
+  if (regla) {
+    const m = elMayor(dentro(puntosDe(prueba, regla.clave, 'maximos')))
+    Object.assign(h, { umbral: String(regla.abre), cierra: String(regla.cierra) })
+    // Con medias, el pico pudo no llegar: entonces no se dice cuánto fue.
+    if (m && m.v >= regla.abre) h.maximo = uno(m.v)
+    else if (m && prueba?.fuente === 'lecturas') h.maximoBajo = uno(m.v)
+    marca(regla.clave, m)
+    if (m) exacto('La más alta leída', `${uno(m.v)} °C · ${segundos(new Date(m.t), zona)}`)
+    if (prueba) prueba.limite = { valor: regla.abre, nombre: `Se avisa a ${regla.abre} °C` }
+  }
+
+  // ── Los strings, los inversores y lo que diga el equipo ──
+  const quienes = juntos((a.hasta ? a.afectados : abiertos(a))?.map((q) => q.nombre) ?? [], 'inversores')
+  h.quienes = quienes
+  h.equipo = quienHabla(a, quienes)
+  h.strings = juntos(a.strings ?? [], 'strings')
+  const plural = (a.strings?.length ?? a.afectados?.length ?? 1) > 1
+  h.daba = a.hasta ? (plural ? 'daban' : 'daba') : plural ? 'dan' : 'da'
+  const dif = Math.min(0, ...(a.afectados ?? []).map((q) => q.diferencia ?? 0))
+  if (dif < 0) h.menos = `${(a.afectados?.length ?? 0) > 1 || (a.strings?.length ?? 0) > 1 ? 'hasta ' : ''}un ${Math.round(-dif * 100)} %`
+  if (malas.size && x.claves.includes('strings.corriente')) {
+    const otras = elMayor((prueba?.series ?? []).filter((q) => !malas.has(q.clave)).flatMap((q) => dentro(puntosDe(prueba, q.clave, 'maximos'))))
+    if (otras && otras.v >= 1) h.otros = uno(otras.v)
+  }
+  h.fabricante = a.tecnico?.split(SIN_CORRIENTE)[0] || null
+  if (a.asunto === 'falla_equipo' || a.asunto === 'aviso_equipo') {
+    // Solo si de verdad cayeron al empezar: se dice lo que se leyó, no que fuera por eso.
+    const pv = puntosDe(prueba, 'pv.potencia'), antes = media(pv.filter((p) => p.t < d0 && p.t >= d0 - 10 * MIN)), despues = media(pv.filter((p) => p.t >= d0 + MIN && p.t <= Math.min(h0, d0 + 10 * MIN)))
+    if (antes !== null && despues !== null && antes >= 300 && despues < antes * 0.6) Object.assign(h, { pvAntes: kw(antes), pvDespues: kw(despues) })
+  }
+  if (a.asunto === 'sin_conexion' && a.hasta) {
+    h.desdeHora = aLas(a.desde, zona)
+    const [c] = await ctx.bd.select({ n: count(), tarde: sql<number>`count(*) filter (where ${cubos.tarde})` }).from(cubos)
+      .where(and(eq(cubos.sistemaId, s.id), gte(cubos.ts, a.desde), lt(cubos.ts, new Date(h0 - 5 * MIN))))
+    if (Number(c!.tarde)) h.luego = 'después'
+    else if (!Number(c!.n)) h.sinLecturas = 'De ese rato no hay lecturas.'
+  } else if (a.asunto === 'sin_conexion') h.desdeHora = aLas(a.desde, zona)
+  h.propio = alerta.detalle || null
+
+  // De la calle, dos tensiones de niveles distintos (la de línea y la de una fase) no caben en la misma curva sin aplastar el salto: queda la que lo prueba.
+  const nivel = (k: string) => { const P = puntosDe(prueba, k).map((p) => p.v).sort((p, q) => p - q); return P[Math.floor(P.length / 2)] }, v1 = nivel('red.tension'), v2 = nivel('red.2.tension')
+  if (prueba && v1 && v2 && Math.abs(v1 - v2) > 0.2 * Math.max(v1, v2)) {
+    const segunda = prueba.puntos.some((p) => p.clave === 'red.2.tension')
+    prueba.series = prueba.series.filter((q) => q.clave !== (segunda ? 'red.tension' : 'red.2.tension'))
+    if (segunda) prueba.banda = null
+  }
+
+  const dice = explicar(a, rol, h, !a.hasta)
+  if (!dice) throw noExiste()
+  // Lo que la alerta traía escrito, si no hay nada mejor que decir.
+  const significa = dice.significa || alerta.detalle
+  for (const q of prueba?.series ?? []) {
+    if (q.min === null || q.max === null || q.clave.startsWith('red.') && q.clave.endsWith('tension')) continue
+    exacto(q.etiqueta, `${ajustado(q.min)} a ${ajustado(q.max)}${q.unidad ? ` ${q.unidad}` : ''}`)
+  }
+
+  const mismas = and(eq(alertas.sistemaId, s.id), eq(alertas.codigo, a.codigo), ne(alertas.id, a.id), gte(alertas.desde, new Date(ahora - 365 * DIA)))
+  const [[total], lista] = await Promise.all([
+    ctx.bd.select({ n: count() }).from(alertas).where(mismas),
+    ctx.bd.select({ id: alertas.id, desde: alertas.desde, hasta: alertas.hasta, gravedad: alertas.gravedad }).from(alertas).where(mismas).orderBy(desc(alertas.desde)).limit(60),
+  ])
+  return {
+    sistema: { id: s.id, nombre: s.nombre, zona }, alerta, carril, veces: a.veces,
+    episodios: episodiosDe(a).map((e) => ({ desde: e.desde.toISOString(), hasta: e.hasta?.toISOString() ?? null })),
+    significa, hacer: dice.hacer, prueba,
+    tecnico: cliente ? null : { regla: llenar(x.regla, { umbral: String(ctx.config.socBajo), ...h }) ?? x.regla, codigo: a.codigo, fabricante: a.tecnico, valores },
+    otras: { cuantas: Number(total!.n), lista: lista.map((r) => ({ id: r.id, desde: r.desde.toISOString(), hasta: r.hasta?.toISOString() ?? null, gravedad: r.gravedad })) },
+  }
+}
+const ajustado = (v: number) => (Math.abs(v) >= 100 ? entero(v) : String(Math.round(v * 100) / 100))
+/** «7:33:05 pm» */
+function segundos(t: Date, zona: string): string {
+  const [hora, parte] = hora12(t, zona).split(' ')
+  return `${hora}:${String(t.getUTCSeconds()).padStart(2, '0')} ${parte}`
+}
+
+// ── Todo lo que le pasó, por carriles ──
+export const MAX_EVENTOS = 2000
+
+export async function eventosDe(ctx: Ctx, u: Quien, s: Sistema, q: { desde: string; hasta: string }): Promise<Api.EventosSistema> {
+  const desde = new Date(q.desde), hasta = new Date(q.hasta), rol = u.rol, E: Api.Evento[] = []
+  const toca = (d: Date, h: Date | null, abierto: boolean) => d < hasta && (h ? h >= desde : abierto || d >= desde)
+  const pon = (e: Omit<Api.Evento, 'desde' | 'hasta'>, d: Date, h: Date | null) => { if (toca(d, h, e.abierto)) E.push({ ...e, desde: d.toISOString(), hasta: h?.toISOString() ?? null }) }
+
+  const [momento, filas, cortes, suyas] = await Promise.all([
+    momentoDe(ctx, s.id),
+    ctx.bd.select().from(alertas).where(and(eq(alertas.sistemaId, s.id), notInArray(alertas.asunto, ['garantia', 'contrato']), lt(alertas.desde, hasta), or(isNull(alertas.hasta), gte(alertas.hasta, desde)))).orderBy(desc(alertas.desde)).limit(MAX_EVENTOS),
+    ctx.bd.select().from(linkCortes).where(and(eq(linkCortes.sistemaId, s.id), lt(linkCortes.desde, hasta), or(isNull(linkCortes.hasta), gte(linkCortes.hasta, desde)))).orderBy(desc(linkCortes.desde)).limit(MAX_EVENTOS),
+    ctx.bd.select().from(visitas).where(eq(visitas.sistemaId, s.id)),
+  ])
+  for (const a of filas) {
+    if (!leToca(a, rol)) continue
+    // Cada vez que pasó, en su sitio.
+    const x = alertaApi({ ...a, veces: 1 }, rol, momento), titulo = a.asunto === 'apagon' ? 'Corte de red' : x.titulo
+    episodiosDe(a).forEach((e, i) => pon({ id: `alerta:${a.id}:${i}`, carril: carrilDe(a), titulo, abierto: !e.hasta, gravedad: a.gravedad, alertaId: a.id, visitaId: null }, e.desde, e.hasta))
+  }
+  // El silencio que ya cuenta su alerta no se pinta dos veces.
+  const callado = filas.filter((a) => a.codigo === SIN_COMUNICACION).flatMap(episodiosDe)
+  for (const c of cortes) {
+    const h = c.hasta ?? ctx.ahora()
+    if (h.getTime() - c.desde.getTime() < PARPADEO_MS || callado.some((e) => e.desde < h && (e.hasta ?? ctx.ahora()) > c.desde)) continue
+    pon({ id: `corte_link:${c.linkId}:${c.desde.getTime()}`, carril: 'conexion', titulo: 'El monitoreo se quedó sin conexión', abierto: !c.hasta, gravedad: 'info', alertaId: null, visitaId: null }, c.desde, c.hasta)
+  }
+  for (const v of visibles(suyas, rol)) {
+    const dura = duracionDe(v), cuando = dura ? v.empezada! : cuandoFue(v)
+    pon({ id: `visita:${v.id}`, carril: 'visitas', titulo: NOMBRE_VISITA[v.tipo], abierto: false, gravedad: null, alertaId: null, visitaId: v.id }, cuando, dura ? new Date(cuando.getTime() + dura * MIN) : null)
+    v.cambios.forEach((c, i) => pon({ id: `cambio:${v.id}:${c.id ?? i}`, carril: 'cambios', titulo: c.descripcion, abierto: false, gravedad: null, alertaId: null, visitaId: v.id }, cuando, null))
+  }
+  E.sort((a, b) => a.desde.localeCompare(b.desde) || a.id.localeCompare(b.id))
+  return { desde: desde.toISOString(), hasta: hasta.toISOString(), eventos: E.slice(-MAX_EVENTOS), faltan: Math.max(0, E.length - MAX_EVENTOS) }
+}

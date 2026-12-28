@@ -43,10 +43,10 @@ export function ListaSistemas({ L, nombre }: { L: { id: string; x: Item | undefi
 }
 /** Ver el sistema, ir a su visita o ponerle una, y llamar. */
 export function Acciones({ x, visita = true }: { x: Item; visita?: boolean }) {
-  const c = usar(), v = visita ? visitaPara(x.id) : null, mia = c.papel === 'admin' || v?.mia === yoId()
+  const c = usar(), v = visita ? visitaPara(x.id) : null, /** Ya se está en su ficha. */ ya = c.ver.id === 'sistema' && c.ver.de === x.id, mia = c.papel === 'admin' || v?.mia === yoId()
   useEffect(() => { telefonoDe(x) }, [x.id]) // eslint-disable-line
   return <div className="celda ad-acc ca-acc">{v && <p className="ca-vis"><Icono n="calendario" t={18} /><span className="crece">Visita {v.cuando}{v.tecnico && (c.papel === 'admin' || !mia) ? `, ${v.tecnico}` : ''}</span></p>}
-    <div className="fila"><button type="button" className="bt en-sol crece" onClick={() => c.verSistema(x.id)}>Ver sistema<Icono n="derecha" t={20} /></button>{visita && (v ? mia && <button type="button" className="bt tono" onClick={() => (c.papel === 'admin' ? verVisita(c, v.id) : c.ir({ id: 'visita', de: v.id }))}><Icono n="visita" t={18} />Visita</button> : <Visitar x={x} />)}<BotonIcono n="telefono" nombre={`Llamar a ${x.cliente}`} claro onClick={() => llama(x, c.avisar)} /></div></div>
+    <div className="fila">{!ya && <button type="button" className="bt en-sol crece" onClick={() => c.verSistema(x.id)}>Ver sistema<Icono n="derecha" t={20} /></button>}{visita && (v ? mia && <button type="button" className="bt tono" onClick={() => (c.papel === 'admin' ? verVisita(c, v.id) : c.ir({ id: 'visita', de: v.id }))}><Icono n="visita" t={18} />Visita</button> : <Visitar x={x} />)}<BotonIcono n="telefono" nombre={`Llamar a ${x.cliente}`} claro onClick={() => llama(x, c.avisar)} /></div></div>
 }
 /** Una página sin lista: Ayuda y Ajustes del técnico y de la oficina. */
 export function Pagina({ titulo, children }: { titulo: string; children: ReactNode }) {

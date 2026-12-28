@@ -175,7 +175,7 @@ describe('a cada quien lo suyo', () => {
     await vuelta()
     expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
     const [suyo] = await nuevos('ana')
-    expect(suyo).toMatchObject({ que: 'falla', canal: 'fallas', gravedad: 'critica', titulo: 'El inversor reporta una falla', texto: 'Villa Naco', destino: { pantalla: 'sistema', sistemaId: casa, id: null } })
+    expect(suyo).toMatchObject({ que: 'falla', canal: 'fallas', gravedad: 'critica', titulo: 'El inversor reporta una falla', texto: 'Villa Naco', destino: { pantalla: 'alerta', sistemaId: casa, id: expect.any(String) } })
     expect(mensajero.enviados.find((x) => x.ficha === ficha('ana'))).toEqual({ ficha: ficha('ana'), numero: suyo!.numero, urgente: true })
     expect((await nuevos('tecnico'))[0]!.texto).toBe('Villa Naco · Naco')
     expect(JSON.stringify(await nuevos('ana'))).not.toContain('F01')

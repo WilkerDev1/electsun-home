@@ -7,7 +7,8 @@ import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql, ne } from 'drizz
 import type { Api } from '@electsun/contratos'
 import { proponerLlevar } from '../dominio/llevar.ts'
 import { alertas, asignaciones, avisosLeidos, clientes, cotizaciones, crudo, cubos, diarios, equipos, facturas, fotos, hallazgos, linkCortes, links, saludes, solicitudes, strings, ultimos, usuarios, visitas } from '../bd/esquema.ts'
-import { alertaApi, leToca, sinVer } from '../alertas.ts'
+import { alertaApi, leToca, sinVer, type Alerta } from '../alertas.ts'
+import { sigueOculta } from './alerta.ts'
 import { solicitudApi } from '../rutas/servicios.ts'
 import type { Ctx } from '../contexto.ts'
 import { calculado, estimado, falta, medido, medidoDe, redondo, sumar } from '../dominio/dato.ts'
@@ -65,11 +66,14 @@ async function primerasLecturas(ctx: Ctx, lista: Sistema[]): Promise<Map<string,
 }
 
 /** Visto, si quien pide ya lo marcó y desde entonces no ha vuelto a pasar. */
-async function conLeidos(ctx: Ctx, usuarioId: string, avisos: (Api.Flota['alertas'][number] & { peso: number; veces: number })[]): Promise<Api.Flota['alertas']> {
+async function conLeidos(ctx: Ctx, usuarioId: string, avisos: (Api.Flota['alertas'][number] & { peso: number; fila: Alerta })[]): Promise<Api.Flota['alertas']> {
   const vistos = !avisos.length ? [] : await ctx.bd.select().from(avisosLeidos)
     .where(and(eq(avisosLeidos.usuarioId, usuarioId), inArray(avisosLeidos.alertaId, avisos.map((a) => a.alerta.id))))
-  const hasta = new Map(vistos.map((x) => [x.alertaId, x.veces]))
-  return avisos.map(({ peso: _, veces, ...x }) => ({ ...x, leido: (hasta.get(x.alerta.id) ?? 0) >= veces }))
+  const suyo = new Map(vistos.map((x) => [x.alertaId, x]))
+  return avisos.map(({ peso: _, fila, ...x }) => {
+    const v = suyo.get(x.alerta.id)
+    return { ...x, alerta: { ...x.alerta, ...(sigueOculta(v?.oculta, fila) && { oculta: true as const }) }, leido: (v?.veces ?? 0) >= fila.veces }
+  })
 }
 
 export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api.Flota> {
@@ -132,7 +136,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
   const perfiles = new Map<string, Perfil>(lista.map((s) => [s.id, armarPerfil({ equipos: mapaEquipos.get(s.id) ?? [], strings: mapaStrings.get(s.id) ?? [] })]))
 
   const provincias = new Map<string | null, { sistemas: number; kwp: (number | null)[]; hoy: (number | null)[] }>()
-  const avisos: (Api.Flota['alertas'][number] & { peso: number; veces: number })[] = []
+  const avisos: (Api.Flota['alertas'][number] & { peso: number; fila: Alerta })[] = []
   const actividad: Api.Flota['actividad'] = []
   const estados = { bien: 0, aviso: 0, falla: 0, sin_conexion: 0, sin_datos: 0 }
   const potencias: (number | null)[] = [], hoyKwh: (number | null)[] = [], mesKwh: (number | null)[] = []
@@ -231,7 +235,7 @@ export async function flota(ctx: Ctx, u: Quien, clienteId?: string): Promise<Api
       : s.averia || activas.some((a) => a.gravedad === 'critica' && a.clase === 'equipo') ? 'averiado' : null
 
     const momento = { s: situacion, zona: s.zonaHoraria, momento: ahora, escena: s.escena }
-    for (const a of activas) avisos.push({ sistemaId: s.id, sistema: s.nombre, alerta: alertaApi(a, u.rol, momento), peso: PESO[a.gravedad], veces: a.veces })
+    for (const a of activas) avisos.push({ sistemaId: s.id, sistema: s.nombre, alerta: alertaApi(a, u.rol, momento), peso: PESO[a.gravedad], fila: a })
     for (const a of suyas) {
       if (a.desde.getTime() < ahora.getTime() - DIAS_ACTIVIDAD * 86_400_000 || a.clase === 'garantia') continue
       actividad.push({ ts: a.desde.toISOString(), tipo: 'alerta', sistemaId: s.id, sistema: s.nombre, texto: alertaApi(a, u.rol, momento).titulo, asunto: a.asunto })

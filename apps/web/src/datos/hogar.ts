@@ -32,7 +32,7 @@ export interface AvisoCasa {
   /** Al lado: lo que dura la batería, o una frase con su botón. */
   lado: 'dura' | { t: string; boton: string; hace: 'pedir' | 'mirar' } | null
   /** Tiene consejos que enseñar. */
-  consejos: boolean
+  consejos: boolean; /** La que se abre al tocarlo. */ alerta?: string; /** Es leve: se puede quitar de la portada. */ cierra?: boolean
 }
 const cuando = (ts: string | null | undefined) => (ts ? { lleva: cuandoTexto(ts) } : null)
 const junta = (...L: (string | undefined)[]) => L.map((q) => q?.trim().replace(/\.$/, '')).filter(Boolean).join('. ')
@@ -42,12 +42,12 @@ const principal = (id: string) => { const L = abiertas(id), q = fichaDe(id)?.sis
 const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
 export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa | null {
   const L = abiertas(s.id), a = principal(s.id)
-  if (estado === 'sinluz') { const c = cuando(L.find((q) => q.asunto === 'apagon')?.desde); return { tono: 'mal', icono: 'sinluz', titulo: 'Sin red eléctrica', detalle: c ? c.lleva : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
+  if (estado === 'sinluz') { const q = L.find((x) => x.asunto === 'apagon'), c = cuando(q?.desde); return { alerta: q?.id, tono: 'mal', icono: 'sinluz', titulo: 'Sin red eléctrica', detalle: c ? c.lleva : '', lado: s.planta.bateriaKwh > 0 ? 'dura' : null, consejos: false } }
   if (estado === 'falla') {
     const i = caidoDe(s), c = cuando(a?.desde), n = stringsDe(s).length, lado = pedida(s.id) ? null : PEDIR
-    if (s.averia) return { tono: 'mal', icono: 'inversor', titulo: 'Inversor detenido', detalle: c?.lleva ?? '', lado, consejos: false }
-    if (i >= 0) return { tono: 'mal', icono: 'panel', titulo: n === 1 ? 'Los paneles no producen' : n === 2 ? 'La mitad de los paneles no produce' : 'Parte de los paneles no produce', detalle: c ? `Es el string ${i + 1}. ${c.lleva}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
-    return { tono: 'mal', icono: 'alerta', titulo: a?.titulo ?? 'Tu sistema necesita una revisión', detalle: junta(a?.detalle, c?.lleva), lado, consejos: false }
+    if (s.averia) return { alerta: a?.id, tono: 'mal', icono: 'inversor', titulo: 'Inversor detenido', detalle: c?.lleva ?? '', lado, consejos: false }
+    if (i >= 0) return { alerta: a?.id, tono: 'mal', icono: 'panel', titulo: n === 1 ? 'Los paneles no producen' : n === 2 ? 'La mitad de los paneles no produce' : 'Parte de los paneles no produce', detalle: c ? `Es el string ${i + 1}. ${c.lleva}` : `El string ${i + 1} no da corriente`, lado, consejos: false }
+    return { alerta: a?.id, tono: 'mal', icono: 'alerta', titulo: a?.titulo ?? 'Tu sistema necesita una revisión', detalle: junta(a?.detalle, c?.lleva), lado, consejos: false }
   }
   if (estado === 'sindatos') {
     const u = ultimaDe(s.id)?.l.ts ?? itemUltima(s.id); if (!u) return { tono: 'cal', icono: 'sindatos', titulo: s.sinLink ? 'Aún sin Electsun Link' : 'Esperando la primera lectura', detalle: '', lado: null, consejos: false }
@@ -59,8 +59,8 @@ export function avisoDe(s: Sistema, estado: Estado, _ahora: number): AvisoCasa |
   }
   if (s.suelto !== undefined) { const c = cuando(L.find((q) => q.asunto === 'suelto_de_calle')?.desde), bat = s.planta.bateriaKwh > 0; return { tono: 'cal', icono: 'poste', titulo: `Hay red, pero el inversor no está conectado. Con energía solar${bat ? ' y la batería' : ''}`, detalle: c?.lleva ?? '', lado: bat ? 'dura' : null, consejos: false } }
   // Lo que no llega a falla pero el cliente debe saber: batería baja, calor.
-  const q = L.find((x) => x.gravedad !== 'info' && x.asunto !== 'garantia' && x.asunto !== 'contrato'); if (!q) return null
-  return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: junta(q.detalle, cuandoTexto(q.desde)), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false }
+  const q = L.find((x) => x.gravedad !== 'info' && !(x.oculta && x.gravedad !== 'critica') && x.asunto !== 'garantia' && x.asunto !== 'contrato'); if (!q) return null
+  return { tono: 'cal', icono: 'alerta', titulo: q.titulo, detalle: junta(q.detalle, cuandoTexto(q.desde)), lado: q.accion === 'contactar' && !pedida(s.id) ? PEDIR : null, consejos: false, alerta: q.id, ...(q.gravedad !== 'critica' && { cierra: true }) }
 }
 const itemUltima = (id: string) => DATOS?.sistemas.find((q) => q.id === id)?.ultimaLectura ?? null
 /** Ya hay una petición abierta de este sistema: no se ofrece otra. */

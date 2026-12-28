@@ -2,6 +2,8 @@
 import type { ReactNode } from 'react'
 import type { Papel } from '../contexto'
 import { RUTAS } from '../ui/Navegacion'
+import { AlertaSuelta } from './alerta/Hoja'
+import { Momento } from './alerta/Momento'
 import { Agenda } from './admin/Agenda'
 import { Cliente } from './admin/Cliente'
 import { Clientes } from './admin/Clientes'
@@ -31,9 +33,9 @@ import { Visita } from './visita/Visita'
 type Pantalla = () => ReactNode
 const Sistemas: { ancha: Pantalla; movil: Pantalla } = { ancha: SistemasEscritorio, movil: SistemasMovil }
 /** Lo mismo para la oficina y para el técnico, cada uno con lo que ve. */
-const CAMPO: Record<string, Pantalla> = { taller: Taller, alertas: Alertas, garantias: PorVencer, equipos: Catalogo }
+const TODOS: Record<string, Pantalla> = { momento: Momento, alerta: AlertaSuelta }, CAMPO: Record<string, Pantalla> = { ...TODOS, taller: Taller, alertas: Alertas, garantias: PorVencer, equipos: Catalogo }
 const DE: Record<Papel, Record<string, Pantalla>> = {
-  cliente: { energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC, ayuda: AyudaCliente, ajustes: Ajustes },
+  cliente: { ...TODOS, energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC, ayuda: AyudaCliente, ajustes: Ajustes },
   tecnico: { ...CAMPO, agenda: Dias, visita: Visita, links: Links, visitas: MisVisitas, ayuda: AyudaTecnico, ajustes: Ajustes },
   admin: { ...CAMPO, agenda: Agenda, clientes: Clientes, cliente: Cliente, alta: Alta, tecnicos: Tecnicos, solicitudes: Solicitudes, cotizaciones: Cotizaciones, cobros: Cobros, contratos: Contratos, rendimiento: Rendimiento, ajustes: AjustesOficina, problemas: Problemas },
 }

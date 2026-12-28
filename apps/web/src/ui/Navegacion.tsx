@@ -42,7 +42,9 @@ export const enBuscador = (papel: Papel): Destino[] => [...NAV[papel].flatMap((g
 export type Encima = 'cuenta' | 'avisos' | 'pedir'
 export const irA = (id: Encima) => { if (id === 'cuenta') dispatchEvent(new Event('cuenta')); else dispatchEvent(new CustomEvent('ir', { detail: id, cancelable: true })) }
 /** Las pantallas de cada papel, además del inicio. Las pinta `pantallas/mapa.tsx`; `pruebas/menus.test.ts` comprueba que cada entrada del menú tiene la suya. */
-export const RUTAS: Record<Papel, string[]> = { cliente: ['energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos', 'ayuda', 'ajustes'], tecnico: ['sistemas', 'taller', 'agenda', 'visita', 'alertas', 'links', 'visitas', 'garantias', 'equipos', 'ayuda', 'ajustes'], admin: ['sistemas', 'taller', 'clientes', 'cliente', 'alta', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'alertas', 'garantias', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos', 'equipos', 'ajustes', 'problemas'] }
+/** Lo que se abre desde una alerta, sea quien sea: solo si la API le deja ver ese sistema. */
+const DE_TODOS = ['momento', 'alerta']
+export const RUTAS: Record<Papel, string[]> = { cliente: [...DE_TODOS, 'energia', 'calle', 'clima', 'equipos', 'dinero', 'visitas', 'cotizaciones', 'facturas', 'garantias', 'documentos', 'ayuda', 'ajustes'], tecnico: [...DE_TODOS, 'sistemas', 'taller', 'agenda', 'visita', 'alertas', 'links', 'visitas', 'garantias', 'equipos', 'ayuda', 'ajustes'], admin: [...DE_TODOS, 'sistemas', 'taller', 'clientes', 'cliente', 'alta', ...(AGENDA ? ['agenda'] : []), 'tecnicos', 'alertas', 'garantias', 'rendimiento', 'solicitudes', 'cotizaciones', 'cobros', 'contratos', 'equipos', 'ajustes', 'problemas'] }
 /** Ir a una pantalla de ese papel, o abrir lo que va encima. */
 export const navega = (c: Quieto, id: string, _nombre?: string) => { if (id === 'pedir' || id === 'cuenta') irA(id); else if (id === 'avisos') abreAvisos(c); else if ((id === 'inicio' || RUTAS[c.papel].includes(id)) && (c.ver.id !== id || c.ver.de)) c.ir({ id }) }
 /** La campana: al cliente, sus avisos encima; a quien atiende, las alertas. */

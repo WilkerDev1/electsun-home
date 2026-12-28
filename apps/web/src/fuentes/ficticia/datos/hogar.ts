@@ -14,7 +14,7 @@ export const diaAtras = (k: number) => ({ n: HOY - k > 0 ? HOY - k : 31 + HOY - 
 export const estadoPropio = (s: Sistema, estado: Estado): Estado => (s.tipo === 'aislado' && estado === 'sinluz' ? 'normal' : estado)
 export const haLeido = (_s: Sistema) => true
 export const malo = (s: Sistema, estado: Estado): Equipo['id'] | null => (estado === 'falla' ? s.averia ?? 'paneles' : null)
-export interface AvisoCasa { tono: 'mal' | 'cal'; icono: NombreIcono; titulo: string; detalle: string; lado: 'dura' | { t: string; boton: string; hace: 'pedir' | 'mirar' } | null; consejos: boolean }
+export interface AvisoCasa { tono: 'mal' | 'cal'; icono: NombreIcono; titulo: string; detalle: string; lado: 'dura' | { t: string; boton: string; hace: 'pedir' | 'mirar' } | null; consejos: boolean; /** La que se abre al tocarlo. */ alerta?: string; /** Es leve: se puede quitar de la portada. */ cierra?: boolean }
 export function avisoDe(s: Sistema, estado: Estado, ahora: number): AvisoCasa | null {
   const PEDIR = { t: 'Pide la revisión y va con las lecturas de hoy.', boton: 'Pedir revisión', hace: 'pedir' } as const
   if (estado === 'sinluz') return { tono: 'mal', icono: 'sinluz', titulo: 'Sin red eléctrica', detalle: `Hoy, ${reloj(ahora - 0.783)}, lleva 47 min`, lado: 'dura', consejos: true }

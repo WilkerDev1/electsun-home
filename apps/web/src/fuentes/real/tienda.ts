@@ -141,7 +141,7 @@ export function seguir(id: string | null) {
   dejar = fuente.escuchar(id, (a) => {
     hayContacto()
     if (a.event === 'lectura') { vivas.set(id, a.data); pronto() } else if (a.event === 'situacion') caduca('flota')
-    else { caduca('fichaSistema', id); caduca('flota') }
+    else { caduca('fichaSistema', id); caduca('flota'); if (a.event === 'alerta') { caduca('alertas', id); caduca('fichaAlerta', id) } }
   })
 }
 /** Repite lo que se está viendo, por ejemplo al tirar de la pantalla. */

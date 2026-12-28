@@ -488,6 +488,8 @@ export const Alerta = z.strictObject({
   })).optional(),
   /** Inestabilidad en la red: de `desde` a `hasta`, cuántos saltos de tensión hubo, el mayor y si después el inversor se soltó (`sinLuz`: porque se fue la luz). Al cliente no le llega. */
   golpe: z.strictObject({ saltos: z.int().min(1), mayorV: z.number(), soltado: z.strictObject({ ts, sinLuz: z.boolean() }).optional() }).optional(),
+  /** Quien pregunta la quitó de sus vistas previas. Deja de estarlo si se repite o empeora. */
+  oculta: z.literal(true).optional(),
 })
 
 /** De qué canal es un aviso: el de Android, y lo que cada uno puede callar. */
@@ -506,7 +508,7 @@ export const AvisoNuevo = z.strictObject({
   titulo: z.string(),
   texto: z.string(),
   hora: ts,
-  destino: z.strictObject({ pantalla: z.enum(['sistema', 'visita', 'cotizacion', 'solicitud', 'agenda', 'alertas']), sistemaId: id.nullable(), id: id.nullable() }),
+  destino: z.strictObject({ pantalla: z.enum(['sistema', 'visita', 'cotizacion', 'solicitud', 'agenda', 'alertas', 'alerta']), sistemaId: id.nullable(), id: id.nullable() }),
 })
 /** Los que siguen sin ver. El que la app tenga puesto y no venga aquí, se quita. */
 export const AvisosNuevos = z.strictObject({ avisos: z.array(AvisoNuevo) })

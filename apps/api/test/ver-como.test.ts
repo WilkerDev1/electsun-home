@@ -43,7 +43,7 @@ function direccion(nombre: NombreApi, suyo: Record<string, string>): string {
   const consulta: Partial<Record<NombreApi, string>> = {
     buscar: '?q=casa', historia: '?periodo=mes', detalleSeries: '?claves=pv.potencia&desde=2026-12-26', historial: '?porPagina=100', huecos: '',
   }
-  return r.ruta.replace(':id', id ?? '').replace(':clave', 'inicio').replace(':inversor', suyo.inversor!).replace(':cuenta', randomUUID()) + (consulta[nombre] ?? '')
+  return r.ruta.replace(':id', id ?? '').replace(':clave', 'inicio').replace(':inversor', suyo.inversor!).replace(':cuenta', randomUUID()).replace(':alerta', suyo.alerta!) + (consulta[nombre] ?? '')
 }
 const lecturas = (rol?: 'cliente' | 'tecnico') => (Object.keys(RUTAS) as NombreApi[]).filter((n) => {
   const r: Ruta = RUTAS[n]
@@ -66,7 +66,9 @@ beforeAll(async () => {
     const v = await e.ok<Api.VisitaResumen>('POST', `/sistemas/${sistema}/visitas`, { token: admin, cuerpo: { tipo: 'correctiva', programada: '2026-12-28T13:00:00Z', motivo: `Prueba en ${s.nombre}` } })
     const h = await e.ok<Api.Hallazgo>('POST', `/visitas/${v.id}/hallazgos`, { token: admin, cuerpo: { tipo: 'aves', severidad: 'baja', titulo: 'Nidos', descripcion: '' } })
     await e.ok('POST', `/clientes/${dueno}/cotizaciones`, { token: admin, cuerpo: { motivo: 'Protector', sistemaId: sistema, lineas: [{ concepto: 'Protector', cantidad: 1, precio: 100 }] } })
-    return { sistema, inversor, equipo: inversor, visita: v.id, hallazgo: h.id, escaneo: randomUUID(), nombre: s.nombre }
+    const alerta = randomUUID()
+    await e.ctx.bd.insert(t.alertas).values({ id: alerta, sistemaId: sistema, codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', titulo: 'Sin red eléctrica', detalle: '', desde: new Date(e.reloj.t - 7_200_000), hasta: new Date(e.reloj.t - 3_600_000) })
+    return { sistema, inversor, alerta, equipo: inversor, visita: v.id, hallazgo: h.id, escaneo: randomUUID(), nombre: s.nombre }
   }
   const [a, b] = [await suyos(casa), await suyos(otra)]
   ;[nombres.casa, nombres.otra, nombres.ajena] = [a.nombre, b.nombre, nuevo.sistema.nombre]

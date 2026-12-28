@@ -86,11 +86,11 @@ export async function escribir(ctx: Ctx, filas: FilaAviso[], gente: Persona[], v
         }
         const a = A.get(f.ref!)
         if (!a || !s || a.hasta || a.gravedad !== 'critica' || !leToca(a, u.rol) || (u.rol === 'administrador' && conVisita.has(a.sistemaId))) return null
-        return sale(textoAlerta(a, s.escena, undefined, !cliente)?.titulo ?? a.titulo, casa, destino('sistema'), a.desde)
+        return sale(textoAlerta(a, s.escena, undefined, !cliente)?.titulo ?? a.titulo, casa, destino('alerta', a.id), a.desde)
       }
       case 'apagon': {
         const a = A.get(f.ref!)
-        return a && s && !a.hasta && a.asunto === 'apagon' ? sale('Sin red eléctrica', casa, destino('sistema'), episodiosDe(a).at(-1)!.desde) : null
+        return a && s && !a.hasta && a.asunto === 'apagon' ? sale('Sin red eléctrica', casa, destino('alerta', a.id), episodiosDe(a).at(-1)!.desde) : null
       }
       case 'luz':
         return s && !aOscuras.has(s.id) ? sale('Volvió la luz', casa, destino('sistema')) : null

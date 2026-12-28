@@ -1,3 +1,4 @@
+import { ocultasDe } from '../consultas/alerta.ts'
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { CATALOGO } from '@electsun/catalogo'
@@ -302,9 +303,9 @@ export const sistemasRutas: Manejadores<
       .orderBy(desc(alertas.desde)).limit(200)
     // Activas primero; `activas=false` deja solo las pasadas.
     const ahora = await momentoDe(ctx, s.id)
-    return filas.filter((a) => leToca(a, u.rol) && (consulta.activas !== false || a.hasta))
-      .sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
-      .map((a) => alertaApi(a, u.rol, ahora))
+    const suyas = filas.filter((a) => leToca(a, u.rol) && (consulta.activas !== false || a.hasta)), ocultas = await ocultasDe(ctx, u.id, suyas)
+    return suyas.sort((a, b) => Number(!!a.hasta) - Number(!!b.hasta))
+      .map((a) => ({ ...alertaApi(a, u.rol, ahora), ...(ocultas.has(a.id) && { oculta: true as const }) }))
   },
   async catalogo({ consulta }) {
     const q = consulta.q?.toLowerCase()

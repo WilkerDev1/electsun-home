@@ -4,6 +4,7 @@ import { muelles } from '../../tokens'
 import { usar, usarQuieto, useResumen } from '../contexto'
 import { respaldoSupuesto, siSeVaLaLuz, usoDe } from '../datos/bateria.ts'
 import { casaDeducida, loDice, propiaDe } from '../datos/equipo.ts'
+import { puedeOcultar } from '../datos/alerta.ts'
 import { duracion, en, num, PONE, reloj, SALE, suma, type Van } from '../datos/modelo.ts'
 import { origenDe } from '../datos/dinero.ts'
 import { ayerDe, calleDe, linkDe, mesesDe } from '../datos/sistemas.ts'
@@ -25,6 +26,8 @@ import { BotonIcono, Cambio, Cifra, Grupo, Insignia, Llena, ModoGrafica } from '
 import { useForma } from '../ui/forma.ts'
 import { garantia, ImagenEquipo, resumenEquipo, Senal } from './equipos'
 import { FotoEstudio, usePieza } from './estudio'
+import { abreAlerta } from './alerta/abre.ts'
+import { useOcultar } from './alerta/Sucesos'
 import { diasFaltan } from '../ui/van.ts'
 import { hayDe, mesDe, pendientesDe } from '../datos/inicio.ts'
 import { NAV, navega } from '../ui/Navegacion'
@@ -38,9 +41,9 @@ export const Dato = ({ n, nombre, v, dec = 1, u, tono = '', children, texto, sig
 export function Titulo({ t, a }: { t: string; a: string }) { const c = usar(); return <h2>{c.ver.id === 'inicio' ? <button type="button" className="tit-a" onClick={() => navega(c, a, NAV.cliente.flatMap((g) => g.de).find((q) => q.id === a)?.nombre ?? t)}>{t}<Icono n="derecha" t={16} /></button> : t}</h2> }
 const FORMA = { sinluz: ['estallido', 'galleta9'], sindatos: ['gema', 'galleta6'] } as const
 export function AvisoEstado() {
-  const { estado, sistema: s, ahora, avisar } = usarQuieto(), { autonomia: a } = useResumen(), q = avisoDe(s, estado, ahora), [va, ir] = useState(false); if (!q) return null
+  const { estado, sistema: s, ahora, avisar } = usarQuieto(), { autonomia: a } = useResumen(), q = avisoDe(s, estado, ahora), [va, ir] = useState(false), ocultar = useOcultar(); if (!q) return null
   const pedir = async () => { ir(true); const mal = await pedirRevision(s); ir(false); avisar(mal ?? 'Revisión pedida') }, [de, z] = FORMA[q.icono as 'sinluz'] ?? (q.tono === 'mal' ? ['triangulo', 'galleta4'] : ['gema', 'galleta6'])
-  return <div className={`bloque aviso-b ${q.lado ? '' : 'solo'}`}><div className={`celda ${q.tono} grande`}><Insignia n={q.icono} de={de} a={z} t={56} fondo={q.tono === 'mal' ? 'var(--fallaViva)' : 'var(--calle)'} tinta="#fff" icono={q.icono === 'inversor' || q.icono === 'panel' ? 26 : undefined} /><div className="crece"><h2 className="titular">{q.titulo}</h2>{q.detalle && <p className="etiqueta tinta2">{q.detalle}</p>}</div></div>
+  return <div className={`bloque aviso-b ${q.lado ? '' : 'solo'}`}><div className={`celda ${q.tono} grande`}><Insignia n={q.icono} de={de} a={z} t={56} fondo={q.tono === 'mal' ? 'var(--fallaViva)' : 'var(--calle)'} tinta="#fff" icono={q.icono === 'inversor' || q.icono === 'panel' ? 26 : undefined} /><div className="crece"><h2 className="titular">{q.titulo}</h2>{q.detalle && <p className="etiqueta tinta2">{q.detalle}</p>}{q.alerta && <button type="button" className="alt-ver" onClick={() => abreAlerta(s.id!, q.alerta!)}>Qué pasó<Icono n="derecha" t={16} /></button>}</div>{q.alerta && q.cierra && puedeOcultar() && <BotonIcono n="cerrar" nombre={`Ocultar ${q.titulo}`} claro onClick={() => ocultar(s.id!, q.alerta!)} />}</div>
     {q.lado === 'dura' ? <div className="celda bat grande"><span className="crece"><span className="cifra-m">{a === null ? '—' : `${respaldoSupuesto(s) ? '≈ ' : ''}${duracion(Math.round(a * 2) / 2)}`}</span><span className="etiqueta tinta2" style={{ display: 'block' }}>de autonomía</span></span>{q.consejos && <button type="button" className="bt chico tono" onClick={() => avisar('Seguirás viendo el corte en vivo')}>Ver consejos</button>}</div>
       : q.lado && <div className="celda grande"><span className="crece etiqueta">{q.lado.t}</span><button type="button" className="bt chico" disabled={va} onClick={() => { if (q.lado !== 'dura' && q.lado?.hace === 'pedir') void pedir(); else { mirarLink(s); avisar('Buscando el Link') } }}>{q.lado.boton}</button></div>}</div>
 }

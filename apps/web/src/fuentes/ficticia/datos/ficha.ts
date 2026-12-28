@@ -221,7 +221,7 @@ export const venceDe = (x: Item): Equipo['id'] => { const L = (['inversor', 'bat
 // ── Historial ──
 export interface Hallazgo { titulo: string; gravedad: 'baja' | 'media' | 'alta'; estado: 'abierto' | 'resuelto' | 'en cotización'; eq: string }
 export interface Foto { t: string; pieza?: string; estado?: string; antes?: boolean; escena?: [number, number] }
-export interface Hecho { id: string; hace: number; /** De un aviso: cuándo empezó, con su hora; hasta cuándo, y lo que duró o lleva. */ cuando?: string; hasta?: string; lapso?: string; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string }
+export interface Hecho { id: string; hace: number; g?: 'critica' | 'aviso' | 'info'; /** De un aviso: cuándo empezó, con su hora; hasta cuándo, y lo que duró o lleva. */ cuando?: string; hasta?: string; lapso?: string; que: 'visita' | 'puesta' | 'cambio' | 'aviso' | 'cotizacion'; titulo: string; quien: string; eq?: string; dura?: number; salud?: number; detalle?: string; medidas?: { t: string; v: string; mal?: boolean }[]; strings?: number[]; /** Hacia dónde mira cada string. Los que miran distinto no se comparan entre sí. */ caras?: string[]; fotos?: Foto[]; hallazgos?: Hallazgo[]; de?: string; a?: string }
 const memoria = new Map<string, Hecho[]>()
 export function historialDe(x: Item): Hecho[] {
   let L = memoria.get(x.id); if (L) return L
@@ -271,16 +271,16 @@ export function cortesDe(x: Item, ahora: number): Corte[] {
 }
 export const NOMBRE_CORTE = { luz: 'Sin red eléctrica', internet: 'Sin internet', inversor: 'El inversor no contestó' }
 /** Sucesos de hoy, para marcarlos en la línea de tiempo. */
-export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'poste' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; mal: boolean }
+export interface Suceso { h: number; hasta?: number; n: 'sinluz' | 'poste' | 'alerta' | 'sindatos' | 'link' | 'termometro' | 'visita'; t: string; g: 'critica' | 'aviso' | 'info' | 'bien'; id?: string; oculta?: boolean; cuando?: string; dura?: string }
 export function sucesosDe(x: Item, ahora: number): Suceso[] {
   const L: Suceso[] = []
-  if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, mal: true })
-  if (x.estado === 'sinluz') L.push({ h: Math.max(0, ahora - 1.2), hasta: 24, n: 'sinluz', t: 'Sin red eléctrica', mal: true })
-  if (x.estado === 'sindatos' && !x.sinLink) L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', mal: true })
-  if (x.especial?.sinLeer) L.push({ h: DESDE_MUDO, n: 'sindatos', t: `Inversor ${x.especial.sinLeer[0]! + 1} sin leer`, mal: true })
-  if (sistemaDe(x).suelto) L.push({ h: Math.max(0, ahora - sistemaDe(x).suelto!), n: 'poste', t: 'Se desconecta', mal: false })
-  if (x.nombre === 'Finca Constanza') L.push({ h: 10.5, n: 'termometro', t: 'Pasa de 40 °C', mal: true })
-  if (x.desde) L.push({ h: x.desde, n: 'link', t: 'Link en línea', mal: false })
+  if (x.estado === 'falla') L.push({ h: 9.67, n: 'alerta', t: x.averia ? 'Se para el inversor' : `String ${caidoDe(sistemaDe(x)) + 1} cae`, g: 'critica' })
+  if (x.estado === 'sinluz') L.push({ h: Math.max(0, ahora - 1.2), hasta: 24, n: 'sinluz', t: 'Sin red eléctrica', g: 'info' })
+  if (x.estado === 'sindatos' && !x.sinLink) L.push({ h: 10.87, hasta: 24, n: 'sindatos', t: 'Sin datos', g: 'aviso' })
+  if (x.especial?.sinLeer) L.push({ h: DESDE_MUDO, n: 'sindatos', t: `Inversor ${x.especial.sinLeer[0]! + 1} sin leer`, g: 'aviso' })
+  if (sistemaDe(x).suelto) L.push({ h: Math.max(0, ahora - sistemaDe(x).suelto!), n: 'poste', t: 'Se desconecta', g: 'aviso' })
+  if (x.nombre === 'Finca Constanza') L.push({ h: 10.5, n: 'termometro', t: 'Pasa de 40 °C', g: 'aviso' })
+  if (x.desde) L.push({ h: x.desde, n: 'link', t: 'Link en línea', g: 'bien' })
   return L.filter((q) => q.h <= ahora)
 }
 /** Los registros que cambian entre un escaneo y el siguiente. Solo lectura. */
