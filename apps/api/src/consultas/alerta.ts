@@ -175,10 +175,14 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   h.sitioMin = lugar
 
   // ── La red ──
-  const V = puntosDe(prueba, 'red.tension')
-  if (prueba && V.length && x.claves.includes('red.tension')) prueba.banda = bandaDe(s, V)
-  const b = prueba?.banda, ap = b?.estimada ? '≈' : ''
-  const bajo = elMenor(dentro(puntosDe(prueba, 'red.tension', 'minimos'))), alto = elMayor(dentro(puntosDe(prueba, 'red.tension', 'maximos')))
+  // Cada tensión con lo suyo: entre líneas pueden ser 240 V y a neutro 120. Se habla de una: la que saltó o, si no, la que se salió.
+  const par = a.codigo === GOLPE_CALLE ? await elSalto(ctx, s, a, puesto) : null, V = puntosDe(prueba, 'red.tension')
+  const lineas = x.claves.includes('red.tension') ? ['red.tension', 'red.2.tension'].flatMap((clave) => {
+    const P = puntosDe(prueba, clave), b = bandaDe(s, P), bajo = elMenor(dentro(puntosDe(prueba, clave, 'minimos'))), alto = elMayor(dentro(puntosDe(prueba, clave, 'maximos')))
+    return P.length ? [{ clave, b, bajo, alto, sale: !!b && (!!bajo && bajo.v < b.min || !!alto && alto.v > b.max) }] : []
+  }) : []
+  const linea = par ? lineas.find((q) => q.clave === par.clave) : lineas.find((q) => q.sale) ?? lineas[0], b = linea?.b, bajo = linea?.bajo, alto = linea?.alto, ap = b?.estimada ? '≈' : ''
+  if (prueba) prueba.banda = b ?? null
   if (bajo && alto) {
     h.bajo = uno(bajo.v)
     h.alto = uno(alto.v)
@@ -186,7 +190,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   }
   const rango = b && { min: `${ap}${entero(b.min)}`, max: `${ap}${entero(b.max)}` }, fuera = (v: number) => !!b && (v < b.min || v > b.max)
   if (a.codigo === GOLPE_CALLE && a.golpe) {
-    const g = a.golpe, par = await elSalto(ctx, s, a, puesto)
+    const g = a.golpe
     h.salto = uno(g.mayorV)
     h.saltos = g.saltos > 1 ? String(g.saltos) : null
     h.dura = enTiempo(h0 - d0)
@@ -211,7 +215,7 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
     const lejos = !b ? null : b.min - bajo.v > alto.v - b.max ? bajo : alto
     if (rango && lejos && fuera(lejos.v)) {
       Object.assign(h, { extremo: uno(lejos.v), fueraMin: rango.min, fueraMax: rango.max })
-      marca('red.tension', lejos)
+      marca(linea!.clave, lejos)
     } else if (rango) Object.assign(h, rango)
   } else if (a.asunto === 'apagon') {
     const E = episodiosDe(a), antes = V.filter((p) => p.t < d0 && p.t >= d0 - 15 * MIN && p.v >= SIN_CALLE_V).at(-1)
@@ -286,12 +290,11 @@ export async function fichaAlerta(ctx: Ctx, u: Quien, s: Sistema, alertaId: stri
   } else if (a.asunto === 'sin_conexion') h.desdeHora = aLas(a.desde, zona)
   h.propio = alerta.detalle || null
 
-  // De la calle, dos tensiones de niveles distintos (la de línea y la de una fase) no caben en la misma curva sin aplastar el salto: queda la que lo prueba.
+  // De la calle, dos tensiones de niveles distintos (la de línea y la de una fase) no caben en la misma curva sin aplastar el salto: queda aquella de la que se habla.
   const nivel = (k: string) => { const P = puntosDe(prueba, k).map((p) => p.v).sort((p, q) => p - q); return P[Math.floor(P.length / 2)] }, v1 = nivel('red.tension'), v2 = nivel('red.2.tension')
   if (prueba && v1 && v2 && Math.abs(v1 - v2) > 0.2 * Math.max(v1, v2)) {
-    const segunda = prueba.puntos.some((p) => p.clave === 'red.2.tension')
-    prueba.series = prueba.series.filter((q) => q.clave !== (segunda ? 'red.tension' : 'red.2.tension'))
-    if (segunda) prueba.banda = null
+    const otra = linea?.clave === 'red.2.tension' ? 'red.tension' : 'red.2.tension'
+    prueba.series = prueba.series.filter((q) => q.clave !== otra)
   }
 
   const dice = explicar(a, rol, h, !a.hasta)

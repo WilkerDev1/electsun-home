@@ -107,6 +107,15 @@ describe('la ficha', () => {
     expect(f.tecnico!.regla).toContain('0.8 V')
     expect(f.tecnico!.valores.find((x) => x.que === 'El mayor')!.valor).toBe('2.6 V')
   })
+  it('con una tensión entre líneas y otra a neutro, cada una se mira con lo suyo', async () => {
+    const de = (v1: number, v2: number) => ({ ...CASA, 'red.tension': v1, 'red.2.tension': v2 }), veces = (n: number, x: ReturnType<typeof de>) => Array.from({ length: n }, () => x)
+    await lee(...veces(12, de(240, 120.2)), ...veces(4, de(240, 123)), ...veces(4, de(240, 121)))
+    const f = await ficha((await alertas()).find((x) => x.codigo === 'red.golpe')!.id)
+    expect(f.significa).toContain('subió 2.8 V de golpe, de 120.2 a 123.0 V')
+    expect(f.significa).toContain('Sigue dentro de lo normal, de ≈108 a ≈132 V.')
+    expect(f.prueba).toMatchObject({ banda: { min: 108, max: 132 }, series: [{ clave: 'red.2.tension' }, { clave: 'carga.potencia' }] })
+    expect(f.tecnico!.valores.find((x) => x.que === 'Tensión de la red')!.valor).toBe('121.0 a 123.0 V')
+  })
   it('con la red anotada, lo normal es lo de esa red y no lleva «≈»', async () => {
     await e.ctx.bd.update(t.sistemas).set({ red: { tensionFasesV: 240, tensionNeutroV: 120, fases: 1, frecuenciaHz: 60, origen: 'anotada', anotadaPor: 'Prueba', fecha: '2026-12-01' } }).where(eq(t.sistemas.id, casa))
     const f = await ficha(await golpe())

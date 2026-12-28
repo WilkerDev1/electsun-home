@@ -6,7 +6,7 @@ vi.stubGlobal('localStorage', { getItem: (k: string) => tel.get(k) ?? null, setI
 const H = 3_600_000, nueva = () => { vi.resetModules(); return import('../src/fuentes/real/tienda.ts') }
 const abre = async (pedir: () => Promise<unknown>) => { const t = await nueva(); t.arrancar({ pedir } as never, YO); t.leer('flota'); await vi.waitFor(() => expect(t.leer('flota') !== undefined || !t.enLinea()).toBe(true)); return t }
 const conSenal = (mas: number) => abre(async () => ({ ts: new Date(Date.now() + mas).toISOString(), sistemas: [], agenda: [], alertas: [] })), sinSenal = () => abre(async () => { const { ErrorDatos } = await import('../src/fuentes/real/fuente.ts'); throw new ErrorDatos(0, 'red', 'Sin señal.') })
-const aparte = (t: { ahoraMs: () => number }) => Math.round((t.ahoraMs() - Date.now()) / H)
+const aparte = (t: { ahoraMs: () => number }) => Math.round((t.ahoraMs() - Date.now()) / H) + 0 // Sin el -0 de cuando pasa un milisegundo entre las dos.
 beforeEach(() => tel.clear()); afterEach(() => vi.resetModules())
 
 it('la hora del servidor se conserva al abrir sin señal', async () => {
