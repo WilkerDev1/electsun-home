@@ -207,11 +207,11 @@ export const MOTIVOS = ['Sin red eléctrica', 'Sin sol', 'Sin acceso', 'No era s
 export const FRASES: Record<string, string[]> = {
   averia: ['Flojo', 'Quemado', 'Oxidado', 'Mojado', 'Roto', 'Mal instalado'], sombra: ['Creció una mata', 'Construyeron al lado', 'Antena o tinaco'], danio_fisico: ['Cristal roto', 'Punto caliente', 'Marco doblado'], inversor: ['Ventilador ruidoso', 'Huele a quemado', 'Temperatura alta'], bateria: ['Borne flojo', 'Bornes sulfatados', 'Hinchada', 'Golpeada', 'Temperatura alta'], monitoreo: ['Sin Wi-Fi', 'Cambiaron la clave', 'Cable desconectado'], suciedad: ['Polvo', 'Hojas', 'Polvo químico'], aves: ['Nidos debajo', 'Excremento'], otro: ['Flojo', 'Roto', 'Falta'],
 }
-/** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. */
+/** Un borrador en palabras de cliente, hecho solo con lo que se anotó. Quien firma el reporte lo corrige. Que un string dé menos no se dice: con otra orientación es lo normal, y si es una avería se anota como tal. */
 export function borradorDe(c: Contexto, t: Trabajo, aplazado: Aplazado[] | null = null): string {
   const F: string[] = [], bien = (k: string) => t.r[k] === true
   if (bien('limpieza_hecha')) F.push('Se lavaron los paneles.'); if (bien('reapriete_hecho')) F.push('Se apretaron todas las conexiones.')
-  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0) F.push(Math.min(...s) > Math.max(...s) * 0.9 ? `Los ${s.length} grupos de paneles rinden igual.` : 'Un grupo de paneles rinde menos que los demás.')
+  const s = c.string.map((q) => t.r[`string_corriente#${q.id}`]).filter((v): v is number => typeof v === 'number'); if (s.length > 1 && s.length === c.string.length && Math.max(...s) > 0 && Math.min(...s) > Math.max(...s) * 0.9) F.push(`Los ${s.length} grupos de paneles rinden igual.`)
   const A = t.hallazgos.filter((h) => h.queda === 'aqui'); if (A.length) F.push(`Encontramos y arreglamos: ${A.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   const P = t.hallazgos.filter((h) => h.queda === 'pendiente'); if (P.length) F.push(`Queda pendiente: ${P.map((h) => h.titulo.toLowerCase()).join('; ')}.`)
   if (aplazado) F.push(`Queda para otra visita: ${aplazado.flatMap((q) => q.que).map((q) => q.toLowerCase()).join('; ')}.`)

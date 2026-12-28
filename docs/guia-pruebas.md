@@ -1,45 +1,85 @@
-# Probar Electsun Home
+# Guía para probar Electsun Home
 
-Es una prueba: los clientes, sistemas y cobros que salen son inventados, menos una casa que se lee de verdad. Rompe lo que quieras.
+Tres hojas, una para cada quien. Los nombres de los botones son los de la app: si cambia uno, se cambia aquí. Se hizo recorriendo la app con las cuatro funciones en prueba apagadas, que es como está el servidor.
 
-**Para entrar:** abre el enlace con Tailscale encendido y toca tu papel. No pide clave.
+## Oficina y administradores
 
-**Si algo va mal,** abre el menú y toca «Algo va mal». Con una frase basta: la pantalla, el teléfono y el error van solos.
+Es una prueba. Los clientes y sus sistemas son inventados: toca todo sin miedo. La excepción es **«Mi casa»**, que es de verdad: mírala, pero no cambies nada en ella.
 
-## Técnico
+**Para entrar**
 
-1. En el inicio, mira tu próxima visita y toca **Salgo**. Al llegar, **Llegué**.
-2. Llena el formulario. Prueba a ponerte en modo avión a la mitad: sigue, y al volver la señal se manda.
-3. Anota una avería con su foto. Firma y envía.
-4. En **Agenda**, cambia una visita de día.
-5. En **Sistemas**, abre uno y toca los equipos del dibujo.
+1. Te llega un enlace. Ábrelo, pon una clave de 8 caracteres o más y toca **Guardar y entrar**. Vale 72 horas y sirve una sola vez.
+2. Las próximas veces entra en [app.electsun.net](https://app.electsun.net) con tu correo y esa clave.
 
-*Dinos sobre todo:* qué te falta en el formulario, qué sobra y qué no se ve bien al sol.
+Lo más cómodo es la computadora. En el teléfono, abre el menú del navegador y elige **Añadir a pantalla de inicio**.
 
-## Oficina
+**Qué probar**
 
-1. En **Clientes**, crea uno y dale un sistema. En el taller, anota sus equipos tocando el dibujo.
-2. En **Agenda**, ponle una visita a un técnico.
-3. En **Solicitudes**, mira lo que pidió un cliente y ponle día.
-4. Valida una visita que mandó un técnico y publícala al cliente.
-5. Cotiza una avería, y en **Cobros** apunta un pago.
+1. **Atiende a un cliente.** En **Solicitudes**, abre una y toca uno de los días que propone, u **Otra fecha**.
+2. **Ponle trabajo a un técnico.** En **Sistemas**, abre uno, toca **Asignar** y elige al técnico para hoy. Un técnico nuevo no tiene nada que hacer hasta que le pongas una visita.
+3. **Mueve una visita.** En **Agenda**, ábrela y toca **Mover**.
+4. **Revisa lo que mandó el técnico.** En **Solicitudes → Por validar**, léelo y toca **Publicar al cliente**.
+5. **Crea un cliente.** En **Clientes → Cliente**, guarda sus datos, toca **Crear su sistema** y después **Invitar**.
+6. **Mira lo que ve un cliente.** En la ficha de su sistema, toca **Ver como → Cliente**. Para cambiar sus tarjetas, **Personalizar para este cliente**.
 
-*Dinos sobre todo:* qué haces hoy por WhatsApp o en Excel que aquí no puedas hacer.
+**Solo administradores**
 
-## Administrador
+- **Darle entrada a alguien:** en **Técnicos → Nuevo técnico**, elige si entra como técnico, oficina o administrador. Guarda, toca **Crear enlace** y mándaselo por **WhatsApp**.
+- **Que alguien pruebe como cliente:** en **Clientes**, abre uno inventado, toca **Invitar** o **Clave nueva**, crea el enlace y cópialo para esa persona.
+- **Ver lo que ha reportado la gente:** en **Ajustes → Problemas**.
 
-Todo lo de la oficina, y además:
+**Si algo va mal,** en el menú toca **Reportar problema** y cuéntalo en una frase. La pantalla y el aparato van solos; si puedes, añade una captura.
 
-1. En **Técnicos**, da de alta a alguien y mándale su enlace. Después quítale el acceso.
-2. En **Ajustes**, mira los problemas que ha contado la gente.
+*Lo que más nos ayuda:* dinos qué haces hoy por WhatsApp o en Excel que aquí no puedas hacer.
 
-## Como si fueras un cliente
+**Todavía no está:** las cotizaciones, los cobros y los planes están apagados.
 
-Entra con «Cliente» y mira si entenderías lo que ves sin que nadie te lo explique. Pide un servicio y acepta una cotización.
+## Técnicos
 
-## Lo que todavía no vale
+Es una prueba. Las visitas y los clientes son inventados: **no hay que ir a ningún sitio**. Hazlas desde donde estés, con fotos de cualquier cosa.
 
-- **Los pasos para cortar la corriente** no salen: falta que los firme un técnico.
-- **El formulario de mantenimiento** es de ejemplo, no el de la empresa.
-- **Los repartos de strings** salen de las fichas de los fabricantes, sin revisar por un técnico.
-- Sin «https», la cámara no abre dentro de la app (la foto se elige del teléfono) y recargar sin señal no funciona.
+**Para entrar**
+
+1. Te llega un enlace. Ábrelo en el teléfono, pon una clave de 8 caracteres o más y toca **Guardar y entrar**. Vale 72 horas y sirve una sola vez.
+2. En el menú del navegador, elige **Añadir a pantalla de inicio**. Así abre como una app.
+3. Si dice **Sin visitas**, pídele a la oficina que te ponga una para hoy.
+
+**Qué probar**
+
+1. **Haz la visita.** En **Inicio**, toca **Salgo** y después **Llegué**.
+2. **Anota una avería.** Toca el triángulo de abajo, di qué está mal y ponle una foto.
+3. **Quédate sin señal.** Pon el modo avión a mitad de la visita y sigue. Al volver la señal, todo se sube solo.
+4. **Ciérrala.** En **Cierre**, di si quedó resuelto, escribe lo que va a leer el cliente, pide la firma y toca **Enviar la visita**.
+5. **Cambia una visita de día.** En **Agenda**, ábrela y toca **Cambiar de día**.
+6. **Mira un sistema.** En **Sistemas**, abre uno y toca los equipos del dibujo.
+
+**Si algo va mal,** en el menú toca **Reportar problema** y cuéntalo en una frase. La pantalla y el teléfono van solos; si puedes, añade una captura.
+
+*Lo que más nos ayuda:* dinos qué te falta para anotar una visita, qué sobra y qué no se ve bien al sol.
+
+**Todavía no está**
+
+- **Los pasos para cortar la corriente.** La app no te dice cómo cortar ni si algo quedó sin tensión: sigue tu procedimiento de siempre.
+- **El formulario de mantenimiento.** Está apagado hasta tener el de la empresa.
+
+## Como cliente
+
+Es una prueba. La casa que vas a ver es inventada, y sus números también. Úsala como si fuera la tuya.
+
+**Para entrar**
+
+1. Te llega un enlace. Ábrelo en el teléfono, pon una clave de 8 caracteres o más y toca **Guardar y entrar**. Vale 72 horas y sirve una sola vez.
+2. Apunta el correo que sale en esa pantalla: con él y tu clave entras las próximas veces, en [app.electsun.net](https://app.electsun.net).
+3. En el menú del navegador, elige **Añadir a pantalla de inicio**. Así abre como una app.
+
+**Qué probar**
+
+1. **Mira la casa.** En **Inicio**, toca el consumo, la batería o la red.
+2. **Mira tu energía.** En **Energía**, cambia entre semana, mes y año.
+3. **Pide un servicio.** Toca la llave naranja, cuenta qué pasa y toca **Pedir**. En **Ayuda** ves en qué va.
+4. **Ponla a tu gusto.** Al final de **Inicio**, toca **Personalizar**. Arrastra las tarjetas para ordenarlas. En **Añadir**, toca una para verla antes de ponerla.
+5. **Mira los avisos.** Están en la campana.
+
+**Si algo va mal,** mándale una captura a quien te dio el enlace, o escribe a la oficina desde **Ayuda → WhatsApp**.
+
+*Lo que más nos ayuda:* dinos qué no entendiste sin que nadie te lo explicara.

@@ -13,8 +13,8 @@ export interface DatosInforme {
   /** Corriente de cada grupo de paneles, para ver si van parejos. */
   strings: number[]; piezas: { t: string; n: number }[]; cambios: { que: string; sale: string; entra: string; serie: string }[]; propuestas: { que: string; por: string }[]; proxima: string | null; firma: Trabajo['firma']
 }
-/** Un grupo de paneles que da menos que esto, contra el mejor, da menos: ni la gráfica ni el resumen del informe lo dan por bueno. */
-export const FLOJO = 0.8
+/** Un grupo de paneles que da menos que esto, contra el mejor, no está produciendo: el informe no lo da por bueno. Entre esto y el mejor no se juzga, que con otra orientación es lo normal; si es una avería, la anota el técnico. */
+export const MUERTO = 0.1
 const DESPUES: Record<string, string> = { antes_paneles: 'despues_paneles', antes_falla: 'despues_falla', antes_inversor: 'despues_equipos' }, NOMBRE_FOTO: Record<string, string> = { antes_paneles: 'Paneles', antes_falla: 'El arreglo', antes_inversor: 'Equipos' }
 export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; equipos: Equipo[]; tipo: string; fecha: string; tecnico: { nombre: string; ini: string }; resumen: string; piezas: { valor: string; etiqueta: string }[]; proxima: (v: string) => string; /** Lo que no se hizo porque nadie ha revisado el corte: queda pendiente, y se dice. */ aplazado?: { puesto: string; nombre: string; que: string[] }[] | null }): DatosInforme {
   const { t, P, c, item } = o, r = t.r, n = (k: string) => (typeof r[k] === 'number' ? (r[k] as number) : null), si = (k: string) => r[k] === true, L = puestosDe(P, c, item), primera = (campo: string) => t.fotos.find((f) => f.campo === campo), str = P.flatMap((p) => camposDe(p, c)).filter((h) => h.campo.id === 'string_corriente').map((h) => n(h.clave)).filter((v): v is number => v !== null)
@@ -28,7 +28,7 @@ export function informeDe(o: { t: Trabajo; P: PasoV[]; c: Contexto; item: Item; 
     ...pon('tablero', 'Protecciones', [si('tierra_ok') && 'Tierra bien', si('reapriete_hecho') && 'conexiones apretadas']),
     ...pon('medidor', 'Red eléctrica', [n('v_l1_l2') !== null && `${num(n('v_l1_l2'), 0)} V`, n('frecuencia') !== null && `${num(n('frecuencia'), 0)} Hz`]),
     ...pon('link', 'Electsun Link', [(si('monitoreo_en_linea') || t.lecturas.length > 0) && 'En línea']),
-  ].filter((q) => q.nota !== 'sin').map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * FLOJO ? q : { ...q, nota: 'mal', dice: `El ${str.indexOf(Math.min(...str)) + 1} rinde menos` }))
+  ].filter((q) => q.nota !== 'sin').map((q): RevisadoI => (q.id !== 'strings' || q.nota !== 'bien' || str.length < 2 || Math.min(...str) >= Math.max(...str) * MUERTO ? q : { ...q, nota: 'mal', dice: `El ${str.indexOf(Math.min(...str)) + 1} no produce` }))
   return {
     titulo: o.tipo === 'Preventiva' ? 'Mantenimiento' : o.tipo === 'Correctiva' ? 'Reparación' : o.tipo, fecha: o.fecha, tecnico: o.tecnico, item, equipos: o.equipos, dura: t.llego !== undefined && t.termino !== undefined ? t.termino - t.llego : null,
     pendientes: t.hallazgos.filter((h) => h.queda === 'pendiente').length + (o.aplazado ?? []).reduce((a, q) => a + q.que.length, 0), apagado: t.apagado ?? null, resumen: o.resumen, revisado,
