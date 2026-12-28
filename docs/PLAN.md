@@ -38,7 +38,7 @@ electsun-home/
   apps/api          Node + TypeScript + Fastify, contrato OpenAPI, PostgreSQL, tiempo real por SSE o WebSocket
   packages/profiles Mapas de registros por marca y modelo, como DATOS (fuente única de verdad)
   packages/catalog  Catálogo de equipos exportado de SolarSim (88 equipos, sin precios)
-  packages/contracts Contratos en Zod: métricas, perfiles, mensajes MQTT y API. Genera OpenAPI y JSON Schema
+  packages/contracts Contratos en Zod: métricas, perfiles, mensajes MQTT y API. `pnpm contratos` saca OpenAPI y JSON Schema
   packages/modbus   Modbus RTU de solo lectura: tramas, puerto serie, identificación y lectura por perfil
   packages/tokens   Colores, tipografía y espacios en JSON, para generar RN hoy y SwiftUI/Compose mañana
   apps/link         Electsun Link para Linux (la Legion): lee el inversor y publica por MQTT

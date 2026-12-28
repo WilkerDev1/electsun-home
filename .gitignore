@@ -14,3 +14,4 @@ datos-locales/
 subidas/
 dist-*/
 electsun-*.tar.gz
+packages/contracts/generado/
