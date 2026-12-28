@@ -1,5 +1,6 @@
 /** La cuenta de la lista del Historial, sin pantalla: qué pasa los filtros, qué días tocan y qué va junto. */
 import type { Carril, DiaL, EventoL, Gravedad } from '../../datos/alerta.ts'
+import { unicos } from '../../ui/unicos.ts'
 import { peorDe } from './tira.ts'
 
 export interface Filtro { que: Carril[]; g: Gravedad[] }
@@ -27,8 +28,8 @@ export function tandas(K: { k: number }[], salto = 28): [number, number][] { con
  * día en que empezó y en su hora.
  */
 export function porDia(tandas: { L: EventoL[] }[], K: { k: number }[], vale: (e: EventoL) => boolean): Map<number, EventoL[]> {
-  const M = new Map(K.map(({ k }) => [k, [] as EventoL[]])), E = new Map(tandas.flatMap((t) => t.L.map((e) => [e.id, e] as const)))
-  for (const e of [...E.values()].sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1))) if (vale(e)) M.get(e.k)?.push(e)
+  const M = new Map(K.map(({ k }) => [k, [] as EventoL[]]))
+  for (const e of unicos(tandas.flatMap((t) => t.L)).sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1))) if (vale(e)) M.get(e.k)?.push(e)
   return M
 }
 
@@ -37,8 +38,8 @@ export function porDia(tandas: { L: EventoL[] }[], K: { k: number }[], vale: (e:
  * no llega, o si falla, lo abierto que ya se sabía se queda en su día: solo sale de ahí cuando está arriba.
  */
 export function reparte(tandas: { L: EventoL[] }[], ahora: { L: EventoL[] } | null, K: { k: number }[], vale: (e: EventoL) => boolean): { arriba: EventoL[]; M: Map<number, EventoL[]> } {
-  const arriba = (ahora?.L ?? []).filter((e) => e.abierto && vale(e)), ya = new Set(arriba.map((e) => e.id))
-  return { arriba, M: porDia(ahora ? [...tandas, ahora] : tandas, K, (e) => vale(e) && !ya.has(e.id)) }
+  const T = ahora ? [...tandas, ahora] : tandas, cerradas = new Set(T.flatMap((t) => t.L.flatMap((e) => (e.abierto ? [] : [e.id])))), arriba = (ahora?.L ?? []).filter((e) => e.abierto && !cerradas.has(e.id) && vale(e)), ya = new Set(arriba.map((e) => e.id))
+  return { arriba, M: porDia(T, K, (e) => vale(e) && !ya.has(e.id)) }
 }
 
 /** Una tarjeta: una cosa, o varias iguales y seguidas. */

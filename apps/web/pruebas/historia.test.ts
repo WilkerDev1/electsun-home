@@ -76,6 +76,8 @@ describe('la lista', () => {
     // Lo último que se sabe manda: si ya terminó, vuelve a su día terminada. Y desde otra fecha no hay «Ahora».
     const cerrada = { ...abierta, abierto: false }, r = reparte([{ L: [vieja, abierta] }], { L: [cerrada] }, K, () => true); expect(ids(r)).toEqual([[], [vieja.id, abierta.id]]); expect(r.M.get(40)![1]!.abierto).toBe(false)
     expect(ids(reparte([{ L: [vieja, abierta] }], null, K, () => true))).toEqual([[], [vieja.id, abierta.id]])
+    // El bloque que ya la da por terminada manda, venga antes o después.
+    for (const T of [[{ L: [cerrada] }, { L: [vieja, abierta] }], [{ L: [vieja, abierta] }, { L: [cerrada] }]]) { expect(porDia(T, K, () => true).get(40)!.map((e) => e.abierto)).toEqual([false, false]); expect(reparte(T, { L: [abierta] }, K, () => true).arriba).toEqual([]) }
   })
   it('al llegar otra igual, la tarjeta es la misma', () => { const a = [ev(1, 0, 1), ev(2, 0, 2)]; expect(filasDe([...a, ev(3, 0, 3)])[0]!.id).toBe(filasDe(a)[0]!.id) })
   it('por trozos salen todas, una vez cada una y en su orden: lo mismo que en la línea', () => {

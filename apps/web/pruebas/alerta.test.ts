@@ -117,6 +117,12 @@ describe('la línea de tiempo', () => {
     expect(diasMarcados(ID, [6, 5, 4, 3, 2, 1, 0].map((k) => d(k, 0)))).toEqual([undefined, undefined, undefined, { g: 'critica', n: 2 }, undefined, { g: 'aviso', n: 1 }, undefined])
     expect(horaEnFila(Date.parse(d(5, 6)), 6, ID)).toBeCloseTo(30); expect(inicioHace(6, ID)).toBe(Date.parse(d(6, 0)))
   })
+  it('la que ya terminó no sigue abierta porque el bloque viejo aún no lo sepa', () => {
+    const i = Math.floor(hora.dia / 28), dia = (n: number) => msDe(n, 0, Z), pon = (k: number, L: Api.Evento[]) => poner('eventos', { id: ID, consulta: { desde: new Date(dia(k * 28)).toISOString(), hasta: new Date(dia((k + 1) * 28)).toISOString() } }, { eventos: L, faltan: 0 } as never)
+    const de = new Date(dia(i * 28) - 864e5).toISOString(), fin = new Date(dia(i * 28) + 36e5).toISOString()
+    pon(i - 1, [evento(1, de, { hasta: null, abierto: true })]); pon(i, [evento(1, de, { hasta: fin })])
+    expect(tramoDe(ID, dia(i * 28) - 2 * 864e5, hora.ms).L).toMatchObject([{ abierto: false, hasta: Date.parse(fin) }])
+  })
   it('un día con más de lo que cabe en una respuesta se parte por horas: no se pierde ni se calla nada', () => {
     const da = (de: number, a: number, L: Api.Evento[], faltan = 0) => poner('eventos', { id: ID, consulta: { desde: new Date(de).toISOString(), hasta: new Date(a).toISOString() } }, { eventos: L, faltan } as never), dia = (n: number) => msDe(n, 0, Z)
     // El bloque de cuatro semanas, sus mitades hasta llegar al día, y ese día: siempre hay más de lo que vino.
