@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Carril, DiaL, EventoL, Gravedad } from '../src/datos/alerta.ts'
 import { diceTramo, msDe } from '../src/fuentes/real/adaptar/tiempo.ts'
-import { cuandoFila, cuentaDe, diasPara, filasDe, pasa, SIN_FILTRO, tandas } from '../src/pantallas/alerta/historia.ts'
+import { cuandoFila, cuentaDe, diasPara, filasDe, pasa, porDia, SIN_FILTRO, tandas } from '../src/pantallas/alerta/historia.ts'
 import { abreEn, acercaEn, alcanceDe, ALCANCES, casilla, CERCA, D, dentro, desgoma, entero, entre, goma, H, junta, LEJOS, M, pellizca, piezas, rueda, sitios, topes, UNA, type Junto, type Tramo } from '../src/pantallas/alerta/tira.ts'
 import { diceElegido } from '../src/ui/Elige.tsx'
 import { seccionVista } from '../src/pantallas/sistema/Sistema.tsx'
@@ -59,6 +59,11 @@ describe('la lista', () => {
   it('las iguales y seguidas van en una; con otra en medio, no. Una visita nunca se junta', () => {
     const F = filasDe([ev(1, 1, 1), ev(2, 1, 2), ev(3, 1, 3, { t: 'Corte de red' }), ev(4, 1, 4), ev(5, 1, 5, { g: 'aviso' }), ev(6, 1, 6)]); expect(F.map((f) => [f.e.t, f.E.length])).toEqual([['Inestabilidad en la red', 3], ['Corte de red', 1], ['Inestabilidad en la red', 2]]); expect(F[0]!.g).toBe('aviso'); expect(cuandoFila(F[0]!)).toBe('4:00 – 6:00'); expect(cuandoFila(F[1]!)).toBe('3:00, 5 min')
     const v = { carril: 'visitas' as const, alerta: null, g: null, t: 'Visita' }; expect(filasDe([ev(1, 1, 1, v), ev(2, 1, 2, v)])).toHaveLength(2); expect(filasDe([ev(1, 1, 1, { abierto: true }), ev(2, 1, 2)])).toHaveLength(2)
+  })
+  it('la que empezó hace cuarenta días y acabó hoy llega en dos tandas: sale una vez, en su día y en su hora', () => {
+    const larga = ev(1, 40, 15, { hasta: noche(0) + H }), M = porDia([{ L: [larga, ev(3, 0, 2)] }, { L: [ev(2, 40, 10), larga] }], [{ k: 0 }, { k: 40 }], () => true)
+    expect([M.get(0)!.map((e) => e.id), M.get(40)!.map((e) => e.id)]).toEqual([['e3'], ['e2', 'e1']]); expect(filasDe(M.get(40)!)[0]!.E).toHaveLength(2)
+    expect(porDia([{ L: [larga] }], [{ k: 0 }], () => true).get(0)).toEqual([])
   })
   it('al llegar otra igual, la tarjeta es la misma', () => { const a = [ev(1, 0, 1), ev(2, 0, 2)]; expect(filasDe([...a, ev(3, 0, 3)])[0]!.id).toBe(filasDe(a)[0]!.id) })
   it('por trozos salen todas, una vez cada una y en su orden: lo mismo que en la línea', () => {

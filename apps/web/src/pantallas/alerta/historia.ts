@@ -22,6 +22,16 @@ export function diasPara(dias: DiaL[], tope: number, caben: number): { K: { k: n
 /** Los días que caen cerca, en un mismo pedido. De uno a otro muy lejano no se pide lo de en medio, que ya se sabe que está vacío. */
 export function tandas(K: { k: number }[], salto = 28): [number, number][] { const R: [number, number][] = []; for (const { k } of K) { const u = R.at(-1); if (u && k - u[1] <= salto) u[1] = k; else R.push([k, k]) } return R }
 
+/**
+ * Lo de cada día, del más antiguo al más reciente. Lo que empezó un día y terminó otro llega en las dos tandas: cuenta una vez, en el
+ * día en que empezó y en su hora.
+ */
+export function porDia(tandas: { L: EventoL[] }[], K: { k: number }[], vale: (e: EventoL) => boolean): Map<number, EventoL[]> {
+  const M = new Map(K.map(({ k }) => [k, [] as EventoL[]])), E = new Map(tandas.flatMap((t) => t.L.map((e) => [e.id, e] as const)))
+  for (const e of [...E.values()].sort((a, b) => a.desde - b.desde || (a.id < b.id ? -1 : 1))) if (vale(e)) M.get(e.k)?.push(e)
+  return M
+}
+
 /** Una tarjeta: una cosa, o varias iguales y seguidas. */
 export interface Fila { id: string; e: EventoL; /** De la más reciente a la más antigua. */ E: EventoL[]; g: Gravedad | null }
 /** Del más reciente al más antiguo, con las iguales y seguidas en una. Las visitas, los cambios y los papeles nunca se juntan: cada uno lleva lo suyo. */
