@@ -295,6 +295,13 @@
       "when": 1798442575326,
       "tag": "0042_funciones",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798584362747,
+      "tag": "0043_avisos_por_sistema",
+      "breakpoints": true
     }
   ]
 }

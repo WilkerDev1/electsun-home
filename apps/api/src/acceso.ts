@@ -3,7 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { NombreApi } from '@electsun/contratos'
-import { cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
+import { avisosGrupos, cambiosInstalacion, cotizaciones, documentos, equipos, escaneos, facturas, fotos, hallazgos, sesiones, sistemas, solicitudes, usuarios, visitas } from './bd/esquema.ts'
 import { huella } from './claves.ts'
 import { type Ctx, ErrorHttp, noExiste } from './contexto.ts'
 import { estuvo } from './consultas/instalacion.ts'
@@ -106,6 +106,12 @@ export const exigirAcceso = async (ctx: Ctx, u: Quien, sistemaId: string | undef
 export async function detrasDe(ctx: Ctx, u: Quien | undefined, nombre: NombreApi, ruta: string, id: string | undefined): Promise<{ s?: Sistema; c?: Cliente }> {
   if (id === undefined) return {}
   const valido = z.uuid().safeParse(id).success ? id : undefined
+  // Lo de cada uno: un grupo ajeno no existe.
+  if (ruta.startsWith('/yo/avisos/grupos/')) {
+    const [g] = valido ? await ctx.bd.select({ id: avisosGrupos.id }).from(avisosGrupos).where(and(eq(avisosGrupos.id, valido), eq(avisosGrupos.usuarioId, u!.id))) : []
+    if (!g) throw noExiste()
+    return {}
+  }
   const deCliente = valido && await clienteDeId(ctx, ruta, valido)
   if (deCliente) {
     const c = await puedeVerCliente(ctx, u!, deCliente)

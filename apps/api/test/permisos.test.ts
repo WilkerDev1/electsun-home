@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Api, RUTAS, type NombreApi, type Ruta } from '@electsun/contratos'
 import { and, eq } from 'drizzle-orm'
 import * as t from '../src/bd/esquema.ts'
-import { cifrar } from '../src/claves.ts'
+import { cifrar, huella } from '../src/claves.ts'
 import { leerConfig } from '../src/config.ts'
 import { idDemo } from '../src/datos/sembrar.ts'
 import { CLAVE, crearEntorno, type Entorno } from './ayuda.ts'
@@ -64,6 +64,14 @@ beforeAll(async () => {
 })
 afterAll(() => e.cerrar())
 
+/** Un grupo de avisos es de una persona: el propio es el de quien llama y el ajeno, el de otra. */
+const GRUPOS = '/yo/avisos/grupos/:id'
+const grupoDe = async (token: string | undefined, quien: 'propio' | 'ajeno') => {
+  const [de] = await e.ctx.bd.select({ id: t.sesiones.usuarioId }).from(t.sesiones).where(eq(t.sesiones.tokenHash, huella(token ?? '')))
+  const demas = idDemo('cliente2@demo.electsun.test'), otro = de?.id === demas ? idDemo('tecnico') : demas
+  const [g] = await e.ctx.bd.insert(t.avisosGrupos).values({ usuarioId: quien === 'propio' && de ? de.id : otro, nombre: 'Prueba', de: 'filtro', regla: { nivel: 'todo', cambios: {}, noche: false }, creado: e.ctx.ahora() }).returning()
+  return g!.id
+}
 /** Un documento en cada casa. La prueba de quitarlo se lo lleva. */
 const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] as const).map((quien) => ({
   id: ids[quien].documento, sistemaId: ids[quien].sistema, nombre: 'Prueba', tipo: 'otro' as const, ve: 'todos' as const, formato: 'pdf' as const, bytes: 1, sha256: '', archivo: `${quien}.pdf`, subido: e.ctx.ahora(), subidoPor: idDemo('tecnico'),
@@ -78,7 +86,8 @@ const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')
 
 async function llamar(r: Ruta, quien: 'propio' | 'ajeno', token: string | undefined) {
-  return (await e.pedir(r.metodo, conId(r.ruta, quien), { token, cuerpo: r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {} })).estado
+  const ruta = r.ruta === GRUPOS ? r.ruta.replace(':id', await grupoDe(token, quien)) : conId(r.ruta, quien)
+  return (await e.pedir(r.metodo, ruta, { token, cuerpo: r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {} })).estado
 }
 
 describe('permisos', () => {
@@ -103,7 +112,8 @@ describe('permisos', () => {
     await marcado()
     await papeles()
     if (roles.includes('cliente')) expect(await llamar(r, 'ajeno', tokens.cliente)).toBe(404)
-    if (roles.includes('tecnico')) expect(await llamar(r, 'propio', tokens.sinAsignar)).toBe(404)
+    // El grupo propio del que no atiende nada sigue siendo suyo: lo que no puede es abrir el de otro.
+    if (roles.includes('tecnico')) expect(await llamar(r, r.ruta === GRUPOS ? 'ajeno' : 'propio', tokens.sinAsignar)).toBe(404)
   })
 
   it('cada rol solo lista lo suyo', async () => {

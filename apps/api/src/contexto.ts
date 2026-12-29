@@ -16,6 +16,8 @@ export interface Ctx {
   /** Publica en MQTT. Solo existe el canal `orden`, y ninguna orden escribe en el inversor. */
   publicar(tema: string, carga: string): Promise<void>
   /** Respuestas de escaneo que se esperan, por id de la orden. */
+  /** Hay mensajero: a un teléfono con ficha se le puede despertar. */
+  despierta?: boolean
   /** Las funciones en prueba: cuáles están apagadas y cuándo cambiaron. */
   funciones: EstadoFunciones
   esperas: Map<string, { linkId: string; resolver(r: import('@electsun/contratos').MsgRespuesta): void }>
