@@ -95,6 +95,9 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   // La oficina, ajustando lo que ve un cliente, cambia de pantalla desde la franja.
   const irAhora = useRef(ir); irAhora.current = ir
   useEffect(() => { if (!mirando) return; const f = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (verAhora.current.id !== id) irAhora.current({ id }) }; addEventListener('pantalla', f); return () => removeEventListener('pantalla', f) }, [])
+  // El cliente no tiene ficha: un enlace o un aviso a uno de sus sistemas lo pone y se queda en el inicio.
+  const suya = papel === 'cliente' && ver.id === 'sistema' ? ver.de : undefined
+  useEffect(() => { if (!suya) return; if (SISTEMAS.some((s) => s.id === suya)) ponerSistema(suya); va({ id: 'inicio' }, true) }, [suya])
   // Un enlace viejo a algo que está apagado lleva al inicio, y se dice.
   const fuera = conocidas() && paginaApagada(ver.id)
   useEffect(() => { if (!fuera) return; va({ id: 'inicio' }, true); ponerAviso({ t: 'Eso no está disponible ahora.' }) }, [fuera])
