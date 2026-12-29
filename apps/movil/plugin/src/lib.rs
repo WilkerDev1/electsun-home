@@ -30,6 +30,8 @@ mod segundo;
 
 use pantallas::{Pantallas, Sirviendo};
 pub use segundo::Paginas;
+/// Los avisos, para `Avisos.kt`: también corren sin Tauri ni ventana (`src-tauri/src/segundo.rs`).
+pub use electsun_nucleo::avisos;
 
 const PUENTE: &str = include_str!("puente.js");
 /// Cada cuánto se mira si hay algo nuevo mientras la app sigue en memoria.
@@ -81,7 +83,8 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
         .js_init_script(guion)
         .invoke_handler(tauri::generate_handler![
             capa, listo, barras, tema, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
-            archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma, subida_pendiente
+            archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma, subida_pendiente, avisos_estado, avisos_pide, avisos_ajustes,
+            avisos_mira
         ])
         .on_navigation(|webview, url| {
             if de_la_app(url) {
@@ -302,6 +305,34 @@ async fn enlace_toma<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, St
 #[tauri::command]
 async fn subida_pendiente<R: Runtime>(app: AppHandle<R>, si: bool) -> Result<(), String> {
     en_android(app, "subidaPendiente", json!({ "si": si })).await.map(drop)
+}
+
+/// `{ permiso, canales, despierta }`.
+#[tauri::command]
+async fn avisos_estado<R: Runtime>(app: AppHandle<R>) -> Result<Value, String> {
+    en_android(app, "avisosEstado", json!({})).await
+}
+
+/// Pide el permiso de Android 13. Solo cuando lo llaman las pantallas.
+#[tauri::command]
+async fn avisos_pide<R: Runtime>(app: AppHandle<R>) -> Result<Value, String> {
+    en_android(app, "avisosPide", json!({})).await
+}
+
+/// Los ajustes de Android de la app, o de uno de sus canales.
+#[tauri::command]
+async fn avisos_ajustes<R: Runtime>(app: AppHandle<R>, canal: Option<String>) -> Result<(), String> {
+    let canal = canal.unwrap_or_default();
+    if !canal.is_empty() && !electsun_nucleo::avisos::CANALES.contains(&canal.as_str()) {
+        return Err("canal".into());
+    }
+    en_android(app, "avisosAjustes", json!({ "clave": canal })).await.map(drop)
+}
+
+/// Pregunta ya por los avisos.
+#[tauri::command]
+async fn avisos_mira<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    en_android(app, "avisosMira", json!({})).await.map(drop)
 }
 
 /// Nombres cortos y valores chicos: es para la sesión, no un almacén.

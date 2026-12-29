@@ -12,6 +12,17 @@ android {
     defaultConfig {
         minSdk = 29
         consumerProguardFiles("consumer-rules.pro")
+        // Firebase sin `google-services.json`: el repositorio es público. Sin las cuatro variables, la app va sin Firebase.
+        for (nombre in listOf("FIREBASE_PROYECTO", "FIREBASE_APP", "FIREBASE_CLAVE", "FIREBASE_REMITENTE")) {
+            val valor = providers.environmentVariable(nombre).orNull?.trim().orEmpty()
+            // Va escrito dentro de un archivo de código: solo lo que puede llevar uno de estos valores.
+            require(valor.all { it.isLetterOrDigit() || it in "-_:." }) { "$nombre lleva letras que no tocan" }
+            buildConfigField("String", nombre, "\"$valor\"")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
@@ -33,5 +44,7 @@ dependencies {
     // Subir lo pendiente con la app cerrada. AndroidX, Apache-2.0; no usa los servicios de Google Play.
     implementation("androidx.work:work-runtime:2.11.2")
     implementation("androidx.webkit:webkit:1.14.0")
+    // Despertar la app con un aviso. Apache-2.0; por debajo usa los servicios de Google Play. Sin Analytics.
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation(project(":tauri-android"))
 }

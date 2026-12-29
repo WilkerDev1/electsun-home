@@ -68,6 +68,10 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `camara.ajustes()` | Abre los ajustes de la app, para dar el permiso |
 | `enlace.toma()` | La pantalla del enlace que abrió la app (`/agenda`, `/vincular?l=…#c=…`), una sola vez, o nulo |
 | `subida.pendiente(si)` | Desde la 0.5.0. Queda algo por subir de quien está dentro, o ya no: con algo, sube también con la app cerrada |
+| `avisos.estado()` | Desde la 0.7.0. `{ permiso: 'dado' \| 'no' \| 'nunca', canales: { mio, grave, aviso, trabajo, silencio }, despierta }`. `no`: Android todavía pregunta; `nunca`: solo se cambia en los ajustes. Un canal es falso si la persona lo apagó en Android. `despierta`: hay Firebase y ficha |
+| `avisos.pide()` | Saca la pregunta del permiso (Android 13) y devuelve el estado. Nunca sale sola: solo cuando las pantallas la piden |
+| `avisos.ajustes(canal?)` | Abre los ajustes de Android de los avisos de la app, o de ese canal |
+| `avisos.mira()` | Pregunta ya. Contesta enseguida, sin esperar a que llegue |
 | aviso `enlace` | Llegó un enlace con la app abierta: hay que recogerlo con `toma()` |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
@@ -137,14 +141,46 @@ Codex revisa cada PR.
 
 ## Los avisos
 
-Con Firebase (FCM): es el canal que el teléfono deja abierto para despertar una app cerrada. **Por Google solo pasa «hay algo nuevo»**: ni nombres, ni direcciones, ni qué falló. La app despierta, pide el aviso a nuestro servidor con su sesión y lo escribe ella. Firebase no guarda ningún dato de la empresa ni de los clientes.
+Desde la 0.7.0, sin subir `capa`. Qué llega y cuánto suena está en [avisos.md](avisos.md); aquí, cómo lo hace el teléfono.
+
+**Un solo camino.** Algo despierta a la app (Firebase, el reloj, el arranque del teléfono, abrirla o las pantallas) → un trabajo de WorkManager pide `GET /yo/avisos/nuevos` con la sesión guardada → pone los que vengan y quita los que ya no vengan. Sin abrir ninguna pantalla ni WebView. Qué se pone lo decide Rust (`nucleo/src/avisos.rs`, con sus pruebas); `Avisos.kt` solo lo pinta.
+
+- **El que ya estaba** y dice lo mismo no vuelve a sonar. Tras reiniciar el teléfono vuelven a la barra, callados.
+- **Tocarlo** abre la app en su pantalla, como un enlace (`enlace.toma()`), y lo da por visto. **Descartarlo** también. Sin señal se apunta y se dice cuando vuelva.
+- **Agrupados** con cuatro o más. Como mucho 24 a la vista (Android no deja más de 50 por app).
+- **Pantalla bloqueada:** si el teléfono esconde lo delicado, solo dice «Aviso nuevo».
+- **Sin sesión o con un 401** se quitan todos, se olvida la ficha y el reloj se para hasta que alguien entre.
+- **Al salir** se quitan antes de que entre nadie más.
+- El icono es el de una tinta (`ic_aviso`). Cinco canales: `mio` «Lo mío» y `grave` «Fallas graves» (importancia alta), `aviso` «Avisos» y `trabajo` «Trabajo» (normal), `silencio` «En silencio» (baja).
+
+**El reloj de repuesto** pregunta cada 15 minutos sin ficha y cada hora con ella, solo con sesión y con red; vuelve tras reiniciar (`AlArrancar`). Android puede estirar esos tiempos con el teléfono quieto, más si la app se usa poco: lo de [Samsung de arriba](#lo-pendiente-con-la-app-cerrada) vale también aquí.
+
+**El teléfono se apunta** con `POST /yo/aparatos` `{ficha, plataforma: 'android'}` al entrar, al cambiar la ficha, al actualizar la app y una vez al día. Sin Firebase, `ficha: null`.
+
+### Firebase
+
+Solo despierta: **por Google no pasa más que un número**, ni nombres, ni direcciones, ni qué falló. No hay `google-services.json` ni su complemento de Gradle (el repositorio es público): cuatro valores entran al compilar.
+
+| Variable | En la consola de Firebase |
+| --- | --- |
+| `FIREBASE_PROYECTO` | Id. del proyecto |
+| `FIREBASE_APP` | Id. de la app de Android (`1:…:android:…`) |
+| `FIREBASE_CLAVE` | Clave de API de la app (va dentro del APK: no es un secreto, pero tampoco va al repositorio) |
+| `FIREBASE_REMITENTE` | Número del proyecto |
+
+Sin las cuatro, la app compila y funciona sin Firebase. En GitHub se ponen como variables del repositorio (`vars`); el trabajo del APK firmado ya las lee.
+
+- Apagado todo lo que mandaría datos solo: Analytics, el registro al abrir, las medidas de entrega y los avisos pintados por Google. La ficha se pide solo con sesión.
+- La **ficha** es el identificador de instalación de Firebase (FID), la forma que Google recomienda desde la versión 25.1 de la librería. El servidor la manda hoy en `message.token`, que [la admite mientras dure el cambio](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages); conviene pasar a `message.fid`.
+- Prioridad alta: trabajo urgente (desde Android 12). Normal: sin prisa.
+- Librería: `firebase-messaging` (Apache-2.0), que por debajo usa los servicios de Google Play (licencia del SDK de Android). En un teléfono sin ellos no hay ficha y pregunta solo.
 
 ## Lo que hay que decidir o traer
 
 | Qué | Cuándo |
 | --- | --- |
 | Dónde guardar las dos claves de firma | Antes de instalarla en el primer teléfono que no sea de pruebas |
-| Un proyecto de Firebase (gratis, con una cuenta de Google de la empresa), para los avisos. Elegido por el dueño el 27-dic | Fase 3 |
+| Un proyecto de Firebase (gratis, con una cuenta de Google de la empresa), para que los avisos lleguen al momento. Elegido por el dueño el 27-dic. Sin él llegan preguntando cada 15 minutos | Fase 3 |
 | La verificación de Google: con qué nombre y quién la paga | Antes de repartirla a clientes |
 
 ## Lo que puede salir mal

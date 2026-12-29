@@ -50,8 +50,6 @@ private const val PASO_S = 60L
 private const val TOPE_MS = 9 * 60_000L
 /** Lo que tiene la página para dar señales de vida. */
 private const val ARRANCA_MS = 30_000L
-/** Con esta clave guardan las pantallas la sesión. */
-private const val SESION = "electsun.sesion"
 
 /**
  * Subir lo pendiente con la app cerrada. Las pantallas dicen si queda algo; con algo hay un trabajo único que espera a que haya
@@ -118,14 +116,19 @@ object Subida {
 }
 
 /**
- * El teléfono se reinició o se actualizó la app. WorkManager tiene su propio receptor, pero lo enciende y lo apaga, y Android tarda unos
+ * El teléfono se reinició o se actualizó la app: vuelve lo pendiente por subir y vuelven los avisos. WorkManager tiene su propio receptor, pero lo enciende y lo apaga, y Android tarda unos
  * segundos en escribir ese cambio: si el teléfono se apaga de golpe justo después, el trabajo no vuelve. Este está siempre.
  */
 class AlArrancar : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val espera = goAsync()
         Thread {
-            try { Subida.repasa(c.applicationContext) } catch (_: Exception) { } finally { espera.finish() }
+            try {
+                try { Subida.repasa(c.applicationContext) } catch (_: Exception) { }
+                try { Avisos.arranca(c.applicationContext, false) } catch (_: Exception) { }
+            } finally {
+                espera.finish()
+            }
         }.start()
     }
 }

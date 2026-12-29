@@ -14,7 +14,7 @@ use jni::{
     objects::{JClass, JString},
     sys::{jbyteArray, jlong, jstring},
 };
-use tauri_plugin_electsun::Paginas;
+use tauri_plugin_electsun::{Paginas, avisos};
 
 type Abiertas = HashMap<i64, Arc<Paginas<tauri::Wry>>>;
 /// Por número y no por puntero: el WebView puede pedir un archivo justo cuando se está cerrando.
@@ -56,4 +56,13 @@ pub extern "system" fn Java_net_electsun_plugin_Paginas_reglas(env: JNIEnv, _: J
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_electsun_plugin_Paginas_suelta(_: JNIEnv, _: JClass, cual: jlong) {
     con(|a| a.remove(&cual));
+}
+
+/// Los avisos (`Avisos.kt`): una orden con sus datos en JSON, y la respuesta en JSON (`nucleo::avisos`). No registra nada.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_electsun_plugin_Nucleo_avisos(mut env: JNIEnv, _: JClass, orden: JString, datos: JString) -> jstring {
+    let (Some(orden), Some(datos)) = (texto(&mut env, &orden), texto(&mut env, &datos)) else { return std::ptr::null_mut() };
+    let a = crate::ajustes();
+    let r = avisos::orden(avisos::Servidor { direccion: a.servidor, solo_https: !a.depurando }, &orden, &datos);
+    env.new_string(r).map_or(std::ptr::null_mut(), |s| s.into_raw())
 }

@@ -31,6 +31,13 @@
       enlace: Object.freeze({ toma: function () { return pide('enlace_toma') } }),
       /** Queda algo por subir, o ya no: el binario lo sube con la app cerrada (`subir.html`). */
       subida: Object.freeze({ pendiente: function (si) { return pide('subida_pendiente', { si: si }) } }),
+      /** Los avisos del teléfono. `pide` saca la pregunta de Android; `ajustes`, los de la app o los de un canal. */
+      avisos: Object.freeze({
+        estado: function () { return pide('avisos_estado') },
+        pide: function () { return pide('avisos_pide') },
+        ajustes: function (canal) { return pide('avisos_ajustes', { canal: canal || null }) },
+        mira: function () { return pide('avisos_mira') },
+      }),
       /** `abre`: un documento del servidor, por su ruta. `comparte`: algo hecho en las pantallas, en base64. */
       archivos: Object.freeze({
         abre: function (o) { return pide('archivo_abre', { ruta: o.ruta, para: o.para }) },

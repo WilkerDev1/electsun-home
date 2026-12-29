@@ -1,5 +1,6 @@
 package net.electsun.plugin
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -9,6 +10,8 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.util.Log
 import android.webkit.WebChromeClient
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -23,6 +26,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
@@ -52,7 +57,7 @@ class Texto {
     var anochece: Int = -1
 }
 
-@TauriPlugin
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "avisos")])
 class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     private var web: WebView? = null
     private var suyos = false
@@ -64,6 +69,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     private var bordes = JSONObject().put("arriba", 0).put("abajo", 0).put("izq", 0).put("der", 0).put("teclado", 0)
     private val secreto by lazy { Secreto(activity) }
     private val permiso by lazy { Permiso(activity) }
+    private val permisoAvisos by lazy { Permiso(activity, Manifest.permission.POST_NOTIFICATIONS, "electsun.permiso-avisos") }
     /** El enlace con el que se abrió o se llamó a la app, hasta que las pantallas lo cojan. */
     private var enlace: String? = null
     private val instalador by lazy { Instalador(activity) { estado, mensaje -> avisa("instala", JSONObject().put("estado", estado).put("mensaje", mensaje)) } }
@@ -112,12 +118,22 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
 
         (activity as? AppCompatActivity)?.onBackPressedDispatcher?.addCallback(activity, atras)
         miraWebView()
+        // Con sesión, deja en marcha los avisos.
+        aparte { Avisos.arranca(activity.applicationContext, false) }
     }
+
+    /** Fuera del hilo de la interfaz: WorkManager y lo guardado. Un fallo de los avisos no cierra la app. */
+    private fun aparte(f: () -> Unit) = Thread {
+        try { f() } catch (e: Exception) { Log.w("electsun", "avisos: ${e.javaClass.simpleName}") }
+    }.start()
 
     override fun onResume(activity: AppCompatActivity) {
         // Se vuelve de la ventana del permiso o de los ajustes: se apunta cómo quedó.
         permiso.estado()
+        if (Build.VERSION.SDK_INT >= 33) permisoAvisos.estado()
         Subida.vuelve()
+        // Lo visto en otro sitio se quita de la barra.
+        aparte { Avisos.mira(activity.applicationContext, false) }
     }
 
     override fun onPause(activity: AppCompatActivity) {
@@ -136,6 +152,12 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         // Lleva un código de un solo uso: no se queda en el intent.
         intent.data = null
         enlace = url
+        // Se abrió tocando un aviso: queda visto.
+        if (intent.hasExtra(AVISO)) {
+            val numero = intent.getLongExtra(AVISO, 0)
+            intent.removeExtra(AVISO)
+            aparte { Avisos.visto(activity.applicationContext, numero) }
+        }
         return true
     }
 
@@ -337,12 +359,76 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun secretoGuarda(invoke: Invoke) {
         val a = datos(invoke)
-        if (secreto.guarda(a.clave, a.valor)) invoke.resolve() else invoke.reject("no se pudo guardar")
+        if (!secreto.guarda(a.clave, a.valor)) return invoke.reject("no se pudo guardar")
+        invoke.resolve()
+        if (a.clave == SESION) aparte { Avisos.entra(activity.applicationContext) }
+    }
+
+    /** Al salir, los avisos puestos se van antes de contestar: quien entre después no los ve. */
+    @Command
+    fun secretoBorra(invoke: Invoke) {
+        val clave = datos(invoke).clave
+        secreto.borra(clave)
+        if (clave != SESION) return invoke.resolve()
+        aparte {
+            try { Avisos.sale(activity.applicationContext) } finally { invoke.resolve() }
+        }
+    }
+
+    private fun estadoAvisos(): JSObject {
+        Avisos.canales(activity)
+        val estado = when {
+            Avisos.seVe(activity) -> "dado"
+            // Antes de Android 13 no hay pregunta: si no se ven, se apagaron en los ajustes.
+            Build.VERSION.SDK_INT < 33 || permisoAvisos.dado() -> "nunca"
+            else -> permisoAvisos.estado()
+        }
+        val canales = JSObject()
+        Avisos.nombresDeCanal().forEach { canales.put(it, Avisos.canalPuesto(activity, it)) }
+        return JSObject().apply {
+            put("permiso", estado)
+            put("canales", canales)
+            put("despierta", Avisos.ficha(activity) != null)
+        }
     }
 
     @Command
-    fun secretoBorra(invoke: Invoke) {
-        secreto.borra(datos(invoke).clave)
+    fun avisosEstado(invoke: Invoke) = invoke.resolve(estadoAvisos())
+
+    @Command
+    fun avisosPide(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT >= 33 && !permisoAvisos.dado()) return requestPermissionForAlias("avisos", invoke, "avisosPedido")
+        invoke.resolve(estadoAvisos())
+    }
+
+    @PermissionCallback
+    private fun avisosPedido(invoke: Invoke) {
+        val estado = estadoAvisos()
+        aparte { Avisos.mira(activity.applicationContext, true) }
+        invoke.resolve(estado)
+    }
+
+    /** `clave`: el canal, o vacío para los de la app. */
+    @Command
+    fun avisosAjustes(invoke: Invoke) {
+        val canal = datos(invoke).clave
+        Avisos.canales(activity)
+        val i = Intent(if (canal.isEmpty()) Settings.ACTION_APP_NOTIFICATION_SETTINGS else Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        if (canal.isNotEmpty()) i.putExtra(Settings.EXTRA_CHANNEL_ID, canal)
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(i)
+                invoke.resolve()
+            } catch (_: ActivityNotFoundException) {
+                invoke.reject("no hay ajustes")
+            }
+        }
+    }
+
+    @Command
+    fun avisosMira(invoke: Invoke) {
+        aparte { Avisos.mira(activity.applicationContext, true) }
         invoke.resolve()
     }
 

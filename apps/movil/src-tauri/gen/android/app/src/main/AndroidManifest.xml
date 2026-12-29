@@ -10,6 +10,8 @@
         android:label="@string/app_name"
         android:theme="@style/Theme.electsun_movil"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- El icono de los avisos, de una tinta. Lo lee `Avisos.kt`; nombrarlo aquí evita que se quite al optimizar. -->
+        <meta-data android:name="net.electsun.icono_aviso" android:resource="@drawable/ic_aviso" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"

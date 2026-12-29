@@ -74,6 +74,11 @@ jobs:
     env:
       NDK: 27.2.12479018
       ELECTSUN_CLAVE_PUBLICA: ${{ vars.ELECTSUN_CLAVE_PUBLICA }}
+      # Para despertar la app con los avisos. Van dentro del APK; sin ellas compila sin Firebase (`docs/app-android.md`).
+      FIREBASE_PROYECTO: ${{ vars.FIREBASE_PROYECTO }}
+      FIREBASE_APP: ${{ vars.FIREBASE_APP }}
+      FIREBASE_CLAVE: ${{ vars.FIREBASE_CLAVE }}
+      FIREBASE_REMITENTE: ${{ vars.FIREBASE_REMITENTE }}
       ELECTSUN_CANAL: pruebas
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
