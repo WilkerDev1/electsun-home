@@ -20,6 +20,7 @@ import { Catalogo } from './campo/Catalogo'
 import { Links } from './campo/Links'
 import { PorVencer } from './campo/PorVencer'
 import { MisVisitas } from './campo/MisVisitas'
+import { MisAvisos } from './avisos/Avisos'
 import { Problemas } from './problemas/Problemas'
 import { Calle } from './cliente/Calle'
 import { Clima } from './cliente/Clima'
@@ -34,7 +35,7 @@ import { Visita } from './visita/Visita'
 type Pantalla = () => ReactNode
 const Sistemas: { ancha: Pantalla; movil: Pantalla } = { ancha: SistemasEscritorio, movil: SistemasMovil }
 /** Lo mismo para la oficina y para el técnico, cada uno con lo que ve. */
-const TODOS: Record<string, Pantalla> = { momento: Momento, alerta: AlertaSuelta }, CAMPO: Record<string, Pantalla> = { ...TODOS, taller: Taller, alertas: Alertas, garantias: PorVencer, equipos: Catalogo }
+const TODOS: Record<string, Pantalla> = { momento: Momento, alerta: AlertaSuelta, misavisos: MisAvisos }, CAMPO: Record<string, Pantalla> = { ...TODOS, taller: Taller, alertas: Alertas, garantias: PorVencer, equipos: Catalogo }
 const DE: Record<Papel, Record<string, Pantalla>> = {
   cliente: { ...TODOS, energia: Energia, calle: Calle, clima: Clima, equipos: Equipos, dinero: Dinero, visitas: Visitas, cotizaciones: CotizacionesC, facturas: FacturasC, garantias: GarantiasC, documentos: DocumentosC, ayuda: AyudaCliente, ajustes: Ajustes },
   tecnico: { ...CAMPO, agenda: Dias, visita: Visita, links: Links, visitas: MisVisitas, ayuda: AyudaTecnico, ajustes: Ajustes },

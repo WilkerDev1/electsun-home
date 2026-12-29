@@ -14,6 +14,8 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
     actualiza_mira: () => (G.__novedad as object | undefined) ?? { pantallas: null, apk: null, fallo: null }, actualiza_instala: () => ({ que: 'nada' }),
     archivo_abre: () => undefined, archivo_comparte: () => undefined,
     camara_estado: () => (G.__camara as string | undefined) ?? 'dado', camara_ajustes: () => undefined,
+    avisos_estado: () => (G.__avisos as object | undefined) ?? { permiso: 'dado', canales: { mio: true, grave: true, aviso: true, trabajo: true, silencio: true }, despierta: true }, avisos_ajustes: () => undefined, avisos_mira: () => undefined,
+    avisos_pide: () => { G.__avisos = { canales: { mio: true, grave: true, aviso: true, trabajo: true, silencio: true }, despierta: true, ...(G.__avisos as object | undefined), permiso: 'dado' } },
     enlace_toma: () => { const e = (G.__enlace as string | undefined) ?? null; delete G.__enlace; return e },
     secreto_lee: (c) => caja.get(String(c.clave)) ?? null, secreto_guarda: (c) => { caja.set(String(c.clave), String(c.valor)) }, secreto_borra: (c) => { caja.delete(String(c.clave)) },
   }
@@ -23,7 +25,9 @@ export function mentira(o: { arriba?: number; abajo?: number; izq?: number; der?
     secreto: { lee: (clave: string) => pide('secreto_lee', { clave }), guarda: (clave: string, valor: string) => pide('secreto_guarda', { clave, valor }), borra: (clave: string) => pide('secreto_borra', { clave }) },
     actualiza: { mira: () => pide('actualiza_mira'), instala: () => pide('actualiza_instala') },
     archivos: { abre: (c: Record<string, unknown>) => pide('archivo_abre', c), comparte: (c: Record<string, unknown>) => pide('archivo_comparte', c) },
-    camara: { estado: () => pide('camara_estado'), ajustes: () => pide('camara_ajustes') }, enlace: { toma: () => pide('enlace_toma') },
+    camara: { estado: () => pide('camara_estado'), ajustes: () => pide('camara_ajustes') },
+    // `__sinAvisos`: un binario de antes de que supiera avisar.
+    ...(G.__sinAvisos ? {} : { avisos: { estado: () => pide('avisos_estado'), pide: () => pide('avisos_pide'), ajustes: (canal?: string) => pide('avisos_ajustes', { canal }), mira: () => pide('avisos_mira') } }), enlace: { toma: () => pide('enlace_toma') },
     al: (que: string, f: (x: unknown) => void) => { (C[que] ??= []).push(f); if (que === 'bordes') queueMicrotask(() => f({ ...B })); return () => { C[que] = C[que]!.filter((q) => q !== f) } },
   }
   G.__movil = M
