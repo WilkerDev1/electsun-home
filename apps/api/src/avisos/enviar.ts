@@ -3,8 +3,7 @@
  * teléfono con un número. Se apunta como mandado antes de mandarlo: tras un corte a mitad no se repite, y lo que no llegó
  * sigue en la lista para cuando la app pregunte. Lo que suena y no es grave espera a que acabe la noche o la pausa.
  */
-import { and, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm'
-import type { Api } from '@electsun/contratos'
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from 'drizzle-orm'
 import { alertas, aparatos, avisos, avisosLeidos, sesiones } from '../bd/esquema.ts'
 import { aparatosVivos, olvidarFichas, type Aparato } from '../consultas/aparatos.ts'
 import { quienesVen } from '../consultas/sistemas.ts'
@@ -12,9 +11,8 @@ import type { Ctx } from '../contexto.ts'
 import { diaLocal, horaDelDia, inicioDia, ZONA } from '../dominio/tiempo.ts'
 import { decisor, type Decisor } from './ajustes.ts'
 import { anotar, apuntarAvisos, repasar, type Persona } from './anotar.ts'
-import { esDeTrabajo } from './decidir.ts'
 import type { Mensajero } from './mensajero.ts'
-import { FALLAS_SUELTAS, modoDeAviso, REGLAS, TOPE_AL_DIA } from './reglas.ts'
+import { FALLAS_SUELTAS, TOPE_AL_DIA } from './reglas.ts'
 import { escribir, type Dicho, type FilaAviso } from './textos.ts'
 
 const LOTE = 2000
@@ -58,18 +56,14 @@ async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
       .orderBy(avisos.creado, avisos.numero).limit(LOTE)
     if (!debidas.length) return
     const quienes = [...new Set(debidas.map((f) => f.usuarioId))], suyos = new Set(quienes), personas = gente.filter((u) => suyos.has(u.id))
-    const deHoy = await bd.select({ u: avisos.usuarioId, que: avisos.que, s: avisos.sistemaId, n: count() }).from(avisos)
-      .where(and(inArray(avisos.usuarioId, quienes), gte(avisos.liberado, inicioDia(diaLocal(ahora, ZONA), ZONA)), notInArray(avisos.que, ['repasar', 'prueba']))).groupBy(avisos.usuarioId, avisos.que, avisos.sistemaId)
+    const suBolsa = sql<string>`${avisos.datos} ->> 'bolsa'`
+    const deHoy = await bd.select({ u: avisos.usuarioId, bolsa: suBolsa, n: count() }).from(avisos)
+      .where(and(inArray(avisos.usuarioId, quienes), gte(avisos.liberado, inicioDia(diaLocal(ahora, ZONA), ZONA)), sql`${avisos.datos} ? 'bolsa'`)).groupBy(avisos.usuarioId, suBolsa)
     const decide = await decisor(tx, personas), dicho = await dichoDe(tx, debidas, personas, decide)
 
     // Cada bolsa lleva su cuenta: lo grave, lo que suena y lo que llega callado, y lo de los míos aparte.
-    const bolsa = (u: string, que: FilaAviso['que'], calla: boolean, mio: boolean) => ({ k: `${u}|${mio}|${calla ? 'calla' : que === 'falla' ? 'grave' : 'normal'}`, tope: calla ? TOPE_AL_DIA.calla : que === 'falla' ? TOPE_AL_DIA.grave : TOPE_AL_DIA.normal })
-    const van = new Map<string, number>()
-    for (const x of deHoy) {
-      const que = x.que as Api.QueAviso, d = decide.de(x.u, x.s)
-      const { k } = bolsa(x.u, x.que, modoDeAviso(que, d) !== 'suena', !esDeTrabajo(REGLAS[que].tema) && d.mio)
-      van.set(k, (van.get(k) ?? 0) + Number(x.n))
-    }
+    const bolsaDe = (que: FilaAviso['que'], x: Dicho) => { const c = x.modo === 'calla' ? 'calla' : que === 'falla' ? 'grave' : 'normal'; return { bolsa: x.mio ? `mio:${c}` : c, tope: TOPE_AL_DIA[c] } }
+    const van = new Map(deHoy.map((x) => [`${x.u}|${x.bolsa}`, Number(x.n)]))
 
     // Leída en la campana mientras esperaba: ya se dio por vista.
     const leidas = new Set((await bd.select({ n: avisos.numero }).from(avisos)
@@ -95,15 +89,17 @@ async function liberar(ctx: Ctx, gente: Persona[]): Promise<void> {
     await apuntarAvisos(tx, juntas.map(([usuarioId, L]) => ({ usuarioId, que: 'falla', llave, datos: { varias: true, refs: L.flatMap((f) => f.ref ?? []) } })))
     if (juntas.length) await bd.update(avisos).set({ para: ahora }).where(and(eq(avisos.llave, llave), isNull(avisos.liberado), inArray(avisos.usuarioId, juntas.map(([u]) => u))))
 
-    const libres: number[] = []
+    const libres = new Map<string | null, number[]>(), libra = (b: string | null, n: number) => { libres.set(b, [...libres.get(b) ?? [], n]) }
     for (const [f, x] of salen) {
       if (juntadas.has(f.numero)) continue
-      const { k, tope } = bolsa(f.usuarioId, f.que, x.modo === 'calla', x.mio), n = van.get(k) ?? 0
-      if (f.que === 'prueba') libres.push(f.numero)
-      else if (n >= tope) fuera.push(f.numero)
-      else { libres.push(f.numero); van.set(k, n + 1) }
+      if (f.que === 'prueba') { libra(null, f.numero); continue }
+      const { bolsa, tope } = bolsaDe(f.que, x), k = `${f.usuarioId}|${bolsa}`, n = van.get(k) ?? 0
+      if (n >= tope) fuera.push(f.numero)
+      else { libra(bolsa, f.numero); van.set(k, n + 1) }
     }
-    if (libres.length) await bd.update(avisos).set({ liberado: ahora }).where(inArray(avisos.numero, libres))
+    for (const [bolsa, L] of libres) {
+      await bd.update(avisos).set({ liberado: ahora, ...(bolsa && { datos: sql`${avisos.datos} || jsonb_build_object('bolsa', ${bolsa}::text)` }) }).where(inArray(avisos.numero, L))
+    }
     await aplazar(tx, despues, hastaDe)
     if (fuera.length) await bd.update(avisos).set({ descartado: ahora }).where(inArray(avisos.numero, fuera))
   })

@@ -672,7 +672,7 @@ describe('lo que sale hacia Google', () => {
   it('la ficha y un número, y nada más', async () => {
     const m = (await fcm(cuenta, () => new Date(), pedir))!
     expect(await m.enviar('una-ficha', 12345, true)).toBe('bien')
-    expect(mandados()).toEqual([{ url: 'https://fcm.googleapis.com/v1/projects/proyecto-de-prueba/messages:send', cuerpo: JSON.stringify({ message: { token: 'una-ficha', data: { n: '12345' }, android: { priority: 'HIGH' } } }) }])
+    expect(mandados()).toEqual([{ url: 'https://fcm.googleapis.com/v1/projects/proyecto-de-prueba/messages:send', cuerpo: JSON.stringify({ message: { fid: 'una-ficha', data: { n: '12345' }, android: { priority: 'HIGH' } } }) }])
   })
 
   it('con un aviso de verdad tampoco se cuela nada de quién ni de qué', async () => {
@@ -685,10 +685,10 @@ describe('lo que sale hacia Google', () => {
     expect(mandados().length).toBe(3)
     for (const { cuerpo } of mandados()) {
       const { message } = JSON.parse(cuerpo)
-      expect(Object.keys(message).sort()).toEqual(['android', 'data', 'token'])
+      expect(Object.keys(message).sort()).toEqual(['android', 'data', 'fid'])
       expect(message.data).toEqual({ n: expect.stringMatching(/^\d+$/) })
       // Fuera de la ficha, que en la prueba lleva el nombre de quien es.
-      expect(cuerpo.replace(message.token, '')).not.toMatch(/Naco|Villa|Ana\b|falla|inversor|F01/i)
+      expect(cuerpo.replace(message.fid, '')).not.toMatch(/Naco|Villa|Ana\b|falla|inversor|F01/i)
     }
   })
 

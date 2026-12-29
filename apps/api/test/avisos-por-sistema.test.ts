@@ -303,6 +303,22 @@ describe('la noche y la pausa', () => {
     expect([await lista('ana'), suyos('ana')]).toEqual([[], []])
   })
 
+  it('lo que llegó callado no gasta del tope de lo que suena, aunque luego vuelva a sonar', async () => {
+    const calladas = regla('todo', { cambios: { fallas: 'calla' } })
+    await general('ana', { general: calladas, seguro: true })
+    for (let i = 0; i < 21; i += 3) {
+      for (const j of [0, 1, 2]) await falla(casa, `prueba.callada-${i + j}`)
+      await tras()
+    }
+    expect(new Set((await nuevos('ana')).map((x) => x.canal))).toEqual(new Set(['silencio']))
+    await general('ana', { general: regla('todo') })
+    mensajero.enviados.length = 0
+    await falla(casa, 'prueba.sonora')
+    await tras()
+    expect(await nuevos('ana')).toHaveLength(22)
+    expect(suyos('ana')).toMatchObject([{ urgente: true }])
+  })
+
   it('lo que caducaría esperando llega callado en vez de perderse', async () => {
     await e.ctx.bd.insert(t.visitas).values({ sistemaId: casa, tipo: 'correctiva', estado: 'programada', plantilla: PLANTILLA, dia: '2026-12-29', tecnicoId: idDemo('tecnico') })
     await e.ctx.bd.delete(t.sucesos)

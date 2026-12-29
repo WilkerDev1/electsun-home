@@ -99,4 +99,6 @@ export interface DatosAviso {
   menos?: string
   /** Espera a que acabe la noche o la pausa: si cambia sus ajustes, se vuelve a mirar. */
   aplazado?: boolean
+  /** Contra qué tope del día contó al salir. Se apunta entonces: con los ajustes de después no se sabría cómo llegó. */
+  bolsa?: string
 }

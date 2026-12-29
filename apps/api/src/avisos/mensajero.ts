@@ -56,7 +56,7 @@ export async function fcm(archivo: string, ahora: () => Date = () => new Date(),
           method: 'POST', signal: AbortSignal.timeout(ESPERA_MS),
           headers: { authorization: `Bearer ${await conPase()}`, 'content-type': 'application/json' },
           // Sin `notification`: lo que se ve lo escribe la app.
-          body: JSON.stringify({ message: { token: ficha, data: { n: String(numero) }, android: { priority: urgente ? 'HIGH' : 'NORMAL' } } }),
+          body: JSON.stringify({ message: { fid: ficha, data: { n: String(numero) }, android: { priority: urgente ? 'HIGH' : 'NORMAL' } } }),
         })
         if (r.ok) return 'bien'
         const error = ((await r.json().catch(() => null)) as { error?: { details?: { errorCode?: string }[] } } | null)?.error
