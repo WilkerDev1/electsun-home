@@ -63,7 +63,9 @@ test('la hora que se deja puesta es de la raya, no de cada gráfica', async () =
   puestaDe(mirar).h = 13; assert.equal(puestaDe(mirar).h, 13); assert.equal(puestaDe(otra).h, null)
 })
 test('un clic en un carril deja la hora puesta, y al salir el ratón vuelve a ella', async () => {
-  const { sigueHora } = await import('../src/graficas/elige.ts'), vio: (number | null)[] = [], g = sigueHora((e) => e.clientX, (h) => { vio.push(h) }), e = (clientX: number) => ({ pointerType: 'mouse', buttons: 0, button: 0, clientX }) as never
+  const { sigueHora } = await import('../src/graficas/elige.ts'), vio: (number | null)[] = [], g = sigueHora((e) => (e.clientX < 0 ? null : e.clientX), (h) => { vio.push(h) }), e = (clientX: number) => ({ pointerType: 'mouse', buttons: 0, button: 0, clientX }) as never
   g.onPointerMove(e(9)); g.onPointerLeave(e(9)); g.onPointerMove(e(13)); g.onPointerUp(e(13)); g.onPointerMove(e(16)); g.onPointerLeave(e(16))
   assert.deepEqual(vio, [9, null, 13, 13, 16, 13])
+  // Sobre el nombre del carril no hay hora: ni se pierde la puesta al pasar ni al tocarlo.
+  vio.length = 0; g.onPointerMove(e(-1)); g.onPointerUp(e(-1)); g.onPointerLeave(e(-1)); assert.deepEqual(vio, [13, 13, 13])
 })

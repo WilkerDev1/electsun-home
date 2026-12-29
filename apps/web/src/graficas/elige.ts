@@ -17,5 +17,5 @@ export function elige(n: number, sel: number | null, elegir: (i: number | null) 
 }
 /** Seguir el ratón por encima, o el dedo de lado o con un toque. Al irse el ratón se suelta; al levantar el dedo se queda. `fija`: lo que se deja puesto con un clic o al levantar el dedo. */
 export const sigue = (lee: (e: PointerEvent<Element>) => void, deja: () => void, fija = lee) => ({ onPointerMove: (e: PointerEvent<Element>) => { if (e.pointerType === 'mouse' || e.buttons) lee(e) }, onPointerUp: (e: PointerEvent<Element>) => { if (!e.button) fija(e) }, onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType === 'mouse') deja() } })
-/** Lo mismo para las que mueven la raya de la hora: la que se deja puesta la comparten todas las de esa raya. */
-export const sigueHora = (hora: (e: PointerEvent<Element>) => number | null, mirar: (h: number | null) => void) => sigue((e) => mirar(hora(e)), () => mirar(puestaDe(mirar).h), (e) => mirar(puestaDe(mirar).h = hora(e)))
+/** Lo mismo para las que mueven la raya de la hora: la que se deja puesta la comparten todas las de esa raya. Fuera de lo dibujado (sobre un nombre) no hay hora: es como salir. */
+export const sigueHora = (hora: (e: PointerEvent<Element>) => number | null, mirar: (h: number | null) => void) => { const q = puestaDe(mirar), sale = () => mirar(q.h); return sigue((e) => mirar(hora(e) ?? q.h), sale, (e) => { q.h = hora(e) ?? q.h; sale() }) }
