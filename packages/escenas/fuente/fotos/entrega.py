@@ -34,6 +34,8 @@ MARCAS = ("luxpower-lxp", "luxpower-sna", "deye-sg05lp1", "deye-sg05lp2-us", "we
           "luxpower-bateria-pared", "luxpower-bateria-rack", "deye-bateria-se-f16", "deye-bateria-rw", "deye-bateria-rack",
           "hinaess-bateria-pie", "hinaess-bateria-pared", "hinaess-bateria-rack", "weco-bateria-16k")
 PAQ.update({m: {"normal": m} for m in MARCAS})
+PAQ["weco-bateria-16k"]["abierta"] = "weco-bateria-16k-abierta"
+VENTANA = {"bateria-pared": "cerrada", "weco-bateria-16k": "normal"}      # por dentro se ven a través del frente; el estado que lo lleva
 if os.path.exists(f"{EXR}/weco-xts-abierta/tres-cuartos/sombra.exr"):   # `weco-xts-bornes` no se entrega: su interior está sin confirmar
     PAQ["weco-xts"]["abierta"] = "weco-xts-abierta"
 CAL = 90
@@ -88,6 +90,13 @@ def nombre(estado, primero, vn, capa=""):
     return ("" if primero else estado + "-") + vn + ("-" + capa if capa else "") + ".webp"
 
 
+def velo(borde, w, h):
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    q = (x + y * .42) / w
+    reflejo = sum(f * np.clip(1 - np.abs(q - c) / a, 0, 1) ** .5 for c, a, f in ((.62, .11, .10), (.80, .03, .07)))
+    return np.clip(.16 + .55 * (1 - np.clip((borde - .5) / .5, 0, 1)) + reflejo, 0, .8).astype(np.float32)
+
+
 def paquete(p, estados):
     d = os.path.join(SAL, p)
     J, peso = {"estados": {}}, 0
@@ -99,17 +108,24 @@ def paquete(p, estados):
     for i, (e, vs) in enumerate(T.items()):
         J["estados"][e] = {}
         for vn, (im, off, capas, dt) in vs.items():
-            if p == "bateria-pared" and e == "cerrada":                # ventana al interior: se apoya en la vista abierta, que tiene el mismo encuadre
+            if p == "weco-bateria-16k" and e == "abierta":            # solo sirve para el velo de la cerrada
+                continue
+            if VENTANA.get(p) == e:                # ventana al interior: se apoya en la vista abierta, que tiene el mismo encuadre
                 ab, aoff, acapas, adt = T["abierta"][vn]
                 assert ab.shape == im.shape and adt["mm_por_px"] == dt["mm_por_px"], "la abierta no encaja con la cerrada"
                 h, w = off.shape[:2]
+                dt["zonas"] = adt["zonas"]
                 m = mascara(dt["zonas"]["ventana"], w, h)
                 borde = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(w * .016)), np.float32) / 255
                 luzb = np.clip((borde - .45) / .5, 0, 1)[..., None] * .62 + .38
-                capas["interior"] = np.dstack([aoff[..., :3] * luzb, m])
+                if p == "bateria-pared":
+                    capas["interior"], v = np.dstack([aoff[..., :3] * luzb, m]), 0
+                else:                                                  # chapa translúcida: un velo de la chapa blanca, más denso hacia el borde y con un reflejo en diagonal
+                    v = velo(borde, w, h)
+                    capas["interior"] = np.dstack([aoff[..., :3] * (1 - v[..., None]) + off[..., :3] * v[..., None], m])
                 for k in ("carga", "carga-baja"):
                     c = acapas[k].copy()
-                    c[..., 3] *= m
+                    c[..., 3] *= m * (1 - v) * (1 if p == "bateria-pared" else mascara(dt["zonas"]["carga"], w, h))      # la app recorta por esa zona: fuera solo hay ruido
                     capas[k] = c
             v = dict(archivo=nombre(e, i == 0, vn), ancho=dt["ancho"], alto=dt["alto"], mm_por_px=dt["mm_por_px"], caja=caja(off[..., 3]), capas={}, anclas=dt["anclas"])
             z = {k: q for k, q in dt["zonas"].items() if k != "ventana"}
@@ -122,6 +138,8 @@ def paquete(p, estados):
                 if k:
                     v["capas"][k] = f
             J["estados"][e][vn] = v
+        if not J["estados"][e]:
+            del J["estados"][e]
     g = giro(p, next(iter(estados.values())), d)
     if g:
         J["giro"] = g
