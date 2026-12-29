@@ -92,7 +92,14 @@ describe('el técnico no recibe importes', () => {
     await pide('avisosNuevos')
     await pide('avisosVistos', '', { cuerpo: { numeros: [1] } })
     await pide('ajustesAvisos')
-    await pide('guardarAjustesAvisos', '', { cuerpo: { callados: ['visitas'] } })
+    await pide('guardarAvisosGeneral', '', { cuerpo: { general: { nivel: 'todo', cambios: { visitas: 'calla' }, noche: false } } })
+    const regla = { nivel: 'todo', cambios: {}, noche: false }
+    const grupo = (await pide<Api.AjustesAvisos>('crearGrupoAvisos', '', { cuerpo: { nombre: 'Híbridos', criterio: { de: 'filtro', tipo: 'hibrido' }, regla } })).grupos[0]!
+    await pide('guardarGrupoAvisos', grupo.id, { cuerpo: { nombre: 'La casa', criterio: { de: 'lista', sistemas: [casa] }, regla } })
+    await pide('guardarAvisosDeSistema', casa, { cuerpo: { mio: true, regla } })
+    await pide('avisosDeSistema', casa)
+    await pide('borrarGrupoAvisos', grupo.id)
+    await pide('probarAviso')
     for (const n of ['listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos'] as const) await pide(n)
     await pide('fichaCliente', idDemo('cliente:casa-hibrida'))
     await pide('buscar', '', { consulta: '?q=casa' })

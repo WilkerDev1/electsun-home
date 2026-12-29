@@ -882,17 +882,59 @@ export const relevos = pgTable('relevos', {
 
 /**
  * Los teléfonos a los que se les avisa. `sesion` es la huella de la sesión con la que se apuntó, sin clave foránea a
- * propósito: al restaurar una copia se vacían las sesiones y una cascada descuadraría la cuenta de filas. Solo se manda a la
+ * propósito: al restaurar una copia se vacían las sesiones y una cascada descuadraría la cuenta de filas. Solo se avisa a la
  * que tiene su sesión viva (`consultas/aparatos.ts`), y la que se cierra se la lleva.
  */
 export const aparatos = pgTable('aparatos', {
-  /** La ficha con la que el mensajero encuentra el teléfono. De una sola persona. No sale en registros ni en respuestas. */
-  ficha: text().primaryKey(),
+  sesion: text().primaryKey(),
+  /**
+   * La ficha con la que el mensajero encuentra el teléfono. De una sola persona. No sale en registros ni en respuestas.
+   * Nula: ese teléfono no tiene mensajero y pregunta él; nunca se le manda nada.
+   */
+  ficha: text().unique(),
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
-  sesion: text().notNull(),
   plataforma: text().$type<Api.Plataforma>().notNull(),
   puesto: ts().notNull(),
-}, (t) => [index().on(t.usuarioId), index().on(t.sesion)])
+}, (t) => [index().on(t.usuarioId)])
+
+// ── Qué quiere cada quien que le avisen (`docs/avisos.md`). Sin fila, lo de fábrica de su papel. ──
+/** Lo que no es de ningún sistema. */
+export const avisosAjustes = pgTable('avisos_ajustes', {
+  usuarioId: uuid().primaryKey().references(() => usuarios.id, { onDelete: 'cascade' }),
+  /** Nulas: las de fábrica. */
+  general: jsonb().$type<Api.ReglaAvisos>(),
+  mios: jsonb().$type<Api.ReglaAvisos>(),
+  /** En minutos desde las 12 am. Nula: de noche suena igual que de día. */
+  noche: jsonb().$type<Api.NocheAvisos>().default({ desde: 1260, hasta: 420 }),
+  pausa: ts(),
+})
+
+/** La regla propia de un sistema y si es de los míos. Marcarlo no da permiso para verlo. */
+export const avisosSistemas = pgTable('avisos_sistemas', {
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  sistemaId: sistemaRef(),
+  regla: jsonb().$type<Api.ReglaAvisos>(),
+  mio: boolean().notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.usuarioId, t.sistemaId] }), index().on(t.sistemaId)])
+
+/** Un grupo de una persona: una lista a mano (`avisos_grupos_sistemas`) o un filtro, que recoge solos los sistemas nuevos. */
+export const avisosGrupos = pgTable('avisos_grupos', {
+  id: id(),
+  usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
+  nombre: text().notNull(),
+  de: text().$type<Api.CriterioGrupo['de']>().notNull(),
+  /** Solo en los filtros: lo que no dicen, no filtra. */
+  tipo: text().$type<Api.TipoSistema>(),
+  provincia: text(),
+  tecnicoId: uuid().references(() => usuarios.id, { onDelete: 'cascade' }),
+  regla: jsonb().$type<Api.ReglaAvisos>().notNull(),
+  creado: ts().notNull(),
+}, (t) => [index().on(t.usuarioId)])
+
+export const avisosGruposSistemas = pgTable('avisos_grupos_sistemas', {
+  grupoId: uuid().notNull().references(() => avisosGrupos.id, { onDelete: 'cascade' }),
+  sistemaId: sistemaRef(),
+}, (t) => [primaryKey({ columns: [t.grupoId, t.sistemaId] }), index().on(t.sistemaId)])
 
 /**
  * Qué fila cambió y cómo estaba. Lo apuntan disparadores de la base (migración 0038), en la misma operación que lo provoca:

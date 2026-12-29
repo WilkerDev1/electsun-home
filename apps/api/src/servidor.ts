@@ -59,6 +59,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
   const ctx: Ctx = Object.assign(parcial, { publicar: broker.publicar })
   await cargarFunciones(ctx)
   const mensajero = o.mensajero ?? (config.fcmCuenta ? await fcm(config.fcmCuenta, ahora) : null)
+  ctx.despierta = !!mensajero
   const despachar = despachador(ctx, mensajero)
 
   // Detrás de un proxy en la misma máquina, la dirección de cada quien es la que él anota. De nadie más se cree.
