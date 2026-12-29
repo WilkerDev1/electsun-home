@@ -685,3 +685,38 @@ describe('migración 0036', () => {
     await x.cerrar()
   })
 })
+
+describe('migración 0043', () => {
+  it('lo callado pasa a la regla general, y el teléfono pasa a ser su sesión', async () => {
+    const x = await abrir()
+    await x.migrar(hasta(42))
+    const hacer = async (texto: string) => void (await x.bd.execute(sql.raw(texto)))
+    const filas = async (texto: string) => (await x.bd.execute(sql.raw(texto))).rows as Record<string, any>[]
+    const [cliente, c, tecnico, oficina] = [1, 2, 3, 4].map(id)
+    await hacer(`insert into clientes (id, nombre) values ('${cliente}', 'Cliente Ficticio')`)
+    for (const [u, rol, suyo] of [[c, 'cliente', `'${cliente}'`], [tecnico, 'tecnico', 'null'], [oficina, 'administrador', 'null']] as const) {
+      await hacer(`insert into usuarios (id, nombre, correo, rol, clave_hash, cliente_id) values ('${u}', 'Ficticio', '${rol}@ejemplo.test', '${rol}', 'x', ${suyo})`)
+    }
+    const callados = (u: string, valor: string) => hacer(`insert into preferencias (usuario_id, clave, valor, puesta) values ('${u}', 'avisos.callados', '${valor}', now())`)
+    await callados(c!, '{"canales": ["apagones", "visitas", "inventado"]}')
+    await callados(tecnico!, '{"canales": []}')
+    await callados(oficina!, '{"canales": ["fallas"]}')
+    const aparato = (ficha: string, u: string, sesion: string, puesto: string) => hacer(`insert into aparatos (ficha, usuario_id, sesion, plataforma, puesto) values ('${ficha}', '${u}', '${sesion}', 'android', '${puesto}')`)
+    await aparato('ficha-vieja', c!, 's1', '2026-12-01')
+    await aparato('ficha-nueva', c!, 's1', '2026-12-02')
+    await aparato('ficha-otra', oficina!, 's2', '2026-12-01')
+
+    await x.migrar(todas)
+
+    expect(await filas('select usuario_id, general, noche from avisos_ajustes order by usuario_id')).toEqual([
+      { usuario_id: c, general: { nivel: 'todo', cambios: { apagones: 'no', visitas: 'no' }, noche: false }, noche: { desde: 1260, hasta: 420 } },
+      { usuario_id: oficina, general: { nivel: 'grave', cambios: { fallas: 'no' }, noche: false }, noche: { desde: 1260, hasta: 420 } },
+    ])
+    expect((await filas('select ficha, sesion from aparatos order by sesion')).map((f) => [f.sesion, f.ficha])).toEqual([['s1', 'ficha-nueva'], ['s2', 'ficha-otra']])
+    await hacer(`insert into aparatos (ficha, usuario_id, sesion, plataforma, puesto) values (null, '${c}', 's3', 'android', now()), (null, '${c}', 's4', 'android', now())`)
+    // Con la cuenta se va lo suyo.
+    await hacer(`delete from usuarios where id = '${oficina}'`)
+    expect(await filas('select * from avisos_ajustes')).toHaveLength(1)
+    await x.cerrar()
+  })
+})

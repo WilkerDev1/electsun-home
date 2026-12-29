@@ -22,19 +22,18 @@ export interface DeUnaFuncion {
   paginas: readonly string[]
   /** Sus tarjetas del catálogo (`@electsun/vistas`) y de los tableros. */
   tarjetas: readonly string[]
-  /** Los avisos al teléfono que manda y el canal que los calla. */
+  /** Los avisos al teléfono que manda. */
   avisos: readonly string[]
-  canales: readonly string[]
   /** Los cobros que se apuntan solos (`cuotas`): se paran con cualquiera de las que la nombre. */
   tareas: readonly 'cuotas'[]
 }
 
 /** Una función por línea, para que sacarla de prueba sea borrarla. */
 export const EN_PRUEBA: readonly DeUnaFuncion[] = [
-  { id: 'cotizaciones', grupo: 'Negocio', nombre: 'Cotizaciones', paginas: ['cotizaciones'], tarjetas: ['cotizaciones', 'cotizado'], avisos: ['cotizacion', 'respuesta'], canales: ['cotizaciones'], tareas: [], rutas: ['cotizaciones', 'listaCotizaciones', 'listaCotizacionesTodas', 'coberturaHallazgo', 'cotizarHallazgo', 'cotizarCliente', 'responderCotizacion', 'anotarRespuesta', 'deshacerRespuesta', 'asignarCotizacion', 'editarCotizacion', 'borrarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista', 'apuntarCobro'] },
-  { id: 'cobros', grupo: 'Negocio', nombre: 'Cobros', paginas: ['cobros', 'facturas'], tarjetas: ['cobros'], avisos: [], canales: [], tareas: ['cuotas'], rutas: ['cobros', 'facturas', 'listaFacturas', 'pagarFactura', 'deshacerPago', 'anularFactura', 'anotarComprobante', 'apuntarCobro', 'apuntarCuota', 'pararCuota'] },
-  { id: 'planes', grupo: 'Mantenimiento', nombre: 'Planes', paginas: ['contratos'], tarjetas: ['contrato', 'contratos'], avisos: [], canales: [], tareas: ['cuotas'], rutas: ['editarContrato', 'pararCuota', 'apuntarCuota'] },
-  { id: 'hoja', grupo: 'Mantenimiento', nombre: 'Formulario de mantenimiento', paginas: [], tarjetas: [], avisos: [], canales: [], tareas: [], rutas: [] },
+  { id: 'cotizaciones', grupo: 'Negocio', nombre: 'Cotizaciones', paginas: ['cotizaciones'], tarjetas: ['cotizaciones', 'cotizado'], avisos: ['cotizacion', 'respuesta'], tareas: [], rutas: ['cotizaciones', 'listaCotizaciones', 'listaCotizacionesTodas', 'coberturaHallazgo', 'cotizarHallazgo', 'cotizarCliente', 'responderCotizacion', 'anotarRespuesta', 'deshacerRespuesta', 'asignarCotizacion', 'editarCotizacion', 'borrarCotizacion', 'enviarCotizacion', 'deshacerEnvio', 'cotizacionVista', 'apuntarCobro'] },
+  { id: 'cobros', grupo: 'Negocio', nombre: 'Cobros', paginas: ['cobros', 'facturas'], tarjetas: ['cobros'], avisos: [], tareas: ['cuotas'], rutas: ['cobros', 'facturas', 'listaFacturas', 'pagarFactura', 'deshacerPago', 'anularFactura', 'anotarComprobante', 'apuntarCobro', 'apuntarCuota', 'pararCuota'] },
+  { id: 'planes', grupo: 'Mantenimiento', nombre: 'Planes', paginas: ['contratos'], tarjetas: ['contrato', 'contratos'], avisos: [], tareas: ['cuotas'], rutas: ['editarContrato', 'pararCuota', 'apuntarCuota'] },
+  { id: 'hoja', grupo: 'Mantenimiento', nombre: 'Formulario de mantenimiento', paginas: [], tarjetas: [], avisos: [], tareas: [], rutas: [] },
 ]
 
 /** Las tarjetas que juntan cosas de varias: cada una calla lo suyo por dentro y, sin ninguna, no sale. */
@@ -45,13 +44,12 @@ export const encendida = (f: Funcion, apagadas: readonly Funcion[] | ReadonlySet
   !(EN_PRUEBA.some((x) => x.id === f) && (apagadas instanceof Set ? apagadas.has(f) : (apagadas as readonly Funcion[]).includes(f)))
 
 /** ¿Alguna de las apagadas tiene esto suyo? */
-const deApagada = (que: 'rutas' | 'paginas' | 'tarjetas' | 'avisos' | 'canales' | 'tareas', x: string, apagadas: readonly Funcion[] | ReadonlySet<Funcion>): boolean =>
+const deApagada = (que: 'rutas' | 'paginas' | 'tarjetas' | 'avisos' | 'tareas', x: string, apagadas: readonly Funcion[] | ReadonlySet<Funcion>): boolean =>
   EN_PRUEBA.some((f) => !encendida(f.id, apagadas) && (f[que] as readonly string[]).includes(x))
 export const rutaApagada = (nombre: NombreApi, a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('rutas', nombre, a)
 export const paginaApagada = (id: string, a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('paginas', id, a)
 export const tarjetaApagada = (id: string, a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('tarjetas', id, a) || !!MIXTAS[id]?.every((f) => !encendida(f, a))
 export const avisoApagado = (que: string, a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('avisos', que, a)
-export const canalApagado = (canal: string, a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('canales', canal, a)
 export const tareaParada = (t: 'cuotas', a: readonly Funcion[] | ReadonlySet<Funcion>) => deApagada('tareas', t, a)
 
 export const Funciones = z.strictObject({ apagadas: z.array(Funcion) })

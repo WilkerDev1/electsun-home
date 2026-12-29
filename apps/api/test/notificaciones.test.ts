@@ -14,7 +14,7 @@ import { PLANTILLA } from '@electsun/contratos/visita'
 import { abrirAlerta, cerrarAlerta } from '../src/alertas.ts'
 import { despachador } from '../src/avisos/enviar.ts'
 import { fcm, mensajeroDeMentira } from '../src/avisos/mensajero.ts'
-import { canalesDe, REGLAS } from '../src/avisos/reglas.ts'
+import { REGLAS, temasDe } from '../src/avisos/reglas.ts'
 import * as t from '../src/bd/esquema.ts'
 import { huella } from '../src/claves.ts'
 import { leerConfig } from '../src/config.ts'
@@ -48,6 +48,8 @@ const vuelta = () => e.despachar()
 const tras = async (min = 6) => { await vuelta(); pasa(min); await vuelta() }
 const llegaron = () => Object.fromEntries((Object.keys(CORREOS) as Quien[]).map((q) => [q, mensajero.enviados.filter((x) => x.ficha === ficha(q)).length]).filter(([, n]) => n))
 
+/** Los que sonaron: los mandados con prisa. */
+const sonaron = () => Object.fromEntries((Object.keys(CORREOS) as Quien[]).map((q) => [q, mensajero.enviados.filter((x) => x.ficha === ficha(q) && x.urgente).length]).filter(([, n]) => n))
 const falla = (sistema: string, codigo = 'prueba.falla') => abrirAlerta(e.ctx, sistema, { codigo, clase: 'equipo', gravedad: 'critica', asunto: 'falla_equipo', tecnico: 'F01: texto del fabricante' }, new Date(e.reloj.t))
 const apagon = (sistema: string) => abrirAlerta(e.ctx, sistema, { codigo: 'red.apagon', clase: 'red', gravedad: 'info', asunto: 'apagon', tecnico: 'red.tension = 0' }, new Date(e.reloj.t))
 const vuelveLaLuz = (sistema: string) => cerrarAlerta(e.ctx, sistema, 'red.apagon', new Date(e.reloj.t))
@@ -58,6 +60,7 @@ async function limpiar() {
   await e.ctx.bd.delete(t.cotizaciones)
   await e.ctx.bd.delete(t.visitas).where(eq(t.visitas.estado, 'programada'))
   await e.ctx.bd.delete(t.preferencias)
+  for (const x of [t.avisosAjustes, t.avisosSistemas, t.avisosGrupos]) await e.ctx.bd.delete(x)
   await e.ctx.bd.delete(t.avisos)
   await e.ctx.bd.delete(t.sucesos)
 }
@@ -85,13 +88,15 @@ async function deCero() {
 
 describe('la tabla de reglas', () => {
   it('a cada papel, lo suyo y nada más', () => {
-    const de = (rol: Api.Rol) => Object.entries(REGLAS).filter(([, r]) => r.a.includes(rol)).map(([k]) => k).sort()
-    expect(de('cliente')).toEqual(['apagon', 'cotizacion', 'falla', 'luz', 'manana', 'visita_cambiada', 'visita_puesta'])
-    expect(de('tecnico')).toEqual(['falla', 'manana', 'visita_asignada', 'visita_cambiada', 'visita_quitada'])
-    expect(de('administrador')).toEqual(['apagon_general', 'falla', 'respuesta', 'solicitud'])
-    expect(canalesDe('cliente')).toEqual(['fallas', 'apagones', 'visitas', 'cotizaciones'])
-    expect(canalesDe('tecnico')).toEqual(['fallas', 'visitas'])
-    expect(canalesDe('administrador')).toEqual(['fallas', 'apagones', 'cotizaciones', 'solicitudes'])
+    const de = (rol: Api.Rol) => Object.entries(REGLAS).filter(([k, r]) => k !== 'prueba' && r.a.includes(rol)).map(([k]) => k).sort()
+    const delSistema = ['apagon', 'aviso', 'bateria', 'conexion', 'falla', 'luz', 'suelto']
+    expect(de('cliente')).toEqual([...delSistema, 'cotizacion', 'manana', 'visita_cambiada', 'visita_puesta'].sort())
+    expect(de('tecnico')).toEqual([...delSistema, 'manana', 'visita_asignada', 'visita_cambiada', 'visita_quitada'].sort())
+    expect(de('administrador')).toEqual([...delSistema, 'apagon_general', 'respuesta', 'solicitud'].sort())
+    const monitoreo = ['fallas', 'apagones', 'bateria', 'conexion', 'otros']
+    expect(temasDe('cliente')).toEqual([...monitoreo, 'visitas', 'cotizaciones'])
+    expect(temasDe('tecnico')).toEqual([...monitoreo, 'visitas'])
+    expect(temasDe('administrador')).toEqual([...monitoreo, 'cotizaciones', 'solicitudes'])
   })
 
   it('quién ve cada sistema de golpe es lo mismo que preguntarlo de uno en uno', async () => {
@@ -175,7 +180,7 @@ describe('a cada quien lo suyo', () => {
     await vuelta()
     expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
     const [suyo] = await nuevos('ana')
-    expect(suyo).toMatchObject({ que: 'falla', canal: 'fallas', gravedad: 'critica', titulo: 'El inversor reporta una falla', texto: 'Villa Naco', destino: { pantalla: 'alerta', sistemaId: casa, id: expect.any(String) } })
+    expect(suyo).toMatchObject({ que: 'falla', tema: 'fallas', canal: 'grave', gravedad: 'critica', titulo: 'El inversor reporta una falla', texto: 'Villa Naco', destino: { pantalla: 'alerta', sistemaId: casa, id: expect.any(String) } })
     expect(mensajero.enviados.find((x) => x.ficha === ficha('ana'))).toEqual({ ficha: ficha('ana'), numero: suyo!.numero, urgente: true })
     expect((await nuevos('tecnico'))[0]!.texto).toBe('Villa Naco · Naco')
     expect(JSON.stringify(await nuevos('ana'))).not.toContain('F01')
@@ -186,11 +191,18 @@ describe('a cada quien lo suyo', () => {
     const calor = (gravedad: 'aviso' | 'critica') => abrirAlerta(e.ctx, casa, { codigo: 'prueba.calor', clase: 'equipo', gravedad, asunto: 'inversor_caliente', tecnico: 'T01' }, new Date(e.reloj.t))
     await calor('aviso')
     await tras()
-    expect(llegaron()).toEqual({})
+    // A su dueño le llega callado; nada suena.
+    expect([llegaron(), sonaron()]).toEqual([{ ana: 1 }, {}])
+    expect(await nuevos('ana')).toMatchObject([{ que: 'aviso', tema: 'otros', canal: 'silencio' }])
     pasa(3 * 24 * 60)
+    mensajero.enviados.length = 0
     await calor('critica')
-    await tras()
-    expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
+    await vuelta()
+    // Lo que se avisó ya no es eso: se quita, sin sonar.
+    expect([mensajero.enviados, await que('ana')]).toEqual([[{ ficha: ficha('ana'), numero: 0, urgente: false }], []])
+    pasa(6)
+    await vuelta()
+    expect(sonaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
   })
 
   it('mirando como otro no se ve ningún aviso, y no se puede apuntar un teléfono', async () => {
@@ -277,7 +289,8 @@ describe('sin molestar y sin repetir', () => {
     pasa(60)
     await apagon(casa)
     await tras()
-    expect(llegaron()).toEqual({ ana: 1 })
+    // Al que la atiende le llega callado.
+    expect([sonaron(), llegaron()]).toEqual([{ ana: 1 }, { ana: 1, tecnico: 1 }])
   })
 
   it('la misma causa es un solo aviso, por muchas vueltas que se den', async () => {
@@ -309,7 +322,7 @@ describe('sin molestar y sin repetir', () => {
     await apagon(casa)
     await falla(otra)
     await tras()
-    expect(llegaron()).toEqual({ luis: 1, tecnico: 1, oficina: 1 })
+    expect(sonaron()).toEqual({ luis: 1, tecnico: 1, oficina: 1 })
     expect(await que('ana')).toEqual([])
     a('06:59', '2026-12-29')
     await vuelta()
@@ -328,7 +341,7 @@ describe('sin molestar y sin repetir', () => {
     await vuelveLaLuz(casa)
     await vuelta()
     expect(await nuevos('ana')).toMatchObject([{ que: 'luz', titulo: 'Volvió la luz', texto: 'Villa Naco' }])
-    expect(llegaron()).toEqual({ ana: 2 })
+    expect(sonaron()).toEqual({ ana: 2 })
   })
 
   it('tope por persona y día', async () => {
@@ -439,15 +452,19 @@ describe('sin molestar y sin repetir', () => {
   })
 
   it('cada quien calla lo que no quiere; las fallas, avisando antes', async () => {
-    const poner = (cuerpo: Api.EntradaAjustesAvisos) => e.pedir<any>('PUT', '/yo/avisos/ajustes', { token: token.ana, cuerpo })
-    const r = await poner({ callados: ['fallas'] })
-    expect([r.estado, r.cuerpo.codigo]).toEqual([409, 'callas_lo_grave'])
-    expect((await poner({ callados: ['fallas', 'solicitudes'], seguro: true })).cuerpo.canales).toContainEqual({ canal: 'fallas', quiere: false, grave: true })
+    const poner = (cambios: Api.ReglaAvisos['cambios'], seguro?: boolean) => e.pedir<any>('PUT', '/yo/avisos/ajustes', { token: token.ana, cuerpo: { general: { nivel: 'todo', cambios, noche: false }, seguro } })
+    for (const fallas of ['no', 'calla'] as const) {
+      const r = await poner({ fallas })
+      expect([r.estado, r.cuerpo.codigo]).toEqual([409, 'callas_lo_grave'])
+    }
+    expect((await poner({ fallas: 'no' }, true)).cuerpo.general.cambios).toEqual({ fallas: 'no' })
+    // Ya callado, volver a guardarlo no pregunta otra vez.
+    expect((await poner({ fallas: 'no', apagones: 'suena' })).estado).toBe(200)
     await falla(casa)
     await apagon(casa)
     await tras()
     expect(await que('ana')).toEqual(['apagon'])
-    expect(llegaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
+    expect(sonaron()).toEqual({ ana: 1, tecnico: 1, oficina: 1 })
   })
 })
 
@@ -575,23 +592,36 @@ describe('visitas, cotizaciones y solicitudes', () => {
 })
 
 describe('un apagón general', () => {
+  const CASAS = 300, GENTE = 70
   const sistemas: string[] = [], gente: string[] = []
   beforeAll(async () => {
     a('10:00')
     await limpiar()
     await e.ctx.bd.delete(t.aparatos)
     const [modelo] = await e.ctx.bd.select().from(t.usuarios).where(eq(t.usuarios.correo, CORREOS.ana))
-    for (let i = 0; i < 70; i++) {
-      const clienteId = randomUUID(), usuarioId = randomUUID(), sistemaId = randomUUID(), sesion = huella(`sesion-${i}`)
+    const todo = { nivel: 'importante', cambios: { apagones: 'suena' }, noche: false } as const
+    for (let i = 0; i < GENTE; i++) {
+      const clienteId = randomUUID(), usuarioId = randomUUID(), sesion = huella(`sesion-${i}`)
       await e.ctx.bd.insert(t.clientes).values({ id: clienteId, nombre: `Cliente Inventado ${i}` })
       await e.ctx.bd.insert(t.usuarios).values({ id: usuarioId, nombre: `Cliente Inventado ${i}`, correo: `c${i}@demo.electsun.test`, rol: 'cliente', clienteId, claveHash: modelo!.claveHash })
-      await e.ctx.bd.insert(t.sistemas).values({ id: sistemaId, clienteId, nombre: `Casa ${i}`, tipo: 'hibrido', sector: 'Naco', latitud: 18.47, longitud: -69.9 })
       await e.ctx.bd.insert(t.sesiones).values({ tokenHash: sesion, usuarioId, vence: local('2027-06-01', '00:00') })
       await e.ctx.bd.insert(t.aparatos).values({ ficha: ficha(`c${i}`), usuarioId, sesion, plataforma: 'android', puesto: new Date(e.reloj.t) })
-      sistemas.push(sistemaId); gente.push(usuarioId)
+      gente.push(usuarioId)
     }
+    const duenos = await e.ctx.bd.select({ u: t.usuarios.id, c: t.usuarios.clienteId }).from(t.usuarios).where(inArray(t.usuarios.id, gente))
+    const clienteDe = new Map(duenos.map((x) => [x.u, x.c!]))
+    for (let i = 0; i < CASAS; i++) sistemas.push(randomUUID())
+    await e.ctx.bd.insert(t.sistemas).values(sistemas.map((id, i) => ({ id, clienteId: clienteDe.get(gente[i % GENTE]!)!, nombre: `Casa ${i}`, tipo: 'hibrido' as const, sector: 'Naco', latitud: 18.47, longitud: -69.9 })))
     token.oficina = await entrar('oficina')
     await apuntar(token.oficina, ficha('oficina'))
+    // Cada quien con sus reglas: un grupo de filtro y otro a mano, un sistema de los suyos y otro con regla propia.
+    for (const [i, usuarioId] of [...gente, ids.oficina].entries()) {
+      await e.ctx.bd.insert(t.avisosGrupos).values({ usuarioId, nombre: 'Filtro', de: 'filtro', tipo: i === GENTE ? 'aislado' : 'hibrido', regla: todo, creado: new Date(e.reloj.t) })
+      const [g] = await e.ctx.bd.insert(t.avisosGrupos).values({ usuarioId, nombre: 'A mano', de: 'lista', regla: todo, creado: new Date(e.reloj.t) }).returning()
+      await e.ctx.bd.insert(t.avisosGruposSistemas).values({ grupoId: g!.id, sistemaId: i === GENTE ? otra : sistemas[i]! })
+      if (i === GENTE) continue
+      await e.ctx.bd.insert(t.avisosSistemas).values([{ usuarioId, sistemaId: sistemas[i]!, mio: true }, { usuarioId, sistemaId: sistemas[i + GENTE]!, regla: todo }])
+    }
     await e.ctx.bd.delete(t.sucesos)
   })
 
@@ -610,13 +640,13 @@ describe('un apagón general', () => {
     return { apunta, manda }
   }
 
-  it('cada cliente el suyo, la oficina uno que dice cuántos, y las mismas consultas para 8 que para 70', async () => {
+  it('cada cliente lo suyo, la oficina uno que dice cuántos, y las mismas consultas para 8 sistemas que para 300', async () => {
     const pocos = await corte(8)
     expect(mensajero.enviados).toHaveLength(9)
-    const muchos = await corte(70)
-    expect(mensajero.enviados).toHaveLength(71)
+    const muchos = await corte(CASAS)
+    expect(mensajero.enviados).toHaveLength(GENTE + 1)
     expect(muchos).toEqual(pocos)
-    expect(await nuevos('oficina')).toMatchObject([{ que: 'apagon_general', titulo: 'Apagón en 70 sistemas' }])
+    expect(await nuevos('oficina')).toMatchObject([{ que: 'apagon_general', titulo: 'Apagón en 300 sistemas' }])
   })
 })
 
@@ -642,7 +672,7 @@ describe('lo que sale hacia Google', () => {
   it('la ficha y un número, y nada más', async () => {
     const m = (await fcm(cuenta, () => new Date(), pedir))!
     expect(await m.enviar('una-ficha', 12345, true)).toBe('bien')
-    expect(mandados()).toEqual([{ url: 'https://fcm.googleapis.com/v1/projects/proyecto-de-prueba/messages:send', cuerpo: JSON.stringify({ message: { token: 'una-ficha', data: { n: '12345' }, android: { priority: 'HIGH' } } }) }])
+    expect(mandados()).toEqual([{ url: 'https://fcm.googleapis.com/v1/projects/proyecto-de-prueba/messages:send', cuerpo: JSON.stringify({ message: { fid: 'una-ficha', data: { n: '12345' }, android: { priority: 'HIGH' } } }) }])
   })
 
   it('con un aviso de verdad tampoco se cuela nada de quién ni de qué', async () => {
@@ -655,10 +685,10 @@ describe('lo que sale hacia Google', () => {
     expect(mandados().length).toBe(3)
     for (const { cuerpo } of mandados()) {
       const { message } = JSON.parse(cuerpo)
-      expect(Object.keys(message).sort()).toEqual(['android', 'data', 'token'])
+      expect(Object.keys(message).sort()).toEqual(['android', 'data', 'fid'])
       expect(message.data).toEqual({ n: expect.stringMatching(/^\d+$/) })
       // Fuera de la ficha, que en la prueba lleva el nombre de quien es.
-      expect(cuerpo.replace(message.token, '')).not.toMatch(/Naco|Villa|Ana\b|falla|inversor|F01/i)
+      expect(cuerpo.replace(message.fid, '')).not.toMatch(/Naco|Villa|Ana\b|falla|inversor|F01/i)
     }
   })
 

@@ -534,8 +534,11 @@ export const CriterioGrupo = z.discriminatedUnion('de', [
   z.strictObject({ de: z.literal('filtro'), tipo: TipoSistema.optional(), provincia: z.string().min(1).max(60).optional(), tecnicoId: id.optional() }),
 ])
 export const EntradaGrupoAvisos = z.strictObject({ nombre: z.string().trim().min(1).max(40), criterio: CriterioGrupo, regla: ReglaAvisos, seguro: z.boolean().optional() })
-/** `cuantos`: los sistemas que recoge ahora. */
-export const GrupoAvisos = EntradaGrupoAvisos.omit({ seguro: true }).extend({ id, cuantos: z.int() })
+/** `cuantos`: los sistemas que recoge ahora. La lista trae solo los que aún ve, y puede haberse quedado vacía. */
+export const GrupoAvisos = EntradaGrupoAvisos.omit({ seguro: true }).extend({
+  id, cuantos: z.int(),
+  criterio: z.discriminatedUnion('de', [z.strictObject({ de: z.literal('lista'), sistemas: z.array(id) }), CriterioGrupo.options[1]]),
+})
 /** De noche, en minutos desde las 12 am; puede cruzarla. */
 export const NocheAvisos = z.strictObject({ desde: z.int().min(0).max(1439), hasta: z.int().min(0).max(1439) })
 /** Todo lo que ha elegido uno. Manda la del sistema; luego los míos, los grupos y la general. */
