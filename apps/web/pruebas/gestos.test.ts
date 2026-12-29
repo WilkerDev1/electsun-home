@@ -53,3 +53,19 @@ test('un rótulo se corre antes que tapar a otro, y el que sobra no sale', () =>
   const pieza: Caja = { x: 100, y: 100, w: 100, h: 100 }, L: Rotulo[] = [{ id: 'a', w: 60, h: 20, sitios: [[150, 220]] }, { id: 'b', w: 60, h: 20, sitios: [[150, 215], [150, 90], [150, 80]] }, { id: 'c', w: 60, h: 20, sobra: true, sitios: [[150, 222], [150, 150]] }], r = rotula(L, [pieza], 2)
   assert.deepEqual(r.b, [150, 80]); assert.equal(r.c, null); const c = (q: Rotulo) => ({ x: r[q.id]![0] - q.w / 2, y: r[q.id]![1] - q.h / 2, w: q.w, h: q.h }); assert.ok(!chocan(c(L[0]!), c(L[1]!)))
 })
+test('al irse el ratón se suelta; al levantar el dedo, se queda', async () => {
+  const { sigue } = await import('../src/graficas/elige.ts'), hizo: string[] = [], g = sigue(() => hizo.push('lee'), () => hizo.push('deja')), e = (pointerType: string, buttons = 0) => ({ pointerType, buttons }) as never
+  g.onPointerMove(e('touch', 1)); g.onPointerLeave(e('touch')); g.onPointerLeave(e('pen')); assert.deepEqual(hizo, ['lee'])
+  g.onPointerMove(e('mouse')); g.onPointerLeave(e('mouse')); assert.deepEqual(hizo, ['lee', 'lee', 'deja'])
+})
+test('la hora que se deja puesta es de la raya, no de cada gráfica', async () => {
+  const { puestaDe } = await import('../src/graficas/puesta.ts'), mirar = () => {}, otra = () => {}
+  puestaDe(mirar).h = 13; assert.equal(puestaDe(mirar).h, 13); assert.equal(puestaDe(otra).h, null)
+})
+test('un clic en un carril deja la hora puesta, y al salir el ratón vuelve a ella', async () => {
+  const { sigueHora } = await import('../src/graficas/elige.ts'), vio: (number | null)[] = [], g = sigueHora((e) => (e.clientX < 0 ? null : e.clientX), (h) => { vio.push(h) }), e = (clientX: number) => ({ pointerType: 'mouse', buttons: 0, button: 0, clientX }) as never
+  g.onPointerMove(e(9)); g.onPointerLeave(e(9)); g.onPointerMove(e(13)); g.onPointerUp(e(13)); g.onPointerMove(e(16)); g.onPointerLeave(e(16))
+  assert.deepEqual(vio, [9, null, 13, 13, 16, 13])
+  // Sobre el nombre del carril no hay hora: ni se pierde la puesta al pasar ni al tocarlo.
+  vio.length = 0; g.onPointerMove(e(-1)); g.onPointerUp(e(-1)); g.onPointerLeave(e(-1)); assert.deepEqual(vio, [13, 13, 13])
+})

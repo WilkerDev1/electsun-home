@@ -3,6 +3,7 @@ import { marcasDe, relojS, type PruebaA, type SerieA } from '../datos/alerta.ts'
 import { num } from '../datos/modelo.ts'
 import { useAncho } from '../movimiento'
 import { escala, franja, Limites, useIds } from './comun'
+import { puestaDe } from './puesta.ts'
 
 /** El color de cada lectura es el mismo que en Análisis. */
 const COLOR: Record<string, string> = { 'red.tension': 'var(--casa)', 'red.2.tension': 'var(--calle)', 'red.potencia': 'var(--calle)', 'carga.potencia': 'var(--casa)', 'pv.potencia': 'var(--solTrazo)', 'bateria.soc': 'var(--bateria)', 'bateria.potencia': 'var(--bateria)', 'bateria.temperatura': 'var(--solTrazo)', 'inversor.temperatura': 'var(--solTrazo)' }
@@ -21,7 +22,7 @@ export function valorA(s: SerieA, ms: number): number | null {
  * Donde no hay lecturas queda en blanco. La raya que se lleva con el dedo la comparten todas las de la misma ficha.
  */
 export function Rato({ S, p, u, zona, desde, hasta, alto, mira, mirar, nombre, conEje = true }: { S: SerieA[]; p: PruebaA; u: string; zona: string; /** Lo que duró. */ desde: number; hasta: number; alto: number; mira: number | null; mirar: (ms: number | null) => void; nombre: string; conEje?: boolean }) {
-  const [ref, { w }] = useAncho<HTMLDivElement>(340), id = useIds(), IZQ = 38, DER = 8, B = conEje ? 22 : 8, W = Math.max(20, w - IZQ - DER), [a0, b0] = [p.desde, Math.max(p.hasta, p.desde + 1000)], X = (ms: number) => IZQ + ((ms - a0) / (b0 - a0)) * W, tension = u === 'V', nodo = useRef<SVGSVGElement>(null), [baja, bajar] = useState(false)
+  const [ref, { w }] = useAncho<HTMLDivElement>(340), id = useIds(), IZQ = 38, DER = 8, B = conEje ? 22 : 8, W = Math.max(20, w - IZQ - DER), [a0, b0] = [p.desde, Math.max(p.hasta, p.desde + 1000)], X = (ms: number) => IZQ + ((ms - a0) / (b0 - a0)) * W, tension = u === 'V', nodo = useRef<SVGSVGElement>(null), [baja, bajar] = useState(false), puesta = puestaDe(mirar), va = useRef<number | null>(null)
   const Q = S.flatMap((s) => [s.v, s.min ?? [], s.max ?? []].flat()).filter((v): v is number => v !== null), lim = p.limite && (u === '%' || u === '°C') ? p.limite : null
   // La tensión se mira de cerca, que un salto de 2 V no se ve en una escala de 130; lo demás, desde cero.
   const min = tension ? 4 : u === '°C' ? 10 : 1, lo0 = Math.min(...Q, lim?.v ?? Infinity), hi0 = Math.max(...Q, lim?.v ?? -Infinity), falta = Math.max(0, min - (hi0 - lo0)) / 2
@@ -29,11 +30,11 @@ export function Rato({ S, p, u, zona, desde, hasta, alto, mira, mirar, nombre, c
   const ancha = (s: SerieA) => p.malas.length > 0 && !p.malas.includes(s.id)
   /** Se corta donde falta: un hueco no se une con una recta. */
   const traza = (s: SerieA) => { let d = '', antes = 0; const paso = s.t.length > 1 ? (s.t.at(-1)! - s.t[0]!) / (s.t.length - 1) : 0; s.v.forEach((v, i) => { const t = s.t[i]!; if (v === null) { antes = 0; return } d += `${antes && t - antes <= Math.max(90_000, paso * 6) ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; antes = t }); return d }
-  const lee = (x: number) => { const r = nodo.current!.getBoundingClientRect(); mirar(Math.min(b0, Math.max(a0, a0 + ((x - r.left - IZQ) / W) * (b0 - a0)))) }
-  // Con el dedo de lado se lee; hacia abajo, la hoja se desplaza.
-  useEffect(() => () => mirar(null), []) // eslint-disable-line
+  const lee = (x: number) => { const r = nodo.current!.getBoundingClientRect(); va.current = Math.min(b0, Math.max(a0, a0 + ((x - r.left - IZQ) / W) * (b0 - a0))); mirar(va.current) }
+  // Con el dedo de lado se lee, y la raya se queda; hacia abajo, la hoja se desplaza y la raya vuelve a donde estaba.
+  useEffect(() => () => { puesta.h = null; mirar(null) }, []) // eslint-disable-line
   const tecla = (e: KeyboardEvent) => { const d = { ArrowLeft: -1, ArrowRight: 1, PageDown: -10, PageUp: 10 }[e.key]; if (!d) return; e.preventDefault(); mirar(Math.min(b0, Math.max(a0, (mira ?? desde) + (d * (b0 - a0)) / 80))) }
-  const raton = { onPointerDown: (e: PointerEvent) => { bajar(true); lee(e.clientX) }, onPointerMove: (e: PointerEvent) => { if (e.pointerType === 'mouse' || baja) lee(e.clientX) }, onPointerUp: () => bajar(false), onPointerCancel: () => { bajar(false); mirar(null) }, onPointerLeave: (e: PointerEvent) => { if (e.pointerType === 'mouse') mirar(null) } }
+  const raton = { onPointerDown: (e: PointerEvent) => { bajar(true); lee(e.clientX) }, onPointerMove: (e: PointerEvent) => { if (e.pointerType === 'mouse' || baja) lee(e.clientX) }, onPointerUp: () => { bajar(false); puesta.h = va.current }, onPointerCancel: () => { bajar(false); mirar(puesta.h) }, onPointerLeave: (e: PointerEvent) => { if (e.pointerType === 'mouse') mirar(puesta.h) } }
   const P = p.puntos.filter((q) => S.some((s) => s.id === q.id)), x0 = X(Math.max(a0, desde)), x1 = X(Math.min(b0, hasta)), E = marcasDe(a0, b0, Math.max(2, Math.floor(W / 82)), zona)
   return <div ref={ref} className="traza rato" style={{ height: alto }}><svg ref={nodo} width={w} height={alto} role="slider" tabIndex={0} aria-label={nombre} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((((mira ?? desde) - a0) / (b0 - a0)) * 100)} aria-valuetext={`${relojS(mira ?? desde, zona)}: ${S.map((s) => `${s.nombre} ${num(valorA(s, mira ?? desde), decDe(u))} ${u}`).join(', ')}`} style={{ display: 'block', touchAction: 'pan-y', cursor: 'crosshair' }} {...raton} onKeyDown={tecla}>
     <clipPath id={id('m')}><rect x={IZQ - 1} y="0" width={W + 2} height={alto - B + 1} /></clipPath>
