@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ke
 import { fuenteFina } from '../datos/finas.ts'
 import { quieto } from '../movimiento'
 import { pasos } from '../nativo/tacto.ts'
+import { puestaDe } from './puesta.ts'
 import { acerca, corre, DIA, esDia, MINIMO, pasoFino, pellizca, sujeta, todo, trozo, type Fina, type Ventana } from './ventana.ts'
 
 /** De un tramo a otro, seguido. Con el movimiento reducido, de una vez. */
@@ -16,6 +17,7 @@ export const useTramo = (t: Tramo) => [useSyncExternalStore(t.oye, () => t.v, ()
 interface Zoom { v: Ventana; pon: (v: Ventana) => void; /** Margen izquierdo y ancho de lo dibujado, en px. */ izq: number; W: number; /** Leer una hora; nula, dejar de leer. */ mirar: (h: number | null) => void; mirada: number | null; /** La hora donde está la raya. Acercada, se coge con el dedo. */ cursor?: number; /** Última hora con algo que leer. */ tope: number; ahora: number; /** Cuántas horas se ven, como poco. Depende de lo que haya guardado. */ minimo?: number
   /** Cuánto mide lo entero, en horas. */ total?: number
   /** Si elegir no es lo mismo que mirar: el ratón mira con pasar y elige con un clic; el dedo, siempre elige. */ elegir?: (h: number | null) => void
+  /** De quién es la raya, si `mirar` se hace en cada pintada. */ raya?: object
   /** Cuánto avanza una flecha, si va a saltos: de barra en barra. */ salto?: number }
 /** A cuántos píxeles de la raya se coge. Es un dedo, no una punta. */
 const DEDO = 28
@@ -27,9 +29,9 @@ const comoDedo = (e: { pointerType: string }) => e.pointerType === 'touch' || (e
  * Los gestos de cualquier gráfica del día. Con el dedo: uno lee el valor, y la raya se queda donde se suelta; llevarla hasta ahora la suelta. Dos acercan donde están. Acercada, la raya se coge y se lleva (al llegar al borde, la gráfica la sigue), en lo demás uno la corre de lado y el doble toque vuelve al día entero.
  * Hacia arriba y hacia abajo siempre se desplaza la página. Con ratón: pasar mira, un clic la deja puesta; recuadro, Ctrl + rueda o pellizco del panel, rueda de lado. Con teclado: + y −, flechas, 0.
  */
-export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, cursor, tope, ahora, minimo = MINIMO, total: T = 24, elegir, salto }: Zoom) {
-  const ENTERO = todo(T), nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto, ahora, toca: false, cuadro: 0, /** Dónde se dejó la raya: al salir el ratón, vuelve ahí. */ fijo: null as number | null, sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto, ahora })
-  const s = q.current, u = (x: number) => (x - nodo.current!.getBoundingClientRect().left - s.izq) / s.W, hora = (x: number) => s.v[0] + Math.min(1, Math.max(0, u(x))) * (s.v[1] - s.v[0]), en = (x: number) => Math.min(s.tope, Math.max(0.05, hora(x))), posa = (h: number | null) => { s.fijo = h; (s.elegir ?? s.mirar)(h) }, lee = (x: number) => posa(en(x)), entera = () => esDia(s.v, s.T)
+export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, cursor, tope, ahora, minimo = MINIMO, total: T = 24, elegir, salto, raya: suya = mirar }: Zoom) {
+  const ENTERO = todo(T), nodo = useRef<E | null>(null), [n, poner] = useState<E | null>(null), ref = useCallback((q: E | null) => { nodo.current = q; poner(q) }, []), [marco, enmarca] = useState<[number, number] | null>(null), q = useRef({ v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto, ahora, toca: false, cuadro: 0, puesta: puestaDe(suya), sig: null as Ventana | null, va: null as { stop: () => void } | null }); Object.assign(q.current, { v: q.current.sig ?? v, pon, izq, W, mirar, elegir, cursor, tope, minimo, T, salto, ahora, puesta: puestaDe(suya) })
+  const s = q.current, u = (x: number) => (x - nodo.current!.getBoundingClientRect().left - s.izq) / s.W, hora = (x: number) => s.v[0] + Math.min(1, Math.max(0, u(x))) * (s.v[1] - s.v[0]), en = (x: number) => Math.min(s.tope, Math.max(0.05, hora(x))), posa = (h: number | null) => { s.puesta.h = h; (s.elegir ?? s.mirar)(h) }, lee = (x: number) => posa(en(x)), entera = () => esDia(s.v, s.T)
   /** Una vez por fotograma, por muchos toques que lleguen. */
   const da = (z: Ventana) => { s.v = s.sig = z; if (!s.cuadro) s.cuadro = requestAnimationFrame(() => { s.cuadro = 0; const y = s.sig; s.sig = null; if (y) s.pon(y) }) }
   const lleva = (z: Ventana) => { s.va?.stop(); s.va = anima(s.v, z, da) }
@@ -39,7 +41,7 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, curs
   const holgada = () => { if (s.v[1] - s.v[0] < s.minimo - 0.001) lleva(sujeta(s.v, s.minimo, s.T)) }
   useEffect(() => { if (!s.toca) holgada() }, [minimo]) // eslint-disable-line
   // Desde fuera se volvió a ahora.
-  useEffect(() => { if (mirada === null) s.fijo = null }, [mirada]) // eslint-disable-line
+  useEffect(() => { if (mirada === null) s.puesta.h = null }, [mirada]) // eslint-disable-line
   useEffect(() => {
     if (!n) return
     let uno: { x: number; y: number; t: number; v: Ventana; quieto: boolean; modo: '' | 'lee' | 'corre' | 'no'; pasos: [number, number][]; /** Se cogió la raya: a cuánto quedó del dedo, para que no salte. */ coge: number | null } | null = null, dos: [number, number] | null = null, antes = { t: 0, x: 0 }, espera = 0, borde = 0, sigue = 0
@@ -77,7 +79,7 @@ export function useZoom<E extends Element>({ v, pon, izq, W, mirar, mirada, curs
   const raton = {
     onPointerDown: (e: PE) => { if (comoDedo(e) || e.button) return; s.va?.stop(); s.mirar(en(e.clientX)); const h = hora(e.clientX); enmarca([h, h]); e.currentTarget.setPointerCapture(e.pointerId) },
     onPointerMove: (e: PE) => { if (comoDedo(e)) return; s.mirar(en(e.clientX)); if (marco) enmarca([marco[0], hora(e.clientX)]) },
-    onPointerUp: (e: PE) => { if (!comoDedo(e)) suelta(e.clientX) }, onPointerCancel: () => enmarca(null), onPointerLeave: (e: PE) => { if (!comoDedo(e) && !marco) s.mirar(s.elegir && s.elegir !== s.mirar ? null : s.fijo) },
+    onPointerUp: (e: PE) => { if (!comoDedo(e)) suelta(e.clientX) }, onPointerCancel: () => enmarca(null), onPointerLeave: (e: PE) => { if (!comoDedo(e) && !marco) s.mirar(s.elegir && s.elegir !== s.mirar ? null : s.puesta.h) },
     onDoubleClick: (e: { clientX: number }) => { if (matchMedia('(pointer: fine)').matches) doble(hora(e.clientX)) },
   }
   /** Lee con las flechas y acerca con + y −, sobre la hora que se está leyendo. Si la lectura se sale, la ventana la sigue. */

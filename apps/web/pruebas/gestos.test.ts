@@ -58,3 +58,7 @@ test('al irse el ratón se suelta; al levantar el dedo, se queda', async () => {
   g.onPointerMove(e('touch', 1)); g.onPointerLeave(e('touch')); g.onPointerLeave(e('pen')); assert.deepEqual(hizo, ['lee'])
   g.onPointerMove(e('mouse')); g.onPointerLeave(e('mouse')); assert.deepEqual(hizo, ['lee', 'lee', 'deja'])
 })
+test('la hora que se deja puesta es de la raya, no de cada gráfica', async () => {
+  const { puestaDe } = await import('../src/graficas/puesta.ts'), mirar = () => {}, otra = () => {}
+  puestaDe(mirar).h = 13; assert.equal(puestaDe(mirar).h, 13); assert.equal(puestaDe(otra).h, null)
+})
