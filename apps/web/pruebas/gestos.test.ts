@@ -53,3 +53,8 @@ test('un rótulo se corre antes que tapar a otro, y el que sobra no sale', () =>
   const pieza: Caja = { x: 100, y: 100, w: 100, h: 100 }, L: Rotulo[] = [{ id: 'a', w: 60, h: 20, sitios: [[150, 220]] }, { id: 'b', w: 60, h: 20, sitios: [[150, 215], [150, 90], [150, 80]] }, { id: 'c', w: 60, h: 20, sobra: true, sitios: [[150, 222], [150, 150]] }], r = rotula(L, [pieza], 2)
   assert.deepEqual(r.b, [150, 80]); assert.equal(r.c, null); const c = (q: Rotulo) => ({ x: r[q.id]![0] - q.w / 2, y: r[q.id]![1] - q.h / 2, w: q.w, h: q.h }); assert.ok(!chocan(c(L[0]!), c(L[1]!)))
 })
+test('al irse el ratón se suelta; al levantar el dedo, se queda', async () => {
+  const { sigue } = await import('../src/graficas/elige.ts'), hizo: string[] = [], g = sigue(() => hizo.push('lee'), () => hizo.push('deja')), e = (pointerType: string, buttons = 0) => ({ pointerType, buttons }) as never
+  g.onPointerMove(e('touch', 1)); g.onPointerLeave(e('touch')); g.onPointerLeave(e('pen')); assert.deepEqual(hizo, ['lee'])
+  g.onPointerMove(e('mouse')); g.onPointerLeave(e('mouse')); assert.deepEqual(hizo, ['lee', 'lee', 'deja'])
+})

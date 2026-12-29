@@ -1,4 +1,4 @@
-import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react'
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import { tacto } from '../nativo/tacto.ts'
 
 /**
@@ -14,3 +14,5 @@ export function elige(n: number, sel: number | null, elegir: (i: number | null) 
     onKeyDown: (e: KeyboardEvent<SVGSVGElement>) => { delete e.currentTarget.dataset.dedo; const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); const v = (sel ?? de) + (sel === null ? 0 : d); elegir(redondo ? (v + n) % n : Math.max(0, Math.min(n - 1, v))) } else if (e.key === 'Escape' && sel !== null) { e.stopPropagation(); elegir(null) } },
   }
 }
+/** Seguir el ratón por encima, o el dedo de lado o con un toque. Al irse el ratón se suelta; al levantar el dedo se queda. */
+export const sigue = (lee: (e: PointerEvent<Element> | MouseEvent<Element>) => void, deja: () => void) => ({ onPointerMove: (e: PointerEvent<Element>) => { if (e.pointerType === 'mouse' || e.buttons) lee(e) }, onClick: lee, onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType === 'mouse') deja() } })

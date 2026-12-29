@@ -101,6 +101,8 @@ export function Proveedor({ children, ancha }: { children: ReactNode; ancha: boo
   const verSistema = (id: string, de?: Element | null) => transita(() => ir({ id: 'sistema', de: id }), de)
   const mini = (n?: Element | null) => (n?.matches('[data-mini]') ? n : n?.querySelector('[data-mini], [data-escena]')) ?? null
   const tocarSistema = (id: string, en?: Element | null) => (!ancha || !document.querySelector('.t-lado') || (panel?.tipo === 'sistema' && panel.id === id) ? verSistema(id, mini(en) ?? (ancha ? document.querySelector('.fsis-e') : null)) : abrir({ tipo: 'sistema', id }))
+  // Con la app abierta de un día para otro, la hora que se miraba era de ayer.
+  const antes = useRef(ahora); useEffect(() => { if (ahora < antes.current - 1) mirar(null); antes.current = ahora }, [ahora])
   // Llega en vivo lo del sistema que se está mirando: el de la ficha o el que está al lado.
   const vivo = papel === 'cliente' ? (SISTEMAS.find((s) => s.id === sid) ?? SISTEMAS[0]!).id || null : ver.id === 'sistema' || ver.id === 'taller' ? ver.de ?? null : panel?.tipo === 'sistema' ? panel.id : null
   useEffect(() => seguir(vivo), [vivo]); useEffect(() => alFallar((t) => { tacto('rechaza'); ponerAviso({ t }) }), [])

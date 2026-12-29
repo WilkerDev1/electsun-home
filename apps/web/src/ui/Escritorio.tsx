@@ -43,6 +43,7 @@ export function Escritorio({ titulo, barra, centro, recogida, panel, children }:
 
 /** La hora de lo que se está viendo. Sin conexión lo dice aquí mismo, con la hora de los últimos datos: nada flotando encima. */
 function Hora() {
-  const { mirada, h } = usar(), { senal } = useSenal()
-  return <span className={`e-hora ${mirada !== null ? 'mirando' : senal ? '' : 'sinred'}`} role="status">{senal || mirada !== null ? <i /> : <Icono n="sindatos" t={16} />}{mirada !== null ? 'Mirando' : senal ? 'Hoy' : segunFalla('Sin conexión')}, <b>{reloj(h)}</b></span>
+  const { mirada, mirar, h } = usar(), { senal } = useSenal()
+  if (mirada !== null) return <button type="button" className="e-hora mirando" onClick={() => mirar(null)} aria-label={`Mirando ${reloj(h)}. Volver a ahora`} title="Volver a ahora"><i />Mirando, <b>{reloj(h)}</b></button>
+  return <span className={`e-hora ${senal ? '' : 'sinred'}`} role="status">{senal ? <i /> : <Icono n="sindatos" t={16} />}{senal ? 'Hoy' : segunFalla('Sin conexión')}, <b>{reloj(h)}</b></span>
 }

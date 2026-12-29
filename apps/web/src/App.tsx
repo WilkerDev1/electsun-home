@@ -24,6 +24,7 @@ import { SistemaEscritorio } from './pantallas/sistema/Sistema'
 import { SistemaMovil } from './pantallas/sistema/SistemaMovil'
 import { Vinculo } from './pantallas/vincular/Vincular'
 import { Visita } from './pantallas/visita/Visita'
+import { VuelveAhora } from './ui/VuelveAhora'
 import { Buscador } from './ui/Buscador'
 import { MenuMovil } from './ui/Navegacion'
 
@@ -55,6 +56,7 @@ function Pantalla() {
     <Vinculo />
     {esApp && <Enlaces />}
     <div className="avisos" ref={encima} role="status" aria-live="polite"><AnimatePresence>{aviso && <motion.div key={aviso.t} className={`aviso-f ${aviso.deshacer ? 'con' : ''}`} initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.12 } }} transition={{ type: 'spring', ...muelles.espacio.rapido }}>{aviso.t}{aviso.deshacer && <button type="button" onClick={() => { aviso.deshacer!(); avisar(null) }}>{aviso.boton ?? 'Deshacer'}</button>}</motion.div>}</AnimatePresence></div>
+    {!ancha && !visita && <VuelveAhora />}
     {demo && <Demo />}
   </>
 }
