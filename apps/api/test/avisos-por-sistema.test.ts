@@ -251,6 +251,16 @@ describe('la noche y la pausa', () => {
     expect(await lista('ana')).toEqual(['apagon casa aviso', 'falla casa grave'])
   })
 
+  it('lo que ya había salido se entrega callado durante la pausa, sin quitarlo', async () => {
+    await apagon(casa)
+    await tras()
+    expect(await lista('ana')).toEqual(['apagon casa aviso'])
+    await general('ana', { pausa: local(HOY, '18:00').toISOString() })
+    expect(await lista('ana')).toEqual(['apagon casa silencio'])
+    await general('ana', { pausa: null })
+    expect(await lista('ana')).toEqual(['apagon casa aviso'])
+  })
+
   it('la pausa que acaba de día suelta lo que esperaba', async () => {
     await general('ana', { pausa: local(HOY, '12:00').toISOString() })
     await apagon(casa)

@@ -47,7 +47,7 @@ Un grupo es de cada persona. O es una lista a mano, o un filtro (tipo, provincia
 - El apagón general le llega a la oficina aunque su nivel sea `grave`; lo apaga callar `apagones` en la general, o `nada`. Con él, los apagones sueltos que solo pide la general no se mandan.
 - Al acabarse lo avisado, se despierta el teléfono sin ruido para que lo quite. Solo la luz avisa de su vuelta.
 - De noche (9 pm a 7 am, cada quien puede cambiarlo o quitarlo) suena lo grave. Lo que está en `calla` no suena nunca, y llega a cualquier hora. Lo de los míos y las reglas con `noche` suenan también; los del trabajo, si la pide la general.
-- Con la pausa pasa como de noche, también con lo de los míos. Lo que caducaría esperando llega callado.
+- Con la pausa pasa como de noche, también con lo de los míos. Lo que caducaría esperando llega callado. Lo que ya había salido se entrega por `silencio` mientras dure; que cambie solo el canal no vuelve a sonar.
 - Topes al día: 20 graves, 8 que suenan y 30 callados. Lo de los míos lleva su propia cuenta y no se junta en «8 sistemas con falla».
 - Callar `fallas` pide confirmarlo (`callas_lo_grave`).
 

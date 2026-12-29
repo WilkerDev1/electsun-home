@@ -32,7 +32,8 @@ async function nuevos(ctx: Ctx, u: Quien): Promise<Api.AvisoNuevo[]> {
     const x = dicho.get(f.numero)
     if (!x) return []
     const que = f.que as Api.QueAviso, { tema, gravedad } = REGLAS[que]
-    return [{ numero: f.numero, que, tema, canal: x.canal, gravedad, ...x.contenido }]
+    // Ya liberado, pero ahora hay pausa o es de noche: se entrega callado. Quitarlo de la lista lo borraría del teléfono que ya lo enseñó.
+    return [{ numero: f.numero, que, tema, canal: x.espera ? 'silencio' : x.canal, gravedad, ...x.contenido }]
   })
 }
 
