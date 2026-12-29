@@ -5911,7 +5911,10 @@
       "capas": {
        "luz-bien": "tres-cuartos-luz-bien.webp",
        "luz-aviso": "tres-cuartos-luz-aviso.webp",
-       "luz-falla": "tres-cuartos-luz-falla.webp"
+       "luz-falla": "tres-cuartos-luz-falla.webp",
+       "interior": "tres-cuartos-interior.webp",
+       "carga": "tres-cuartos-carga.webp",
+       "carga-baja": "tres-cuartos-carga-baja.webp"
       },
       "anclas": {
        "luz": [
@@ -5930,20 +5933,20 @@
       "zonas": {
        "carga": [
         [
-         0.1292,
-         0.8022
+         0.2277,
+         0.7804
         ],
         [
-         0.6249,
-         0.879
+         0.602,
+         0.8364
         ],
         [
-         0.6342,
-         0.1047
+         0.6073,
+         0.3178
         ],
         [
-         0.1108,
-         0.0793
+         0.2188,
+         0.2874
         ]
        ]
       }
@@ -5962,7 +5965,10 @@
       "capas": {
        "luz-bien": "frontal-luz-bien.webp",
        "luz-aviso": "frontal-luz-aviso.webp",
-       "luz-falla": "frontal-luz-falla.webp"
+       "luz-falla": "frontal-luz-falla.webp",
+       "interior": "frontal-interior.webp",
+       "carga": "frontal-carga.webp",
+       "carga-baja": "frontal-carga-baja.webp"
       },
       "anclas": {
        "luz": [
@@ -5981,20 +5987,20 @@
       "zonas": {
        "carga": [
         [
-         0.1689,
-         0.8521
+         0.2483,
+         0.8263
         ],
         [
-         0.8175,
-         0.8521
+         0.7381,
+         0.8263
         ],
         [
-         0.8196,
-         0.0681
+         0.7392,
+         0.2863
         ],
         [
-         0.1668,
-         0.0681
+         0.2472,
+         0.2863
         ]
        ]
       }

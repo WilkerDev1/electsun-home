@@ -25,7 +25,7 @@ import { useAncho, useMuelle, useVisto } from '../movimiento'
 import { BotonIcono, Cambio, Cifra, Grupo, Insignia, Llena, ModoGrafica } from '../ui/base'
 import { useForma } from '../ui/forma.ts'
 import { garantia, ImagenEquipo, resumenEquipo, Senal } from './equipos'
-import { FotoEstudio, usePieza } from './estudio'
+import { FotoEstudio, piezaDe, usePieza } from './estudio'
 import { abreAlerta } from './alerta/abre.ts'
 import { useOcultar } from './alerta/Sucesos'
 import { diasFaltan } from '../ui/van.ts'
@@ -108,11 +108,11 @@ function Cubrio({ alto }: { alto: number }) {
   return <div className="cubrio"><div className="fila entre"><span className="etiqueta tinta2">Sin red, {C.dice ?? 'en 7 días'}</span><b className="cifra-s">{C.horas === null ? '—' : C.veces ? duracion(C.horas) : 'Ninguna vez'}</b></div>{!!C.horas && <div className="cubrio-b" role="img" aria-label={D.filter((q) => q.h).map((q) => `${q.t}, ${duracion(q.h)}`).join('; ')}>{D.map((q) => <span key={q.n}><i style={{ height: alto }}>{q.h > 0 && <em style={{ height: `${Math.max(14, (q.h / top) * 100)}%` }} />}</i><small>{q.t}</small></span>)}</div>}</div>
 }
 export function CeldaBateria({ compacta }: { compacta?: boolean }) {
-  const [ref, { h: alto }] = useAncho<HTMLDivElement>(), { m, dia, ahora, h, mirada, sistema: s, estado } = usar(), { autonomia: a, llena } = useResumen(), pieza = usePieza('bateria'), kw = m.bateria, carga = (kw ?? 0) < -0.05, usa = (kw ?? 0) > 0.05
+  const [ref, { h: alto }] = useAncho<HTMLDivElement>(), { m, dia, ahora, h, mirada, sistema: s, estado } = usar(), { autonomia: a, llena } = useResumen(), hay = usePieza('bateria'), eq = s.equipos.find((e) => e.id === 'bateria'), pieza = hay && ((eq && piezaDe(eq, s.tipo)) ?? hay[0]), kw = m.bateria, carga = (kw ?? 0) < -0.05, usa = (kw ?? 0) > 0.05
   // De respaldo, quieta es lo normal: lo que cuenta es para cuánto da si se va la luz.
   const respaldo = usoDe(s) === 'respaldo', luz = respaldo && !m.sinLuz && kw !== null ? siSeVaLaLuz(s) : null, lista = respaldo && kw !== null && !carga && !usa && (m.soc ?? 0) >= 90, dura = luz ? luz.horas : respaldo && !m.sinLuz ? null : a
   return <div className={`celda bat bateria ${pieza ? 'con-foto' : ''}`}><div className="cabeza"><Insignia n="bateria" de="cuadrado" a="galleta4" t={36} /><Titulo t="Batería" a="equipos" /><span className="pildora">{kw === null ? 'Sin lectura' : carga ? <><Icono n="arriba" t={14} />{num(-kw)} kW</> : usa ? <><Icono n="abajo" t={14} />{num(kw)} kW</> : lista ? <><Icono n="escudo" t={14} />Lista</> : 'En reposo'}</span></div>
-    <div className="bat-c" ref={ref}>{pieza ? <div className="bat-foto"><FotoEstudio id="bateria" alto={compacta ? Math.min(340, Math.max(170, alto - 14)) : 232} interior carga={m.soc} luz={estado === 'sindatos' ? null : 'bien'} /></div> : <Tanque v={m.soc} kw={kw} reserva={s.planta.reserva} w={compacta ? 78 : 104} h={compacta ? 132 : 176} />}<div className="crece bat-d"><span className="cifra-xl"><Cifra v={m.soc} dec={0} u="%" /></span>
+    <div className="bat-c" ref={ref}>{pieza ? <div className="bat-foto"><FotoEstudio id={pieza} alto={compacta ? Math.min(340, Math.max(170, alto - 14)) : 232} carga={m.soc} luz={estado === 'sindatos' ? null : 'bien'} /></div> : <Tanque v={m.soc} kw={kw} reserva={s.planta.reserva} w={compacta ? 78 : 104} h={compacta ? 132 : 176} />}<div className="crece bat-d"><span className="cifra-xl"><Cifra v={m.soc} dec={0} u="%" /></span>
       <div className="pares"><div><b className={respaldo ? 'cifra-m' : 'cifra-s'}>{dura === null ? '—' : dura >= 47 ? '+2 días' : `${luz || respaldoSupuesto(s) ? '≈ ' : ''}${duracion(luz ? Math.round(dura * 2) / 2 : Math.round(dura * 6) / 6)}`}</b><span className="etiqueta tinta2">{respaldo && !m.sinLuz ? 'ante un corte' : 'de respaldo'}</span></div>{llena && carga ? <div><b className="cifra-s">{reloj(llena)}</b><span className="etiqueta tinta2">llena</span></div> : <div><b className="cifra-s"><Cifra v={m.soc === null ? null : (m.soc / 100) * s.planta.bateriaKwh} u="kWh" /></b><span className="etiqueta tinta2">almacenados</span></div>}</div></div></div>
     <div className="bat-g">{respaldo && s.tipo !== 'aislado' ? <Cubrio alto={compacta ? 34 : 48} /> : <Chispa v={dia.soc} esperado={dia.soc} color="var(--bateriaTrazo)" relleno="var(--bateria)" alto={compacta ? 44 : 56} hasta={Math.round(ahora * 6)} marca={mirada ?? h} />}</div></div>
 }

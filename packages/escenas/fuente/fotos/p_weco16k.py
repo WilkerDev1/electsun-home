@@ -9,6 +9,7 @@ import bmesh
 import bpy
 import kit
 import p_xts as X2
+import p_baterias as PB
 import w16_dibujos as DB
 from p_xts import poligonos
 from taller import *  # noqa: F403
@@ -189,8 +190,9 @@ def zocalo():
     junta("zocalo")
 
 
-def cuerpo():
-    """Costados oscuros con la esquina de atrás recortada, el asa y la ventana de los bornes; fondo, dorso y nicho."""
+def cuerpo(abierta=False):
+    """Costados oscuros con la esquina de atrás recortada, el asa y la ventana de los bornes; fondo, dorso y nicho. `abierta`: sin el fondo negro
+    que hay detrás del frente."""
     t = taller()
     a, b, (z0, zm, z1) = *ASA, ASAZ
     fuera = [(0, ZF0), (-DF + .0004, ZF0)] + arco(-.2272, .9678, .0104, 180, 90, 8) + [(-DN, ZC - .0004), (-DN, ZN), (0, ZN)]
@@ -205,7 +207,8 @@ def cuerpo():
     t.caja("chapa", (0, -DF / 2, .0800), (x, DF, .0016), .0004, 1)                              # fondo
     t.caja("hueco", (0, -.2480, ZF1 + .0006), (W - .0040, .0190, .0050), 0, 1)                  # sombra de las dos juntas
     t.caja("hueco", (0, -.2480, ZF0 - .0006), (W - .0040, .0190, .0050), 0, 1)
-    t.caja("hueco", (0, -DF, (ZF0 + ZF1) / 2), (W - .0030, .0060, ZF1 - ZF0), 0, 1)
+    if not abierta:
+        t.caja("hueco", (0, -DF, (ZF0 + ZF1) / 2), (W - .0030, .0060, ZF1 - ZF0), 0, 1)
     for x in (-.190, .190):                                            # donde se cuelga la tapa trasera
         t.caja("chapa", (x, .0026, ZN - .0080), (.0220, .0052, .0155), .0008, 2)
     t.fin()
@@ -400,23 +403,67 @@ def conexiones():
     junta("bornes_potencia" + SC)
 
 
+CW, CH, CD, CSEP, CZ, CY = .174, .072, .200, .0035, .4130, .2050            # celda de 314 Ah: frente, alto, fondo y junta; centro del banco y su cara
+
+
+def interior():
+    """Lo que se ve al volver translúcido el frente. La ficha da 51,2 V y 314 Ah: 16 celdas en serie, de la medida corriente para esa capacidad.
+    Su colocación y la electrónica de arriba son ilustrativas: WeCo no publica el interior. No sirve para guiar a nadie."""
+    X, alto = T(0, 0, CZ) @ F, 8 * (CH + CSEP)
+    t, tp = Foto("celdas"), Foto("tapas")
+    PB.late(emisor("F_celda", "carga", .62, apagado=(.020, .115, .30), rug=.34, barniz=.35), CZ, CH + CSEP)
+    a, z = PB.banco(t, X @ T(0, 0, CY), 2, 8, CW, CH, CD, sep=CSEP, tapas=tp)
+    for ob in tp.fin().objects:
+        if ob.name.startswith("tapas"):
+            ob["menos"] = "carga"
+    t.placa("negro", W - .008, ZF1 - ZF0 - .004, .0020, .004, T(0, 0, (ZF0 + ZF1) / 2) @ F @ T(0, 0, DN + .004), canto=.0004, seg=1)
+    for s in (-1, 1):                                                  # largueros que aprietan el banco por los lados y perfil de cada borde
+        t.caja("aluminio_x", (s * .2010, 0, CY - .040), (.030, alto + .006, .080), .003, 2, X)
+        for q in range(5):
+            torx(t, X @ Vector((s * .2010, (q - 2) * .138, CY)), (0, -1, 0), .0044)
+    for y in (-alto / 2 - .008, alto / 2 + .008):
+        t.caja("aluminio_x", (0, y, CY - .040), (W - .020, .011, .080), .002, 2, X)
+    K = T(0, 0, .8480) @ F @ T(0, 0, .1900)                           # electrónica: tapa clara, para que el logotipo y la luz se lean delante
+    t.placa("verde", .430, .176, .0020, .003, K, canto=.0004, seg=2)
+    t.placa("gris_claro", .300, .160, .0140, .006, K @ T(-.058, 0, .002), canto=.0015)
+    for i in range(16):
+        t.caja("aluminio", (-.178 + i * .016, .0665, .0175), (.0060, .0140, .0030), .0006, 1, K)
+    for y in (.052, .006):
+        t.placa("negro", .050, .038, .0220, .003, K @ T(.130, y, .002), canto=.0015)
+        for q in (-.014, .014):
+            t.torno("laton", [(.0070, 0), (.0070, .0040), (.0062, .0048), (.0001, .0048)], K @ T(.130 + q, y, .024), 6)
+    for i in range(6):
+        t.torno("aluminio", [(.0045, .002), (.0045, .014), (.0040, .0146), (.0001, .0146)], K @ T(.172 + (i % 2) * .0140, .060 - (i // 2) * .0140, 0), 24)
+    t.placa("blanco_mate", .090, .012, .010, .0015, K @ T(.150, -.052, .002), canto=.0008)
+    P = lambda x, y, z: X @ Vector((x, y, z))
+    n0, u, sube = Vector((0, -.008, 0)), CY + .014, alto / 2
+    t.cable("naranja", [a, a + n0 * 1.2, P(-.004, -sube + .034, u), P(-.004, sube + .030, u), P(.116, sube + .046, u), P(.116, .8480 - CZ - .010, u)], .0058, codo=.016)
+    t.cable("negro", [z, z + n0 * 1.2, P(.1960, -sube + .034, u), P(.1960, sube + .034, u), P(.144, sube + .050, u), P(.144, .8480 - CZ - .010, u)], .0058, codo=.016)
+    t.fin()
+
+
 def bateria(estado="cerrada"):
-    cuerpo(), frente(), tapa(), zocalo(), tornillos(), rotulos(), tapa_lateral(), tapa_trasera(), boton(), soportes(), prensas(), wifi(), conexiones()
+    abierta = estado == "abierta"
+    cuerpo(abierta), frente(), tapa(), zocalo(), tornillos(), rotulos(), tapa_lateral(), tapa_trasera(), boton(), soportes(), prensas(), wifi(), conexiones()
     for s, n in ((-1, "izquierda"), (1, "derecha")):
         rueda("rueda_delantera_" + n, s * .1722, .1900), rueda("rueda_trasera_" + n, s * .1722, .0460)
-    if estado != "cerrada":
-        for n in ("tapa_trasera", "tapa_lateral"):
-            bpy.data.objects.remove(bpy.data.objects[n])
+    if abierta:                                                        # mismo encuadre que la cerrada: se funden en `entrega.py`. Va al final: `junta` se lleva todo lo suelto
+        interior()                                                     # y lo impreso en la chapa no le hace sombra
+        for n in ("ranura_luz", "luz_estado", "logo_weco", "letras_16k0", "letras_battery", "tornillos_frente"):
+            bpy.data.objects[n].visible_shadow = False
+    for n in ("frente", "bornes_potencia" + SC) if abierta else ("tapa_trasera", "tapa_lateral") if estado != "cerrada" else ():
+        bpy.data.objects.remove(bpy.data.objects[n])
     bpy.context.view_layer.update()
-    a, b, z0, z1 = -W/2 + .004, W/2 - .004, ZF0 + .004, ZF1 - .004
+    a, z0, z1 = CW + CSEP * 1.5, CZ - 4 * (CH + CSEP), CZ + 4 * (CH + CSEP)
     d = dict(nombre="WeCo 16K0-LV", apoyo="suelo", medidas=[480, 1000, 262], muro=.0004, brillo=.02, catalogo=dict(type="battery", brand="WeCo"),
              variante=dict(marca="WeCo", series=["16K0-LV"], catalogoIds=["eq-bat-weco-16k0-lv"], catalogoIdsAproximados=[], generica="bateria-pared"),
              anclas=dict(luz=(LUZ[0], -D - .0005, LUZ[1]), inversor=(W/2, -.0520, sum(PRENSAS) / 4), comunicacion=(-W/2, -.0700, PUERTOS["can"][1])),
-             zonas=dict(carga=[(a, -D, z0), (b, -D, z0), (b, -D, z1), (a, -D, z1)]))
-    if estado != "cerrada":
+             zonas=dict(carga=[(x, -CY, z) for x, z in ((-a, z0), (a, z0), (a, z1), (-a, z1))],
+                        ventana=[(x, -D, (ZF0 + ZF1) / 2 + y) for x, y in kit.poligono_redondeado(W - .010, ZF1 - ZF0 - .010, .010, 8)]))
+    if estado == "conexiones":
         d["extra"] = {"atras": dict(az=152, el=16, dist=6.2), "detalle": dict(az=180, el=2, dist=9)}
         d["marcos"] = {"detalle": [(x, 0, z) for x in (-.27, .25) for z in (.77, 1.0)]}
     return d
 
 
-PIEZAS = {"weco-bateria-16k": bateria, "weco-bateria-16k-conexiones": lambda: bateria("conexiones")}
+PIEZAS = {"weco-bateria-16k": bateria, "weco-bateria-16k-abierta": lambda: bateria("abierta"), "weco-bateria-16k-conexiones": lambda: bateria("conexiones")}
