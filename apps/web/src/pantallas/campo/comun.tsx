@@ -45,8 +45,8 @@ export function Acciones({ x, visita = true }: { x: Item; visita?: boolean }) {
     <div className="fila">{!ya && <button type="button" className="bt en-sol crece" onClick={() => c.verSistema(x.id)}>Ver sistema<Icono n="derecha" t={20} /></button>}{visita && (v ? mia && <button type="button" className="bt tono" onClick={() => (c.papel === 'admin' ? verVisita(c, v.id) : c.ir({ id: 'visita', de: v.id }))}><Icono n="visita" t={18} />Visita</button> : <Visitar x={x} />)}<BotonIcono n="telefono" nombre={`Llamar a ${x.cliente}`} claro onClick={() => llama(x, c.avisar)} /></div></div>
 }
 /** Una página sin lista: Ayuda y Ajustes del técnico y de la oficina. */
-export function Pagina({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Pagina({ titulo, atras, children }: { titulo: string; /** A dónde lleva «Volver»; sin decirlo, al inicio. */ atras?: () => void; children: ReactNode }) {
   const { ancha, ir, ponerMenu } = usar()
   if (ancha) return <Escritorio titulo={titulo}><div className="ca-pag">{children}</div></Escritorio>
-  return <div className="adm-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} /><h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header><main className="adm-mc ca-pag">{children}</main></div>
+  return <div className="adm-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre={atras ? 'Volver' : 'Volver al inicio'} onClick={atras ?? (() => ir({ id: 'inicio' }))} /><h1 className="titular">{titulo}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header><main className="adm-mc ca-pag">{children}</main></div>
 }

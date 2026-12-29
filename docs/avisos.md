@@ -70,3 +70,9 @@ Sin Firebase, o si falla, la app pregunta sola cada 15 minutos (lo mínimo que d
 ## Dónde está
 
 La decisión es una función sin base de datos, `apps/api/src/avisos/decidir.ts`; a quién puede llegar cada aviso y cuánto espera, `reglas.ts`. Las tablas son de la migración 0043.
+
+Las pantallas están en `apps/web/src/pantallas/avisos/`. Lo que se elige se guarda solo en una cola por persona (`src/fuentes/real/avisos.ts`), que espera a la señal. Mientras haya cambios sin subir, la app calcula qué regla vale con `src/ui/avisos.ts`; `pruebas/avisos.test.ts` la compara con la del servidor.
+
+- Elegir otro nivel borra los temas apartados. Los del trabajo se quedan, salvo en «Nada».
+- «Este teléfono» depende de `window.electsunNativo.avisos`; sin él, pide actualizar la app.
+- `/misavisos` no está entre los enlaces que abre la app de Android: son ajustes de uno, no algo que se mande.

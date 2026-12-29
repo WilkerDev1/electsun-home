@@ -40,4 +40,5 @@ it('ningún texto dice «la calle», «se fue la luz» ni «suelto de»', () => 
   expect(F.length).toBeGreaterThan(300)
   const malos = F.flatMap((f) => textos(f).filter((t) => PROHIBIDO.test(t) && !DICHO_POR_ALGUIEN.includes(t)).map((t) => `${relative(RAIZ, f)}: ${t.slice(0, 120)}`))
   expect(malos).toEqual([])
-})
+  // Lee todo el código: con la máquina cargada pasa de los 5 s de fábrica.
+}, 30_000)
