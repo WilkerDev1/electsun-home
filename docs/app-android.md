@@ -168,10 +168,10 @@ Solo despierta: **por Google no pasa más que un número**, ni nombres, ni direc
 | `FIREBASE_CLAVE` | Clave de API de la app (va dentro del APK: no es un secreto, pero tampoco va al repositorio) |
 | `FIREBASE_REMITENTE` | Número del proyecto |
 
-Sin las cuatro, la app compila y funciona sin Firebase. En GitHub se ponen como variables del repositorio (`vars`); el trabajo del APK firmado ya las lee.
+Sin las cuatro, la app compila y funciona sin Firebase. En GitHub están en los secretos de Actions, para que no salgan en los registros; el trabajo del APK firmado ya las lee.
 
 - Apagado todo lo que mandaría datos solo: Analytics, el registro al abrir, las medidas de entrega y los avisos pintados por Google. La ficha se pide solo con sesión.
-- La **ficha** es el identificador de instalación de Firebase (FID), la forma que Google recomienda desde la versión 25.1 de la librería. El servidor la manda hoy en `message.token`, que [la admite mientras dure el cambio](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages); conviene pasar a `message.fid`.
+- La **ficha** es el identificador de instalación de Firebase (FID), la forma que Google recomienda desde la versión 25.1 de la librería. El servidor la manda en [`message.fid`](https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages).
 - Prioridad alta: trabajo urgente (desde Android 12). Normal: sin prisa.
 - Librería: `firebase-messaging` (Apache-2.0), que por debajo usa los servicios de Google Play (licencia del SDK de Android). En un teléfono sin ellos no hay ficha y pregunta solo.
 
