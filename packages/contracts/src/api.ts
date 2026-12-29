@@ -495,17 +495,25 @@ export const Alerta = z.strictObject({
   oculta: z.literal(true).optional(),
 })
 
-/** De qué canal es un aviso: el de Android, y lo que cada uno puede callar. */
-export const CanalAviso = z.enum(['fallas', 'apagones', 'visitas', 'cotizaciones', 'solicitudes'])
+/** De qué va un aviso: lo que cada uno elige recibir o no (`docs/avisos.md`). */
+export const TemaAviso = z.enum(['fallas', 'apagones', 'bateria', 'conexion', 'otros', 'visitas', 'cotizaciones', 'solicitudes'])
+/** `calla`: llega sin ruido. */
+export const ModoAviso = z.enum(['suena', 'calla', 'no'])
+export const NivelAviso = z.enum(['todo', 'importante', 'grave', 'nada'])
+/** El canal de Android: por cómo suena, no por de qué va. */
+export const CanalAviso = z.enum(['mio', 'grave', 'aviso', 'trabajo', 'silencio'])
 export const QueAviso = z.enum([
   'falla', 'apagon', 'luz', 'apagon_general', 'visita_puesta', 'visita_asignada', 'visita_cambiada', 'visita_quitada', 'manana',
   'cotizacion', 'respuesta', 'solicitud',
+  // `suelto`: hay luz y el inversor no la toma. `conexion`: sin datos. `aviso`: lo que no es grave. `prueba`: la que pide uno mismo.
+  'suelto', 'bateria', 'conexion', 'aviso', 'prueba',
 ])
 /** Un aviso al teléfono, ya escrito para quien lo pide. A Google no le llega nada de esto: solo un número. */
 export const AvisoNuevo = z.strictObject({
   /** El mismo aviso lleva siempre el mismo: la app lo sustituye en vez de repetirlo. */
   numero: z.int(),
   que: QueAviso,
+  tema: TemaAviso,
   canal: CanalAviso,
   gravedad: Gravedad,
   titulo: z.string(),
@@ -516,12 +524,48 @@ export const AvisoNuevo = z.strictObject({
 /** Los que siguen sin ver. El que la app tenga puesto y no venga aquí, se quita. */
 export const AvisosNuevos = z.strictObject({ avisos: z.array(AvisoNuevo) })
 export const Plataforma = z.enum(['android', 'ios'])
-/** El teléfono en el que se acaba de entrar, con la ficha que le dio el mensajero. No se devuelve nunca. */
-export const EntradaAparato = z.strictObject({ ficha: z.string().min(16).max(4096).regex(/^[\x21-\x7e]+$/), plataforma: Plataforma })
-/** Los canales de mi papel, y cuáles quiero. `grave`: callarlo es dejar de enterarse de una falla. */
-export const AjustesAvisos = z.strictObject({ canales: z.array(z.strictObject({ canal: CanalAviso, quiere: z.boolean(), grave: z.boolean() })) })
-/** `seguro`: callar un canal grave pide decirlo dos veces. */
-export const EntradaAjustesAvisos = z.strictObject({ callados: z.array(CanalAviso).max(CanalAviso.options.length), seguro: z.boolean().optional() })
+/** El teléfono en el que se acaba de entrar, con la ficha que le dio el mensajero; nula si no hay mensajero y pregunta él. No se devuelve nunca. */
+export const EntradaAparato = z.strictObject({ ficha: z.string().min(16).max(4096).regex(/^[\x21-\x7e]+$/).nullable(), plataforma: Plataforma })
+/** El nivel y, encima, los temas que se apartan de él. `noche`: también suena de noche lo que no es grave. */
+export const ReglaAvisos = z.strictObject({ nivel: NivelAviso, cambios: z.partialRecord(TemaAviso, ModoAviso), noche: z.boolean() })
+/** Una lista a mano, o un filtro que recoge solo los sistemas nuevos. En el filtro cuenta todo lo que se diga a la vez. */
+export const CriterioGrupo = z.discriminatedUnion('de', [
+  z.strictObject({ de: z.literal('lista'), sistemas: z.array(id).min(1).max(1000) }),
+  z.strictObject({ de: z.literal('filtro'), tipo: TipoSistema.optional(), provincia: z.string().min(1).max(60).optional(), tecnicoId: id.optional() }),
+])
+export const EntradaGrupoAvisos = z.strictObject({ nombre: z.string().trim().min(1).max(40), criterio: CriterioGrupo, regla: ReglaAvisos, seguro: z.boolean().optional() })
+/** `cuantos`: los sistemas que recoge ahora. */
+export const GrupoAvisos = EntradaGrupoAvisos.omit({ seguro: true }).extend({ id, cuantos: z.int() })
+/** De noche, en minutos desde las 12 am; puede cruzarla. */
+export const NocheAvisos = z.strictObject({ desde: z.int().min(0).max(1439), hasta: z.int().min(0).max(1439) })
+/** Todo lo que ha elegido uno. Manda la del sistema; luego los míos, los grupos y la general. */
+export const AjustesAvisos = z.strictObject({
+  /** Los de su papel, sin los de funciones apagadas. `grave`: callarlo es dejar de enterarse de una falla. */
+  temas: z.array(z.strictObject({ tema: TemaAviso, grave: z.boolean() })),
+  /** Qué hace cada nivel, para enseñarlo sin repetir la tabla en la app. */
+  niveles: z.record(NivelAviso, z.partialRecord(TemaAviso, ModoAviso)),
+  general: ReglaAvisos,
+  mios: z.strictObject({ sistemas: z.array(z.strictObject({ id, nombre: z.string() })), regla: ReglaAvisos }),
+  grupos: z.array(GrupoAvisos),
+  sistemas: z.array(z.strictObject({ sistemaId: id, nombre: z.string(), regla: ReglaAvisos })),
+  /** Nula: de noche suena igual que de día. */
+  noche: NocheAvisos.nullable(),
+  /** Hasta cuándo no suena nada que no sea grave. */
+  pausa: ts.nullable(),
+  /** Los teléfonos que tiene puestos, y si a alguno se le puede despertar o solo pregunta él. */
+  aparatos: z.strictObject({ n: z.int(), despierta: z.boolean() }),
+})
+/** `seguro`: callar las fallas pide decirlo dos veces. */
+export const EntradaReglaAvisos = z.strictObject({ regla: ReglaAvisos, seguro: z.boolean().optional() })
+/** Lo de cada uno que no es de ningún sistema. Lo que no viene se queda como está. */
+export const EntradaAvisosGeneral = z.strictObject({ general: ReglaAvisos.optional(), mios: ReglaAvisos.optional(), noche: NocheAvisos.nullable().optional(), pausa: ts.nullable().optional(), seguro: z.boolean().optional() })
+/** Lo que vale en un sistema y de dónde sale. */
+export const AvisosDeSistema = z.strictObject({
+  mio: z.boolean(), propia: ReglaAvisos.nullable(),
+  de: z.enum(['sistema', 'mios', 'grupo', 'general']),
+  grupos: z.array(z.strictObject({ id, nombre: z.string() })),
+  modos: z.partialRecord(TemaAviso, ModoAviso), noche: z.boolean(),
+})
 
 export const Periodo = z.enum(['dia', 'semana', 'mes', 'anio'])
 /**
@@ -1243,13 +1287,23 @@ export type Sistema = S<typeof Sistema>
 export type Lectura = S<typeof Lectura>
 export type Asunto = S<typeof Asunto>
 export type CanalAviso = S<typeof CanalAviso>
+export type TemaAviso = S<typeof TemaAviso>
+export type ModoAviso = S<typeof ModoAviso>
+export type NivelAviso = S<typeof NivelAviso>
+export type ReglaAvisos = S<typeof ReglaAvisos>
+export type CriterioGrupo = S<typeof CriterioGrupo>
+export type GrupoAvisos = S<typeof GrupoAvisos>
+export type EntradaGrupoAvisos = S<typeof EntradaGrupoAvisos>
+export type NocheAvisos = S<typeof NocheAvisos>
+export type EntradaReglaAvisos = S<typeof EntradaReglaAvisos>
+export type EntradaAvisosGeneral = S<typeof EntradaAvisosGeneral>
+export type AvisosDeSistema = S<typeof AvisosDeSistema>
 export type QueAviso = S<typeof QueAviso>
 export type AvisoNuevo = S<typeof AvisoNuevo>
 export type AvisosNuevos = S<typeof AvisosNuevos>
 export type Plataforma = S<typeof Plataforma>
 export type EntradaAparato = S<typeof EntradaAparato>
 export type AjustesAvisos = S<typeof AjustesAvisos>
-export type EntradaAjustesAvisos = S<typeof EntradaAjustesAvisos>
 export type Alerta = S<typeof Alerta>
 export type Periodo = S<typeof Periodo>
 export type Van = S<typeof Van>
