@@ -72,6 +72,8 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     private val permisoAvisos by lazy { Permiso(activity, Manifest.permission.POST_NOTIFICATIONS, "electsun.permiso-avisos") }
     /** El enlace con el que se abrió o se llamó a la app, hasta que las pantallas lo cojan. */
     private var enlace: String? = null
+    /** Deja de oír qué relojes llegan y se van. */
+    private var sinReloj: (() -> Unit)? = null
     private val instalador by lazy { Instalador(activity) { estado, mensaje -> avisa("instala", JSONObject().put("estado", estado).put("mensaje", mensaje)) } }
 
     /** El gesto de atrás, solo cuando las pantallas tienen algo que cerrar. Si no, manda el sistema. */
@@ -121,6 +123,12 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         // Con sesión, deja en marcha los avisos.
         aparte { Avisos.arranca(activity.applicationContext, false) }
         Reloj.publica(activity.applicationContext)
+        sinReloj = Reloj.alCambiar(activity) { avisa("reloj", JSONObject()) }
+    }
+
+    override fun onDestroy(activity: AppCompatActivity) {
+        sinReloj?.invoke()
+        sinReloj = null
     }
 
     /** Fuera del hilo de la interfaz: WorkManager y lo guardado. Un fallo de los avisos no cierra la app. */
@@ -437,6 +445,18 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     fun avisosMira(invoke: Invoke) {
         aparte { Avisos.mira(activity.applicationContext, true) }
         invoke.resolve()
+    }
+
+    /** Los relojes de este teléfono con la app. Pregunta a los servicios de Google Play: fuera del hilo de la interfaz. */
+    @Command
+    fun relojEstado(invoke: Invoke) {
+        Thread {
+            try {
+                invoke.resolve(JSObject().put("relojes", Reloj.puestos(activity)) as JSObject)
+            } catch (e: Exception) {
+                invoke.reject(e.javaClass.simpleName)
+            }
+        }.start()
     }
 
     /** Lo que hace falta para saber si un APK es más nuevo. */

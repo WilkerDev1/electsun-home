@@ -24,7 +24,12 @@ export type PermisoCamara = 'dado' | 'no' | 'nunca'
 export type CanalAvisos = 'mio' | 'grave' | 'aviso' | 'trabajo' | 'silencio'
 export interface EstadoAvisos { permiso: PermisoCamara; canales: Partial<Record<CanalAvisos, boolean>>; despierta: boolean }
 
+/** Un reloj de este teléfono con la app puesta. `conectado`: ahora mismo se llega a él. */
+export interface RelojPuesto { id: string; nombre: string; conectado: boolean }
+
 interface Nativo {
+  /** Desde la 0.8.1. */
+  reloj?: { estado: () => Promise<RelojPuesto[]> }
   avisos?: { estado: () => Promise<EstadoAvisos>; pide: () => Promise<unknown>; ajustes: (canal?: CanalAvisos) => Promise<unknown>; mira: () => Promise<unknown> }
   /** Desde la app 0.4.0: con un binario de antes no están. */
   camara?: { estado: () => Promise<PermisoCamara>; ajustes: () => Promise<unknown> }
@@ -35,7 +40,7 @@ interface Nativo {
   secreto: { lee: (clave: string) => Promise<string | null>; guarda: (clave: string, valor: string) => Promise<unknown>; borra: (clave: string) => Promise<unknown> }
   actualiza: { mira: () => Promise<Novedad>; instala: () => Promise<{ que: 'apk' | 'pantallas' | 'nada' }> }
   archivos: { abre: (o: { ruta: string; para: Para }) => Promise<unknown>; comparte: (o: { nombre: string; tipo: TipoArchivo; datos: string }) => Promise<unknown> }
-  al: <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace', f: (x: T) => void) => () => void
+  al: <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace' | 'reloj', f: (x: T) => void) => () => void
 }
 /** Con un documento del servidor: verlo con lo que tenga el teléfono, o mandarlo a la hoja de compartir (que incluye guardarlo). */
 export type Para = 'abrir' | 'compartir'
@@ -47,7 +52,7 @@ const N = (globalThis as { electsunNativo?: Nativo }).electsunNativo
 /** Las pantallas van dentro de la app de Android. No cambia mientras están abiertas. */
 export const esApp = !!N
 async function pide<T>(f: (n: Nativo) => Promise<T>, si: T): Promise<T> { if (!N) return si; try { return (await f(N)) ?? si } catch { return si } }
-const oye = <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace', f: (x: T) => void) => { try { return N?.al(aviso, f) ?? (() => {}) } catch { return () => {} } }
+const oye = <T>(aviso: 'atras' | 'bordes' | 'instala' | 'enlace' | 'reloj', f: (x: T) => void) => { try { return N?.al(aviso, f) ?? (() => {}) } catch { return () => {} } }
 
 export const capa = () => pide<Capa | null>((n) => n.capa(), null)
 /** Las pantallas arrancaron bien: el paquete se queda. */
@@ -81,6 +86,10 @@ export const tomaEnlace = () => pide<string | null>((n) => n.enlace!.toma(), nul
 export const subeCerrada = !!N?.subida
 /** Queda algo por subir de quien está dentro, o ya no. */
 export const quedaPorSubir = (si: boolean) => pide<unknown>((n) => n.subida!.pendiente(si), null)
+/** Los relojes que se conectan solos con este teléfono. Nulo: no se sabe (el navegador, una app de antes o un teléfono sin Wear OS). */
+export const relojesPuestos = () => pide<RelojPuesto[] | null>((n) => n.reloj!.estado(), null)
+/** Uno llegó o se fue: hay que volver a preguntar. */
+export const alReloj = (f: () => void) => oye('reloj', f)
 export const alEnlace = (f: () => void) => oye('enlace', f)
 export const actualiza = {
   /** Lo nuevo que hay, o nulo. En el navegador se actualiza solo al recargar. */

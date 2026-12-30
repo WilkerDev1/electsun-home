@@ -3,16 +3,20 @@ import { useEffect, useState } from 'react'
 import { usar } from '../../contexto'
 import { emparejaReloj, miraReloj, misRelojes, ponReloj, quitaReloj, usePedidoReloj, type MiReloj, type PedidoReloj } from '../../datos/relojes.ts'
 import { Icono } from '../../iconos'
+import { nombreReloj, useRelojesPuestos } from '../../nativo/relojes.ts'
 import { Carga, Insignia } from '../../ui/base'
 import { Capa } from '../../ui/Navegacion'
 import './relojes.css'
 
 export function MisRelojes() {
-  usar(); const L = misRelojes(), hay = Array.isArray(L) ? L : []
+  usar(); const L = misRelojes(), hay = Array.isArray(L) ? L : [], P = useRelojesPuestos()
+  // Con uno conectado al teléfono, que el servidor no conteste no quita nada: no se enseña como fallo.
+  const invita = !hay.length && !(P.length && !Array.isArray(L))
   return <section className="celda ca-app rj" aria-label="Relojes">
     <div className="cabeza"><h2>Reloj</h2>{hay.length > 0 && <button type="button" className="bt chico tono" onClick={() => ponReloj({})}><Icono n="mas" t={18} />Otro</button>}</div>
+    {P.map((r) => <div key={r.id} className="ca-app-q"><Insignia n="reloj" de="circulo" a="galleta9" t={44} fondo={r.conectado ? 'var(--bienCaja)' : 'var(--celda3)'} /><span className="crece"><b className="corta">{nombreReloj(r.nombre)}</b><small className="tinta2">{r.conectado ? 'Conectado a este teléfono' : 'Sin conexión con este teléfono'}</small></span></div>)}
     {hay.map((r) => <Fila key={r.id} r={r} />)}
-    {!hay.length && <div className="ca-app-q">{L === null ? <Carga t={44} gira /> : <Insignia n="reloj" de="galleta9" a="circulo" t={44} fondo="var(--celda3)" />}<span className="crece"><b>{typeof L === 'string' ? 'No se pudo cargar' : 'Que funcione sin el teléfono cerca'}</b><small className="tinta2">{typeof L === 'string' ? L : 'Con el código que sale en el reloj'}</small></span>{L !== null && <button type="button" className="bt chico tono" onClick={() => ponReloj({})}>Vincular</button>}</div>}
+    {invita && <div className="ca-app-q">{L === null ? <Carga t={44} gira /> : <Insignia n="reloj" de="galleta9" a="circulo" t={44} fondo="var(--celda3)" />}<span className="crece"><b>{typeof L === 'string' ? 'No se pudo cargar' : 'Que funcione sin el teléfono cerca'}</b><small className="tinta2">{typeof L === 'string' ? L : 'Con el código que sale en el reloj'}</small></span>{L !== null && <button type="button" className="bt chico tono" onClick={() => ponReloj({})}>Vincular</button>}</div>}
   </section>
 }
 function Fila({ r }: { r: MiReloj }) {

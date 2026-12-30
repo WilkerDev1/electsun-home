@@ -72,6 +72,8 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `avisos.pide()` | Saca la pregunta del permiso (Android 13) y devuelve el estado. Nunca sale sola: solo cuando las pantallas la piden |
 | `avisos.ajustes(canal?)` | Abre los ajustes de Android de los avisos de la app, o de ese canal |
 | `avisos.mira()` | Pregunta ya. Contesta enseguida, sin esperar a que llegue |
+| `reloj.estado()` | Desde la 0.8.1. Los relojes de este teléfono que tienen la app: `[{ id, nombre, conectado }]`. Falla si el teléfono no tiene Wear OS |
+| aviso `reloj` | Uno llegó o se fue: hay que volver a preguntar con `reloj.estado()` |
 | aviso `enlace` | Llegó un enlace con la app abierta: hay que recogerlo con `toma()` |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
 | `actualiza.instala()` | Lo pone ahora: `{ que: 'apk' \| 'pantallas' \| 'nada' }`. Con pantallas, la app se recarga |
@@ -182,6 +184,7 @@ Desde la 0.8.0, sin subir `capa`. La app del reloj (`apps/reloj`) no entra con n
 - Los dos APK llevan el mismo `applicationId` y la misma firma: sin eso Android no los conecta. El `versionCode` del reloj va siempre por debajo del de aquí, para que abrir su APK en el teléfono por error no pise la app.
 - Va por la capa de datos de Wear OS (`play-services-wearable`, licencia del SDK de Android). Con Bluetooth, de aparato a aparato. Si no están cerca, Google puede pasar los mensajes por sus servidores, [cifrados de punta a punta](https://developer.android.com/training/wearables/data/overview): ahí van las respuestas y el nombre y papel de quien está dentro. Los avisos siguen como dice arriba: solo un número.
 - Cuando empieza o termina algo (lo que despierta Firebase), el teléfono le deja dicho al reloj que hay algo nuevo, sin decir qué, y este refresca la esfera al momento. El reloj no pone avisos propios: Android ya le pasa los de aquí.
+- Ajustes → Reloj enseña solo, sin código ni servidor, los relojes conectados a este teléfono (`reloj.estado()`).
 - Para usarlo sin el teléfono cerca, el reloj se vincula con un código en Ajustes → Reloj y tiene su propia sesión, que solo lee ([api-cambios-reloj.md](api-cambios-reloj.md)).
 
 ## Lo que hay que decidir o traer
