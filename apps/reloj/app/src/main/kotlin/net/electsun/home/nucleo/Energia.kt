@@ -95,7 +95,11 @@ class Dia(
 ) {
     fun hayAlgo() = (0 until hasta).any { !sol[it].isNaN() || !casa[it].isNaN() }
     /** Lo que la batería le dio a la casa en cada tramo, en W; lo que no se leyó sigue sin saberse. Nulo: ese día no dio nada. */
-    fun deBateria(): FloatArray? = if ((0 until hasta).none { bateria[it] > RUIDO_W }) null else FloatArray(TRAMOS) { val b = bateria[it]; if (b.isNaN()) b else if (b <= RUIDO_W) 0f else if (casa[it].isNaN()) Float.NaN else minOf(b, casa[it]) }
+    fun deBateria(): FloatArray? = FloatArray(TRAMOS) {
+        val b = bateria[it]
+        // El mismo orden que en [flujos]: el sol va primero a la casa. Lo que la batería dé de más sale a la calle.
+        if (b.isNaN()) b else if (b <= RUIDO_W) 0f else minOf(b, casa[it] - max(sol[it], 0f)).let { w -> if (w < 0f) 0f else w }
+    }.takeIf { w -> (0 until hasta).any { w[it] > RUIDO_W } }
     val tope: Float by lazy { max(500f, (sol.asSequence() + casa.asSequence() + previsto.asSequence()).filterNot { it.isNaN() }.maxOrNull() ?: 0f) }
 }
 private fun nada() = FloatArray(TRAMOS) { Float.NaN }

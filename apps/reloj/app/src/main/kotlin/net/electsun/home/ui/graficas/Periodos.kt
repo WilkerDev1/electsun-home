@@ -3,6 +3,7 @@ package net.electsun.home.ui.graficas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -61,7 +62,9 @@ private class Reparto(val x0: Float, val paso: Float, val w: Float, val suelo: F
  */
 @Composable fun Dias(semana: List<Par>, mes: List<Par>?, sel: Int?, modifier: Modifier = Modifier, abre: Abre = Cerrado) {
     val k = entrada(); val paso = LocalPaso.current; val sitios = LocalSitios.current; val d = mes ?: semana; val foco by haciaF((sel?.let { d.lastIndex - it } ?: 0).toFloat(), Muelle.normal())
-    val zoom by haciaF(if (mes != null) 1f else 0f, Muelle.normal()); val ultimas = remember { arrayOf<List<Par>?>(null) }; if (mes != null) ultimas[0] = mes; val todos = mes ?: ultimas[0] ?: semana
+    val zoom by haciaF(if (mes != null) 1f else 0f, Muelle.normal()); val ultimas = remember { arrayOf<List<Par>?>(null) }; if (mes != null) ultimas[0] = mes
+    // El mes que se cerró solo dura lo que tarda en irse: después mandan los siete días de ahora.
+    val yendose by remember { derivedStateOf { zoom > 0f } }; val todos = mes ?: ultimas[0]?.takeIf { yendose } ?: semana
     val hoyTrazo = remember { Path() }
     Spacer(modifier.fillMaxSize().drawWithCache {
         val u = size.minDimension / 240; val cx = size.width / 2

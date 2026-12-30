@@ -68,9 +68,11 @@ class MezclaTest {
     }
     @Test fun `cada mesa lleva el número de su string`() { assertEquals("2", numeroDe("String 2", 0)); assertEquals("1·2", numeroDe("String 1 y String 2", 0)); assertEquals("3", numeroDe("Techo sur", 2)); assertEquals("1", numeroDe("JAM72 550 lado A", 0)) }
     @Test fun `lo que da la batería va bajo la casa, y un hueco sigue siendo un hueco`() {
-        fun dia(casa: (Int) -> Float = { 1000f }, b: (Int) -> Float) = Dia(java.time.LocalDate.of(2026, 12, 29), FloatArray(TRAMOS), FloatArray(TRAMOS, casa), FloatArray(TRAMOS, b), FloatArray(TRAMOS), FloatArray(TRAMOS), FloatArray(TRAMOS), ByteArray(TRAMOS), BooleanArray(TRAMOS), 100, 7.0, 18.0, null, null, false, false)
+        fun dia(casa: (Int) -> Float = { 1000f }, sol: (Int) -> Float = { 0f }, b: (Int) -> Float) = Dia(java.time.LocalDate.of(2026, 12, 29), FloatArray(TRAMOS, sol), FloatArray(TRAMOS, casa), FloatArray(TRAMOS, b), FloatArray(TRAMOS), FloatArray(TRAMOS), FloatArray(TRAMOS), ByteArray(TRAMOS), BooleanArray(TRAMOS), 100, 7.0, 18.0, null, null, false, false)
         val d = dia { if (it < 10) 800f else if (it < 20) Float.NaN else if (it < 30) -2000f else if (it < 40) 1300f else 20f }.deBateria()!!
         assertEquals(800f, d[5], 0f); assertTrue(d[15].isNaN()); assertEquals(0f, d[25], 0f); assertEquals(1000f, d[35], 0f); assertEquals(0f, d[50], 0f)
+        // Con el sol cubriendo la casa, lo que da la batería sale a la calle.
+        assertNull(dia(sol = { 1000f }) { 500f }.deBateria()); assertEquals(300f, dia(sol = { 700f }) { 500f }.deBateria()!![5], 0f); assertNull(dia(sol = { Float.NaN }) { 500f }.deBateria())
         // Sin saber lo que gastó la casa, no se sabe lo que puso la batería.
         dia({ if (it < 10) Float.NaN else 1000f }) { 800f }.deBateria()!!.let { x -> assertTrue(x[5].isNaN()); assertEquals(800f, x[15], 0f) }
         assertNull(dia { -2000f }.deBateria()); assertNull(dia { Float.NaN }.deBateria()); assertNull(dia { if (it > 120) 900f else 0f }.deBateria())
