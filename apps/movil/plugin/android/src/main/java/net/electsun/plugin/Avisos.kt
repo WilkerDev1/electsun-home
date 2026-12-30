@@ -181,6 +181,7 @@ object Avisos {
     private fun vencida(c: Context): String {
         synchronized(candado) { olvida(c) }
         paraReloj(c)
+        Reloj.publica(c)
         return "sesion"
     }
 

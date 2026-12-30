@@ -61,6 +61,15 @@
             <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory" tools:node="remove" />
         </service>
 
+        <!-- El reloj pregunta y el teléfono contesta, también con la app cerrada. Solo lo llaman los servicios de Google Play, y
+             ellos solo conectan apps con este mismo nombre y esta misma firma. -->
+        <service android:name="net.electsun.plugin.PuenteReloj" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/electsun" />
+            </intent-filter>
+        </service>
+
         <!-- Vuelve a poner el trabajo de subir lo pendiente y los avisos. Estos dos avisos solo los manda el sistema. -->
         <receiver android:name="net.electsun.plugin.AlArrancar" android:exported="false">
             <intent-filter>

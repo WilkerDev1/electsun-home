@@ -8,4 +8,10 @@ internal object Nucleo {
 
     /** Una orden con sus datos en JSON; contesta en JSON. */
     @JvmStatic external fun avisos(orden: String, datos: String): String
+
+    /** El sobre comprimido para el reloj (`nucleo::reloj`). `sesion` nula: nadie dentro; vacía: no se pudo leer. */
+    @JvmStatic external fun reloj(pedido: ByteArray, sesion: String?): ByteArray
+
+    /** El JSON de `/electsun/sesion`, o vacío si lo que el reloj ya tiene sigue valiendo. */
+    @JvmStatic external fun relojSesion(carpeta: String, sesion: String?): String
 }

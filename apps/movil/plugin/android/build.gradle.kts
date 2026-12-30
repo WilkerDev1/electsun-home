@@ -46,5 +46,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     // Despertar la app con un aviso. Apache-2.0; por debajo usa los servicios de Google Play. Sin Analytics.
     implementation("com.google.firebase:firebase-messaging:26.0.3")
+    // Contestar a nuestro reloj (capa de datos de Wear OS). Es de los servicios de Google Play (licencia del SDK de Android).
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation(project(":tauri-android"))
 }

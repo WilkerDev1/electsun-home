@@ -120,6 +120,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         miraWebView()
         // Con sesión, deja en marcha los avisos.
         aparte { Avisos.arranca(activity.applicationContext, false) }
+        Reloj.publica(activity.applicationContext)
     }
 
     /** Fuera del hilo de la interfaz: WorkManager y lo guardado. Un fallo de los avisos no cierra la app. */
@@ -362,6 +363,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val otra = a.clave == SESION && secreto.lee(SESION) != a.valor
         if (!secreto.guarda(a.clave, a.valor)) return invoke.reject("no se pudo guardar")
         if (a.clave != SESION) return invoke.resolve()
+        Reloj.publica(activity.applicationContext)
         aparte {
             try { Avisos.cambia(activity.applicationContext, otra) } finally { invoke.resolve() }
             Avisos.arranca(activity.applicationContext, true)
@@ -374,6 +376,7 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         val clave = datos(invoke).clave
         secreto.borra(clave)
         if (clave != SESION) return invoke.resolve()
+        Reloj.publica(activity.applicationContext)
         aparte {
             try { Avisos.sale(activity.applicationContext) } finally { invoke.resolve() }
         }
