@@ -114,10 +114,13 @@ object Avisos {
         mira(c, urgente)
     }
 
-    /** Se guardó una sesión. */
-    fun entra(c: Context) {
-        synchronized(candado) { tanda++ }
-        arranca(c, true)
+    /**
+     * Se guardó una sesión. Con otra distinta, lo puesto se va ya, sin esperar a que el servidor diga de quién es: puede ser de
+     * otra persona. Si es la misma, la vuelta siguiente lo pone otra vez sin sonar.
+     */
+    fun cambia(c: Context, otra: Boolean) = synchronized(candado) {
+        tanda++
+        if (otra) NotificationManagerCompat.from(c).cancelAll()
     }
 
     /** Se salió: fuera los avisos puestos, la ficha y lo que quedara en marcha. */

@@ -46,12 +46,12 @@ describe('cambiar un nivel', () => {
 
 // ── La cola ──
 const YO = uuid(1), OTRA = uuid(2), CASA = { id: uuid(11), nombre: 'Casa' }
-let hay: MisAvisos, senal: boolean, pierde: boolean, mandado: string[], n: number, niega: ErrorDatos | null
+let hay: MisAvisos, senal: boolean, pierde: boolean, mandado: string[], n: number, niega: ErrorDatos | null, frena: Promise<void> | null = null
 const fuente = {
   async pedir(q: string, p: { id?: string; entrada?: unknown }) {
     if (!/avisos/i.test(q) || q === 'avisosDeSistema') throw new ErrorDatos(404, 'no_existe', 'No existe.')
     if (!senal) throw new ErrorDatos(0, 'sin_internet', 'No hay conexión a internet.')
-    if (q === 'ajustesAvisos') return structuredClone(hay)
+    if (q === 'ajustesAvisos') { await frena; return structuredClone(hay) }
     mandado.push(q); if (niega) throw niega
     const e = p.entrada as Record<string, unknown>
     if (q === 'guardarAvisosDeSistema') { hay = aplica(hay, { que: 'sistema', id: p.id!, nombre: 'Casa', d: e }, []); return decide(hay, { ...CASA, sub: '', tipo: 'hibrido', provincia: null, tecnico: null }) }
@@ -91,6 +91,12 @@ describe('lo elegido', () => {
   it('lo de una persona no lo ve ni lo manda otra en el mismo teléfono', async () => {
     senal = false; ponGeneral({ general: regla('todo') }); await reposa(); parar(); senal = true; vi.setSystemTime(Date.now() + 60_000); entra(OTRA); ve(); await vi.waitFor(() => expect(ve()).not.toBeNull()); await reposa()
     expect([ve().general.nivel, mandado]).toEqual(['grave', []]); parar(); entra(YO); await vuelve(); expect(hay.general.nivel).toBe('todo')
+  })
+  it('un grupo a medio crear cuando se sale sigue pendiente para su dueño', async () => {
+    let suelta = () => {}; frena = new Promise<void>((ok) => { suelta = ok })
+    ponGrupo(null, G('Norte')); await reposa(); expect(mandado).toEqual([])
+    parar(); suelta(); frena = null; entra(OTRA); ve(); await vi.waitFor(() => expect(ve()).not.toBeNull()); await reposa(); expect([mandado, ve().grupos]).toEqual([[], []])
+    parar(); entra(YO); ve(); await vuelve(); expect(hay.grupos.map((g) => g.nombre)).toEqual(['Norte'])
   })
   it('de un sistema que aún no ha llegado no se inventa nada', () => expect(avisosDeSistema(CASA.id)).toBeNull())
 })

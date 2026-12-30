@@ -258,7 +258,8 @@ fn aplica(s: Servidor, carpeta: &Path, sesion: &str, r: Respuesta, se_ve: bool) 
             continue;
         }
         let canal = CANALES.into_iter().find(|c| *c == a.canal).unwrap_or(OTRO_CANAL);
-        let dice = resumen(&json!([a.titulo, a.texto, canal, a.hora]).to_string());
+        // Sin el canal: con la pausa o la noche cambia solo él, y eso no es un aviso nuevo.
+        let dice = resumen(&json!([a.titulo, a.texto, a.hora]).to_string());
         match e.vistos.get(&a.numero) {
             // Ya se quitó aquí.
             Some(v) if *v == dice || v.is_empty() => {

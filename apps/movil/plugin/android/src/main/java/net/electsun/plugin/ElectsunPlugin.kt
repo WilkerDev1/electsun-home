@@ -359,9 +359,13 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun secretoGuarda(invoke: Invoke) {
         val a = datos(invoke)
+        val otra = a.clave == SESION && secreto.lee(SESION) != a.valor
         if (!secreto.guarda(a.clave, a.valor)) return invoke.reject("no se pudo guardar")
-        invoke.resolve()
-        if (a.clave == SESION) aparte { Avisos.entra(activity.applicationContext) }
+        if (a.clave != SESION) return invoke.resolve()
+        aparte {
+            try { Avisos.cambia(activity.applicationContext, otra) } finally { invoke.resolve() }
+            Avisos.arranca(activity.applicationContext, true)
+        }
     }
 
     /** Al salir, los avisos puestos se van antes de contestar: quien entre después no los ve. */

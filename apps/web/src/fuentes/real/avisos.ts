@@ -45,13 +45,14 @@ const igual = (a: Api.CriterioGrupo | Api.GrupoAvisos['criterio'], b: Api.Criter
 /** Si nadie contesta en esto, se prueba otra vez: lo de detrás está esperando. */
 const plazo = () => AbortSignal.timeout(20_000)
 
-async function manda(c: Puesto): Promise<void> {
+/** Falso: se fue quien lo pidió antes de mandarlo, así que sigue pendiente. */
+async function manda(c: Puesto): Promise<boolean> {
   const seguro = c.seguro ? { seguro: true } : {}, sesion = sesionDe(), sigue = () => sesion === sesionDe()
   if (c.que === 'sistema') {
-    const v = await mandar('guardarAvisosDeSistema', { id: c.id, entrada: { ...c.d, ...seguro }, senal: plazo() }); if (!sigue()) return
+    const v = await mandar('guardarAvisosDeSistema', { id: c.id, entrada: { ...c.d, ...seguro }, senal: plazo() }); if (!sigue()) return true
     recibir('avisosDeSistema', { id: c.id }, v)
     // Hasta que se vuelva a pedir, la lista ya dice lo de ahora.
-    retocar('ajustesAvisos', {}, (A) => alDia(A, c)); return caduca('ajustesAvisos')
+    retocar('ajustesAvisos', {}, (A) => alDia(A, c)); caduca('ajustesAvisos'); return true
   }
   let A: Api.AjustesAvisos
   if (c.que === 'general') A = await mandar('guardarAvisosGeneral', { entrada: { ...c.d, ...seguro }, senal: plazo() })
@@ -59,13 +60,13 @@ async function manda(c: Puesto): Promise<void> {
   else if (!c.nuevo) A = await mandar('guardarGrupoAvisos', { id: c.id, entrada: { ...c.d, ...seguro }, senal: plazo() })
   else {
     const antes = await mandar('ajustesAvisos', {}), salio = c.salio, ya = salio && antes.grupos.find((g) => g.nombre === salio.nombre && igual(g.criterio, salio.criterio))
-    if (!sigue()) return
+    if (!sigue()) return false
     A = ya ? await mandar('guardarGrupoAvisos', { id: ya.id, entrada: { ...c.d, ...seguro }, senal: plazo() }) : await mandar('crearGrupoAvisos', { entrada: { ...c.d, ...seguro }, senal: plazo() })
     const suyo = ya?.id ?? A.grupos.find((g) => !antes.grupos.some((q) => q.id === g.id))?.id
     if (suyo) llamado.set(c.id, suyo)
   }
-  if (!sigue()) return
-  recibir('ajustesAvisos', {}, A); caduca('avisosDeSistema')
+  if (!sigue()) return true
+  recibir('ajustesAvisos', {}, A); caduca('avisosDeSistema'); return true
 }
 let alDia: (A: Api.AjustesAvisos, c: Cambio) => Api.AjustesAvisos = (A) => A
 /** Cómo queda la lista con un cambio encima: lo sabe quien conoce los sistemas. */
@@ -78,9 +79,8 @@ export async function sube(): Promise<void> {
   /** Lo de esa persona, aunque mientras tanto haya entrado otra. */
   const suyos = (f: (L: Puesto[]) => Puesto[]) => { let L: Puesto[] = []; try { L = JSON.parse(lee(clave(yo)) ?? '[]') as Puesto[] } catch { /* nada */ } pon(yo, f(L)) }
   try {
-    await manda(c)
     // Lo que esperaba detrás de un grupo nuevo ya es de un grupo que existe.
-    suyos((L) => L.slice(1).map((q) => (q.que === 'grupo' && c.que === 'grupo' && q.id === c.id ? { ...q, id: idDe(q.id), nuevo: undefined } : q)))
+    if (await manda(c)) suyos((L) => L.slice(1).map((q) => (q.que === 'grupo' && c.que === 'grupo' && q.id === c.id ? { ...q, id: idDe(q.id), nuevo: undefined } : q)))
   } catch (e) {
     const x = e instanceof ErrorDatos ? e : null
     if (!x || corteDe(x) || x.estado >= 500 || x.estado === 401 || x.estado === 429) {

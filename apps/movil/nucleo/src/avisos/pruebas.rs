@@ -188,6 +188,24 @@ fn el_que_cambia_despues_de_descartarlo_vuelve_a_sonar() {
 }
 
 #[test]
+fn si_solo_cambia_el_canal_no_vuelve_a_sonar() {
+    let c = Caso::nuevo();
+    let en = |canal: &str| {
+        let mut a = aviso(7, "Sin red eléctrica");
+        a["canal"] = json!(canal);
+        a
+    };
+    let suena = |canal: &str| suenan(&c.orden("aplica", json!({ "respuesta": { "avisos": [en(canal)] }, "se_ve": true })));
+    assert_eq!(suena("mio"), [7]);
+    // Empieza la pausa y acaba.
+    assert!(suena("silencio").is_empty());
+    assert!(suena("mio").is_empty());
+    // Descartado mientras tanto, tampoco vuelve.
+    c.orden("visto", json!({ "numeros": [7] }));
+    assert!(suena("silencio").is_empty());
+}
+
+#[test]
 fn sin_permiso_no_se_da_por_puesto() {
     let c = Caso::nuevo();
     c.m.hay(vec![aviso(7, "Sin red eléctrica")]);
