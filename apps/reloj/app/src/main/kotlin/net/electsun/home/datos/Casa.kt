@@ -106,16 +106,17 @@ interface Pide {
         ).awaitAll()
     }
     /** Lo que se pide al llegar a cada gráfica. */
-    suspend fun semana(p: Pide) { if (trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } == null) semanaDe = p.ahora() }
+    suspend fun semana(p: Pide) { conSemana = true; if (trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } == null) semanaDe = p.ahora() }
     private var semanaDe = 0L
+    /** Lo que ya se pidió alguna vez, llegara o no: si falló, también se reintenta. */ private var conSemana = false; private var conMes = false; private var conCalle = false
     /** La semana para la tarjeta: se vuelve a pedir pasados diez minutos o al cambiar el día. */
     suspend fun semanaAlDia(p: Pide) { val a = p.ahora(); if (semana == null || a - semanaDe > 10 * 60_000 || diaDe(a, zona) != diaDe(semanaDe, zona)) semana(p) }
-    suspend fun mes(p: Pide) { trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
-    suspend fun calle(p: Pide) { trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
+    suspend fun mes(p: Pide) { conMes = true; trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
+    suspend fun calle(p: Pide) { conCalle = true; trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
     suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
 
     /** De lo que se pide al llegar, lo que ya se pidió y cambia en el día. */
-    suspend fun loVisto(p: Pide) { if (semana != null) semanaAlDia(p); if (mes != null) mes(p); if (calle != null) calle(p) }
+    suspend fun loVisto(p: Pide) { if (conSemana) semanaAlDia(p); if (conMes) mes(p); if (conCalle) calle(p) }
     /** Todo, con prisa: para las tarjetas. Falso si no dio tiempo; entonces vale lo guardado, mientras no sea viejo. */
     suspend fun conPrisa(p: Pide, ms: Long): Boolean {
         var llego = false
@@ -129,7 +130,7 @@ interface Pide {
         async { while (true) { delay(30_000); pasa(p.ahora()) } }
         // Se fue o volvió la luz: los cortes ya no son los que se pidieron.
         var luz = sistema?.situacion?.calle
-        fun mira() { val l = sistema?.situacion?.calle; if (l != luz) { luz = l; if (calle != null) launch { calle(p) } } }
+        fun mira() { val l = sistema?.situacion?.calle; if (l != luz) { luz = l; if (conCalle) launch { calle(p) } } }
         while (true) {
             val oye = try { escucha(id) { e, d -> llega(e, d); mira() } } catch (e: Falla) { if (e.fuera) throw e; false }
             // El vivo se cortó o no hay: se pregunta, y se vuelve a intentar.

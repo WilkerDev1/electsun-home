@@ -96,6 +96,11 @@ class CasaTest {
         val pedidas = mutableListOf<String>(); val p = De(inicio) { pedidas += it; """{"desde":"2026-12-01T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", true)
         c.loVisto(p); assertTrue(pedidas.isEmpty()); c.mes(p); c.loVisto(p); assertEquals(2, pedidas.count { "periodo=mes" in it })
     }
+    @Test fun `lo que falló la primera vez se reintenta`() = runBlocking {
+        val p = De(inicio) { throw Falla(Porque.No, 500) }; val c = Casa("a", true); c.semana(p); c.mes(p); c.calle(p); assertEquals(3, c.perdidas.size)
+        p.que = { r -> if ("/calle" in r) """{"desde":"2026-12-01","hasta":"2026-12-29"}""" else """{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }
+        c.loVisto(p); assertNotNull(c.semana); assertNotNull(c.mes); assertNotNull(c.calle); assertTrue(c.perdidas.isEmpty())
+    }
     @Test fun `al irse la luz se vuelven a pedir los cortes`() = runBlocking {
         var cortes = 0; var luz = "con_luz"; val p = De(inicio) { r -> when { "/calle" in r -> """{"desde":"2026-12-01","hasta":"2026-12-29","apagones":{"valor":${cortes++}}}"""; "/sistemas/a" == r -> """{"id":"a","situacion":{"calle":"$luz","tono":"bien"}}"""; "/ahora" in r -> datos(r); else -> throw Falla(Porque.No, 500) } }
         val c = Casa("a", true); c.calle(p); assertEquals(1, cortes)
