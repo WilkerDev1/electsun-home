@@ -5,7 +5,9 @@ App nativa de Wear OS: Kotlin y Compose con Material 3 Expressive. Solo mira: no
 ## De dónde salen los datos
 
 1. **El teléfono**, por la capa de datos de Wear OS. El reloj pide una ruta (`/electsun/pide`) y la app del teléfono la contesta con su sesión; el reloj no guarda ninguna.
-2. **El servidor**, directo, solo si el reloj tiene sesión propia (código de emparejar, o correo y clave) y el teléfono no está o no contesta en 4 s.
+2. **El servidor**, directo, con la sesión propia del reloj, si el teléfono no está o no contesta en 4 s. La consigue solo la primera vez que habla con el teléfono (`Central.entraSolo`, `/electsun/vincula`) y se cierra cuando allí salen o lo quitan. El código, el QR y el correo quedan para un teléfono sin la app.
+
+Sin ninguna de las dos se ve lo último guardado. `fuera/Guarda.kt` guarda la semana cada tres horas, con red.
 
 El teléfono deja además dos avisos: `/electsun/sesion` (quién está dentro; si cambia la persona, se borra lo guardado) y `/electsun/cambio` (empezó o terminó algo: se vuelve a leer, como mucho una vez por minuto). El reloj no pone notificaciones: Android ya copia las del teléfono.
 
