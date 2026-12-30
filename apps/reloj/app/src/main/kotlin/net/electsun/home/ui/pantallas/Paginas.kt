@@ -109,14 +109,14 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
     h.puntos.forEachIndexed { i, p -> msDe(p.ts)?.let { Texto(letraDia(diaDe(it, q.zona)), letra(cifraU(12), if (i == h.puntos.lastIndex) C.tinta else C.tinta2, FontWeight.Bold), Modifier.en(31 + 178f / h.puntos.size * (i + 0.5f), 196)) } }
 }
 @Composable fun PaginaPaneles(q: Casa, seVe: Boolean) = Esfera {
-    val a = q.ahora; val e = if (a.vieja) emptyList() else entradasDe(q.lectura); val mejor = e.maxOfOrNull { it.w ?: 0.0 } ?: 0.0; val total = ((a.sol ?: 0.0) / q.topeSolW).toFloat().coerceIn(0f, 1f)
-    // La columna que más da llena hasta donde va la planta; las demás, en proporción a ella.
-    val partes = if (e.size > 1) e.map { x -> x.w?.let { if (mejor > RUIDO_W) (it / mejor).toFloat() * total.coerceAtLeast(0.25f) else 0f } } else listOf(if (a.sol == null) null else total)
-    Paneles(partes, seVe, Modifier.semantics { contentDescription = "Paneles: ${kw(a.sol, a.solCasi)} kilovatios. " + e.joinToString { "entrada ${it.n}, ${kw(it.w)}" } })
+    val a = q.ahora; val e = entradasDe(q.lectura.takeIf { !a.vieja }, q.sistema); val mejor = e.maxOfOrNull { it.w ?: 0.0 } ?: 0.0; val total = ((a.sol ?: 0.0) / q.topeSolW).toFloat().coerceIn(0f, 1f)
+    // Cada string, frente a lo que dan sus paneles; si no se sabe cuáles son, frente al que más da.
+    val partes = if (e.size > 1) e.map { x -> x.parte?.toFloat() ?: x.w?.let { if (mejor > RUIDO_W) (it / mejor).toFloat() * total.coerceAtLeast(0.25f) else 0f } } else listOf(if (a.sol == null) null else total)
+    Paneles(partes, seVe, Modifier.semantics { contentDescription = "Paneles: ${kw(a.sol, a.solCasi)} kilovatios. " + e.joinToString { "${it.nombre}, ${kw(it.w, it.calculada)}" } })
     Titular("Paneles", kw(a.sol, a.solCasi), "kW")
     if ((a.sol ?: 0.0) < RUIDO_W && !a.vieja) { val h = horaDe(LocalAhora.current, q.zona); q.dia?.let { d -> if (h > d.pone || h < d.sale) Texto("El sol sale a las ${reloj(d.sale)}", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 205)) } }
-    else if (e.size in 2..4) e.forEachIndexed { i, x -> Texto((if (x.calculada) "≈" else "") + kw(x.w), cifra(cifraU(17), C.tinta), Modifier.en(120 + ((i + 0.5f) / e.size * 2 - 1) * (if (e.size > 3) 76 else 88), 203)) }
-    else if (e.size > 4) Texto("${e.count { (it.w ?: 0.0) > RUIDO_W }} de ${e.size} entradas", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 205))
+    else if (e.size in 2..4) e.forEachIndexed { i, x -> Texto(kw(x.w, x.calculada), cifra(cifraU(17), C.tinta), Modifier.en(120 + ((i + 0.5f) / e.size * 2 - 1) * (if (e.size > 3) 76 else 88), 203)) }
+    else if (e.size > 4) Texto("${e.count { (it.w ?: 0.0) > RUIDO_W }} de ${e.size} strings", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 205))
 }
 @Composable fun PaginaInversor(q: Casa, seVe: Boolean) = Esfera {
     val a = q.ahora; val v = inversorDe(q.lectura, q.sistema, a.vieja); val cargaDeCalle = (a.bateria ?: 0.0) < -RUIDO_W && (a.calle ?: 0.0) > RUIDO_W && (a.sol ?: 0.0) < RUIDO_W

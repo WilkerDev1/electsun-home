@@ -1,5 +1,7 @@
 package net.electsun.home.nucleo
 
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import net.electsun.home.datos.Historia
 import net.electsun.home.datos.Lectura
 import net.electsun.home.datos.Pronostico
@@ -27,15 +29,19 @@ fun ahoraDe(l: Lectura?, s: Sistema?): Ahora {
     )
 }
 
-/** Una entrada de paneles: su número y lo que da, en W. Nulo: no se leyó. */
-class Entrada(val n: Int, val w: Double?, /** Sale de voltios por amperios: el equipo no da los vatios. */ val calculada: Boolean)
-private val ENTRADA = Regex("""pv\.(\d+)\.(potencia|tension|corriente)""")
-fun entradasDe(l: Lectura?): List<Entrada> {
-    if (l == null) return emptyList()
-    return l.valores.keys.mapNotNull { ENTRADA.matchEntire(it)?.groupValues?.get(1)?.toInt() }.distinct().sorted().map { n ->
-        val w = l.numero("pv.$n.potencia"); val v = l.numero("pv.$n.tension"); val a = l.numero("pv.$n.corriente")
-        Entrada(n, w ?: if (v != null && a != null) v * a else null, w == null && v != null && a != null)
-    }
+/** Lo que mide el inversor de los paneles: una entrada, con su string o los que cuelguen de ella. `w`, lo que da; nulo: no se leyó. */
+class Entrada(val nombre: String, val w: Double?, /** Sale de voltios por amperios: el equipo no da los vatios. */ val calculada: Boolean, val paneles: Int, /** Lo que dan sus paneles a pleno sol, en W. Nulo: no se sabe qué panel es. */ val placaW: Double?) {
+    /** De 0 a 1, cuánto está dando de lo que puede. */ val parte: Double? get() = if (w == null || placaW == null || placaW <= 0) null else (w / placaW).coerceIn(0.0, 1.0)
+}
+/**
+ * Las entradas con strings anotados en la ficha, como en la app del teléfono: el inversor informa de todas las que tiene, también de las vacías.
+ * Sin strings anotados no hay entradas que enseñar: se enseña el techo entero, que sí se mide.
+ */
+fun entradasDe(l: Lectura?, s: Sistema?): List<Entrada> = s?.strings.orEmpty().groupBy { it.inversorId to it.mppt }.entries.sortedWith(compareBy({ e -> s!!.strings.indexOfFirst { it.inversorId == e.key.first } }, { it.key.second })).map { (k, S) ->
+    val (id, n) = k; val v = l?.takeIf { !it.antigua }?.let { if (id != null && it.porInversor != null) it.porInversor[id]?.takeIf { x -> !x.antigua }?.valores else it.valores }
+    fun lee(q: String) = v?.get("pv.$n.$q")?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
+    val w = lee("potencia"); val va = lee("tension"); val a = lee("corriente"); val placas = S.map { x -> x.panel?.potenciaW?.let { it * x.enSerie } }
+    Entrada(S.joinToString(" y ") { it.nombre }, w ?: if (va != null && a != null) va * a else null, w == null && va != null && a != null, S.sumOf { it.enSerie }, if (placas.any { it == null }) null else placas.sumOf { it!! })
 }
 
 /** Lo que dice el inversor de sí mismo. */

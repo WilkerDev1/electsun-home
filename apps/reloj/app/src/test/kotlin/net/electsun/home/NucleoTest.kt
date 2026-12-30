@@ -36,6 +36,17 @@ class SignosTest {
     @Test fun `la calle también puede cargar la batería`() = assertTrue(Triple(Nodo.Calle, Nodo.Bateria, 1000.0) in de("pv.potencia" to 0, "carga.potencia" to 500, "bateria.potencia" to -1000, "red.potencia" to 1500))
     @Test fun `sin lectura no hay flujo, y lo que falta queda nulo`() { val a = ahoraDe(lectura("pv.potencia" to 3000), BIEN); assertNull(a.casa); assertNull(a.soc); assertEquals(3000.0, a.sol!!, 0.0); assertTrue(flujos(ahoraDe(null, null)).isEmpty()) }
     @Test fun `sin situación no se da nada por actual`() = assertNull(ahoraDe(lectura("pv.potencia" to 3000), Sistema("a")).sol)
+    private val dos = json.decodeFromString<Sistema>("""{"id":"a","strings":[{"id":"x","mppt":2,"nombre":"String 2","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":600}},{"id":"y","mppt":1,"nombre":"String 1","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":500}}]}""")
+    @Test fun `solo los strings de la ficha, aunque el inversor informe de más entradas`() {
+        val l = lectura("pv.1.potencia" to 1500, "pv.2.tension" to 300, "pv.2.corriente" to 6, "pv.3.potencia" to 0, "pv.4.tension" to 0, "pv.7.potencia" to 0)
+        val e = entradasDe(l, dos); assertEquals(listOf("String 1", "String 2"), e.map { it.nombre }); assertEquals(listOf(1500.0, 1800.0), e.map { it.w }); assertEquals(listOf(false, true), e.map { it.calculada }); assertEquals(listOf(0.5, 0.5), e.map { it.parte })
+        assertEquals(listOf(null, null), entradasDe(null, dos).map { it.w }); assertTrue(entradasDe(l, Sistema("a")).isEmpty())
+    }
+    @Test fun `dos strings en la misma entrada se miden juntos, y cada inversor tiene la suya`() {
+        val s = json.decodeFromString<Sistema>("""{"id":"a","strings":[{"mppt":1,"inversorId":"p","nombre":"String 1","enSerie":8},{"mppt":1,"inversorId":"p","nombre":"String 2","enSerie":8},{"mppt":1,"inversorId":"q","nombre":"String 3","enSerie":10}]}""")
+        val l = json.decodeFromString<Lectura>("""{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":5000},"porInversor":{"p":{"valores":{"pv.1.potencia":3000}},"q":{"valores":{"pv.1.potencia":2000},"antigua":true}}}""")
+        val e = entradasDe(l, s); assertEquals(listOf("String 1 y String 2", "String 3"), e.map { it.nombre }); assertEquals(listOf(3000.0, null), e.map { it.w }); assertEquals(listOf(16, 10), e.map { it.paneles }); assertNull(e[0].parte)
+    }
     @Test fun `en reposo, lo que no se leyó no es cero`() { val s = Sistema("a", situacion = Situacion(tono = "descanso")); assertNull(ahoraDe(null, s).sol); assertNull(ahoraDe(lectura("pv.potencia" to 0, antigua = true), s).sol); assertEquals(0.0, ahoraDe(lectura("pv.potencia" to 0), s).sol!!, 0.0) }
     @Test fun `una lectura antigua no pasa por la de ahora`() { val a = ahoraDe(lectura("pv.potencia" to 3000, antigua = true), BIEN); assertTrue(a.vieja); assertNull(a.sol); assertNotNull(a.ms) }
 }

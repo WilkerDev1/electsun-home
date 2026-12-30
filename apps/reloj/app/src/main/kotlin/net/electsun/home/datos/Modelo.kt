@@ -39,6 +39,9 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
 @Serializable data class Monitoreo(val enLinea: Boolean = false, val ultimaLectura: String? = null, val desde: String? = null, val volviendo: Boolean = false)
 @Serializable data class Averiado(val motivo: String = "", val desde: String = "")
 
+@Serializable data class PanelDe(val potenciaW: Double? = null)
+/** Paneles en serie que entran juntos por una entrada del inversor (`mppt`). El inversor mide la entrada, nunca un panel suelto. */
+@Serializable data class StringPV(val mppt: Int, val inversorId: String? = null, val nombre: String = "", val enSerie: Int = 1, val panel: PanelDe? = null)
 @Serializable data class Equipo(val tipo: String = "otro", val marca: String = "", val modelo: String = "", val cantidad: Int = 1)
 
 @Serializable data class Sistema(
@@ -63,12 +66,14 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
     val usoBateria: String? = null,
     val potenciaInversorKw: Double? = null,
     val equipos: List<Equipo> = emptyList(),
+    val strings: List<StringPV> = emptyList(),
 ) {
     val tieneBateria get() = situacion.bateria != "no_tiene"
     val tieneCalle get() = situacion.calle != "no_tiene"
 }
 
-@Serializable data class Lectura(val ts: String, val valores: Map<String, JsonPrimitive> = emptyMap(), val antigua: Boolean = false, val cargaCalculada: Boolean = false, val pvEstimado: Boolean = false) {
+@Serializable data class DeInversor(val valores: Map<String, JsonPrimitive> = emptyMap(), val antigua: Boolean = false)
+@Serializable data class Lectura(val ts: String, val valores: Map<String, JsonPrimitive> = emptyMap(), val antigua: Boolean = false, val porInversor: Map<String, DeInversor>? = null, val cargaCalculada: Boolean = false, val pvEstimado: Boolean = false) {
     fun texto(clave: String): String? = valores[clave]?.contentOrNull
     fun numero(clave: String): Double? = valores[clave]?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
 }
