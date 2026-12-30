@@ -1,0 +1,115 @@
+package net.electsun.home
+
+import android.app.Application
+import android.os.Build
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import net.electsun.home.datos.*
+import net.electsun.home.fuera.Fuera
+import net.electsun.home.nucleo.Fila
+import net.electsun.home.nucleo.filaDe
+
+/** Lo que sabe la app mientras está abierta. Los bucles viven en quien los llama: al apagarse la pantalla, se paran. */
+class Vista(app: Application) : AndroidViewModel(app) {
+    val central = Central.de(app)
+    var usuario by mutableStateOf(central.cofre.quien); private set
+    var filas by mutableStateOf<List<Fila>?>(null); private set
+    /** Por qué la lista es de antes. */ var falla by mutableStateOf<Falla?>(null); private set
+    /** Qué falta para tener datos. Nula: se puede pasar. */ var puerta by mutableStateOf<Porque?>(null); private set
+    var mio by mutableStateOf(central.cofre.mio); private set
+    var ahora by mutableLongStateOf(central.ahora())
+    var buscado by mutableStateOf("")
+    /** Ya se abrió solo el sistema fijado: al volver a la lista no se vuelve a abrir. */ var abierto = false
+
+    private val campo get() = usuario?.rol.let { it != null && it != "cliente" }
+    private val casas = HashMap<String, Casa>()
+    fun casa(id: String) = casas.getOrPut("$id $campo") { Casa(id, campo) }
+    fun fija(id: String?) { mio = id; central.cofre.mio = id; Fuera.refresca(getApplication()) }
+    fun ponEscena(e: String?) { central.ponEscena(e); if (e != null) central.cofre.mio = null; vacia() }
+    /** Sube al empezar de nuevo: la portada vuelve a ser lo primero. */ var vez by mutableIntStateOf(0); private set
+    private var salida = 0L
+    /** Tras un rato fuera se abre por la portada; si fue un momento, donde se dejó. */
+    fun vuelve(): Boolean { val mucho = salida != 0L && SystemClock.elapsedRealtime() - salida > 3 * 60_000; salida = 0; if (mucho) { vez++; abierto = false }; return mucho }
+    fun alInicio() { vez++; abierto = false; central.cambio.value++ }
+    private fun vacia() { vez++; usuario = central.cofre.quien; filas = null; falla = null; puerta = null; mio = central.cofre.mio; casas.clear(); abierto = false; ahora = central.ahora(); buscado = "" }
+
+    private suspend fun lista(u: Usuario): Leido<List<Fila>> {
+        val c = u.rol != "cliente"
+        if (c) try { return central.pide(Rutas.FLOTA, Flota.serializer()).let { r -> Leido(r.v.sistemas.map { filaDe(it, true) }, r.ms, r.falla) } } catch (e: Falla) { if (e.porque != Porque.No) throw e }
+        return central.pide(Rutas.SISTEMAS, ListSerializer(Sistema.serializer())).let { r -> Leido(r.v.map { filaDe(it, c) }, r.ms, r.falla) }
+    }
+    private suspend fun deAntes() {
+        val u = usuario ?: return
+        filas = (if (u.rol != "cliente") central.deAntes(Rutas.FLOTA, Flota.serializer())?.v?.sistemas?.map { filaDe(it, true) } else null) ?: central.deAntes(Rutas.SISTEMAS, ListSerializer(Sistema.serializer()))?.v?.map { filaDe(it, campo) } ?: return
+    }
+    /** Quién está dentro y qué sistemas tiene. Mientras no se pueda, dice por qué y lo vuelve a intentar. */
+    suspend fun corre() {
+        central.despierta(); if (filas == null) deAntes()
+        while (true) {
+            ahora = central.ahora()
+            try {
+                val yo = central.pide(Rutas.YO, Usuario.serializer()); if (yo.falla == null && !central.deMentira) central.entra(yo.v)
+                usuario = yo.v; if (!central.deMentira) mio = central.cofre.mio
+                val l = lista(yo.v); filas = l.v; falla = l.falla ?: yo.falla; puerta = null
+                // Con uno solo no hay nada que elegir: es el suyo.
+                if (falla == null && !central.deMentira) l.v.singleOrNull()?.let { if (mio != it.id) fija(it.id) }
+                delay(60_000)
+            } catch (e: Falla) { if (e.fuera || filas == null) puerta = e.porque; falla = e; central.despierta(); delay(5_000) }
+        }
+    }
+    suspend fun vive(id: String) {
+        val q = casa(id)
+        while (true) try {
+            coroutineScope {
+                launch { central.nuevo.drop(1).collect { q.refresca(central); q.alDia(central) } }
+                launch { delay(1_500); q.semana(central); if (q.sistema?.tieneCalle != false) q.calle(central) }
+                q.vive(central, central.fuente::escucha, central.fuente.cadaMs)
+            }
+        } catch (e: Falla) { puerta = e.porque; return }
+    }
+    /** Al apagarse la pantalla o salir: lo que se estaba viendo pasa a las tarjetas y a la esfera. */
+    fun sale() { salida = SystemClock.elapsedRealtime(); mio?.let { id -> casas["$id $campo"]?.takeIf { it.lectura != null && it.falla == null }?.let(Fuera::pon) }; Fuera.refresca(getApplication()); central.limpia() }
+
+    /** Cambió quién está dentro: se empieza de nuevo. */
+    fun otraVez() { if (usuario?.id != central.cofre.quien?.id || puerta != null) vacia() }
+
+    // ── La sesión propia del reloj ──
+    val propia get() = !central.deMentira && central.propia()
+    var codigo by mutableStateOf<CodigoReloj?>(null); private set
+    private var pedido = 0L
+    /** De 1 a 0 en los diez minutos que vale. Solo es un dibujo: quien decide si venció es el servidor. */
+    fun queda() = if (codigo == null) 0f else 1f - (SystemClock.elapsedRealtime() - pedido) / 600_000f
+    /** Pide un código y espera a que lo escriban en el teléfono. Verdadero: ya está dentro. Falso: este servidor no da códigos. */
+    suspend fun empareja(): Boolean {
+        if (central.deMentira) { codigo = CodigoReloj("482913", "x", ""); pedido = SystemClock.elapsedRealtime() - 180_000; kotlinx.coroutines.awaitCancellation() }
+        codigo = null
+        while (true) try {
+            val c = central.servidor.pideCodigo(Build.MODEL ?: "Reloj"); codigo = c; pedido = SystemClock.elapsedRealtime()
+            while (true) {
+                delay(3_000)
+                val r = try { central.servidor.recoge(c.secreto) } catch (e: Falla) { if (e.estado == 429) { delay(e.espera.coerceAtLeast(3) * 1000L); continue } else if (e.porque == Porque.SinRed) continue else throw e }
+                r.sesion?.let { entro(it); return true }
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Falla) {
+            codigo = null
+            when { e.estado == 404 -> return false; e.estado == 410 -> Unit; else -> delay(e.espera.coerceAtLeast(4) * 1000L) }
+        }
+    }
+    /** Nulo si entró; si no, qué decir. */
+    suspend fun entra(correo: String, clave: String): String? = try { entro(central.servidor.entra(correo.trim(), clave)); null } catch (e: Falla) {
+        when { e.porque == Porque.SinRed -> "Sin internet"; e.estado == 401 || e.estado == 400 -> "Correo o clave incorrectos"; e.estado == 429 -> "Demasiados intentos. Espera un poco"; else -> "No se pudo entrar" }
+    }
+    private fun entro(s: Sesion) { central.cofre.guarda(s); central.entra(s.usuario); vacia(); central.cambio.value++; Fuera.refresca(getApplication()) }
+    suspend fun cierra() { central.servidor.sale(); central.olvida(); vacia(); central.cambio.value++; Fuera.refresca(getApplication()) }
+}

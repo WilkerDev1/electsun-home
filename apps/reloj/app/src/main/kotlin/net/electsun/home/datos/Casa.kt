@@ -1,0 +1,112 @@
+package net.electsun.home.datos
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
+import net.electsun.home.nucleo.Ahora
+import net.electsun.home.nucleo.Dia
+import net.electsun.home.nucleo.LATITUD
+import net.electsun.home.nucleo.LONGITUD
+import net.electsun.home.nucleo.ahoraDe
+import net.electsun.home.nucleo.diaDe
+import net.electsun.home.nucleo.zonaDe
+
+interface Pide {
+    fun ahora(): Long
+    suspend fun <T> deAntes(ruta: String, de: DeserializationStrategy<T>): Leido<T>?
+    suspend fun <T> pide(ruta: String, de: DeserializationStrategy<T>): Leido<T>
+}
+
+/** Todo lo que se sabe de un sistema, tal como va llegando. Las pantallas solo leen. */
+@Stable class Casa(val id: String, val campo: Boolean) {
+    var sistema by mutableStateOf<Sistema?>(null)
+    var lectura by mutableStateOf<Lectura?>(null)
+    var historia by mutableStateOf<Historia?>(null)
+    var pronostico by mutableStateOf<Pronostico?>(null)
+    var bateria by mutableStateOf<Bateria?>(null)
+    var alertas by mutableStateOf<List<Alerta>?>(null)
+    var semana by mutableStateOf<Historia?>(null)
+    var mes by mutableStateOf<Historia?>(null)
+    var calle by mutableStateOf<Calle?>(null)
+    /** Por qué lo que se ve es de antes; nula si está al día. */ var falla by mutableStateOf<Falla?>(null)
+    /** De cuándo es lo que se ve. */ var visto by mutableStateOf<Long?>(null)
+    /** Las rutas que no se pudieron leer nunca: su gráfica lo dice en vez de quedarse cargando. */
+    var perdidas by mutableStateOf<Set<String>>(emptySet())
+    var reloj by mutableStateOf(0L)
+
+    val zona get() = zonaDe(sistema?.zonaHoraria)
+    val ahora: Ahora by derivedStateOf {
+        val a = ahoraDe(lectura, sistema)
+        // Sin red, lo último guardado sigue a la vista con su hora; pasado un cuarto de hora ya no es «ahora».
+        if (falla != null && a.ms != null && reloj - a.ms > 15 * 60_000) a.copy(sol = null, casa = null, bateria = null, calle = null, soc = null, vieja = true) else a
+    }
+    val dia: Dia? by derivedStateOf { historia?.let { h -> diaDe(h, pronostico, zona, reloj, sistema?.latitud ?: LATITUD, sistema?.longitud ?: LONGITUD) } }
+    val frase: String get() = sistema?.situacion?.let { if (campo) it.fraseCampo.ifBlank { it.frase } else it.frase }.orEmpty()
+    /** El tope con el que se mide el sol: el inversor, o los paneles si no se sabe. */
+    val topeSolW: Double get() = ((listOfNotNull(sistema?.potenciaInversorKw, sistema?.potenciaKwp).minOrNull() ?: 5.0) * 1000).coerceAtLeast(500.0)
+
+    /** Una ruta: primero lo guardado, para no abrir en blanco, y luego lo nuevo. */
+    private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, pon: (T) -> Unit): Falla? {
+        if (vacia) p.deAntes(ruta, de)?.let { pon(it.v); if (visto == null) visto = it.ms }
+        return try {
+            val r = p.pide(ruta, de); pon(r.v); if (ruta in perdidas) perdidas -= ruta
+            r.falla.also { if (it == null) visto = maxOf(visto ?: 0, r.ms) }
+        } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.fuera) throw e; perdidas += ruta; e }
+    }
+
+    /** Lo que cambia por segundos. Lanza [Falla] si hay que volver a la entrada. */
+    suspend fun refresca(p: Pide) = coroutineScope {
+        reloj = p.ahora()
+        falla = listOf(
+            async { trae(p, Rutas.sistema(id), Sistema.serializer(), sistema == null) { sistema = it } },
+            async { trae(p, Rutas.ahora(id), Lectura.serializer().nullable, lectura == null) { lectura = it } },
+        ).awaitAll().firstOrNull { it != null && it.porque != Porque.No }
+    }
+    /** Lo que cambia por minutos: el día, los avisos y la batería. */
+    suspend fun alDia(p: Pide) = coroutineScope {
+        reloj = p.ahora()
+        listOf(
+            async { trae(p, Rutas.historia(id, "dia", diaDe(p.ahora(), zona)), Historia.serializer(), historia == null) { historia = it } },
+            async { trae(p, Rutas.alertas(id), ListSerializer(Alerta.serializer()), alertas == null) { alertas = it } },
+            async { if (sistema?.tieneBateria != false) trae(p, Rutas.bateria(id), Bateria.serializer(), bateria == null) { bateria = it } },
+            async { trae(p, Rutas.pronostico(id), Pronostico.serializer(), pronostico == null) { pronostico = it } },
+        ).awaitAll()
+    }
+    /** Lo que se pide al llegar a cada gráfica. */
+    suspend fun semana(p: Pide) { trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } }
+    suspend fun mes(p: Pide) { trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
+    suspend fun calle(p: Pide) { trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
+    suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
+
+    /** Con la pantalla encendida: el vivo si lo hay y, si no, preguntar de vez en cuando. Se cancela al salir. */
+    suspend fun vive(p: Pide, escucha: suspend (String, (String, String) -> Unit) -> Boolean, cadaMs: Long) = coroutineScope {
+        refresca(p); alDia(p)
+        async { while (true) { delay(5 * 60_000); alDia(p) } }
+        async { while (true) { delay(30_000); reloj = p.ahora() } }
+        while (true) {
+            val oye = try { escucha(id) { e, d -> llega(e, d) } } catch (e: Falla) { if (e.fuera) throw e; false }
+            // El vivo se cortó o no hay: se pregunta, y se vuelve a intentar.
+            repeat(if (oye) 1 else 6) { delay(cadaMs); refresca(p) }
+        }
+    }
+    private fun llega(evento: String, d: String) {
+        runCatching {
+            when (evento) {
+                "lectura" -> lectura = json.decodeFromString<Lectura>(d)
+                "situacion" -> sistema = sistema?.copy(situacion = json.decodeFromString(d))
+                "monitoreo" -> sistema = sistema?.copy(monitoreo = json.decodeFromString<Monitoreo?>(d))
+                "alerta" -> { val a = json.decodeFromString<Alerta>(d); alertas = (alertas.orEmpty().filter { it.id != a.id } + listOfNotNull(a.takeIf { it.hasta == null })) }
+            }
+        }
+    }
+}

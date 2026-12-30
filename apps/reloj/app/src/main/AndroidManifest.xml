@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.type.watch" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <queries>
+        <intent><action android:name="android.support.wearable.input.action.REMOTE_INPUT" /></intent>
+    </queries>
+    <application android:enableOnBackInvokedCallback="true" android:label="@string/app" android:icon="@mipmap/ic_lanzador" android:roundIcon="@mipmap/ic_lanzador_redondo" android:theme="@style/Tema" android:allowBackup="false" android:supportsRtl="false" android:usesCleartextTraffic="${textoClaro}">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <uses-library android:name="com.google.android.wearable" android:required="true" />
+        <activity android:name=".Principal" android:exported="true" android:launchMode="singleTop" android:taskAffinity="" android:theme="@style/Tema.Arranque">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <!-- El teléfono avisa de quién está dentro y de que algo cambió. -->
+        <service android:name=".datos.OyeTelefono" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/electsun" />
+            </intent-filter>
+        </service>
+        <service android:name=".fuera.TarjetaAhora" android:exported="true" android:label="@string/tarjeta_ahora" android:description="@string/tarjeta_ahora_dice" android:icon="@mipmap/ic_lanzador" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/previa_ahora" />
+        </service>
+        <service android:name=".fuera.TarjetaSemana" android:exported="true" android:label="@string/tarjeta_semana" android:description="@string/tarjeta_semana_dice" android:icon="@mipmap/ic_lanzador" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/previa_semana" />
+        </service>
+        <service android:name=".fuera.DeBateria" android:exported="true" android:label="@string/c_bateria" android:icon="@drawable/ic_bateria" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE,SHORT_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
+        </service>
+        <service android:name=".fuera.DeSol" android:exported="true" android:label="@string/c_sol" android:icon="@drawable/ic_sol" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
+        </service>
+        <service android:name=".fuera.DeHoy" android:exported="true" android:label="@string/c_hoy" android:icon="@drawable/ic_sol" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="RANGED_VALUE,SHORT_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
+        </service>
+        <service android:name=".fuera.DeCasa" android:exported="true" android:label="@string/c_casa" android:icon="@drawable/ic_casa" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="SHORT_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
+        </service>
+        <service android:name=".fuera.DeFrase" android:exported="true" android:label="@string/c_frase" android:icon="@drawable/ic_sol" android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter><action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" /></intent-filter>
+            <meta-data android:name="android.support.wearable.complications.SUPPORTED_TYPES" android:value="LONG_TEXT" />
+            <meta-data android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS" android:value="900" />
+        </service>
+    </application>
+</manifest>

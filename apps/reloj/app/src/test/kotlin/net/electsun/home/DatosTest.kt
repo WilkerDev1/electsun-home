@@ -1,0 +1,66 @@
+package net.electsun.home
+
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
+import net.electsun.home.datos.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
+
+private fun falla(p: Porque, que: suspend () -> Unit) = try { runBlocking { que() }; fail("tenía que fallar con $p") } catch (e: Falla) { assertEquals(p, e.porque) }
+
+class JsonTest {
+    @Test fun `un campo nuevo se ignora y uno que falta queda nulo`() {
+        val s = json.decodeFromString<Sistema>("""{"id":"a","nombre":"Casa Demo","algoNuevo":{"x":[1]},"potenciaKwp":null,"situacion":{"frase":"Con la batería","tono":"raro","bateria":"no_tiene","autonomiaMin":null}}""")
+        assertEquals("Casa Demo", s.nombre); assertNull(s.potenciaKwp); assertFalse(s.tieneBateria); assertTrue(s.tieneCalle); assertNull(s.situacion.autonomiaMin)
+    }
+    @Test fun `un dato trae valor o motivo`() { val d = json.decodeFromString<Dato>("""{"valor":null,"motivo":"sin_datos"}"""); assertNull(d.valor); assertEquals("sin_datos", d.motivo); assertTrue(json.decodeFromString<Dato>("""{"valor":3.5,"tipo":"estimado"}""").aproximado) }
+    @Test fun `los valores pueden ser números o palabras`() { val l = json.decodeFromString<Lectura>("""{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":4812,"inversor.estado":"en_red","x":true}}"""); assertEquals(4812.0, l.numero("pv.potencia")!!, 0.0); assertEquals("en_red", l.texto("inversor.estado")); assertNull(l.numero("inversor.estado")); assertNull(l.numero("no.esta")) }
+    @Test fun `la lista vacía es una lista`() = assertTrue(json.decodeFromString(ListSerializer(Sistema.serializer()), "[]").isEmpty())
+}
+
+class SobreTest {
+    private fun sobre(t: String) = ByteArrayOutputStream().also { s -> GZIPOutputStream(s).use { it.write(t.toByteArray()) } }.toByteArray()
+    @Test fun `lo que contesta el teléfono`() {
+        assertEquals("""[{"id":"á"}]""", abreSobre(sobre("""{"v":1,"estado":200,"cuerpo":[{"id":"á"}]}"""))); assertEquals("null", abreSobre(sobre("""{"v":1,"estado":200,"cuerpo":null}""")))
+        falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":0,"cuerpo":null}""")) }; falla(Porque.NadieDentro) { abreSobre(sobre("""{"v":1,"estado":401,"cuerpo":null}""")) }; falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":503}""")) }; falla(Porque.No) { abreSobre(sobre("""{"v":1,"estado":403,"cuerpo":{"error":"x"}}""")) }
+    }
+    @Test fun `la petición lleva la ruta tal cual`() = assertEquals("""{"v":1,"ruta":"/sistemas/a/historia?periodo=dia&fecha=2026-12-29"}""", peticion("/sistemas/a/historia?periodo=dia&fecha=2026-12-29").decodeToString())
+    @Test fun `las rutas solo llevan los signos que el teléfono deja pasar`() { val id = "11111111-1111-4111-8111-111111111111"; val f = java.time.LocalDate.of(2026, 12, 29); for (r in listOf(Rutas.YO, Rutas.SISTEMAS, Rutas.FLOTA, Rutas.sistema(id), Rutas.ahora(id), Rutas.historia(id, "mes", f, true), Rutas.bateria(id), Rutas.calle(id), Rutas.pronostico(id), Rutas.alertas(id))) { assertTrue(r, Regex("/[a-z0-9/-]+(\\?[A-Za-z0-9=&_.,-]+)?").matches(r)); assertTrue(r.length <= 256) } }
+    @Test fun `quién hay dentro, y cuándo no se sabe`() { val s = json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":true,"usuario":null,"cuando":1}"""); assertTrue(s.dentro); assertNull(s.usuario); assertFalse(json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":false}""").dentro) }
+}
+
+/** El camino de los datos: el teléfono primero; la sesión del reloj, solo si él falta. */
+class CaminoTest {
+    private class De(val nombre: String, var que: () -> String) : Fuente { var veces = 0; override suspend fun lee(ruta: String): String { veces++; return que().also { if (it == "nunca") awaitCancellation() } } }
+    private var hora = 0L
+    private fun real(t: De, s: De, propia: Boolean) = Real(t, s, { propia }, { hora })
+    @Test fun `con teléfono, no se toca el servidor`() { val t = De("t") { "t" }; val s = De("s") { "s" }; assertEquals("t", runBlocking { real(t, s, true).lee("/yo") }); assertEquals(0, s.veces) }
+    @Test fun `sin teléfono y con sesión propia, el servidor, y no se le vuelve a esperar en un minuto`() {
+        val t = De("t") { throw Falla(Porque.SinTelefono) }; val s = De("s") { "s" }; val r = real(t, s, true)
+        runBlocking { assertEquals("s", r.lee("/yo")); r.lee("/yo"); assertEquals(1, t.veces); hora = 61_000; r.lee("/yo"); assertEquals(2, t.veces); r.despierta(); r.lee("/yo"); assertEquals(3, t.veces) }
+    }
+    @Test fun `sin sesión propia, se dice qué falta`() { for (p in listOf(Porque.SinTelefono, Porque.SinApp, Porque.NadieDentro)) falla(p) { real(De("t") { throw Falla(p) }, De("s") { "s" }, false).lee("/yo") } }
+    @Test fun `un teléfono que no contesta deja paso a los cuatro segundos`() { val a = System.nanoTime(); assertEquals("s", runBlocking { real(De("t") { "nunca" }, De("s") { "s" }, true).lee("/yo") }); assertEquals(4.0, (System.nanoTime() - a) / 1e9, 0.7) }
+    @Test fun `lo que no deja el servidor por el teléfono tampoco se pide por la otra puerta`() { val s = De("s") { "s" }; falla(Porque.No) { real(De("t") { throw Falla(Porque.No, 403) }, s, true).lee("/flota") }; assertEquals(0, s.veces); assertEquals("s", runBlocking { real(De("t") { throw Falla(Porque.No, 413) }, s, true).lee("/flota") }) }
+}
+
+/** Lo que se ve de un sistema cuando algo falla. */
+class CasaTest {
+    private class De(var hora: Long, var que: (String) -> String) : Pide {
+        override fun ahora() = hora
+        override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = null
+        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>) = que(ruta).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), 0, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
+    }
+    private val inicio = java.time.Instant.parse("2026-12-29T16:00:00Z").toEpochMilli()
+    private fun datos(r: String) = if (r.endsWith("/ahora")) """{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":3000,"bateria.soc":80}}""" else """{"id":"a","situacion":{"frase":"x","fraseCampo":"y","tono":"bien"}}"""
+    @Test fun `sin red, lo guardado vale un cuarto de hora y después deja de ser ahora`() = runBlocking {
+        val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); assertEquals(3000.0, c.ahora.sol!!, 0.0); assertNull(c.falla); assertEquals("y", c.frase)
+        p.que = { "!" + datos(it) }; p.hora = inicio + 10 * 60_000; c.refresca(p); assertNotNull(c.falla); assertEquals(3000.0, c.ahora.sol!!, 0.0)
+        p.hora = inicio + 16 * 60_000; c.refresca(p); assertNull(c.ahora.sol); assertNull(c.ahora.soc); assertTrue(c.ahora.vieja); assertEquals(inicio, c.ahora.ms)
+    }
+    @Test fun `una sesión vencida sale hasta la entrada`() = falla(Porque.Vencida) { Casa("a", false).refresca(De(0) { throw Falla(Porque.Vencida, 401) }) }
+    @Test fun `una gráfica que no llega no tumba las demás`() = runBlocking { val c = Casa("a", false); c.alDia(De(inicio) { if ("alertas" in it) "[]" else throw Falla(Porque.No, 500) }); assertEquals(0, c.alertas!!.size); assertEquals(3, c.perdidas.size) }
+}

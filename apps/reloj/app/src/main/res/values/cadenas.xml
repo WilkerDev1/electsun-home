@@ -1,0 +1,12 @@
+<resources>
+    <string name="app">Electsun Home</string>
+    <string name="tarjeta_ahora">Ahora</string>
+    <string name="tarjeta_ahora_dice">El sol, la batería y la casa en este momento</string>
+    <string name="tarjeta_semana">7 días</string>
+    <string name="tarjeta_semana_dice">Lo que dio el sol cada día</string>
+    <string name="c_bateria">Batería</string>
+    <string name="c_sol">Sol ahora</string>
+    <string name="c_hoy">Sol de hoy</string>
+    <string name="c_casa">Casa ahora</string>
+    <string name="c_frase">Cómo va el sistema</string>
+</resources>
