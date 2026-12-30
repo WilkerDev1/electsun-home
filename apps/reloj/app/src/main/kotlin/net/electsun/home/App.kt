@@ -127,7 +127,7 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
 @Composable private fun Sistema(v: Vista, id: String, nav: NavHostController, dormida: Boolean) {
     val q = v.casa(id); val bloques = bloquesDe(q); val e = key(v.vez) { rememberPagerState { bloques.size } }
     // En el flujo, los puntos caerían sobre la cifra de la casa.
-    VerticalPagerScaffold(e, pageIndicator = { if (bloques.getOrNull(e.currentPage) != Bloque.Flujo) VerticalPageIndicator(e) }, pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec) {
+    Box(Modifier.fillMaxSize().bloqueABloque(e)) { VerticalPagerScaffold(e, pageIndicator = { if (bloques.getOrNull(e.currentPage) != Bloque.Flujo) VerticalPageIndicator(e) }, pageIndicatorAnimationSpec = PagerScaffoldDefaults.FadeOutAnimationSpec) {
         VerticalPager(e, key = { bloques.getOrNull(it) ?: it }) { n ->
             val b = bloques.getOrNull(n) ?: return@VerticalPager; val seVe = e.currentPage == n && !dormida
             AnimatedPage(n, e) { ScreenScaffold(timeText = { }) {
@@ -142,7 +142,7 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
                 }
             } }
         }
-    }
+    } }
 }
 /** Sin nada dentro, el bloque no se abre. */
 private fun hayDetalle(q: Casa, b: Bloque) = when (b) { Bloque.Dia, Bloque.Bateria -> q.dia?.hayAlgo() == true; Bloque.Flujo -> q.historia?.origenConsumo != null; Bloque.Semana -> q.semana != null; Bloque.Paneles -> q.pronostico?.motivo == null && !q.pronostico?.dias.isNullOrEmpty(); Bloque.Calle -> q.calle != null; Bloque.Inversor -> q.lectura != null; else -> true }

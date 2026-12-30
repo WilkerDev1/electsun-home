@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // Siempre por debajo de 7000: si alguien abre este APK en el teléfono, Android lo rechaza en vez de pisar la app.
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 101
+        versionName = "0.1.1"
         androidResources.localeFilters += listOf("es")
     }
     signingConfigs {

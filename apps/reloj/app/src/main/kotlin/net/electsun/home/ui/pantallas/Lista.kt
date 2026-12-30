@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
-import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
@@ -57,7 +56,7 @@ private fun formaDe(e: String) = when (e) { "falla" -> Formas.estallido; "aviso"
     val s = rememberTransformingLazyColumnState(); val spec = rememberTransformationSpec()
     val ve = remember(filas, mio, texto) { ordena(busca(filas, texto), mio) }; val cuenta = remember(filas) { filas.groupingBy { it.estado }.eachCount() }
     ScreenScaffold(scrollState = s) { p ->
-        TransformingLazyColumn(state = s, contentPadding = p, verticalArrangement = Arrangement.spacedBy(4.dp), rotaryScrollableBehavior = RotaryScrollableDefaults.snapBehavior(s)) {
+        TransformingLazyColumn(state = s, contentPadding = p, verticalArrangement = Arrangement.spacedBy(4.dp), rotaryScrollableBehavior = giroDeLista(s)) {
             item(key = "cabeza") { Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) {
                 CifraUnidad(numero(ve.size.toDouble(), 0), if (texto.isNotBlank()) "de ${filas.size}" else if (ve.size == 1) "sistema" else "sistemas", 32.sp, C.tinta, tenue = C.tinta2, parte = 0.45f, rueda = false)
                 Tira(cuenta, Modifier.width(128.dp).height(9.dp))
