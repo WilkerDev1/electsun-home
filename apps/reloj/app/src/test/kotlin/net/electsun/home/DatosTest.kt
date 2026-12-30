@@ -136,6 +136,11 @@ class CasaTest {
         pedidas.clear(); p.hora += 10 * 60_000; repeat(3) { c.pasado(p, f) }; assertEquals(1, pedidas.count { "/historia" in it })
         p.que = { throw Falla(Porque.SinRed) }; c.pasado(p, f.minusDays(4)); assertNull(c.diaEn(f.minusDays(4))); assertTrue(c.perdido(f.minusDays(4), false)); assertFalse(c.perdido(f, false))
     }
+    @Test fun `al ir muy atrás se sueltan días, pero nunca ayer`() = runBlocking {
+        val p = De(java.time.Instant.parse("2026-12-30T05:15:00Z").toEpochMilli()) { r -> if ("/historia" in r) deDia(r.substringAfter("fecha="), 7) else if ("alertas" in r) "[]" else if ("/pronostico" in r || "/bateria" in r) "{}" else datos(r) }
+        val c = Casa("a", true); c.refresca(p); (1L..20L).forEach { c.pasado(p, c.hoy.minusDays(it)) }
+        assertNotNull(c.diaEn(c.hoy.minusDays(1))); assertNull(c.diaEn(c.hoy.minusDays(2))); assertNotNull(c.diaEn(c.hoy.minusDays(20))); assertEquals(c.hoy.minusDays(1), c.abreEn)
+    }
     @Test fun `al irse la luz se vuelven a pedir los cortes`() = runBlocking {
         var cortes = 0; var luz = "con_luz"; val p = De(inicio) { r -> when { "/calle" in r -> """{"desde":"2026-12-01","hasta":"2026-12-29","apagones":{"valor":${cortes++}}}"""; "/sistemas/a" == r -> """{"id":"a","situacion":{"calle":"$luz","tono":"bien"}}"""; "/ahora" in r -> datos(r); else -> throw Falla(Porque.No, 500) } }
         val c = Casa("a", true); c.calle(p); assertEquals(1, cortes)

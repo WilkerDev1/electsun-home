@@ -152,9 +152,9 @@ private const val DIAS_EN_MEMORIA = 12
     suspend fun pasado(p: Pide, f: LocalDate) = unaVez(p, Rutas.historia(id, "dia", f), f, Historia.serializer(), pasados) { enteroDe(it, f) }
     suspend fun stringsPasado(p: Pide, f: LocalDate) = unaVez(p, Rutas.strings(id, f), f, StringsDia.serializer(), stringsPasados) { it }
     private suspend fun <T, V> unaVez(p: Pide, ruta: String, f: LocalDate, de: KSerializer<T>, en: MutableMap<LocalDate, V>, haz: (T) -> V) {
-        // El servidor cierra el día unos minutos después de la medianoche.
+        // El servidor cierra el día unos minutos después de la medianoche. Ayer no sale de la memoria: de madrugada es donde se abre.
         if (f in en && (llego[ruta] ?: 0) > medianoche(f.plusDays(1), zona) + 10 * 60_000) return
-        trae(p, ruta, de, f !in en, 0) { en[f] = haz(it); if (en.size > DIAS_EN_MEMORIA) en.keys.maxByOrNull { x -> kotlin.math.abs(x.toEpochDay() - f.toEpochDay()) }?.let(en::remove) }
+        trae(p, ruta, de, f !in en, 0) { en[f] = haz(it); if (en.size > DIAS_EN_MEMORIA) en.keys.filter { x -> x != hoy.minusDays(1) }.maxByOrNull { x -> kotlin.math.abs(x.toEpochDay() - f.toEpochDay()) }?.let(en::remove) }
     }
     /** Mientras hoy no tiene qué enseñar, lo de ayer. */
     private suspend fun ayer(p: Pide) { if (amanece && historia != null) return; val f = hoy.minusDays(1); pasado(p, f); if (sistema?.strings?.isNotEmpty() == true) stringsPasado(p, f) }
