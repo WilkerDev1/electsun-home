@@ -13,8 +13,8 @@ const nada = { replaceState: () => {} }
 
 describe('los enlaces de la app', () => {
   it('la lista es la de las pantallas de los tres papeles, el inicio, vincular y la clave', () => {
-    // La ficha es `/sistemas/<id>`, que el cliente no tiene en su menú. `/como/…` se deja fuera a propósito: es mirar como otro, no una pantalla que se manda.
-    expect([...LISTA].sort()).toEqual([...new Set(['', 'vincular', 'acceso', 'sistemas', ...Object.values(RUTAS).flat()])].sort())
+    // La ficha es `/sistemas/<id>`, que el cliente no tiene en su menú. `/como/…` se deja fuera a propósito: es mirar como otro, no una pantalla que se manda. `misavisos` tampoco: son los ajustes de uno.
+    expect([...LISTA].sort()).toEqual([...new Set(['', 'vincular', 'acceso', 'sistemas', ...Object.values(RUTAS).flat().filter((r) => r !== 'misavisos')])].sort())
   })
   it('el manifiesto que va a git tiene exactamente esos caminos, sin servidor escrito y sin esquema propio', () => {
     const m = fs.readFileSync(path.resolve(import.meta.dirname, '../../movil/src-tauri/gen/android/app/src/main/AndroidManifest.xml'), 'utf8')

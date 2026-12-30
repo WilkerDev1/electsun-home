@@ -20,7 +20,12 @@ export interface Instala { estado: 'pide' | 'bien' | 'mal'; mensaje: string | nu
 /** El permiso de la cámara: `no`, sin él pero Android todavía pregunta; `nunca`, ya solo se cambia en los ajustes. */
 export type PermisoCamara = 'dado' | 'no' | 'nunca'
 
+/** El permiso de los avisos, qué canales tiene encendidos Android y si al teléfono se le puede despertar o pregunta él cada rato. */
+export type CanalAvisos = 'mio' | 'grave' | 'aviso' | 'trabajo' | 'silencio'
+export interface EstadoAvisos { permiso: PermisoCamara; canales: Partial<Record<CanalAvisos, boolean>>; despierta: boolean }
+
 interface Nativo {
+  avisos?: { estado: () => Promise<EstadoAvisos>; pide: () => Promise<unknown>; ajustes: (canal?: CanalAvisos) => Promise<unknown>; mira: () => Promise<unknown> }
   /** Desde la app 0.4.0: con un binario de antes no están. */
   camara?: { estado: () => Promise<PermisoCamara>; ajustes: () => Promise<unknown> }
   enlace?: { toma: () => Promise<string | null> }
@@ -59,6 +64,16 @@ export const camara = {
   /** Nulo en el navegador y en una app que no lo diga. */
   estado: () => pide<PermisoCamara | null>((n) => n.camara!.estado(), null),
   ajustes: () => pide<unknown>((n) => n.camara!.ajustes(), null),
+}
+export const avisos = {
+  /** El binario sabe avisar. Uno de antes, no. */
+  hay: !!N?.avisos,
+  estado: () => pide<EstadoAvisos | null>((n) => n.avisos!.estado(), null),
+  /** Saca la pregunta de Android. */
+  pide: () => pide<unknown>((n) => n.avisos!.pide(), null),
+  ajustes: (canal?: CanalAvisos) => pide<unknown>((n) => n.avisos!.ajustes(canal), null),
+  /** Pregunta ya al servidor si hay algo que enseñar. */
+  mira: () => pide<unknown>((n) => n.avisos!.mira(), null),
 }
 /** La ruta del enlace de fuera con el que se abrió o se llamó a la app; se da una sola vez. Ya viene comprobada por el binario. */
 export const tomaEnlace = () => pide<string | null>((n) => n.enlace!.toma(), null)

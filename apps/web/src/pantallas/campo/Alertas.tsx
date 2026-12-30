@@ -7,7 +7,7 @@ import { diaFlota, estadoDe, sistemaDe } from '../../datos/flota.ts'
 import { Hace } from '../../graficas/comun'
 import { Traza } from '../../graficas/Traza'
 import { Icono } from '../../iconos'
-import { Carga } from '../../ui/base'
+import { BotonIcono, Carga } from '../../ui/base'
 import { Fichas, TablaA, type ColA } from '../admin/comun'
 import { Marco, useSel } from '../admin/Pantallas'
 import { Prueba } from '../sistema/Diagnostico'
@@ -24,7 +24,7 @@ type Pestana = 'ahora' | 'paso'
 type Filas = { L: Alerta[]; mas: boolean } | string | null
 
 export function Alertas() {
-  const { ancha, papel, ver } = usar(), [p, cambiar] = useState<Pestana>('ahora'), [g, ponG] = useState(''), [que, ponQue] = useState(''), [zona, ponZona] = useState(''), [tec, ponTec] = useState(''), [q, escribir] = useState(''), [tandas, mas] = useState(1), Q = useReposo(q.trim())
+  const { ancha, papel, ver, ir } = usar(), [p, cambiar] = useState<Pestana>('ahora'), [g, ponG] = useState(''), [que, ponQue] = useState(''), [zona, ponZona] = useState(''), [tec, ponTec] = useState(''), [q, escribir] = useState(''), [tandas, mas] = useState(1), Q = useReposo(q.trim())
   const A = alertasAhora(), V = useMemo(() => (A ?? []).filter((a) => (!g || a.gravedad === g) && (!que || a.que === que || (que === 'averiado' && a.S.some((s) => s.marcado !== undefined))) && a.S.some((s) => (!zona || s.provincia === zona) && (!tec || s.tecnico?.id === tec) && casa(q, s.nombre, s.sector, s.provincia, s.x?.cliente, a.titulo))), [A, g, que, zona, tec, q])
   const P: Filas = p === 'ahora' ? (A ? { L: V, mas: false } : null) : alertasPasadas({ ...(g && { gravedad: g as Gravedad }), ...(que && { que: que as Que }), ...(zona && { provincia: zona }), ...(tec && { tecnico: tec }), q: Q }, tandas), L = P && typeof P === 'object' ? P.L : []
   const [id, elegir, cerrar] = useSel(L[0]?.id ?? null), a = L.find((x) => x.S.some((s) => s.id === id)) ?? A?.find((x) => x.S.some((s) => s.id === id)) ?? (ancha && ver.de ? L[0] : undefined), orden = useMemo(() => new Map(L.map((x, i) => [x.id, i])), [L]) // eslint-disable-line react/exhaustive-deps
@@ -40,7 +40,7 @@ export function Alertas() {
   const filtros = <div className="ca-fil" role="group" aria-label="Filtrar"><Elige que="Gravedad" v={g} poner={limpia(ponG)} de={(Object.keys(GRAVEDAD) as Gravedad[]).sort((x, y) => PESO[x] - PESO[y]).map((v) => ({ v, t: GRAVEDAD[v], dibujo: <i className={`ht-p alt-g ${v}`} /> }))} /><Elige que="Qué es" v={que} poner={limpia(ponQue)} de={(Object.keys(QUE) as Que[]).filter((k) => p === 'ahora' || k !== 'averiado').map((v) => ({ v, t: QUE[v].t, dibujo: <Icono n={QUE[v].n} t={20} /> }))} /><Elige que="Zona" v={zona} poner={limpia(ponZona)} de={zonas().map((v) => ({ v, t: v }))} />{papel === 'admin' && <Elige que="Técnico" v={tec} poner={limpia(ponTec)} de={tecnicosDeFlota().map((t) => ({ v: t.id, t: t.nombre }))} />}</div>
   const hay = !!(g || que || zona || tec || q), lista = typeof P === 'string' ? <Espera mal={P} /> : <div className="bloque ad-crece"><TablaA key={p} L={L} cols={cols} orden={['que', 1]} sel={ancha ? a?.id ?? null : null} elegir={elegir} nombre="Alertas" archivo="alertas" sabe={!!P} vacio={hay ? 'Nada con ese filtro' : p === 'ahora' ? 'Todo en orden' : 'Aún no ha pasado nada'} fin={P?.mas ? () => mas(tandas + 1) : undefined}
     cabeza={<>{ancha && fichas}<Busca v={q} poner={(v) => { escribir(v); mas(1) }} que="Sistema o problema" />{filtros}</>} fila={(x) => ({ vista: <Cara a={x} t={46} />, nombre: cuantos(x) > 1 ? x.donde : x.S[0]!.nombre, sub: cuantos(x) > 1 ? `${x.titulo}, ${cuantos(x)} sistemas` : x.titulo, der: <b className="n">{corto(x.lapso) || '—'}</b>, bajo: <span className="tinta2">{x.cuando.replace(/^Hoy, /, '')}</span> })} /></div>
-  return <Marco titulo="Alertas" nombre="Alerta" clase="ca av" cerrar={cerrar} barra={ancha ? undefined : fichas} lista={lista} detalle={a ? <Detalle key={a.id} a={a} /> : null} />
+  return <Marco titulo="Alertas" nombre="Alerta" clase="ca av" cerrar={cerrar} barra={<div className="fila avs-al">{!ancha && fichas}<BotonIcono n="ajustes" nombre="Qué me avisa" chico={!ancha} onClick={() => ir({ id: 'misavisos' })} /></div>} lista={lista} detalle={a ? <Detalle key={a.id} a={a} /> : null} />
 }
 
 /** La de un solo sistema es la misma ficha que en todas partes. Lo que no es una alerta del servidor (marcado a mano, o que no se lee) sigue con lo suyo. */

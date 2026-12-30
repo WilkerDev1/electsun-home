@@ -12,6 +12,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Con esta clave guardan las pantallas la sesión. */
+internal const val SESION = "electsun.sesion"
 private const val LLAVE = "electsun.secreto"
 private const val ALMACEN = "AndroidKeyStore"
 private const val CIFRADO = "AES/GCM/NoPadding"

@@ -21,6 +21,7 @@
     "recorrido:tema": "node herramientas/recorrido-tema.mjs",
     "recorrido:mapa": "node herramientas/recorrido-mapa.mjs",
     "recorrido:historial": "node herramientas/recorrido-historial.mjs",
+    "recorrido:avisos": "node herramientas/recorrido-avisos.mjs",
     "recorrido:gestos": "node herramientas/recorrido-gestos.mjs",
     "grabar": "node herramientas/grabar.mjs"
   },

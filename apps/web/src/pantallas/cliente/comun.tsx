@@ -20,10 +20,10 @@ export function BarraCliente() {
     <button type="button" className="flota-f" onClick={() => navega(c, 'pedir', 'Pedir servicio')} aria-label="Pedir servicio"><Insignia n="llave" de="cuadrado" a="galleta4" t={64} fondo="var(--sol)" tinta="#2B1700" icono={27} /></button></nav>
 }
 /** El armazón de una sección del cliente. `barra`: lo que manda en toda la pantalla (el periodo); en el teléfono se queda arriba al bajar. */
-export function Seccion({ titulo, barra, clase = '', panel, children }: { titulo: string; barra?: ReactNode; clase?: string; /** Se puede personalizar. */ panel?: Mandos; children: ReactNode }) {
+export function Seccion({ titulo, barra, clase = '', panel, atras, children }: { titulo: string; /** A dónde lleva «Volver»; sin decirlo, al inicio. */ atras?: () => void; barra?: ReactNode; clase?: string; /** Se puede personalizar. */ panel?: Mandos; children: ReactNode }) {
   const { ancha, ir, ponerMenu, ahora } = usar(), { senal } = useSenal()
   if (ancha) return <Escritorio titulo={titulo} barra={barra} panel={panel}><div className={`sc ${clase}`}>{children}</div><Capas /></Escritorio>
-  return <div className="adm-m con-barra sc-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre="Volver al inicio" onClick={() => ir({ id: 'inicio' })} /><h1 className="titular">{titulo}{!senal && <small className="sc-sinred"><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
+  return <div className="adm-m con-barra sc-m"><header className="adm-mb"><BotonIcono n="izquierda" nombre={atras ? 'Volver' : 'Volver al inicio'} onClick={atras ?? (() => ir({ id: 'inicio' }))} /><h1 className="titular">{titulo}{!senal && <small className="sc-sinred"><Icono n="sindatos" t={13} />{reloj(ahora)}</small>}</h1><BotonIcono n="menu" nombre="Menú" onClick={() => ponerMenu(true)} /></header>
     {barra && <div className="adm-mh">{barra}</div>}<main className={`adm-mc ${clase}`}>{children}</main><BarraCliente /><Capas /></div>
 }
 const FALTA: Record<Exclude<Falta, null | 'cargando'>, (que: string) => [string, string]> = { sinred: () => ['Sin guardar en este aparato', segunFalla('Sale en cuanto vuelva la conexión.', 'Sale en cuanto Electsun responda.')], fallo: () => ['No se pudo cargar', 'Se vuelve a pedir en un minuto.'], nada: () => ['Aún no hay lecturas', ''] }

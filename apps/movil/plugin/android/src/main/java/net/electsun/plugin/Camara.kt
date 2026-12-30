@@ -18,12 +18,11 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 
-private const val PREFERENCIAS = "electsun.camara"
 private const val HUBO_UN_NO = "hubo_un_no"
 
-/** El permiso de la cámara. Se pide al usarla, nunca al abrir la app. */
-class Permiso(private val activity: Activity) {
-    fun dado() = activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+/** Un permiso que se pide al usarlo, nunca al abrir la app: el de la cámara y el de los avisos. */
+class Permiso(private val activity: Activity, private val cual: String = Manifest.permission.CAMERA, private val apunta: String = "electsun.camara") {
+    fun dado() = activity.checkSelfPermission(cual) == PackageManager.PERMISSION_GRANTED
 
     /**
      * `dado`; `no`, sin permiso pero Android todavía pregunta; `nunca`, ya no pregunta y solo se cambia en los ajustes.
@@ -32,12 +31,12 @@ class Permiso(private val activity: Activity) {
      * mirando al volver de su ventana (`onResume`). Cerrar la ventana sin contestar no cuenta.
      */
     fun estado(): String {
-        val notas = activity.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)
+        val notas = activity.getSharedPreferences(apunta, Context.MODE_PRIVATE)
         if (dado()) {
             if (notas.contains(HUBO_UN_NO)) notas.edit().remove(HUBO_UN_NO).apply()
             return "dado"
         }
-        if (activity.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+        if (activity.shouldShowRequestPermissionRationale(cual)) {
             notas.edit().putBoolean(HUBO_UN_NO, true).apply()
             return "no"
         }

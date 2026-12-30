@@ -22,6 +22,10 @@
     "electsun:allow-camara-estado",
     "electsun:allow-camara-ajustes",
     "electsun:allow-enlace-toma",
-    "electsun:allow-subida-pendiente"
+    "electsun:allow-subida-pendiente",
+    "electsun:allow-avisos-estado",
+    "electsun:allow-avisos-pide",
+    "electsun:allow-avisos-ajustes",
+    "electsun:allow-avisos-mira"
   ]
 }

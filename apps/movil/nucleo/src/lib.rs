@@ -1,4 +1,4 @@
-//! Las actualizaciones de la app, sin nada de Android ni de Tauri: se prueban en cualquier máquina.
+//! Lo de la app que no depende de Android ni de Tauri, sobre todo las actualizaciones: se prueba en cualquier máquina.
 //!
 //! Nada entra sin la firma de la clave que lleva el binario. Lo que se baja se comprueba entero antes de usarlo, y un
 //! paquete nuevo arranca a prueba: si las pantallas no dicen «listo», al abrir otra vez vuelve el de antes.
@@ -6,6 +6,7 @@
 pub mod actualiza;
 pub mod almacen;
 pub mod archivos;
+pub mod avisos;
 pub mod enlace;
 pub mod manifiesto;
 pub mod paquete;
