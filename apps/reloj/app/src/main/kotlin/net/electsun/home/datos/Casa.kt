@@ -42,6 +42,7 @@ interface Pide {
     var semana by mutableStateOf<Historia?>(null)
     var mes by mutableStateOf<Historia?>(null)
     var calle by mutableStateOf<Calle?>(null)
+    /** Lo de hoy de cada string. Un teléfono con la app de antes no lo deja pasar: entonces no llega nunca. */ var strings by mutableStateOf<StringsDia?>(null)
     /** Por qué lo que se ve es de antes; nula si está al día. */ var falla by mutableStateOf<Falla?>(null)
     /** De cuándo es lo que se ve. */ var visto by mutableStateOf<Long?>(null)
     /** Las rutas que no se pudieron leer nunca: su gráfica lo dice en vez de quedarse cargando. */
@@ -62,12 +63,13 @@ interface Pide {
     /** Negaron una ruta: ¿es solo esa o el sistema entero? */
     private suspend fun negado(p: Pide): Falla? = try { p.pide(Rutas.sistema(id), Sistema.serializer()); null } catch (e: Falla) { e.takeIf { it.sinAcceso || it.fuera } }
     /** Ya no se puede ver: aquí no queda nada suyo. */
-    private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; visto = null }
+    private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; strings = null; visto = null }
 
     /** Pasa el tiempo. Al cambiar el día, lo de ayer deja de ser «hoy» aunque lo nuevo no haya llegado. */
     private fun pasa(ms: Long) {
         val hoy = diaDe(ms, zona); val antes = if (reloj == 0L) hoy else diaDe(reloj, zona); reloj = ms
         if (historia?.let { h -> msDe(h.desde)?.let { diaDe(it, zona) } != hoy } == true) historia = null
+        if (strings?.let { it.desde != hoy.toString() } == true) strings = null
         if (hoy != antes) { bateria = bateria?.let(::sinHoy); pronostico = pronostico?.let(::sinHoy) }
     }
     private fun sinHoy(b: Bateria) = b.copy(resumen = ResumenBateria())
@@ -108,15 +110,17 @@ interface Pide {
     /** Lo que se pide al llegar a cada gráfica. */
     suspend fun semana(p: Pide) { conSemana = true; if (trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } == null) semanaDe = p.ahora() }
     private var semanaDe = 0L
-    /** Lo que ya se pidió alguna vez, llegara o no: si falló, también se reintenta. */ private var conSemana = false; private var conMes = false; private var conCalle = false
+    /** Lo que ya se pidió alguna vez, llegara o no: si falló, también se reintenta. */ private var conSemana = false; private var conMes = false; private var conCalle = false; private var conStrings = false
     /** La semana para la tarjeta: se vuelve a pedir pasados diez minutos o al cambiar el día. */
     suspend fun semanaAlDia(p: Pide) { val a = p.ahora(); if (semana == null || a - semanaDe > 10 * 60_000 || diaDe(a, zona) != diaDe(semanaDe, zona)) semana(p) }
     suspend fun mes(p: Pide) { conMes = true; trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
     suspend fun calle(p: Pide) { conCalle = true; trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
+    /** Al abrir los paneles. */
+    suspend fun strings(p: Pide) { conStrings = true; trae(p, Rutas.strings(id, diaDe(p.ahora(), zona)), StringsDia.serializer(), strings == null) { strings = it } }
     suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
 
     /** De lo que se pide al llegar, lo que ya se pidió y cambia en el día. */
-    suspend fun loVisto(p: Pide) { if (conSemana) semanaAlDia(p); if (conMes) mes(p); if (conCalle) calle(p) }
+    suspend fun loVisto(p: Pide) { if (conSemana) semanaAlDia(p); if (conMes) mes(p); if (conCalle) calle(p); if (conStrings) strings(p) }
     /** Todo, con prisa: para las tarjetas. Falso si no dio tiempo; entonces vale lo guardado, mientras no sea viejo. */
     suspend fun conPrisa(p: Pide, ms: Long): Boolean {
         var llego = false

@@ -27,12 +27,31 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Las escenas de mentira, una por estado que hay que dibujar. Todo inventado; no sale en la versión de verdad. */
-val ESCENAS = listOf("dia", "amanecer", "tarde", "noche", "madrugada", "apagon", "apagon-sol", "apagon-oscuras", "sin-bateria", "sin-calle", "sin-conexion", "sin-internet", "ausente", "grande", "nuevo", "cargando", "varios", "cero", "sin-telefono", "sin-app", "nadie", "vencida", "codigo")
-fun fuenteDeMentira(escena: String?): Fuente? = escena?.takeIf { it in ESCENAS }?.let(::Mentira)
+val ESCENAS = listOf("dia", "nublado", "amanecer", "tarde", "noche", "madrugada", "apagon", "apagon-sol", "apagon-oscuras", "sin-bateria", "sin-calle", "sin-conexion", "sin-internet", "ausente", "grande", "nuevo", "cargando", "varios", "cero", "sin-telefono", "sin-app", "nadie", "vencida", "codigo", "desiguales", "sin-leer", "tres", "noche-calle", "inyeccion-noche", "falla", "huecos")
+/** Las que cambian solas, para ver el cambio en vivo: cada estado y los segundos que dura. Vuelven a empezar. (La app mira la hora una vez por minuto: el sol se pone al cumplirse.) */
+val VIVAS = mapOf("se-va" to listOf("noche" to 12, "apagon" to 12), "se-va-con-sol" to listOf("tarde" to 12, "apagon" to 12), "anochece" to listOf("tarde" to 52, "noche" to 38), "recorrido" to listOf("tarde" to 23, "apagon" to 8), "carga" to listOf("nublado" to 9, "dia" to 9))
+fun fuenteDeMentira(escena: String?): Fuente? = VIVAS[escena]?.let(::Viva) ?: escena?.takeIf { it in ESCENAS }?.let(::Mentira)
+
+/** Va de una escena a otra y lo cuenta como el servidor: por el vivo, sin que nadie pregunte. */
+class Viva(fases: List<Pair<String, Int>>) : Fuente {
+    private val f = fases.map { Mentira(it.first) to it.second }; private val abierto = System.currentTimeMillis(); private val vuelta = f.sumOf { it.second }
+    private fun fase(): Int { var s = ((System.currentTimeMillis() - abierto) / 1000 % vuelta).toInt(); return f.indexOfFirst { s -= it.second; s < 0 } }
+    override fun ahora() = f[fase()].first.ahora()
+    override val cadaMs = 3_000L
+    override suspend fun lee(ruta: String) = f[fase()].first.lee(ruta)
+    override suspend fun escucha(id: String, llega: (String, String) -> Unit): Boolean {
+        var va = fase(); var avisos = f[va].first.avisos()
+        while (true) {
+            delay(500); val n = fase(); val m = f[n].first
+            if (n != va) { va = n; llega("situacion", m.dice()); llega("lectura", m.mide()); val hay = m.avisos(); for ((k, a) in avisos) if (k !in hay) llega("alerta", a.replace("\"hasta\":null", "\"hasta\":\"2026-12-29T20:00:00Z\"")); for ((_, a) in hay) llega("alerta", a); avisos = hay }
+            else if (System.currentTimeMillis() / 500 % 6 == 0L) llega("lectura", m.mide())
+        }
+    }
+}
 
 class Mentira(private val escena: String) : Fuente {
     private val hoy: LocalDate = LocalDate.of(2026, 12, 29)
-    private val hora = when (escena) { "amanecer" -> 7.4; "tarde" -> 16.9; "noche", "sin-calle" -> 20.6; "madrugada" -> 3.25; "apagon" -> 21.35; "apagon-oscuras" -> 19.7; "apagon-sol" -> 11.3; else -> 12.7 }
+    private val hora = when (escena) { "amanecer" -> 7.4; "tarde" -> 16.9; "noche", "sin-calle", "noche-calle", "inyeccion-noche" -> 20.6; "madrugada" -> 3.25; "apagon" -> 21.35; "apagon-oscuras" -> 19.7; "apagon-sol" -> 11.3; "nublado" -> 8.4; else -> 12.7 }
     private val inicio = hoy.atStartOfDay(ZONA).toInstant().toEpochMilli()
     private val abierto = System.currentTimeMillis()
     /** El reloj de la escena anda, para que las cifras cambien al mirarla. */
@@ -40,8 +59,10 @@ class Mentira(private val escena: String) : Fuente {
     var quieta = false
     override val cadaMs = 3_000L
 
-    private val grande = escena == "grande"; private val conBateria = escena != "sin-bateria" && escena != "apagon-oscuras" && !grande; private val conCalle = escena != "sin-calle"
+    private val grande = escena == "grande"; private val conBateria = escena !in listOf("sin-bateria", "apagon-oscuras", "inyeccion-noche", "falla") && !grande; private val conCalle = escena != "sin-calle"
     private val kwp = if (grande) 486.0 else 8.6; private val inversor = if (grande) 400.0 else 8.0; private val cabe = 15.0
+    /** Lo que da cada string, en proporción. */ private val pesos by lazy { List(cuantos) { if (escena == "desiguales") (if (it == 0) 1.0 else 0.42) else 0.8 + 0.4 * ruido(it, 61) } }
+    private val cuantos = if (grande) 9 else if (escena == "sin-bateria") 4 else if (escena == "tres") 3 else 2
     private val apagado = when (escena) { "apagon" -> 18.7..30.0; "apagon-sol" -> 9.6..30.0; "apagon-oscuras" -> 18.9..30.0; "dia" -> 5.2..5.9; else -> 40.0..41.0 }
 
     private fun ruido(n: Int, s: Int = 0): Double { var h = n * 374761393 + s * 668265263; h = (h xor (h shr 13)) * 1274126177; return ((h xor (h shr 16)) and 0x7fffffff) / 2147483647.0 }
@@ -58,6 +79,7 @@ class Mentira(private val escena: String) : Fuente {
             val base = if (grande) 120_000 + 160_000 * bell(h, 13.0, 3.6) else 420 + 900 * bell(h, 7.2, 0.8) + 1500 * bell(h, 12.9, 0.9) + 2300 * bell(h, 19.8, 1.6) + 700 * bell(h, 22.5, 1.0)
             val casa = base * (0.86 + 0.3 * suave(h * 5, 7)) + if (!grande && ruido(i / 3, 9) > 0.9) 900 else 0
             val oscuro = h in apagado || !conCalle; val r = pv - casa; var bat = 0.0; var red = 0.0
+            if (escena == "falla" && h > 11.5) pv = 0.0; if (escena == "noche-calle" && h > 18) soc = 21.0
             if (conBateria) { bat = if (r > 0) -min(r, if (soc < 99.5) (if (h < 13.5) 2700.0 else 4200.0) else 0.0) else if (soc > 21) min(-r, 5000.0) else 0.0; soc = (soc - bat / 12 / 1000 / cabe * 100 * (if (bat < 0) 0.95 else 1.03)).coerceIn(5.0, 100.0) }
             if (!oscuro) red = casa - pv - bat else if (pv > casa - bat) pv = max(0.0, casa - bat)
             Paso(h, pv, if (oscuro && !conBateria && conCalle) 0.0 else casa, bat, red, soc, h in apagado)
@@ -86,12 +108,13 @@ class Mentira(private val escena: String) : Fuente {
         putJsonArray("fuentes") { }; put("bateria", if (!conBateria) "no_tiene" else if (caido) "sin_dato" else if (p.bat > 60) "en_uso" else if (p.bat < -60) "cargando" else "en_reposo")
         put("autonomiaMin", autonomia); put("reservaSupuesta", escena == "noche"); put("nubosidad", 0.2); put("alertaId", if (cor) "a1" else null as String?)
     }
+    fun dice() = situacion().toString(); fun mide() = lectura().toString(); fun avisos() = alertas().associate { (it["id"] as JsonPrimitive).content to it.toString() }
     private fun monitoreo() = buildJsonObject { put("linkId", "EL-DEMO"); put("enLinea", !caido); put("ultimaLectura", if (escena == "nuevo") null as String? else ts(if (caido) hCaida else hAhora())); put("desde", ts(if (caido) hCaida + 0.05 else 1.0)) }
     private fun sistema(detalle: Boolean) = buildJsonObject {
         put("id", ID); put("nombre", if (grande) "Nave Demo Haina" else "Casa Demo"); put("tipo", if (!conCalle) "aislado" else if (conBateria) "hibrido" else "inyeccion"); put("escena", if (grande) "fabrica" else "casa")
         put("sector", if (grande) "Haina" else "Arroyo Hondo"); put("provincia", if (grande) "San Cristóbal" else "Distrito Nacional"); put("potenciaKwp", kwp); put("salud", 96); put("alertasActivas", alertas().size)
         put("situacion", situacion()); put("averiado", JsonNull); put("monitoreo", monitoreo()); put("cliente", JsonNull); put("campoQueNoExiste", 1)
-        if (detalle) { put("zonaHoraria", "America/Santo_Domingo"); put("latitud", 18.48); put("longitud", -69.93); put("almacenamientoKwh", if (conBateria) cabe else null as Double?); put("reservaPct", 20); put("potenciaInversorKw", inversor); putJsonArray("equipos") { add(buildJsonObject { put("tipo", "inversor"); put("marca", "Marca Demo"); put("modelo", if (grande) "Demo 50K" else "Demo 8K"); put("cantidad", if (grande) 8 else 1) }) } }
+        if (detalle) { put("zonaHoraria", "America/Santo_Domingo"); put("latitud", 18.48); put("longitud", -69.93); put("almacenamientoKwh", if (conBateria) cabe else null as Double?); put("reservaPct", 20); put("potenciaInversorKw", inversor); if (escena != "sin-calle") putJsonArray("strings") { for (i in 1..cuantos) add(buildJsonObject { put("id", "s$i"); put("mppt", i); put("nombre", "String $i"); put("enSerie", Math.round(kwp * 1000 / cuantos / 550)); putJsonObject("panel") { put("marca", "Marca Demo"); put("modelo", "Demo 550"); put("potenciaW", 550) } }) }; putJsonArray("equipos") { add(buildJsonObject { put("tipo", "inversor"); put("marca", "Marca Demo"); put("modelo", if (grande) "Demo 50K" else "Demo 8K"); put("cantidad", if (grande) 8 else 1) }) } }
     }
     private fun lectura(): JsonObject {
         val h = if (caido) hCaida else if (quieta) hora else hAhora().coerceAtMost(23.9); val p = en(h); val m = if (quieta) 1.0 else 0.97 + 0.06 * ruido((ahora() / 3000).toInt())
@@ -100,9 +123,11 @@ class Mentira(private val escena: String) : Fuente {
             putJsonObject("valores") {
                 put("pv.potencia", Math.round(p.pv * m)); if (escena != "ausente") put("carga.potencia", Math.round(p.casa * m))
                 if (conBateria) { put("bateria.potencia", Math.round(p.bat * m)); if (escena != "ausente") put("bateria.soc", Math.round(p.soc)) }
-                if (conCalle) put("red.potencia", Math.round(p.red * m)); val cuantos = if (grande) 9 else if (escena == "sin-bateria") 4 else 2; val pesos = List(cuantos) { 0.8 + 0.4 * ruido(it, 61) }
-                for (i in 1..cuantos) { val w = p.pv * m * pesos[i - 1] / pesos.sum() * (if (cuantos == 4 && i == 3) 0.35 else 1.0); put("pv.$i.potencia", Math.round(w)); put("pv.$i.tension", if (p.pv > 40) 372.4 - i else 0.0) }
-                put("inversor.estado", if (p.oscuro) "respaldo" else if (p.bat < -60) "cargando" else if (p.bat > 60) "descargando" else if (p.pv > 40) "en_red" else "espera")
+                if (conCalle) put("red.potencia", Math.round(p.red * m)); 
+                // El inversor informa de todas sus entradas, también de las vacías.
+                if (!grande) for (i in cuantos + 1..7) { put("pv.$i.potencia", 0); put("pv.$i.tension", 0.0) }
+                for (i in 1..cuantos) { if (escena == "sin-leer" && i == 2) continue; val w = p.pv * m * pesos[i - 1] / pesos.sum() * (if (cuantos == 4 && i == 3) 0.35 else 1.0); put("pv.$i.potencia", Math.round(w)); put("pv.$i.tension", if (p.pv > 40) 372.4 - i else 0.0) }
+                put("inversor.estado", if (escena == "falla") "falla" else if (p.oscuro) "respaldo" else if (p.bat < -60) "cargando" else if (p.bat > 60) "descargando" else if (p.pv > 40) "en_red" else "espera")
                 put("inversor.potencia", Math.round((p.pv + p.bat) * m)); put("inversor.temperatura", r1(31 + 22 * (p.pv + abs(p.bat)) / inversor / 1000)); if (!p.oscuro) { put("red.tension", 239.6); put("red.frecuencia", 60.01) } else put("respaldo.tension", 240.1); put("inversor.horas", 9120)
             }
         }
@@ -190,6 +215,19 @@ class Mentira(private val escena: String) : Fuente {
         put("ts", ts(hora)); putJsonObject("resumen") { put("sistemas", n); put("conDatos", n - est[3] - est[4]); dato("produccionW", 812_400.0); dato("hoyKwh", 3_120.0) }; putJsonObject("estados") { N.forEachIndexed { i, x -> put(x, est[i]) } }; put("sistemas", JsonArray(S)); putJsonArray("alertas") { }
     }
 
+    /** Hoy, hora a hora, cada string y lo que se aparta de los otros. */
+    private fun strings() = buildJsonObject {
+        val hasta = if (caido) hCaida else hora
+        fun w(i: Int, h: Int): Double? = if (h > hasta || (escena == "sin-leer" && i == 1) || (escena == "huecos" && i == 1 && h in 10..11)) null else dia.filter { it.h >= h && it.h < h + 1 && it.h <= hasta }.ifEmpty { null }?.let { P -> P.sumOf { it.pv } / P.size * pesos[i] / pesos.sum() * (0.94 + 0.12 * ruido(h * 7 + i, 77)) }
+        put("periodo", "dia"); put("desde", "$hoy"); put("hasta", "$hoy"); putJsonArray("ts") { for (h in 0 until 24) add(JsonPrimitive(ts(h.toDouble()))) }
+        putJsonArray("entradas") { if (escena != "sin-calle") for (i in 0 until cuantos) add(buildJsonObject {
+            fun otras(h: Int) = (0 until cuantos).filter { it != i }.mapNotNull { w(it, h) }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+            fun aparta(h: Int): Double? { val a = w(i, h) ?: return null; val b = otras(h)?.takeIf { it > 200 } ?: return null; return Math.round((a - b) / b * 1000) / 1000.0 }
+            put("mppt", i + 1); put("nombre", "String ${i + 1}"); put("paneles", Math.round(kwp * 1000 / cuantos / 550)); putJsonArray("potenciaW") { for (h in 0 until 24) add(w(i, h)?.let { JsonPrimitive(Math.round(it)) } ?: JsonNull) }
+            putJsonArray("diferencia") { for (h in 0 until 24) add(aparta(h)?.let(::JsonPrimitive) ?: JsonNull) }
+            val d = (0 until 24).mapNotNull(::aparta); putJsonObject("diferenciaPeriodo") { if (d.isEmpty()) { put("valor", JsonNull); put("motivo", "sin_datos") } else { put("valor", Math.round(d.average() * 1000) / 1000.0); put("tipo", "calculado") } }
+        }) }
+    }
     override suspend fun lee(ruta: String): String {
         when (escena) { "sin-telefono", "vencida", "codigo" -> throw Falla(if (escena == "vencida") Porque.Vencida else Porque.SinTelefono); "sin-app" -> throw Falla(Porque.SinApp); "nadie" -> throw Falla(Porque.NadieDentro) }
         if (escena == "cargando") awaitCancellation()
@@ -205,6 +243,7 @@ class Mentira(private val escena: String) : Fuente {
             "historia?periodo=mes" in ruta -> historiaDias(30, "mes")
             "/bateria" in ruta -> bateria()
             "/calle" in ruta -> calle()
+            "/strings" in ruta -> strings()
             "/pronostico" in ruta -> pronostico()
             "/alertas" in ruta -> JsonArray(alertas())
             else -> sistema(true)

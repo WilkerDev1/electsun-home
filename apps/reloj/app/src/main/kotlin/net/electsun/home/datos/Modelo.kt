@@ -100,6 +100,12 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
     val puntos: List<Punto> = emptyList(), val totales: Totales = Totales(), val origenConsumo: OrigenConsumo? = null, val cobertura: Double = 1.0,
 )
 
+/** Una entrada a lo largo del día, en W por hora. Un hueco es nulo. `diferencia`: frente a sus iguales; -0.2 es un 20 % menos. */
+@Serializable data class StringDia(val mppt: Int, val inversorId: String? = null, val nombre: String = "", val paneles: Int = 1, val potenciaW: List<Double?> = emptyList(), val diferencia: List<Double?> = emptyList(), val diferenciaPeriodo: Dato = Dato())
+@Serializable data class StringsDia(val desde: String, val hasta: String, val ts: List<String> = emptyList(), val entradas: List<StringDia> = emptyList()) {
+    val hayAlgo get() = entradas.any { e -> e.potenciaW.any { it != null } }
+}
+
 @Serializable data class ReservaBateria(val pct: Double, val supuesta: Boolean = false)
 @Serializable data class Estimacion(val tipo: String? = null, val ts: String? = null)
 @Serializable data class SiSeVa(val horas: Dato = Dato(), val supuesto: Boolean = false)

@@ -19,6 +19,8 @@ import net.electsun.home.datos.*
 import net.electsun.home.fuera.Fuera
 import net.electsun.home.nucleo.Fila
 import net.electsun.home.nucleo.filaDe
+import net.electsun.home.ui.graficas.Cual
+import net.electsun.home.ui.graficas.Estreno
 
 /** Lo que sabe la app mientras está abierta. Los bucles viven en quien los llama: al apagarse la pantalla, se paran. */
 class Vista(app: Application) : AndroidViewModel(app) {
@@ -31,6 +33,10 @@ class Vista(app: Application) : AndroidViewModel(app) {
     var ahora by mutableLongStateOf(central.ahora())
     var buscado by mutableStateOf("")
     /** Ya se abrió solo el sistema fijado: al volver a la lista no se vuelve a abrir. */ var abierto = false
+
+    /** Abriendo en frío: el icono de arranque se está volviendo la portada. */ var estreno by mutableStateOf<Estreno?>(null)
+    /** Quién nació al abrir, un momento: si los datos dicen que manda otro, sale de él. */ var nacido by mutableStateOf<Cual?>(null)
+    fun finEstreno() { estreno?.let { if (!it.tapa) nacido = it.cual }; estreno = null }
 
     private val campo get() = usuario?.rol.let { it != null && it != "cliente" }
     private val casas = HashMap<String, Casa>()

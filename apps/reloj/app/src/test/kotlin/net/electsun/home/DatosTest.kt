@@ -31,7 +31,7 @@ class SobreTest {
         for (e in listOf(403, 404)) falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":$e,"cuerpo":null}""")) }
     }
     @Test fun `la petición lleva la ruta tal cual`() = assertEquals("""{"v":1,"ruta":"/sistemas/a/historia?periodo=dia&fecha=2026-12-29"}""", peticion("/sistemas/a/historia?periodo=dia&fecha=2026-12-29").decodeToString())
-    @Test fun `las rutas solo llevan los signos que el teléfono deja pasar`() { val id = "11111111-1111-4111-8111-111111111111"; val f = java.time.LocalDate.of(2026, 12, 29); for (r in listOf(Rutas.YO, Rutas.SISTEMAS, Rutas.FLOTA, Rutas.sistema(id), Rutas.ahora(id), Rutas.historia(id, "mes", f, true), Rutas.bateria(id), Rutas.calle(id), Rutas.pronostico(id), Rutas.alertas(id))) { assertTrue(r, Regex("/[a-z0-9/-]+(\\?[A-Za-z0-9=&_.,-]+)?").matches(r)); assertTrue(r.length <= 256) } }
+    @Test fun `las rutas solo llevan los signos que el teléfono deja pasar`() { val id = "11111111-1111-4111-8111-111111111111"; val f = java.time.LocalDate.of(2026, 12, 29); for (r in listOf(Rutas.YO, Rutas.SISTEMAS, Rutas.FLOTA, Rutas.sistema(id), Rutas.ahora(id), Rutas.historia(id, "mes", f, true), Rutas.bateria(id), Rutas.calle(id), Rutas.strings(id, f), Rutas.pronostico(id), Rutas.alertas(id))) { assertTrue(r, Regex("/[a-z0-9/-]+(\\?[A-Za-z0-9=&_.,-]+)?").matches(r)); assertTrue(r.length <= 256) } }
     @Test fun `quién hay dentro, y cuándo no se sabe`() { val s = json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":true,"usuario":null,"cuando":1}"""); assertTrue(s.dentro); assertNull(s.usuario); assertFalse(json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":false}""").dentro) }
 }
 
@@ -100,6 +100,12 @@ class CasaTest {
         val p = De(inicio) { throw Falla(Porque.No, 500) }; val c = Casa("a", true); c.semana(p); c.mes(p); c.calle(p); assertEquals(3, c.perdidas.size)
         p.que = { r -> if ("/calle" in r) """{"desde":"2026-12-01","hasta":"2026-12-29"}""" else """{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }
         c.loVisto(p); assertNotNull(c.semana); assertNotNull(c.mes); assertNotNull(c.calle); assertTrue(c.perdidas.isEmpty())
+    }
+    @Test fun `los strings de hoy se piden al abrirlos, se renuevan y no pasan al día siguiente`() = runBlocking {
+        var veces = 0; val p = De(inicio) { r -> if ("/strings" in r) { veces++; assertTrue(r, r.endsWith("fecha=2026-12-29")); """{"desde":"2026-12-29","hasta":"2026-12-29","ts":["2026-12-29T14:00:00Z"],"entradas":[{"mppt":1,"nombre":"String 1","paneles":6,"potenciaW":[1500]},{"mppt":2,"nombre":"String 2","paneles":6,"potenciaW":[null],"diferenciaPeriodo":{"valor":null,"motivo":"sin_datos"}}]}""" } else datos(r) }
+        val c = Casa("a", true); c.loVisto(p); assertEquals(0, veces); c.strings(p); c.loVisto(p); assertEquals(2, veces)
+        val s = c.strings!!; assertTrue(s.hayAlgo); assertEquals(1500.0, s.entradas[0].potenciaW[0]!!, 0.0); assertNull(s.entradas[1].potenciaW[0])
+        p.hora += 13 * 3_600_000; c.refresca(p); assertNull(c.strings)
     }
     @Test fun `al irse la luz se vuelven a pedir los cortes`() = runBlocking {
         var cortes = 0; var luz = "con_luz"; val p = De(inicio) { r -> when { "/calle" in r -> """{"desde":"2026-12-01","hasta":"2026-12-29","apagones":{"valor":${cortes++}}}"""; "/sistemas/a" == r -> """{"id":"a","situacion":{"calle":"$luz","tono":"bien"}}"""; "/ahora" in r -> datos(r); else -> throw Falla(Porque.No, 500) } }

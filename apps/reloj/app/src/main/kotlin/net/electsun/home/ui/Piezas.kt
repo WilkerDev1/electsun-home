@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -43,10 +44,11 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.min
 import kotlin.math.roundToInt
 
-/** Una pantalla redonda que no se desplaza. Da la medida a todo lo que lleva dentro. */
-@Composable fun Esfera(modifier: Modifier = Modifier, fondo: Color = C.negro, contenido: @Composable BoxScope.() -> Unit) = BoxWithConstraints(modifier.fillMaxSize().background(fondo), Alignment.Center) {
+/** Una pantalla redonda que no se desplaza. Da la medida a todo lo que lleva dentro. Los bloques de un sistema no llevan fondo: debajo se ve el que se va. */
+@Composable fun Esfera(modifier: Modifier = Modifier, fondo: Color = C.negro, contenido: @Composable BoxScope.() -> Unit) = BoxWithConstraints(modifier.fillMaxSize().then(if (LocalPaso.current.yo == null) Modifier.background(fondo) else Modifier), Alignment.Center) {
     val d = min(maxWidth, maxHeight)
-    CompositionLocalProvider(LocalDiametro provides d) { Box(Modifier.size(d), content = contenido) }
+    val ancla = remember { Ancla() }
+    CompositionLocalProvider(LocalDiametro provides d, LocalAncla provides ancla) { Box(Modifier.size(d).onPlaced { ancla.c = it }, content = contenido) }
 }
 
 /** Pone el centro del componente en ese punto de la esfera, en doscientos cuarentavos desde arriba a la izquierda. */
@@ -67,12 +69,13 @@ import kotlin.math.roundToInt
 
 /**
  * Una cifra que rueda: cada dígito sube o baja hasta su valor. Va dibujada en un solo nodo, con la línea base del texto quieto. (Con un
- * `AnimatedContent` por dígito, pedir la línea base a medio giro tumba Compose 1.12.)
+ * `AnimatedContent` por dígito, pedir la línea base a medio giro tumba Compose 1.12.) `deCero`: la primera vez, cada dígito rueda desde el cero.
  */
-@Composable fun Rueda(t: String, estilo: TextStyle, modifier: Modifier = Modifier) {
+@Composable fun Rueda(t: String, estilo: TextStyle, modifier: Modifier = Modifier, deCero: Boolean = false) {
     if (LocalQuieto.current) { BasicText(t, modifier, estilo, maxLines = 1, softWrap = false); return }
     val mide = rememberTextMeasurer(1); val letras = remember(estilo, mide) { HashMap<Char, TextLayoutResult>() }; fun letra(c: Char) = letras.getOrPut(c) { mide.measure(c.toString(), estilo, maxLines = 1, softWrap = false) }
-    var par by remember { mutableStateOf(t to t) }; val p = remember { Animatable(1f) }
+    var par by remember { mutableStateOf((if (deCero) DIGITO.replace(t, "0") else t) to t) }; val p = remember { Animatable(if (deCero) 0f else 1f) }
+    LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, Muelle.lento()) }
     LaunchedEffect(t) { if (t != par.second) { p.snapTo(0f); par = par.second to t; p.animateTo(1f, Muelle.normal()) } }
     // Se cuentan desde la derecha: al pasar de 9.9 a 10.2, las décimas siguen siendo las décimas.
     fun hueco(i: Int, k: Float): Float { val (a, b) = par; val x = a.getOrNull(a.length - 1 - i)?.let { letra(it).size.width } ?: 0; val y = b.getOrNull(b.length - 1 - i)?.let { letra(it).size.width } ?: 0; return x + (y - x) * k }
@@ -90,8 +93,9 @@ import kotlin.math.roundToInt
         layout(w.roundToInt(), q.size.height, mapOf(FirstBaseline to base, LastBaseline to base)) { }
     }
 }
-/** La cifra con su unidad pegada, a menos de la mitad. */
-@Composable fun CifraUnidad(t: String, unidad: String, tam: TextUnit, color: Color, modifier: Modifier = Modifier, tenue: Color = color, parte: Float = 0.46f, rueda: Boolean = true) = Row(modifier.clearAndSetSemantics { }) {
-    if (rueda) Rueda(t, cifra(tam, color), Modifier.alignByBaseline()) else BasicText(t, Modifier.alignByBaseline(), cifra(tam, color), maxLines = 1, softWrap = false)
-    if (t != "—") BasicText("\u2009$unidad", Modifier.alignByBaseline(), cifra(tam * parte, tenue), maxLines = 1, softWrap = false)
+private val DIGITO = Regex("\\d")
+/** La cifra con su unidad pegada, a menos de la mitad. `sola` y `resto`: para que la cifra viaje a otro bloque y la unidad se quede. */
+@Composable fun CifraUnidad(t: String, unidad: String, tam: TextUnit, color: Color, modifier: Modifier = Modifier, tenue: Color = color, parte: Float = 0.46f, rueda: Boolean = true, sola: Modifier = Modifier, resto: Modifier = Modifier, deCero: Boolean = false) = Row(modifier.clearAndSetSemantics { }) {
+    if (rueda) Rueda(t, cifra(tam, color), Modifier.alignByBaseline().then(sola), deCero) else BasicText(t, Modifier.alignByBaseline(), cifra(tam, color), maxLines = 1, softWrap = false)
+    if (t != "—" && unidad.isNotEmpty()) BasicText("\u2009$unidad", Modifier.alignByBaseline().then(resto), cifra(tam * parte, tenue), maxLines = 1, softWrap = false)
 }

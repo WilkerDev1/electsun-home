@@ -15,6 +15,10 @@ import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import androidx.compose.ui.geometry.Size
+import net.electsun.home.nucleo.Contorno
+import net.electsun.home.nucleo.mezcla
+import net.electsun.home.nucleo.xDe
+import net.electsun.home.nucleo.yDe
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -35,6 +39,21 @@ object Formas {
 class Transforma(a: RoundedPolygon, b: RoundedPolygon) {
     private val m = Morph(a, b); private val p = Path(); private var hecho = Float.NaN
     fun en(k: Float): Path { if (k != hecho) { p.rewind(); m.toPath(k, p.asAndroidPath()); hecho = k }; return p }
+}
+/** El borde, contado como radios: para mezclarla con lo que no es una forma de estas. */
+fun RoundedPolygon.contorno(): Contorno {
+    val c = cubics; val n = 16; val p = FloatArray(c.size * n * 2); var j = 0
+    for (q in c) for (i in 0 until n) { val t = i / n.toFloat(); val r = 1 - t; val a = r * r * r; val b = 3 * r * r * t; val d = 3 * r * t * t; val e = t * t * t
+        p[j++] = a * q.anchor0X + b * q.control0X + d * q.control1X + e * q.anchor1X; p[j++] = a * q.anchor0Y + b * q.control0Y + d * q.control1Y + e * q.anchor1Y }
+    return Contorno.de(p)
+}
+/** Los contornos de quien ocupa el centro de la portada. */
+object Contornos { val galleta12 = Formas.galleta12.contorno(); val galleta4 = Formas.galleta4.contorno(); val estallido = Formas.estallido.contorno() }
+/** El trazo de una mezcla de dos contornos, con radio 1 y el centro en 0. `ka` y `kb`: lo abierto que está cada uno desde el círculo. */
+fun Path.contorno(a: Contorno, ka: Float, b: Contorno, kb: Float, k: Float): Path {
+    val p = asAndroidPath(); p.rewind(); val n = 240
+    for (i in 0..n) { val g = i * 360f / n; val r = mezcla(1 + (a.en(g) - 1) * ka, 1 + (b.en(g) - 1) * kb, k); if (i == 0) p.moveTo(xDe(g, r), yDe(g, r)) else p.lineTo(xDe(g, r), yDe(g, r)) }
+    p.close(); return this
 }
 fun RoundedPolygon.trazo(): Path = Path().also { p -> p.asAndroidPath().set(toPath()) }
 
