@@ -15,7 +15,7 @@ import { mirandoComo, pedidoDe } from './mirar.ts'
 
 export const COOKIE = 'sesion'
 /** La cabecera con la que el teléfono dice que lo que pide es para su reloj (`apps/movil/nucleo/src/reloj.rs`). */
-export const PARA_RELOJ = 'para-reloj'
+const PARA_RELOJ = 'para-reloj'
 
 export function tokenDe(req: FastifyRequest): string | null {
   const cabecera = req.headers.authorization
