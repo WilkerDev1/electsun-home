@@ -7,7 +7,7 @@ const ORDENES: &[&str] = &[
     "camara_estado", "camara_ajustes", "enlace_toma",
     "subida_pendiente",
     "avisos_estado", "avisos_pide", "avisos_ajustes", "avisos_mira",
-    "reloj_estado",
+    "reloj_estado", "reloj_pon",
 ];
 
 /// Lo que Play no deja: instalar el propio APK. Solo entra en el manifiesto con la característica `propia`.

@@ -302,3 +302,45 @@ fn dice_quien_esta_dentro() {
     assert!(m.pidio().is_empty() && !c.join("reloj-sesion").exists());
     let _ = fs::remove_dir_all(c);
 }
+
+#[test]
+fn el_reloj_entra_con_la_sesion_del_telefono() {
+    let m = Mentira::arranca();
+    m.dice(200, json!({ "id": ID, "nombre": "Reloj de prueba", "desde": "2026-12-29T12:00:00.000Z", "visto": null }));
+    let pide = |sesion, pedido: &str| abre(&vincula(m.servidor(), sesion, pedido.as_bytes(), None));
+    assert_eq!(pide(Some("pase-vincula"), r#"{"v":1,"codigo":"482137"}"#)["estado"], 200);
+    assert_eq!(m.pidio(), vec![("POST /api/yo/relojes".into(), "Bearer pase-vincula".into())]);
+    m.dice(410, json!({ "codigo": "codigo_vencido" }));
+    assert_eq!(pide(Some("pase-vincula"), r#"{"v":1,"codigo":"482137"}"#), json!({ "v": 1, "estado": 410, "cuerpo": { "codigo": "codigo_vencido" } }));
+    m.pidio();
+    // Sin nadie dentro, o con algo que no es un código, no se manda nada.
+    assert_eq!(pide(None, r#"{"v":1,"codigo":"482137"}"#)["estado"], 401);
+    assert_eq!(pide(Some(""), r#"{"v":1,"codigo":"482137"}"#)["estado"], 0);
+    for malo in [r#"{"v":1,"codigo":"48213"}"#, r#"{"v":1,"codigo":"48213a"}"#, r#"{"v":2,"codigo":"482137"}"#, r#"{"v":1,"ruta":"/yo"}"#, ""] {
+        assert_eq!(pide(Some("pase-vincula"), malo)["estado"], 403, "{malo}");
+    }
+    assert!(m.pidio().is_empty());
+}
+
+#[test]
+fn el_que_quitaron_no_vuelve_solo_y_el_nuevo_ocupa_el_puesto() {
+    let (m, codigo) = (Mentira::arranca(), br#"{"v":1,"codigo":"482137"}"#);
+    let pide = |misma| abre(&vincula(m.servidor(), Some("pase-otra-vez"), codigo, Some((ID, misma))));
+    // Con la misma sesión y fuera de la lista: lo quitaron desde otro sitio.
+    m.dice(200, "[]");
+    assert_eq!(pide(true), json!({ "v": 1, "estado": 403, "cuerpo": { "codigo": "quitado" } }));
+    assert_eq!(m.pidio().into_iter().map(|p| p.0).collect::<Vec<_>>(), ["GET /api/yo/relojes"]);
+    // No se sabe: ni entra ni se da por quitado.
+    m.dice(502, "");
+    assert_eq!(pide(true)["estado"], 0);
+    m.pidio();
+    // Sigue en la cuenta (la app del reloj se volvió a instalar): entra y el de antes se va.
+    m.dice(200, json!([{ "id": ID }]));
+    assert_eq!(pide(true)["estado"], 200);
+    let borra = format!("DELETE /api/yo/relojes/{ID}");
+    assert_eq!(m.pidio().into_iter().map(|p| p.0).collect::<Vec<_>>(), ["GET /api/yo/relojes", "POST /api/yo/relojes", &borra]);
+    // La sesión del teléfono es otra: que falte no dice nada.
+    m.dice(200, "[]");
+    assert_eq!(pide(false)["estado"], 200);
+    assert_eq!(m.pidio().into_iter().map(|p| p.0).collect::<Vec<_>>(), ["POST /api/yo/relojes", &borra]);
+}

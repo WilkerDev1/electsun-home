@@ -39,7 +39,10 @@
         mira: function () { return pide('avisos_mira') },
       }),
       /** Los relojes de este teléfono que tienen la app, y si se llega a ellos. */
-      reloj: Object.freeze({ estado: function () { return pide('reloj_estado') } }),
+      reloj: Object.freeze({
+        estado: function () { return pide('reloj_estado') },
+        pon: function (id, si) { return pide('reloj_pon', { id: id, si: si }) },
+      }),
       /** `abre`: un documento del servidor, por su ruta. `comparte`: algo hecho en las pantallas, en base64. */
       archivos: Object.freeze({
         abre: function (o) { return pide('archivo_abre', { ruta: o.ruta, para: o.para }) },

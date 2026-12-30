@@ -12,7 +12,7 @@ use std::{
 use jni::{
     JNIEnv,
     objects::{JByteArray, JClass, JString},
-    sys::{jbyteArray, jlong, jstring},
+    sys::{jboolean, jbyteArray, jlong, jstring},
 };
 use tauri_plugin_electsun::{Paginas, avisos, reloj};
 
@@ -76,6 +76,32 @@ pub extern "system" fn Java_net_electsun_plugin_Nucleo_reloj(mut env: JNIEnv, _:
     let a = crate::ajustes();
     let r = reloj::contesta(avisos::Servidor { direccion: a.servidor, solo_https: !a.depurando }, sesion.as_deref(), &pedido);
     env.byte_array_from_slice(&r).map_or(std::ptr::null_mut(), |a| a.into_raw())
+}
+
+/// El reloj pide entrar con su propia sesión (`nucleo::reloj::vincula`): el pedido lleva su código. `anterior` nulo: es la primera
+/// vez. No registra nada.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_electsun_plugin_Nucleo_relojVincula(
+    mut env: JNIEnv,
+    _: JClass,
+    pedido: JByteArray,
+    sesion: JString,
+    anterior: JString,
+    misma: jboolean,
+) -> jbyteArray {
+    let Ok(pedido) = env.convert_byte_array(pedido) else { return std::ptr::null_mut() };
+    let sesion = if sesion.is_null() { None } else { Some(texto(&mut env, &sesion).unwrap_or_default()) };
+    let a = crate::ajustes();
+    let anterior = if anterior.is_null() { None } else { texto(&mut env, &anterior) };
+    let s = avisos::Servidor { direccion: a.servidor, solo_https: !a.depurando };
+    let r = reloj::vincula(s, sesion.as_deref(), &pedido, anterior.as_deref().map(|id| (id, misma != 0)));
+    env.byte_array_from_slice(&r).map_or(std::ptr::null_mut(), |a| a.into_raw())
+}
+
+/// El sobre para un reloj que quitaron en Ajustes.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_electsun_plugin_Nucleo_relojQuitado(env: JNIEnv, _: JClass) -> jbyteArray {
+    env.byte_array_from_slice(&reloj::quitado()).map_or(std::ptr::null_mut(), |a| a.into_raw())
 }
 
 /// Quién está dentro, para dejárselo dicho al reloj. Vacío: lo que ya tiene sigue valiendo.
