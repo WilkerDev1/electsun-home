@@ -24,7 +24,7 @@ const GRUPOS = 20
 export function EntradaAvisos() {
   const { papel, ir } = usar(), A = useAvisos(), solo = papel === 'cliente' && sistemasAvisan().length < 2, p = A && typeof A !== 'string' ? dicePausa(A) : null
   if (papel === 'cliente' && !sistemasAvisan().length) return null
-  return <button type="button" className="celda pb-ir" onClick={() => ir({ id: 'misavisos' })}><Icono n="campana" t={22} /><span className="crece"><b className="subtitulo">Avisos</b><small className="etiqueta tinta2">{!A || typeof A === 'string' ? '—' : p ? `En pausa hasta ${p}` : solo ? NIVEL[A.general.nivel].t : [`En general: ${NIVEL[A.general.nivel].t}`, A.mios.sistemas.length && `los míos: ${NIVEL[A.mios.regla.nivel].t}`].filter(Boolean).join(', ')}</small></span><Icono n="derecha" t={20} /></button>
+  return <button type="button" className="celda pb-ir" onClick={() => ir({ id: 'misavisos' })}><Icono n="campana" t={22} /><span className="crece"><b className="subtitulo">Avisos</b><small className="etiqueta tinta2">{!A || typeof A === 'string' ? '—' : p ? `En pausa hasta ${p}` : solo ? (decide(A, sistemasAvisan()[0]!).de === 'general' ? NIVEL[A.general.nivel].t : 'Con nivel propio') : [`En general: ${NIVEL[A.general.nivel].t}`, A.mios.sistemas.length && `los míos: ${NIVEL[A.mios.regla.nivel].t}`].filter(Boolean).join(', ')}</small></span><Icono n="derecha" t={20} /></button>
 }
 
 export function MisAvisos() {
@@ -37,8 +37,8 @@ function Dentro({ A, de }: { A: MisAvisos; de?: string }) {
   const cerrar = () => { abrir(null); if (ver.de) ir({ id: ver.id }, true) }, deRegla = (id: string) => abrir(deDir(id))
   const sueltos = useMemo(() => S.filter((s) => decide(A, s).de === 'general').length, [S, A]), mios = useMemo(() => new Set(A.mios.sistemas.map((s) => s.id)), [A])
   const uno = papel === 'cliente' && S.length < 2 ? S[0] ?? null : null, solo = papel === 'cliente' && S.length < 2, u = uno && avisosDeSistema(uno.id)
-  // Lo de un cliente con una sola casa sale de lo general, salvo que ya tuviera un nivel puesto.
-  const suya = uno && u && typeof u !== 'string' && u.de !== 'general' && u.de !== 'grupo'
+  // Lo de un cliente con una sola casa sale de lo general, salvo que ya tuviera un nivel puesto o siga en un grupo de cuando eran varias.
+  const suya = uno && u && typeof u !== 'string' && u.de !== 'general'
   const nuevo = () => { if (!b || b.id) ponB(borrador()); abrir({ que: 'forma' }) }, grupo = abierta?.que === 'grupo' ? grupoDe(A, abierta.id) : undefined
   const nombre = !abierta ? 'Avisos' : abierta.que === 'general' ? 'En general' : abierta.que === 'mios' || abierta.que === 'elige' ? 'Los míos' : abierta.que === 'sistema' ? abierta.s.nombre : abierta.que === 'otro' ? 'Elegir sistema' : 'Grupo'
   return <>
