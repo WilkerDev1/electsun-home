@@ -1,0 +1,6 @@
+<!-- Con este nombre sabe el teléfono que el reloj tiene la app. -->
+<resources>
+    <string-array name="android_wear_capabilities">
+        <item>electsun_reloj</item>
+    </string-array>
+</resources>

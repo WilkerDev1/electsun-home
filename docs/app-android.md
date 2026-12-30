@@ -175,6 +175,15 @@ Sin las cuatro, la app compila y funciona sin Firebase. En GitHub están en los 
 - Prioridad alta: trabajo urgente (desde Android 12). Normal: sin prisa.
 - Librería: `firebase-messaging` (Apache-2.0), que por debajo usa los servicios de Google Play (licencia del SDK de Android). En un teléfono sin ellos no hay ficha y pregunta solo.
 
+## El reloj
+
+Desde la 0.8.0, sin subir `capa`. La app del reloj (`apps/reloj`) no entra con ninguna cuenta: le pregunta a esta, que contesta con su sesión, también cerrada. Las rutas permitidas, todas de lectura, son una lista cerrada en `nucleo/src/reloj.rs`; **la sesión no sale del teléfono**.
+
+- Los dos APK llevan el mismo `applicationId` y la misma firma: sin eso Android no los conecta. El `versionCode` del reloj va siempre por debajo del de aquí, para que abrir su APK en el teléfono por error no pise la app.
+- Va por la capa de datos de Wear OS (`play-services-wearable`, licencia del SDK de Android). Con Bluetooth, de aparato a aparato. Si no están cerca, Google puede pasar los mensajes por sus servidores, [cifrados de punta a punta](https://developer.android.com/training/wearables/data/overview): ahí van las respuestas y el nombre y papel de quien está dentro. Los avisos siguen como dice arriba: solo un número.
+- Cuando empieza o termina algo (lo que despierta Firebase), el teléfono le deja dicho al reloj que hay algo nuevo, sin decir qué, y este refresca la esfera al momento. El reloj no pone avisos propios: Android ya le pasa los de aquí.
+- Para usarlo sin el teléfono cerca, el reloj se vincula con un código en Ajustes → Reloj y tiene su propia sesión, que solo lee ([api-cambios-reloj.md](api-cambios-reloj.md)).
+
 ## Lo que hay que decidir o traer
 
 | Qué | Cuándo |

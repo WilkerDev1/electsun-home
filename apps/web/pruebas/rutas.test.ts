@@ -26,6 +26,9 @@ const SIN_USAR: Partial<Record<NombreApi, string>> = {
   registrarAparato: 'lo llamará la app de Android al entrar, con la ficha de Firebase',
   avisosNuevos: 'lo pedirá la app de Android al despertar',
   avisosVistos: 'falta que la app de Android marque sus avisos',
+  // La app del reloj (`apps/reloj`) entra con ellas.
+  pedirReloj: 'lo pide el reloj, sin sesión',
+  recogerReloj: 'lo pide el reloj, sin sesión',
   // La planta emulada se maneja desde la consola.
   emulador: 'es de la consola del emulador',
   ajustarEmulador: 'es de la consola del emulador',

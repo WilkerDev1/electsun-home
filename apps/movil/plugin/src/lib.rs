@@ -32,6 +32,8 @@ use pantallas::{Pantallas, Sirviendo};
 pub use segundo::Paginas;
 /// Los avisos, para `Avisos.kt`: también corren sin Tauri ni ventana (`src-tauri/src/segundo.rs`).
 pub use electsun_nucleo::avisos;
+/// Lo del reloj, para `Reloj.kt`, igual.
+pub use electsun_nucleo::reloj;
 
 const PUENTE: &str = include_str!("puente.js");
 /// Cada cuánto se mira si hay algo nuevo mientras la app sigue en memoria.

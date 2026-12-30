@@ -17,6 +17,7 @@ export type Quien = {
   id: string; rol: Api.Rol; clienteId: string | null; nombre: string; correo: string
   /** «Ver como»: con ese papel, pero solo este sistema. Lo pone `mirar.ts` y nadie más. */ solo?: string
   /** Un técnico mirando como cliente: lo de dinero no sale de la base. */ sinDinero?: boolean
+  /** Pide desde un reloj: solo lee, y lo que lee no cuenta como entregado. */ reloj?: boolean
 }
 /** Para lo que se calcula según el rol: el dinero, con el papel del que menos ve de los dos. */
 export const rolDelDinero = (u: Pick<Quien, 'rol' | 'sinDinero'>): Api.Rol => (u.sinDinero ? 'tecnico' : u.rol)

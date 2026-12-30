@@ -5,7 +5,7 @@
  */
 
 /** El código, detrás de la almohadilla o como parámetro. */
-const codigoDe = (search: string, hash: string): string | null => { const c = (new URLSearchParams(hash.replace(/^#/, '')).get('c') ?? new URLSearchParams(search).get('c'))?.trim(); return c && /^\d{6}$/.test(c) ? c : null }
+export const codigoDe = (search: string, hash: string): string | null => { const c = (new URLSearchParams(hash.replace(/^#/, '')).get('c') ?? new URLSearchParams(search).get('c'))?.trim(); return c && /^\d{6}$/.test(c) ? c : null }
 /** Lo que trae un QR, o lo que alguien pega: el enlace entero o solo el identificador. */
 export function leerEnlace(texto: string): { linkId: string; codigo: string | null } | null {
   const x = texto.trim()

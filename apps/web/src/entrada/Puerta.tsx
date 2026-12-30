@@ -4,6 +4,7 @@
  */
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { alDiaDe, cuentaDe, falloFlota, hayFlota, reintentar, respaldo, segunFalla, servidorMal, sinRedDe } from '../datos/app.ts'
+import { usePedidoReloj } from '../datos/relojes.ts'
 import { usePedido } from '../datos/vinculo.ts'
 import { Cielo } from '../escena/Cielo'
 import { Vista } from '../escena/Escena'
@@ -38,7 +39,7 @@ const conWhats = (wa: string) => `https://wa.me/${wa}?text=${encodeURIComponent(
 function Formulario({ de }: { de?: string }) {
   const [correo, ponerCorreo] = useState(de ?? ''), [clave, ponerClave] = useState(''), [ve, verla] = useState(false), [mal, fallar] = useState<Mal | null>(null), [va, ir] = useState(false), primero = useRef<HTMLInputElement>(null), aviso = useRef<HTMLDivElement>(null)
   useEffect(() => primero.current?.focus({ preventScroll: true }), [])
-  const E = useEntrada(), vincular = usePedido()
+  const E = useEntrada(), vincular = usePedido(), reloj = usePedidoReloj()
   /** Lo que se pidió y no llegó. Sale solo al volver, mientras no se toque lo escrito. */
   const [espera, esperar] = useState<{ hace: () => Promise<Mal | null> } | null>(null), pedido = useRef(espera)
   const deja = (f: (() => Promise<Mal | null>) | null) => { pedido.current = f && { hace: f }; esperar(pedido.current) }
@@ -48,7 +49,7 @@ function Formulario({ de }: { de?: string }) {
   const lleno = !!correo.trim() && !!clave, escribe = (pon: (t: string) => void) => (e: ChangeEvent<HTMLInputElement>) => { pon(e.target.value); if (mal && mal.que !== 'espera') fallar(null); if (pedido.current) deja(null) }
   const envia = (e: FormEvent) => { e.preventDefault(); if (lleno) void intenta(() => entrar(correo.trim(), clave)); else if (R.corte) R.ya() }
   return <form className="pu-f" onSubmit={envia} noValidate>
-    {!de && vincular && <p className="tinta2">Entra para vincular el Link.</p>}
+    {!de && vincular && <p className="tinta2">Entra para vincular el Link.</p>}{!de && reloj && <p className="tinta2">Entra para vincular el reloj.</p>}
     <AvisoCorte ref={aviso} E={R} entra={espera ? 'Entras en cuanto vuelva.' : undefined} />
     <label className="pu-c"><span>Correo</span><input ref={de ? undefined : primero} type="email" name="correo" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={correo} onChange={escribe(ponerCorreo)} aria-invalid={mal?.que === 'clave' || mal?.que === 'correo'} /></label>
     <label className="pu-c"><span>Clave</span><input ref={de ? primero : undefined} type={ve ? 'text' : 'password'} name="clave" autoComplete="current-password" required value={clave} onChange={escribe(ponerClave)} aria-invalid={mal?.que === 'clave'} /><BotonIcono n={ve ? 'ojono' : 'ojo'} nombre={ve ? 'Ocultar la clave' : 'Ver la clave'} chico claro onClick={() => verla(!ve)} /></label>

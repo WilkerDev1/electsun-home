@@ -5,6 +5,7 @@ import type { Estado } from '../datos/sistemas.ts'
 import { alNegar, encierra, mirando, type Como } from '../ui/mirar.ts'
 import { tomaCodigo } from './real/acceso.ts'
 import { entrarDemo, leeEntrada, llegaAcceso, oyeEntrada } from './real/entrada.ts'
+import { ponReloj, tomaReloj } from './real/relojes.ts'
 import { ponPedido, tomaVinculo } from './real/vinculo.ts'
 import { prefijo, sinPrefijo, verComo as entraAVer } from './real/mirar.ts'
 import { hora, oir, red, refrescar, seguir } from './real/tienda.ts'
@@ -41,6 +42,8 @@ export function atiendeEnlace(d: URL): boolean {
   const nada = { replaceState: () => {} }, v = tomaVinculo(d, nada)
   // Con un número para que la hoja que ya estuviera abierta empiece de cero.
   if (v) { ponPedido({ ...v, vez: Date.now() }); return true }
+  const r = tomaReloj(d, nada)
+  if (r) { ponReloj({ ...r, vez: Date.now() }); return true }
   const a = tomaCodigo(d, nada)
   if (a.es) llegaAcceso(a.codigo)
   return a.es

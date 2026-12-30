@@ -1,0 +1,10 @@
+<resources>
+    <style name="Tema" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowBackground">@color/negro</item>
+    </style>
+    <style name="Tema.Arranque" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/negro</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/simbolo_arranque</item>
+        <item name="postSplashScreenTheme">@style/Tema</item>
+    </style>
+</resources>

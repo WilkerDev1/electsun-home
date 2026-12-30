@@ -18,7 +18,7 @@ export const CORREOS_DEMO = { cliente: 'cliente@demo.electsun.test', tecnico: 't
 
 /** Se dice solo a quien sabe la clave o tiene la sesión de demostración: a los demás, como si no existiera. */
 const SIN_ACCESO = () => new ErrorHttp(403, 'sin_acceso', 'Tu cuenta ya no tiene acceso. Habla con la oficina.')
-const usuarioApi = (u: { id: string; nombre: string; correo: string; rol: Api.Rol }): Api.Usuario => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol })
+export const usuarioApi = (u: { id: string; nombre: string; correo: string; rol: Api.Rol }): Api.Usuario => ({ id: u.id, nombre: u.nombre, correo: u.correo, rol: u.rol })
 
 async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u: typeof usuarios.$inferSelect): Promise<Api.Sesion> {
   const token = randomBytes(32).toString('base64url')
@@ -32,7 +32,7 @@ async function abrirSesion(p: Pick<Peticion<'entrar'>, 'ctx' | 'ponerCookie'>, u
 }
 
 /** Cuánto falta va aparte del texto, para que la app lo vaya contando. */
-const DEMASIADOS = (espera: number) => new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.', undefined, { espera })
+export const DEMASIADOS = (espera: number) => new ErrorHttp(429, 'demasiados_intentos', 'Demasiados intentos. Prueba en unos minutos.', undefined, { espera })
 const GASTADO = () => new ErrorHttp(410, 'enlace_vencido', 'Ese enlace ya no sirve. Pide uno nuevo.')
 
 /** Esos avisos, si son todos suyos: con uno ajeno o que no existe no se marca ninguno. */

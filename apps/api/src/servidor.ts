@@ -36,6 +36,8 @@ import { serviciosRutas } from './rutas/servicios.ts'
 import { sistemasRutas } from './rutas/sistemas.ts'
 import { visitasRutas } from './rutas/visitas.ts'
 import { vistasRutas } from './rutas/vistas.ts'
+import { relojesRutas } from './rutas/relojes.ts'
+import { esDeReloj } from './consultas/relojes.ts'
 import { funcionesRutas } from './rutas/funciones.ts'
 import type { Manejadores, Peticion } from './rutas/tipos.ts'
 import { crearVivo } from './vivo.ts'
@@ -49,7 +51,7 @@ import { vivoRutas } from './en-vivo.ts'
 import { tareas } from './tareas.ts'
 
 /** Lo que lleva una sesión o un enlace para entrar no se comprime: su tamaño no debe decir nada de lo que hay dentro. */
-const DE_SESION = /^\/(sesion|acceso)\b|\/acceso$/
+const DE_SESION = /^\/(sesion|acceso|reloj)\b|\/acceso$/
 
 export async function crearServidor(config: Config, o: { ahora?: () => Date; bdEnMemoria?: boolean; registro?: boolean; tareas?: boolean; mensajero?: Mensajero } = {}) {
   const base = await abrirBd(config.databaseUrl ? { url: config.databaseUrl } : { carpeta: o.bdEnMemoria ? undefined : join(config.datos, 'bd') })
@@ -82,6 +84,10 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
     }
     // Mirando como otro solo se lee. Antes de leer el cuerpo y de saber qué ruta es: ninguna se libra.
     if (req.method !== 'GET' && req.method !== 'HEAD' && pedidoDe(req.headers, req.query) !== undefined) throw new ErrorHttp(409, 'solo_mirar', 'Solo estás mirando.')
+    // Con la sesión de un reloj, igual: también antes del cuerpo, en la tabla y fuera de ella. Lo suyo es cerrar su sesión.
+    if (req.method !== 'GET' && req.method !== 'HEAD' && esDeReloj(tokenDe(req)) && !(req.method === 'DELETE' && req.routeOptions.url === '/api/sesion')) {
+      throw new ErrorHttp(403, 'solo_lectura', 'Desde el reloj solo se mira.')
+    }
   })
   // Lo que cada respuesta añada a `vary` no puede pisar lo del origen.
   app.addHook('onSend', async (_req, res, cuerpo) => {
@@ -105,7 +111,7 @@ export async function crearServidor(config: Config, o: { ahora?: () => Date; bdE
 
   const galleta = (token: string | null, segura: boolean) => `${COOKIE}=${token ?? ''}; Path=/; HttpOnly; SameSite=Lax;${segura ? ' Secure;' : ''} Max-Age=${token ? DIAS_SESION * 86_400 : 0}`
 
-  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas, ...avisosRutas, ...vistasRutas, ...funcionesRutas }
+  const manejadores: Manejadores<NombreApi> = { ...cuenta(ctx), ...sistemasRutas, ...visitasRutas, ...serviciosRutas, ...clientesRutas, ...monitoreoRutas(ctx), ...analisisRutas, ...listasRutas, ...fichaRutas, ...agendaRutas, ...documentosRutas, ...instalacionRutas, ...personalRutas, ...problemasRutas, ...avisosRutas, ...vistasRutas, ...funcionesRutas, ...relojesRutas(ctx) }
 
   for (const [nombre, r] of Object.entries(RUTAS) as [NombreApi, Ruta][]) {
     const manejar = manejadores[nombre] as (p: Peticion<NombreApi>) => Promise<unknown>

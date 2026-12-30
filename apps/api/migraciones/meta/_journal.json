@@ -302,6 +302,13 @@
       "when": 1798584362747,
       "tag": "0043_avisos_por_sistema",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798590734285,
+      "tag": "0044_reloj",
+      "breakpoints": true
     }
   ]
 }

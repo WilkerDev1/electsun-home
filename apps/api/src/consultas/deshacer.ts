@@ -49,8 +49,8 @@ export async function deshacer(tx: Ctx, u: Quien, que: keyof typeof CONTRARIO, d
 
 /** Lo que se le ha entregado a un cliente en su app. Que lo haya abierto lo dice ella, aparte. Las demás cuentas no cuentan. */
 export async function anotarEntregas(ctx: Ctx, u: Quien, filas: Pick<typeof cotizaciones.$inferSelect, 'id' | 'estado' | 'entregada'>[]): Promise<void> {
-  // Que lo mire otro no es que se le haya entregado.
-  if (u.rol !== 'cliente' || u.solo) return
+  // Que lo mire otro no es que se le haya entregado, ni que lo pida su reloj, que no las enseña.
+  if (u.rol !== 'cliente' || u.solo || u.reloj) return
   const nuevas = filas.filter((f) => f.estado === 'enviada' && !f.entregada).map((f) => f.id)
   if (nuevas.length) await ctx.bd.update(cotizaciones).set({ entregada: ctx.ahora() }).where(and(inArray(cotizaciones.id, nuevas), eq(cotizaciones.estado, 'enviada'), isNull(cotizaciones.entregada)))
 }

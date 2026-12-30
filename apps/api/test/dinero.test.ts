@@ -42,9 +42,9 @@ afterAll(async () => {
 describe('el técnico no recibe importes', () => {
   it('ninguna de sus rutas trae dinero', async () => {
     const vistas: [NombreApi, unknown][] = []
-    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string; alerta?: string; vista?: string } = {}): Promise<T> {
+    async function pide<T = any>(nombre: NombreApi, id = '', x: { cuerpo?: unknown; consulta?: string; inversor?: string; alerta?: string; vista?: string; reloj?: string } = {}): Promise<T> {
       const r: Ruta = RUTAS[nombre]
-      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':vista', x.vista ?? '').replace(':inversor', x.inversor ?? '').replace(':alerta', x.alerta ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
+      const cuerpo = await e.ok<T>(r.metodo, r.ruta.replace(/:(id|hecho)/, id).replace(':clave', 'inicio').replace(':vista', x.vista ?? '').replace(':inversor', x.inversor ?? '').replace(':alerta', x.alerta ?? '').replace(':reloj', x.reloj ?? '') + (x.consulta ?? ''), { token: tecnico, cuerpo: x.cuerpo })
       vistas.push([nombre, cuerpo])
       return cuerpo
     }
@@ -100,6 +100,11 @@ describe('el técnico no recibe importes', () => {
     await pide('avisosDeSistema', casa)
     await pide('borrarGrupoAvisos', grupo.id)
     await pide('probarAviso')
+    const { codigo } = await e.ok<Api.RelojPedido>('POST', '/reloj/pide', { cuerpo: { nombre: 'Reloj de prueba' } })
+    await pide('mirarReloj', '', { cuerpo: { codigo } })
+    const reloj = await pide<Api.Reloj>('vincularReloj', '', { cuerpo: { codigo } })
+    await pide('misRelojes')
+    await pide('quitarReloj', '', { reloj: reloj.id })
     for (const n of ['listaSistemas', 'listaClientes', 'listaVisitas', 'listaAlertas', 'listaEquipos'] as const) await pide(n)
     await pide('fichaCliente', idDemo('cliente:casa-hibrida'))
     await pide('buscar', '', { consulta: '?q=casa' })
