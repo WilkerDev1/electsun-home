@@ -254,6 +254,8 @@ object Avisos {
         val quita = plan.getJSONArray("quita")
         for (i in 0 until quita.length()) nm.cancel(quita.getLong(i).toString(), ID)
         val pon = plan.getJSONArray("pon")
+        // Empezó o terminó algo: que la esfera del reloj no espere a su turno. El aviso en sí lo pasa Android solo.
+        if (quita.length() > 0 || (0 until pon.length()).any { pon.getJSONObject(it).getBoolean("nuevo") }) Reloj.cambia(c)
         if (pon.length() == 0) return nm.cancel(RESUMEN, ID)
         if (!seVe(c)) return
         canales(c)

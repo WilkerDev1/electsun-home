@@ -15,6 +15,7 @@ import org.json.JSONObject
 
 private const val PIDE = "/electsun/pide"
 private const val DICHO = "/electsun/sesion"
+private const val CAMBIO = "/electsun/cambio"
 
 /**
  * El reloj no entra con ninguna cuenta: le pregunta a esta app, que contesta con la sesión que ya tiene. Qué rutas puede pedir y
@@ -39,12 +40,28 @@ object Reloj {
                 val dicho = Nucleo.relojSesion(app.filesDir.absolutePath, sesion)
                 // Mientras se preguntaba se salió o entró otro: ya hay otro turno detrás.
                 if (dicho.isEmpty() || secreto.lee(SESION) != sesion) return@execute
-                val pon = PutDataRequest.create(DICHO).setData(dicho.toByteArray()).setUrgent()
-                Tasks.await(Wearable.getDataClient(app).putDataItem(pon), 10, TimeUnit.SECONDS)
+                deja(app, DICHO, dicho)
             } catch (e: Exception) {
                 Log.i("electsun", "reloj: sin decir la sesión (${e.javaClass.simpleName})")
             }
         }
+    }
+
+    /** Hay algo nuevo que mirar, y nada más: ni qué ni dónde. El reloj pregunta entonces lo suyo. */
+    fun cambia(c: Context) {
+        val app = c.applicationContext
+        deUno.execute {
+            try {
+                deja(app, CAMBIO, JSONObject().put("v", 1).put("cuando", System.currentTimeMillis()).toString())
+            } catch (e: Exception) {
+                Log.i("electsun", "reloj: sin decir el cambio (${e.javaClass.simpleName})")
+            }
+        }
+    }
+
+    private fun deja(app: Context, donde: String, que: String) {
+        val pon = PutDataRequest.create(donde).setData(que.toByteArray()).setUrgent()
+        Tasks.await(Wearable.getDataClient(app).putDataItem(pon), 10, TimeUnit.SECONDS)
     }
 
     internal fun contesta(c: Context, pedido: ByteArray): ByteArray {
