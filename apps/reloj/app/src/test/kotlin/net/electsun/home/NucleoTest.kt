@@ -113,6 +113,18 @@ class GeometriaTest {
     }
 }
 
+class MomentoTest {
+    private val hoy = LocalDate.of(2026, 12, 30); private fun f(n: Long) = hoy.minusDays(n)
+    private fun va(d: Long, i: Int, n: Int, cuantos: (Long) -> Int? = { if (it == 0L) 8 else 144 }) = Momento(f(d), i).gira(n, hoy) { cuantos(hoy.toEpochDay() - it.toEpochDay()) }
+    @Test fun `pasada la medianoche sigue en el día de al lado`() { assertEquals(Momento(f(0), 5), va(0, 7, -2)); assertEquals(Momento(f(1), 143), va(0, 1, -2)); assertEquals(Momento(f(0), 1), va(1, 143, 2)); assertEquals(Momento(f(2), 140), va(1, 0, -4)) }
+    @Test fun `de hoy no se pasa, ni de treinta días atrás`() { assertEquals(Momento(f(0), 7), va(0, 6, 4)); assertEquals(Momento(f(30), 0), va(30, 1, -4)) }
+    @Test fun `a hoy no se vuelve si aún no tiene nada`() { assertEquals(Momento(f(1), 143), va(1, 142, 6) { if (it == 0L) 0 else 144 }) }
+    @Test fun `un día sin lecturas se cruza en un paso, y por uno que no ha llegado no se pasa de largo`() {
+        val c = { d: Long -> when (d) { 2L -> 0; 3L -> null; else -> 144 } }; assertEquals(Momento(f(2), 0), va(1, 0, -2, c)); assertEquals(Momento(f(1), 1), va(2, 0, 2, c))
+        assertEquals(Momento(f(3), AL_FINAL), va(2, 0, -2, c)); assertEquals(Momento(f(3), AL_FINAL), va(3, AL_FINAL, -2, c)); assertEquals(Momento(f(3), 142), va(3, AL_FINAL, -1) { 144 })
+    }
+}
+
 class OrdenTest {
     private fun v(sol: Double?, casa: Double?, soc: Double?, bateria: String = "en_reposo", vararg de: String, hoy: Double? = 24.8) = vistazo(Fila("a", "A", "", null, "bien", "", sol, casa, soc, emptyList(), null, 0, hoyKwh = hoy, bateria = bateria, fuentes = de.toList())).map { it.que to it.cifra }
     @Test fun `de día el sol, y de noche lo que gasta la casa y de dónde`() {

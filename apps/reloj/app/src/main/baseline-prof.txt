@@ -1,0 +1,3 @@
+# Lo nuestro se instala ya compilado, y no se traduce mientras se usa. Las bibliotecas traen lo suyo.
+HSPLnet/electsun/home/**;->**(**)**
+Lnet/electsun/home/**;

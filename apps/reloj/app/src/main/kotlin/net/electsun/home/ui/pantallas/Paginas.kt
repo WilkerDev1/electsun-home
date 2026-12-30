@@ -81,7 +81,7 @@ fun Float.dato(): Double? = if (isNaN()) null else toDouble()
         else -> "" to ""
     }
     val cargo = b?.resumen?.cargadoKwh; val uso = b?.resumen?.usadoKwh
-    Tanque(a.soc, a.bateria, reserva?.pct ?: q.sistema?.reservaPct, seVe, Modifier.lienzo().semantics { contentDescription = "Batería al ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. $grande $chico. Hoy cargó ${kwhDe(cargo)} y dio ${kwhDe(uso)} kilovatios hora" }, q.dia, abre) { mojado ->
+    Tanque(a.soc, a.bateria, reserva?.pct ?: q.sistema?.reservaPct, seVe, Modifier.lienzo().semantics { contentDescription = "Batería al ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. $grande $chico. Hoy cargó ${kwhDe(cargo)} y dio ${kwhDe(uso)} kilovatios hora" }, q.diaAbre, abre) { mojado ->
         Esfera(Modifier.seCierra(abre), fondo = Color.Transparent) {
             val t = if (mojado) C.sobreBateria else C.tinta; val t2 = if (mojado) Color(0xFF06364F) else C.sobreBateriaCaja
             Row(Modifier.en(120, 200, 140).then(Modifier.hondo()), Arrangement.spacedBy(3.u), Alignment.CenterVertically) { val w = a.bateria; Icono(if ((w ?: 0.0) < -RUIDO_W) Iconos.Rayo else Iconos.Bateria, t2, 16.u); Texto(sentidoBateria(w, sit?.bateria) + if (w != null && abs(w) > RUIDO_W) " ${kw(w)} kW" else "", letra(textoU(13), t2, FontWeight.SemiBold)) }
@@ -111,16 +111,16 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
 @Composable fun Pildora(t: String, modifier: Modifier, toca: () -> Unit) { val s = remember { MutableInteractionSource() }; Box(modifier.clickable(s, null, role = Role.Button, onClick = toca).sizeIn(minWidth = 64.dp, minHeight = 44.dp), Alignment.Center) { Box(Modifier.cede(s).fondoBoton(s, C.celda3).padding(horizontal = 11.u, vertical = 4.u)) { Texto(t, letra(textoU(12), C.tinta, FontWeight.SemiBold)) } } }
 
 @Composable fun PaginaDia(q: Casa, abre: Abre = Cerrado) = Esfera {
-    val d = q.dia; if (d == null || !d.hayAlgo()) { Hueco(q, d != null, "Hoy, sin lecturas", "periodo=dia"); return@Esfera }
-    LineaDia(d, Modifier.lienzo().semantics { contentDescription = "Hoy el sol dio ${kwh(d.solKwh, d.solCasi)} kilovatios hora y la casa gastó ${kwh(d.casaKwh, d.casaCasi)}" }, abre, (q.ahora.sol ?: 0.0) > RUIDO_W); Titular("Hoy", kwh(d.solKwh, d.solCasi), "kWh", Iconos.Sol, C.sol, abre)
-    if (abre.monta) DetalleDia(q, d, abre)
+    val d = q.diaAbre; val f = q.abreEn; val dice = diceDia(f, q.hoy); if (d == null || !d.hayAlgo()) { Hueco(q, d != null, "Hoy, sin lecturas", "periodo=dia"); return@Esfera }
+    LineaDia(d, Modifier.lienzo().enCarril(abre.carril, f, 228f).semantics { contentDescription = "$dice el sol dio ${kwh(d.solKwh, d.solCasi)} kilovatios hora y la casa gastó ${kwh(d.casaKwh, d.casaCasi)}" }, abre.para(f, TRAMOS), (q.ahora.sol ?: 0.0) > RUIDO_W); Titular(dice, kwh(d.solKwh, d.solCasi), "kWh", Iconos.Sol, C.sol, abre)
+    if (abre.monta) { OtrosDias(abre, f, 228f) { o -> q.diaEn(o)?.takeIf { it.hayAlgo() }?.let { LineaDia(it, abre = abre.para(o, TRAMOS)) } ?: SinDia(q, o, false) }; DetalleDia(q, abre) }
 }
 @Composable fun PaginaSemana(q: Casa, abre: Abre = Cerrado) = Esfera {
     val h = q.semana; if (h == null || h.puntos.all { it.pv == null }) { Hueco(q, h != null, "Sin lecturas estos días", "periodo=semana"); return@Esfera }
     // El mes entra cuando ha llegado; mientras, las siete siguen ahí.
     val mes = q.mes?.takeIf { abre.monta && abre.mes && it.puntos.any { p -> p.pv != null || p.carga != null } }; val n = h.puntos.size
     val d = remember(h) { h.puntos.map { Par(it.pv, it.carga) } }; val m = remember(mes) { mes?.puntos?.map { Par(it.pv, it.carga) } }; val f = remember(h) { h.puntos.map { msDe(it.ts)?.let { t -> diaDe(t, q.zona) } } }
-    Dias(d, m, abre.sel, Modifier.lienzo().semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv, h.totales.pvEstimado)} kilovatios hora" }, abre); Titular(f.lastOrNull()?.takeIf { it < diaDe(LocalAhora.current, q.zona) }?.let { "7 días, hasta ${diceDia(it, diaDe(LocalAhora.current, q.zona)).lowercase()}" } ?: "7 días", kwh(h.totales.pv, h.totales.pvEstimado), "kWh", Iconos.Sol, C.sol, abre)
+    Dias(d, m, abre.sel, Modifier.lienzo().semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv, h.totales.pvEstimado)} kilovatios hora" }, abre, f.indexOf(q.abreEn).let { if (it < 0) 0 else n - 1 - it }); Titular(f.lastOrNull()?.takeIf { it < diaDe(LocalAhora.current, q.zona) }?.let { "7 días, hasta ${diceDia(it, diaDe(LocalAhora.current, q.zona)).lowercase()}" } ?: "7 días", kwh(h.totales.pv, h.totales.pvEstimado), "kWh", Iconos.Sol, C.sol, abre)
     // Las letras van con sus barras, del pie al medio.
     val u = uPx(); val quedan = haciaF(if (abre.mes) 0f else 1f, Muelle.efecto()); val elegido = if (abre.monta) abre.sel ?: (n - 1) else n - 1
     f.forEachIndexed { i, x -> if (x != null) { val x0 = 31 + 178f / n * (i + 0.5f); val x1 = 120 + (i - (n - 1) / 2f) * 192f / n
@@ -134,7 +134,7 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
     // Cada string, frente a lo que dan sus paneles; si no se sabe cuáles son, frente al que más da.
     val conPlaca = e.all { it.placaW != null }; val partes = if (n > 1) e.map { x -> if (conPlaca) x.parte?.toFloat() else x.w?.let { if (mejor > RUIDO_W) (it / mejor).toFloat() * total.coerceAtLeast(0.25f) else 0f } } else listOf(if (a.sol == null) null else total)
     val h = horaDe(LocalAhora.current, q.zona); val sale = if (a.sol != null && a.sol < RUIDO_W && !a.vieja) q.dia?.takeIf { h > it.pone || h < it.sale }?.sale else null
-    Paneles(partes, seVe, Modifier.lienzo().semantics { contentDescription = "Paneles: ${kw(a.sol, a.solCasi)} kilovatios. " + e.joinToString { "${it.nombre}, ${kw(it.w, it.calculada)}" } }, abre, sale != null, abre.monta && !abre.mes && stringsDe(q) != null)
+    Paneles(partes, seVe, Modifier.lienzo().semantics { contentDescription = "Paneles: ${kw(a.sol, a.solCasi)} kilovatios. " + e.joinToString { "${it.nombre}, ${kw(it.w, it.calculada)}" } }, abre, sale != null, abre.monta && !abre.mes && diaDeStrings(q) != null)
     Titular("Paneles", kw(a.sol, a.solCasi), "kW", abre = abre)
     if (abre.monta) DetallePaneles(q, partes, abre)
     val pie = Modifier.hondo().seCierra(abre)

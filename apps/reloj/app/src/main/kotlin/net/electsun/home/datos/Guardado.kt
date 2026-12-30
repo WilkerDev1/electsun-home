@@ -12,7 +12,7 @@ import java.util.zip.GZIPOutputStream
  */
 class Guardado(private val carpeta: File, private val reloj: () -> Long = System::currentTimeMillis, private val fijado: () -> String? = { null }) {
     private class Cosa(val ruta: String, val ms: Long, val texto: String)
-    /** Lo de un sistema: de cada ruta, solo la última fecha. */
+    /** Lo de un sistema: de cada ruta, solo la última fecha; de los días sueltos, dos. */
     private class Cajon(val cosas: LinkedHashMap<String, Cosa> = LinkedHashMap(), var sucio: Boolean = false)
     private val abiertos = LinkedHashMap<String, Cajon>(8, 0.75f, true)
     private var asentado = reloj()
@@ -37,10 +37,17 @@ class Guardado(private val carpeta: File, private val reloj: () -> Long = System
     /** [vez]: la que había al pedirlo. */
     @Synchronized fun escribe(ruta: String, texto: String, ms: Long, vez: Int = this.vez) {
         if (vez != this.vez) return
-        val c = abre(cajonDe(ruta)); val a = c.cosas[tipo(ruta)]
+        val c = abre(cajonDe(ruta)); val a = c.cosas[tipo(ruta)]; if (!cabe(c, ruta)) return
         // Lo mismo otra vez no se apunta hasta pasado un rato: queda con su hora de antes, nunca con una más nueva.
         if (a == null || a.ruta != ruta || a.texto != texto || ms - a.ms !in 0..IGUAL) { c.cosas[tipo(ruta)] = Cosa(ruta, ms, texto); c.sucio = true }
         if (reloj() - asentado !in 0 until CADA) asienta()
+    }
+    /** De cada día suelto quedan los [DIAS] últimos: al llegar uno nuevo sale el más viejo, y uno más viejo que todos no entra. */
+    private fun cabe(c: Cajon, ruta: String): Boolean {
+        if (!deDia(ruta)) return true
+        val otros = c.cosas.keys.filter { it != ruta && deDia(it) && it.replace(FECHA, "") == ruta.replace(FECHA, "") }.sortedDescending()
+        if (otros.size >= DIAS && otros[DIAS - 1] > ruta) return false
+        otros.drop(DIAS - 1).forEach(c.cosas::remove); return true
     }
     /** Pasa al disco lo que falte y deja sitio. */
     @Synchronized fun asienta() {
@@ -73,8 +80,10 @@ class Guardado(private val carpeta: File, private val reloj: () -> Long = System
         private const val IGUAL = 10 * 60_000L
         private const val FIN = ".gz"; private const val LISTA = "lista"; private const val BLOQUE = 4096L
         private val SISTEMA = Regex("^/sistemas/([^/?]+)"); private val FECHA = Regex("&fecha=[0-9-]+")
-        /** La ruta sin su fecha: lo de hoy ocupa el sitio de lo de ayer. */
-        private fun tipo(ruta: String) = ruta.replace(FECHA, "")
+        /** Hoy y ayer, para ver el día entero de madrugada y sin conexión. */ private const val DIAS = 2
+        private fun deDia(ruta: String) = "periodo=dia" in ruta && FECHA in ruta
+        /** La ruta sin su fecha: lo de hoy ocupa el sitio de lo de ayer. Los días sueltos la conservan. */
+        private fun tipo(ruta: String) = if (deDia(ruta)) ruta else ruta.replace(FECHA, "")
         fun enDisco(f: File) = (f.length() + BLOQUE - 1) / BLOQUE * BLOQUE
     }
 }

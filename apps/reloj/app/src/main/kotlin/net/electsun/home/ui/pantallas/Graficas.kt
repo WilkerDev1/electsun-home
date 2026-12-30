@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -24,11 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import net.electsun.home.datos.Casa
 import net.electsun.home.datos.Calle
+import net.electsun.home.datos.Falla
 import net.electsun.home.datos.Historia
 import net.electsun.home.datos.Punto
 import net.electsun.home.nucleo.*
@@ -50,14 +54,22 @@ class Pasos(val n: Int, val abre: Int, val libre: Boolean = false, val vuelta: B
         return if (vuelta) Math.floorMod(b, n) else if (libre && b !in 0 until n) null else b.coerceIn(0, n - 1)
     }
 }
-fun pasosDe(g: Grafica, q: Casa): Pasos = when (g) {
+/** Las que siguen en el día de al lado al pasar de la medianoche. */
+val Grafica.porDias get() = this == Grafica.Dia || this == Grafica.Carga || this == Grafica.Strings
+/** Cuántos pasos tiene ese día: 0, no hay lecturas; nulo, aún no ha llegado. */
+fun cuantosDe(g: Grafica, q: Casa, f: LocalDate): Int? {
+    val strings = g == Grafica.Strings; if ((if (strings) q.stringsEn(f) else q.diaEn(f)) == null) return if (f == q.hoy || q.perdido(f, strings)) 0 else null
+    if (strings) return stringsDe(q, f)?.horas?.size ?: 0
+    val d = q.diaEn(f)!!; return if (if (g == Grafica.Dia) d.hayAlgo() else d.soc.any { !it.isNaN() }) d.hasta else 0
+}
+fun pasosDe(g: Grafica, q: Casa, f: LocalDate = q.hoy): Pasos = when (g) {
     // Abre en lo último que se leyó: el tramo en marcha puede no tener nada todavía.
-    Grafica.Dia, Grafica.Carga -> q.dia.let { d -> val v = if (g == Grafica.Dia) d?.sol else d?.soc; val n = d?.hasta ?: 1; Pasos(n, (n - 1 downTo 0).firstOrNull { v != null && !v[it].isNaN() } ?: (n - 1)) }
+    Grafica.Dia, Grafica.Carga -> q.diaEn(f).let { d -> val v = if (g == Grafica.Dia) d?.sol else d?.soc; val n = (cuantosDe(g, q, f) ?: 1).coerceAtLeast(1); Pasos(n, (n - 1 downTo 0).firstOrNull { v != null && !v[it].isNaN() } ?: (n - 1)) }
     Grafica.Origen -> Pasos(3, 0, true)
     Grafica.Semana -> (q.semana?.puntos?.size ?: 1).let { Pasos(it, it - 1) }
     Grafica.Mes -> (q.mes?.puntos?.size ?: 1).let { Pasos(it, it - 1) }
     Grafica.Cortes -> (q.calle?.puntos?.size ?: 1).let { Pasos(it, it - 1, true) }
-    Grafica.Strings -> stringsDe(q)?.let { Pasos(it.horas.size, it.abre) } ?: Pasos(1, 0)
+    Grafica.Strings -> stringsDe(q, f)?.let { Pasos(it.horas.size, it.abre) } ?: Pasos(1, 0)
     Grafica.Dias -> (q.pronostico?.dias?.size ?: 1).let { Pasos(it, 0, vuelta = true) }
 }
 private fun fechaDe(p: Punto, z: ZoneId): LocalDate? = msDe(p.ts)?.let { diaDe(it, z) }
@@ -93,13 +105,29 @@ private fun fechaDe(p: Punto, z: ZoneId): LocalDate? = msDe(p.ts)?.let { diaDe(i
     Pildora(if (x.mes) "7 días" else "30 días", Modifier.en(120, 218).then(llega), x.cambia)
 }
 
+/** Un día sin nada que dibujar: aún llega, no se pudo o no hubo lecturas. */
+@Composable fun BoxScope.SinDia(q: Casa, f: LocalDate, strings: Boolean) {
+    val espera = f != q.hoy && (if (strings) q.stringsEn(f) else q.diaEn(f)) == null && !q.perdido(f, strings)
+    Box(Modifier.en(120, 130, 170), Alignment.Center) { if (espera) Carga(Modifier.graphicsLayer { scaleX = 0.6f; scaleY = 0.6f }) else Texto(if (q.perdido(f, strings)) sinQue(q.falla ?: Falla(net.electsun.home.datos.Porque.SinRed)) else "Sin lecturas", letra(textoU(14), C.tinta2, FontWeight.SemiBold)) }
+}
+/** Qué día se mira y, a los lados, el de antes y el de después. */
+@Composable private fun BoxScope.QueDia(q: Casa, f: LocalDate, c: Carril?, modifier: Modifier) {
+    Texto(diceDia(f, q.hoy), letra(textoU(13), C.tinta, FontWeight.SemiBold), Modifier.en(120, 216, 70).then(modifier))
+    if (c == null) return
+    @Composable fun flecha(i: ImageVector, x: Number, dice: String, n: Int) { val s = remember { MutableInteractionSource() }; Box(Modifier.en(x, 216, 54).then(modifier).size(48.dp).clickable(s, null, onClickLabel = dice, role = Role.Button) { c.salta(n) }, Alignment.Center) { Box(Modifier.cede(s, 0.2f)) { Icono(i, C.tinta2, 19.u) } } }
+    if (f > q.hoy.minusDays(DIAS_ATRAS)) flecha(Iconos.Atras, 74, "El día antes", -1); if (c.hayMas) flecha(Iconos.Adelante, 166, "El día después", 1)
+}
+/** La hora y, si puede no ser hoy, de qué día. */
+private fun conDia(q: Casa, f: LocalDate, t: String) = if (f == q.hoy && q.abreEn == q.hoy) t else "${diceDia(f, q.hoy)}, $t"
+
 /** El día en una línea, para recorrerlo. */
-@Composable fun BoxScope.DetalleDia(q: Casa, d: Dia, x: Abre) {
-    val i = (x.sel ?: pasosDe(Grafica.Dia, q).abre).coerceIn(0, d.hasta - 1); val llega = Modifier.seAbre(x)
+@Composable fun BoxScope.DetalleDia(q: Casa, x: Abre) {
+    val f = x.carril?.ve ?: q.abreEn; val d = q.diaEn(f)?.takeIf { it.hayAlgo() }; val llega = Modifier.seAbre(x); QueDia(q, f, x.carril, llega); if (d == null) return
+    val i = (x.sel ?: pasosDe(Grafica.Dia, q, f).abre).coerceIn(0, d.hasta - 1)
     Cabeza(24, reloj((i + 0.5) / 6) + if (d.sinLuz[i]) ", sin luz" else "", if (d.sinLuz[i]) C.falla else C.tinta, llega)
     // La batería sale en los momentos en que daba o se cargaba. Si ese día hizo algo, las otras dos ya le guardan el sitio con su tamaño.
     val b = d.bateria[i].dato()?.takeIf { abs(it) > RUIDO_W }; val tres = remember(d) { (0 until d.hasta).any { abs(d.bateria[it]) > RUIDO_W } }; val t = if (!tres) 25 else if ((d.tope) < 9_950) 20 else 17
-    Row(Modifier.en(120, 52, 200).then(llega).semantics(true) { contentDescription = "${reloj((i + 0.5) / 6)}: sol ${kw(d.sol[i].dato())}, casa ${kw(d.casa[i].dato())} kilovatios" + if (b == null) "" else ", batería ${sentidoBateria(b)} ${kw(b)}" }, Arrangement.spacedBy(if (tres) 8.u else 10.u), Alignment.CenterVertically) {
+    Row(Modifier.en(120, 52, 200).then(llega).semantics(true) { contentDescription = "${diceDia(f, q.hoy)}, ${reloj((i + 0.5) / 6)}: sol ${kw(d.sol[i].dato())}, casa ${kw(d.casa[i].dato())} kilovatios" + if (b == null) "" else ", batería ${sentidoBateria(b)} ${kw(b)}" }, Arrangement.spacedBy(if (tres) 8.u else 10.u), Alignment.CenterVertically) {
         Dice(Iconos.Sol, C.sol, kw(d.sol[i].dato()), "", t); if (b != null) Dice(if (b < 0) Iconos.Rayo else Iconos.Bateria, C.bateriaTrazo, kw(b), "", t); Dice(Iconos.Casa, C.casa, kw(d.casa[i].dato()), "kW", t) }
 }
 
@@ -125,18 +153,24 @@ fun diasDeCalle(c: Calle, ahora: Long, z: ZoneId): List<DiaCortes> {
 
 /** ¿Se puede decir lo que se espera del sol? */
 fun hayEspera(q: Casa) = q.pronostico?.motivo == null && q.pronostico?.dias?.any { it.kwh.valor != null } == true
-/** Los paneles: hoy, string a string, y detrás de la píldora lo que se espera del sol. Sin lo de los strings, solo lo segundo. */
+/** Los paneles: el día, string a string, y detrás de la píldora lo que se espera del sol. Sin lo de los strings, solo lo segundo. */
 @Composable fun BoxScope.DetallePaneles(q: Casa, partes: List<Float?>, x: Abre) {
-    val s = stringsDe(q); val espera = hayEspera(q); val otra = haciaF(if (s == null || x.mes) 1f else 0f, Muelle.normal()); val quedan by remember { derivedStateOf { otra.value < 0.99f } }
-    if (s != null && (!x.mes || quedan)) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - tramo(otra.value, 0f, 0.5f) }) { DetalleStrings(q, s, partes, x) }
+    val suyo = diaDeStrings(q); val s = suyo?.let { stringsDe(q, it) }; val espera = hayEspera(q); val otra = haciaF(if (s == null || x.mes) 1f else 0f, Muelle.normal()); val quedan by remember { derivedStateOf { otra.value < 0.99f } }
+    if (s != null && (!x.mes || quedan)) Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1 - tramo(otra.value, 0f, 0.5f) }) {
+        val f = x.carril?.ve ?: suyo; DetalleStrings(q, suyo, s, partes, x, f == suyo)
+        OtrosDias(x, suyo, 240f) { o -> stringsDe(q, o)?.let { DetalleStrings(q, o, it, emptyList(), x, f == o) } ?: SinDia(q, o, true) }
+        if (stringsDe(q, f) == null) Cabeza(22, diceDia(f, q.hoy), C.tinta, Modifier.seAbre(x))
+    }
     if (espera && (s == null || x.mes || otra.value > 0.01f)) DetalleEspera(q, Abre({ minOf(x.a(), otra.value) }, true, if (x.mes) x.sel else null), if (s == null) null else x.cambia)
     if (s != null && espera && !x.mes) Pildora("Previsto", Modifier.en(120, 218).then(Modifier.seAbre(x)), x.cambia)
 }
-@Composable private fun BoxScope.DetalleStrings(q: Casa, s: StringsHoy, partes: List<Float?>, x: Abre) {
-    val n = s.curvas.size; val i = (x.sel?.takeIf { !x.mes } ?: s.abre).coerceIn(0, s.horas.lastIndex); val llega = Modifier.seAbre(x); val h = s.horas[i].toDouble(); fun w(c: CurvaString) = c.w[i].dato()
+/** Un día de los strings. [seMira]: es el que se recorre; el que se va solo lleva sus curvas. */
+@Composable private fun BoxScope.DetalleStrings(q: Casa, f: LocalDate, s: StringsHoy, partes: List<Float?>, x: Abre, seMira: Boolean) {
+    val n = s.curvas.size; val i = (x.sel?.takeIf { !x.mes && seMira } ?: s.abre).coerceIn(0, s.horas.lastIndex); val llega = Modifier.seAbre(x); val h = s.horas[i].toDouble(); fun w(c: CurvaString) = c.w[i].dato()
     // Con más de cuatro se mira uno: al tocar la gráfica, el siguiente.
-    var elegido by remember(n) { mutableIntStateOf(s.peor) }; val uno = if (n > 4) elegido.coerceAtMost(n - 1) else null; val hora = rango(h, h + 1)
-    CurvasStrings(s, partes, uno, if (x.mes) ({ i + 0.5f }) else x.cursor ?: { i + 0.5f }, Modifier.semantics { contentDescription = "$hora. " + s.curvas.joinToString(". ") { "${it.nombre}: ${kw(w(it))} kilovatios" + if (it.flojo(i)) ", ${parte(-it.aparta[i].toDouble())} por ciento menos que sus iguales" else "" } }.then(if (uno == null) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Otro string") { elegido = (uno + 1) % n }), x)
+    var elegido by remember(n) { mutableIntStateOf(s.peor) }; val uno = if (n > 4) elegido.coerceAtMost(n - 1) else null; val hora = if (f == q.hoy && q.abreEn == q.hoy) rango(h, h + 1) else conDia(q, f, rango(h, h + 1, false))
+    CurvasStrings(s, partes, uno, if (x.mes) ({ i + 0.5f }) else x.para(f, s.horas.size).cursor ?: { i + 0.5f }, Modifier.enCarril(x.carril.takeIf { partes.isNotEmpty() }, f, 240f).semantics { contentDescription = "$hora. " + s.curvas.joinToString(". ") { "${it.nombre}: ${kw(w(it))} kilovatios" + if (it.flojo(i)) ", ${parte(-it.aparta[i].toDouble())} por ciento menos que sus iguales" else "" } }.then(if (uno == null) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Otro string") { elegido = (uno + 1) % n }), x)
+    if (!seMira) return
     Cabeza(22, hora, C.tinta, llega)
     Row(Modifier.en(120, 47, 204).then(llega), Arrangement.spacedBy(if (n == 4) 5.u else 10.u), Alignment.CenterVertically) { for (j in s.curvas.indices) if (uno == null || uno == j) { val c = s.curvas[j]; val t = if (uno != null || n < 3) 24 else if (n == 3) 19 else 14.5f
         Row(horizontalArrangement = Arrangement.spacedBy(3.u), verticalAlignment = Alignment.CenterVertically) { Numero(c.numero, tonoString(j, n), if (n < 3 || uno != null) 12.5f else if (n == 3) 10.5f else 9f); CifraUnidad(kw(w(c)), if (n < 3 && j == s.curvas.lastIndex || uno != null) "kW" else "", cifraU(t), if (w(c) == null) C.tinta2 else if (c.flojo(i)) C.aviso else C.tinta, tenue = C.tinta2, parte = 0.5f, rueda = false) } } }
@@ -160,11 +194,13 @@ fun hayEspera(q: Casa) = q.pronostico?.motivo == null && q.pronostico?.dias?.any
 
 /** La batería a lo largo del día. */
 @Composable fun BoxScope.DetalleCarga(q: Casa, x: Abre) {
-    val d = q.dia; if (d == null || d.soc.all { it.isNaN() }) return
-    val llega = Modifier.seAbre(x); val i = (x.sel ?: pasosDe(Grafica.Carga, q).abre).coerceIn(0, d.hasta - 1); val w = d.bateria[i].dato()
-    CargaDia(d, x.cursor ?: { i + 0.5f }, Modifier.semantics { contentDescription = "${reloj((i + 0.5) / 6)}: batería ${pct(d.soc[i].dato())} por ciento, ${sentidoBateria(w)}" }, x)
-    Cabeza(24, reloj((i + 0.5) / 6), if (d.sinLuz[i]) C.falla else C.tinta, llega)
+    val suyo = q.abreEn; val f = x.carril?.ve ?: suyo; val llega = Modifier.seAbre(x); fun de(o: LocalDate) = q.diaEn(o)?.takeIf { d -> d.soc.any { !it.isNaN() } }
+    val i = (x.sel ?: pasosDe(Grafica.Carga, q, f).abre).coerceIn(0, (de(f)?.hasta ?: 1) - 1); fun cursor(o: LocalDate) = x.para(o, TRAMOS).cursor ?: { i + 0.5f }
+    de(suyo)?.let { CargaDia(it, cursor(suyo), Modifier.enCarril(x.carril, suyo, CARGA_ANCHO), x) }
+    OtrosDias(x, suyo, CARGA_ANCHO) { o -> de(o)?.let { CargaDia(it, cursor(o), abre = x) } ?: SinDia(q, o, false) }
+    val d = de(f); if (d == null) { Cabeza(24, diceDia(f, q.hoy), C.tinta, llega); return }; val w = d.bateria[i].dato()
+    Cabeza(24, conDia(q, f, reloj((i + 0.5) / 6)), if (d.sinLuz[i]) C.falla else C.tinta, llega.semantics { contentDescription = "${diceDia(f, q.hoy)}, ${reloj((i + 0.5) / 6)}: batería ${pct(d.soc[i].dato())} por ciento, ${sentidoBateria(w)}" })
     CifraUnidad(pct(d.soc[i].dato()), "%", cifraU(37), C.tinta, Modifier.en(120, 51).then(llega), tenue = C.tinta2, rueda = false)
     Texto(sentidoBateria(w) + if (w != null && kotlin.math.abs(w) > RUIDO_W) " ${kw(w)} kW" else "", letra(textoU(12.5), if ((w ?: 0.0) < -RUIDO_W) C.bateriaTrazo else C.tinta2, FontWeight.SemiBold), Modifier.en(120, 76).then(llega))
-    Row(Modifier.en(120, 215, 110).then(llega), Arrangement.spacedBy(8.u), Alignment.CenterVertically) { val r = q.bateria?.resumen; Dice(Iconos.Sube, C.bateria, kwhDe(r?.cargadoKwh), "", 14); Dice(Iconos.Baja, C.casa, kwhDe(r?.usadoKwh), "", 14) }
+    Row(Modifier.en(120, 215, 110).then(llega), Arrangement.spacedBy(8.u), Alignment.CenterVertically) { val r = q.bateria?.resumen.takeIf { f == q.hoy }; Dice(Iconos.Sube, C.bateria, if (r != null) kwhDe(r.cargadoKwh) else kwh(d.cargoKwh), "", 14); Dice(Iconos.Baja, C.casa, if (r != null) kwhDe(r.usadoKwh) else kwh(d.dioKwh), "", 14) }
 }

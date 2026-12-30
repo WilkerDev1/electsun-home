@@ -78,9 +78,14 @@ private class Trazado(val area: Path, val sol: Path, val casa: Path, /** Lo que 
         }
         val gordo = trazado(6); val fino = if (abre.monta) trazado(3) else gordo
         val luz = Brush.verticalGradient(0f to C.sol.copy(alpha = 0.88f), 0.55f to C.sol.copy(alpha = 0.42f), 1f to C.sol.copy(alpha = 0.04f), startY = base - alto, endY = base)
-        val previstos = (d.hasta + 2 until TRAMOS step 4).mapNotNull { i -> d.previsto[i].takeIf { !it.isNaN() && it > d.tope * 0.02f }?.let { pt(i + 0.5f, it) } }
+        // Lo previsto pasa por el centro de cada hora, que es como viene: así una hora de nubes se ve como una hora de nubes y no como puntos sueltos.
+        val previsto = Path(); val hayPrevisto = (d.hasta + 2 until TRAMOS).filter { i -> !d.previsto[i].isNaN() && (i == d.hasta + 2 || i % 6 == 2) }.let { h ->
+            fun da(i: Int) = d.previsto[i] > d.tope * 0.02f
+            val p = h.filterIndexed { j, i -> da(i) || (j > 0 && da(h[j - 1])) || (j < h.lastIndex && da(h[j + 1])) }.map { pt(if (it == d.hasta + 2) it + 0.5f else it + 1f, d.previsto[it]) }
+            previsto.curva(p, true); p.size > 1 }
+        val aPuntos = Stroke(2.5f * u, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 6 * u)))
         val rojas = tramos(d.sinLuz, d.hasta); val huecos = ArrayList<IntRange>(); var a = 0
-        while (a < d.hasta) { if (!d.sol[a].isNaN() || !d.casa[a].isNaN()) { a++; continue }; val b = a; while (a < d.hasta && d.sol[a].isNaN() && d.casa[a].isNaN()) a++; huecos += b until a }
+        while (a < d.hasta) { if (!d.sol[a].isNaN() || !d.casa[a].isNaN()) { a++; continue }; val b = a; while (a < d.hasta && d.sol[a].isNaN() && d.casa[a].isNaN()) a++; /* El tramo en marcha aún no tiene por qué haber llegado. */ if (a < d.hasta || a - b > 1) huecos += b until a }
         val ultimo = (d.hasta - 1 downTo 0).firstOrNull { !d.sol[it].isNaN() || !d.casa[it].isNaN() } ?: 0
         val finCasa = cola(d.casa, ultimo, 6); val finSol = cola(d.sol, ultimo, 6); val corta = PathEffect.dashPathEffect(floatArrayOf(2 * u, 4 * u))
         // El mismo cerro, hecho cinta: para venir de la pieza del sol y para irse a la barra de hoy.
@@ -101,7 +106,7 @@ private class Trazado(val area: Path, val sol: Path, val casa: Path, /** Lo que 
             }
             clipRect(right = x0 + ancho * e * tramo(p, 0.35f, 1f)) { for (n in 0..1) { val g = if (n == 0) gordo else fino; val f = hay * (if (n == 0) 1 - o else o); if (f > 0f) { if (deBateria != null) drawPath(g.bateria, azul, f); drawPath(g.casa, C.negro, 0.35f * f, sombra); drawPath(g.casa, C.casa, f, linea) } } }
             val tarde = hay * tramo(p, 0.7f, 1f)
-            for (q in previstos) drawCircle(C.solTrazo, 1.3f * u, q, 0.75f * e * tarde)
+            if (hayPrevisto) drawPath(previsto, C.solTrazo, 0.75f * e * tarde, aPuntos)
             for (r in rojas) drawLine(C.fallaViva, Offset(x(r.first.toFloat()), base + 4 * u), Offset(x(r.last + 1f), base + 4 * u), 4.4f * u, StrokeCap.Round, alpha = tarde)
             for (r in huecos) drawLine(C.tinta2, Offset(x(r.first.toFloat()), base - 5 * u), Offset(x(r.last + 1f), base - 5 * u), 1.3f * u, pathEffect = corta, alpha = 0.7f * tarde)
             val t = abre.cursor?.invoke()?.let { mezcla(ultimo + 1f, it, o) } ?: (ultimo + 1f); val j = t.toInt().coerceIn(0, d.hasta - 1); val xx = x(t)

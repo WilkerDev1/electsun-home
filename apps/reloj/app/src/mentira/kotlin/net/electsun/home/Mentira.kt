@@ -49,9 +49,11 @@ class Viva(fases: List<Pair<String, Int>>) : Fuente {
     }
 }
 
-class Mentira(private val escena: String) : Fuente {
-    private val hoy: LocalDate = LocalDate.of(2026, 12, 29)
-    private val hora = when (escena) { "amanecer" -> 7.4; "tarde" -> 16.9; "noche", "sin-calle", "noche-calle", "inyeccion-noche" -> 20.6; "madrugada" -> 3.25; "apagon" -> 21.35; "apagon-oscuras" -> 19.7; "apagon-sol" -> 11.3; "nublado" -> 8.4; else -> 12.7 }
+private val HOY: LocalDate = LocalDate.of(2026, 12, 29)
+/** [hoy]: el día que se cuenta. Uno de antes está acabado y tiene sus propias nubes. */
+class Mentira(private val escena: String, private val hoy: LocalDate = HOY) : Fuente {
+    private val atras = (HOY.toEpochDay() - hoy.toEpochDay()).toInt()
+    private val hora = if (atras > 0) 23.99 else when (escena) { "amanecer" -> 7.4; "tarde" -> 16.9; "noche", "sin-calle", "noche-calle", "inyeccion-noche" -> 20.6; "madrugada" -> 3.25; "apagon" -> 21.35; "apagon-oscuras" -> 19.7; "apagon-sol" -> 11.3; "nublado" -> 8.4; else -> 12.7 }
     private val inicio = hoy.atStartOfDay(ZONA).toInstant().toEpochMilli()
     private val abierto = System.currentTimeMillis()
     /** El reloj de la escena anda, para que las cifras cambien al mirarla. */
@@ -74,10 +76,10 @@ class Mentira(private val escena: String) : Fuente {
         var soc = if (escena.startsWith("apagon")) 58.0 else 30.0
         List(288) { i ->
             val h = i / 12.0 + 1 / 24.0; val alt = alturaSol(inicio + (h * 3_600_000).toLong()); val claro = if (alt > 0) sin(Math.toRadians(alt)) * exp(-0.1 / sin(Math.toRadians(alt + 1.5))) * 1.36 else 0.0
-            val nube = 1 - 0.62 * max(0.0, suave(h * 1.7, 3) - 0.45) / 0.55 - 0.12 * suave(h * 7, 4)
+            val nube = 1 - 0.62 * max(0.0, suave(h * 1.7 + atras * 31, 3) - 0.45) / 0.55 - 0.12 * suave(h * 7, 4)
             var pv = min(inversor * 1000, kwp * 1000 * 0.9 * claro * nube)
             val base = if (grande) 120_000 + 160_000 * bell(h, 13.0, 3.6) else 420 + 900 * bell(h, 7.2, 0.8) + 1500 * bell(h, 12.9, 0.9) + 2300 * bell(h, 19.8, 1.6) + 700 * bell(h, 22.5, 1.0)
-            val casa = base * (0.86 + 0.3 * suave(h * 5, 7)) + if (!grande && ruido(i / 3, 9) > 0.9) 900 else 0
+            val casa = base * (0.86 + 0.3 * suave(h * 5 + atras * 97, 7)) + if (!grande && ruido(i / 3 + atras * 113, 9) > 0.9) 900 else 0
             val oscuro = h in apagado || !conCalle; val r = pv - casa; var bat = 0.0; var red = 0.0
             if (escena == "falla" && h > 11.5) pv = 0.0; if (escena == "noche-calle" && h > 18) soc = 21.0
             if (conBateria) { bat = if (r > 0) -min(r, if (soc < 99.5) (if (h < 13.5) 2700.0 else 4200.0) else 0.0) else if (soc > 21) min(-r, 5000.0) else 0.0; soc = (soc - bat / 12 / 1000 / cabe * 100 * (if (bat < 0) 0.95 else 1.03)).coerceIn(5.0, 100.0) }
@@ -188,7 +190,7 @@ class Mentira(private val escena: String) : Fuente {
     private fun pronostico() = buildJsonObject {
         put("fuente", "emulador"); put("motivo", JsonNull); val total = dia.sumOf { it.pv } / 12000
         putJsonObject("hoy") { dato("esperadoKwh", total * 1.05, "estimado"); dato("producidoKwh", dia.filter { it.h <= hora }.sumOf { it.pv } / 12000) }
-        putJsonArray("horas") { for (h in 0 until 24) { val x = h + 0.5; val alt = alturaSol(inicio + (x * 3.6e6).toLong()); add(buildJsonObject { put("ts", ts(h.toDouble())); put("kwh", r1(if (alt > 0) min(inversor, kwp * 0.86 * sin(Math.toRadians(alt)) * 1.2) else 0.0)) }) } }
+        putJsonArray("horas") { for (h in 0 until 24) { val x = h + 0.5; val alt = alturaSol(inicio + (x * 3.6e6).toLong()); add(buildJsonObject { put("ts", ts(h.toDouble())); put("kwh", r1(if (alt > 0) min(inversor, kwp * 0.86 * sin(Math.toRadians(alt)) * 1.2) * (if (escena == "madrugada" && h == 9) 0.4 else 1.0) else 0.0)) }) } }
         putJsonArray("dias") { val f = listOf(1.0, 1.12, 0.62, 0.38, 0.84, 1.08, 0.95); for (i in 0..6) add(buildJsonObject { put("fecha", hoy.plusDays(i.toLong()).toString()); val v = total * f[i]; dato("kwh", v, "estimado"); put("bajo", r1(v * (0.86 - i * 0.03))); put("alto", r1(v * (1.1 + i * 0.03))) }) }
     }
     private fun alerta(id: String, asunto: String, gravedad: String, titulo: String, detalle: String, desde: Double, accion: String = "ninguna") = buildJsonObject { put("id", id); put("codigo", asunto); put("asunto", asunto); put("gravedad", gravedad); put("titulo", titulo); put("detalle", detalle); put("accion", accion); put("tecnico", JsonNull); put("desde", ts(desde)); put("hasta", JsonNull) }
@@ -218,7 +220,7 @@ class Mentira(private val escena: String) : Fuente {
     /** Hoy, hora a hora, cada string y lo que se aparta de los otros. */
     private fun strings() = buildJsonObject {
         val hasta = if (caido) hCaida else hora
-        fun w(i: Int, h: Int): Double? = if (h > hasta || (escena == "sin-leer" && i == 1) || (escena == "huecos" && i == 1 && h in 10..11)) null else dia.filter { it.h >= h && it.h < h + 1 && it.h <= hasta }.ifEmpty { null }?.let { P -> P.sumOf { it.pv } / P.size * pesos[i] / pesos.sum() * (0.94 + 0.12 * ruido(h * 7 + i, 77)) }
+        fun w(i: Int, h: Int): Double? = if (h > hasta || escena == "nuevo" || (escena == "sin-leer" && i == 1) || (escena == "huecos" && i == 1 && h in 10..11)) null else dia.filter { it.h >= h && it.h < h + 1 && it.h <= hasta }.ifEmpty { null }?.let { P -> P.sumOf { it.pv } / P.size * pesos[i] / pesos.sum() * (0.94 + 0.12 * ruido(h * 7 + i, 77)) }
         put("periodo", "dia"); put("desde", "$hoy"); put("hasta", "$hoy"); putJsonArray("ts") { for (h in 0 until 24) add(JsonPrimitive(ts(h.toDouble()))) }
         putJsonArray("entradas") { if (escena != "sin-calle") for (i in 0 until cuantos) add(buildJsonObject {
             fun otras(h: Int) = (0 until cuantos).filter { it != i }.mapNotNull { w(it, h) }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
@@ -232,7 +234,9 @@ class Mentira(private val escena: String) : Fuente {
         when (escena) { "sin-telefono", "vencida", "codigo" -> throw Falla(if (escena == "vencida") Porque.Vencida else Porque.SinTelefono); "sin-app" -> throw Falla(Porque.SinApp); "nadie" -> throw Falla(Porque.NadieDentro) }
         if (escena == "cargando") awaitCancellation()
         if (!quieta) delay(350)
-        val varios = escena == "varios"
+        val varios = escena == "varios"; val otro = ruta.substringAfter("periodo=dia&fecha=", "").takeIf { it.isNotEmpty() }?.let(LocalDate::parse)?.takeIf { it < hoy }
+        // Hace cuatro días no hubo lecturas, para ver el hueco.
+        if (otro != null) return Mentira(if (escena == "nuevo" || HOY.toEpochDay() - otro.toEpochDay() == 4L) "nuevo" else if (escena in listOf("grande", "sin-bateria", "sin-calle", "tres", "desiguales", "noche-calle", "inyeccion-noche")) escena else "dia", otro).also { it.quieta = true }.lee(ruta)
         return when {
             ruta == "/yo" -> buildJsonObject { put("id", "u1"); put("nombre", "Persona Demo"); put("correo", "demo@demo.electsun.test"); put("rol", if (varios) "administrador" else "cliente") }
             ruta == "/sistemas" -> if (escena == "cero") JsonArray(emptyList()) else if (varios) JsonArray(List(214) { JsonObject(sistema(false) + ("id" to JsonPrimitive(if (it == 0) ID else "00000000-0000-4000-8000-%012d".format(it)))) }) else JsonArray(listOf(sistema(false)))

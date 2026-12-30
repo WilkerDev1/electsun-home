@@ -2,6 +2,7 @@ package net.electsun.home.nucleo
 
 import net.electsun.home.datos.Casa
 import net.electsun.home.datos.StringsDia
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -29,10 +30,13 @@ fun stringsHoy(s: StringsDia, mesas: List<Entrada>, z: ZoneId, sale: Double, pon
     fun f(v: List<Double?>) = FloatArray(van.size) { v.getOrNull(van[it])?.toFloat() ?: Float.NaN }
     return StringsHoy(FloatArray(van.size) { h[van[it]].toFloat() }, floor(h[luz.first()]).toFloat(), ceil(h[luz.last()] + 1).toFloat().coerceAtMost(24f), orden.mapIndexed { i, e -> CurvaString(numeroDe(e.nombre, i), e.nombre, f(e.potenciaW), f(e.diferencia), e.diferenciaPeriodo.valor?.toFloat() ?: Float.NaN) })
 }
-private class Hecho(val s: StringsDia, val de: Any?, val dia: Any?, val sale: StringsHoy?)
-@Volatile private var hecho: Hecho? = null
-/** Los de un sistema, si llegaron. Se pregunta varias veces mientras se dibuja: se guarda lo último. */
-fun stringsDe(q: Casa): StringsHoy? {
-    val s = q.strings?.takeIf { it.hayAlgo } ?: return null; val f = q.sistema; val d = q.dia; hecho?.let { if (it.s === s && it.de === f?.strings && it.dia === d) return it.sale }
-    return stringsHoy(s, entradasDe(null, f), q.zona, d?.sale ?: 6.0, d?.pone ?: 19.0).also { hecho = Hecho(s, f?.strings, d, it) }
+private class Hecho(val s: StringsDia, val de: Any?, val sale: StringsHoy?)
+@Volatile private var hechos: List<Hecho> = emptyList()
+/** Los de un sistema ese día, si llegaron. Se pregunta varias veces mientras se dibuja, y a veces por dos días a la vez: se guardan los últimos. */
+fun stringsDe(q: Casa, dia: LocalDate = q.hoy): StringsHoy? {
+    val s = q.stringsEn(dia)?.takeIf { it.hayAlgo } ?: return null; val f = q.sistema; hechos.firstOrNull { it.s === s && it.de === f?.strings }?.let { return it.sale }
+    val (sale, pone) = saleYPone(medianoche(dia, q.zona), f?.latitud ?: LATITUD, f?.longitud ?: LONGITUD)
+    return stringsHoy(s, entradasDe(null, f), q.zona, sale, pone).also { hechos = (listOf(Hecho(s, f?.strings, it)) + hechos).take(4) }
 }
+/** El día que abren los paneles: hoy o, si hoy aún no han dado nada que dibujar, ayer. */
+fun diaDeStrings(q: Casa): LocalDate? = listOf(q.hoy, q.hoy.minusDays(1)).firstOrNull { stringsDe(q, it) != null }

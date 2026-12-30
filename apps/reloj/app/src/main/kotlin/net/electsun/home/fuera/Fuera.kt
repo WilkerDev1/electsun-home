@@ -76,7 +76,9 @@ object Fuera {
         val q = casa?.takeIf { it.id == id && it.campo == campo } ?: Casa(id, campo).also { intento = 0 }; val a = c.ahora()
         // Con el día nuevo, lo de ayer deja de valer: se pregunta sin esperar.
         val otroDia = q.reloj != 0L && diaDe(q.reloj, q.zona) != diaDe(a, q.zona); q.pasa(a)
-        if (ya || otroDia || a - intento !in 0 until DESCANSO) {
+        // Recién encendido, Android las llama a todas a la vez: vale lo guardado, que lleva su hora, y se sale a preguntar a la vuelta siguiente.
+        if (!ya && Calma.recienEncendido()) q.deAntes(c)
+        else if (ya || otroDia || a - intento !in 0 until DESCANSO) {
             intento = a
             // Con la pantalla apagada la espera es corta: si no contesta nadie, vale lo guardado, que lleva su hora.
             try { q.conPrisa(c, 12_000, if (ya) 0 else RECIENTE) }

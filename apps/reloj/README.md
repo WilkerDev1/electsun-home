@@ -25,7 +25,7 @@ El teléfono deja además dos avisos: `/electsun/sesion` (quién está dentro; s
 | --- | --- |
 | En disco | 512 KB |
 | Sistemas | 20: el fijado siempre y los últimos abiertos. Sale el que hace más que no se abre |
-| Lo que lleva fecha | Lo último de cada tipo: lo de hoy ocupa el sitio de lo de ayer |
+| Lo que lleva fecha | Lo último de cada tipo: lo de hoy ocupa el sitio de lo de ayer. Del día y de los strings, los dos últimos días |
 | Escribir | Cada 5 min con la app abierta, y al salir o apagarse la pantalla |
 
 Lo que corre solo pide únicamente el sistema fijado, y nada reintenta en segundo plano:
@@ -37,9 +37,24 @@ Lo que corre solo pide únicamente el sistema fijado, y nada reintenta en segund
 | Conseguir la sesión propia (`entraSolo`) | Con la app abierta o en `Guarda`: a los 5 min, 10, 20… hasta 6 h |
 | Siempre encendida | 10 min, y con el vivo cerrado |
 
+`Guarda` va con el `JobScheduler` de Android: el sistema recuerda el encargo al apagarse, y la app no se levanta con el reloj.
+
+## Recién encendido
+
+Los primeros minutos el reloj arranca todo lo suyo a la vez. En un Watch 6 se ha visto colgarse hasta el propio sistema, con la app sin compilar encima. Los cuatro primeros minutos, o con la memoria agotada (`Calma`), la app abre igual pero sin el arranque dibujado, sin lo que gira solo y sin trabajo de fondo. Tarjetas y esfera enseñan lo guardado. Si falta el teléfono, entra en cuanto se conecta, sin esperar al siguiente intento.
+
+**Al instalar por adb hay que compilarla.** `adb install` la deja sin compilar y el reloj la traduce mientras se usa:
+
+```sh
+adb install -r app-release.apk && adb shell cmd package compile -m speed -f net.electsun.home
+adb shell dumpsys package dexopt | grep -A3 '\[net.electsun.home\]'   # status=speed
+```
+
+En un reparto normal lo hace Android con `baseline-prof.txt`.
+
 ## Cómo se recorre
 
-De arriba abajo, un bloque por pantalla: portada, avisos si los hay, flujo, día, semana, batería, paneles, inversor, calle y más. El bisel siempre baja y sube, una muesca por bloque. Al tocar un bloque, su gráfica crece hasta ser la del detalle, y solo ahí el bisel la recorre. El Watch 6 Classic tiene muescas y no lo declara: se le reconoce por el nombre de su marco (`tieneMuescas`).
+De arriba abajo, un bloque por pantalla: portada, avisos si los hay, flujo, día, semana, batería, paneles, inversor, calle y más. El bisel siempre baja y sube, una muesca por bloque. Al tocar un bloque, su gráfica crece hasta ser la del detalle, y solo ahí el bisel la recorre. El día, la batería y los strings siguen en el día anterior al pasar de la medianoche, hasta treinta (`Momento`, `Carril`); en el día, también con las flechas. Antes de que salga el sol se abren por ayer, que hoy aún no tiene qué enseñar. El Watch 6 Classic tiene muescas y no lo declara: se le reconoce por el nombre de su marco (`tieneMuescas`).
 
 ## Cómo se mueve
 

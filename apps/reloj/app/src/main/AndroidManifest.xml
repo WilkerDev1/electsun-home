@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Para que Android recuerde el encargo de `Guarda` al apagarse. La app no escucha el arranque. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <intent><action android:name="android.support.wearable.input.action.REMOTE_INPUT" /></intent>
     </queries>
@@ -21,6 +23,7 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/electsun" />
             </intent-filter>
         </service>
+        <service android:name=".fuera.Guarda" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".fuera.TarjetaAhora" android:exported="true" android:label="@string/tarjeta_ahora" android:description="@string/tarjeta_ahora_dice" android:icon="@mipmap/ic_lanzador" android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/previa_ahora" />

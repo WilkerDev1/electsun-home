@@ -3,6 +3,7 @@ package net.electsun.home.datos
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.async
@@ -22,8 +23,13 @@ import net.electsun.home.nucleo.LATITUD
 import net.electsun.home.nucleo.LONGITUD
 import net.electsun.home.nucleo.ahoraDe
 import net.electsun.home.nucleo.diaDe
+import net.electsun.home.nucleo.fechaDe
+import net.electsun.home.nucleo.horaDe
+import net.electsun.home.nucleo.medianoche
 import net.electsun.home.nucleo.msDe
+import net.electsun.home.nucleo.saleYPone
 import net.electsun.home.nucleo.zonaDe
+import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
 interface Pide {
@@ -31,6 +37,8 @@ interface Pide {
     suspend fun <T> deAntes(ruta: String, de: KSerializer<T>): Leido<T>?
     suspend fun <T> pide(ruta: String, de: KSerializer<T>): Leido<T>
 }
+
+private const val DIAS_EN_MEMORIA = 12
 
 /** Todo lo que se sabe de un sistema, tal como va llegando. Las pantallas solo leen. */
 @Stable class Casa(val id: String, val campo: Boolean) {
@@ -56,7 +64,18 @@ interface Pide {
         // Sin red, lo último guardado sigue a la vista con su hora; pasado un cuarto de hora ya no es «ahora».
         if (falla != null && a.ms != null && reloj - a.ms > 15 * 60_000) a.copy(sol = null, casa = null, bateria = null, calle = null, soc = null, vieja = true) else a
     }
-    val dia: Dia? by derivedStateOf { historia?.let { h -> diaDe(h, pronostico, zona, reloj, sistema?.latitud ?: LATITUD, sistema?.longitud ?: LONGITUD) } }
+    private val lat get() = sistema?.latitud ?: LATITUD; private val lon get() = sistema?.longitud ?: LONGITUD
+    val dia: Dia? by derivedStateOf { historia?.let { h -> diaDe(h, pronostico, zona, reloj, lat, lon) } }
+    /** Los días de antes que se han ido mirando. */ private val pasados = mutableStateMapOf<LocalDate, Dia>(); private val stringsPasados = mutableStateMapOf<LocalDate, StringsDia>()
+    val hoy: LocalDate get() = diaDe(reloj, zona)
+    fun diaEn(f: LocalDate): Dia? = if (f == hoy) dia else pasados[f]
+    fun stringsEn(f: LocalDate): StringsDia? = if (f == hoy) strings else stringsPasados[f]
+    /** ¿Se pidió ese día y no hubo manera? */
+    fun perdido(f: LocalDate, deStrings: Boolean) = (if (deStrings) Rutas.strings(id, f) else Rutas.historia(id, "dia", f)) in perdidas
+    private val amanece: Boolean by derivedStateOf { horaDe(reloj, zona) >= saleYPone(medianoche(hoy, zona), lat, lon).first }
+    /** El día que enseñan las gráficas al llegar: hoy o, mientras no ha salido el sol o hoy no se pudo leer, ayer entero. */
+    val abreEn: LocalDate by derivedStateOf { hoy.minusDays(1).takeIf { pasados[it]?.hayAlgo() == true && (!amanece || (falla != null && dia?.hayAlgo() != true)) } ?: hoy }
+    val diaAbre: Dia? get() = diaEn(abreEn)
     val frase: String get() = sistema?.situacion?.let { if (campo) it.fraseCampo.ifBlank { it.frase } else it.frase }.orEmpty()
     /** El tope con el que se mide el sol: el inversor, o los paneles si no se sabe. */
     val topeSolW: Double get() = ((listOfNotNull(sistema?.potenciaInversorKw, sistema?.potenciaKwp).minOrNull() ?: 5.0) * 1000).coerceAtLeast(500.0)
@@ -64,15 +83,17 @@ interface Pide {
     /** Negaron una ruta: ¿es solo esa o el sistema entero? */
     private suspend fun negado(p: Pide): Falla? = try { p.pide(Rutas.sistema(id), Sistema.serializer()); null } catch (e: Falla) { e.takeIf { it.sinAcceso || it.fuera } }
     /** Ya no se puede ver: aquí no queda nada suyo. */
-    private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; strings = null; visto = null; llego.clear() }
+    private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; strings = null; pasados.clear(); stringsPasados.clear(); visto = null; llego.clear() }
 
     /** Pasa el tiempo. Al cambiar el día, lo de ayer deja de ser «hoy» aunque lo nuevo no haya llegado. */
     fun pasa(ms: Long) {
         val hoy = diaDe(ms, zona); val antes = if (reloj == 0L) hoy else diaDe(reloj, zona); reloj = ms
-        if (historia?.let { h -> msDe(h.desde)?.let { diaDe(it, zona) } != hoy } == true) historia = null
-        if (strings?.let { it.desde != hoy.toString() } == true) strings = null
+        // Lo que era de hoy pasa a su día, para poder volver a él.
+        historia?.let { h -> val f = msDe(h.desde)?.let { diaDe(it, zona) }; if (f != hoy) { if (f != null && f !in pasados) pasados[f] = enteroDe(h, f); historia = null } }
+        strings?.let { s -> if (s.desde != hoy.toString()) { fechaDe(s.desde)?.let { stringsPasados.putIfAbsent(it, s) }; strings = null } }
         if (hoy != antes) { bateria = bateria?.let(::sinHoy); pronostico = pronostico?.let(::sinHoy) }
     }
+    private fun enteroDe(h: Historia, f: LocalDate) = diaDe(h, null, zona, medianoche(f.plusDays(1), zona) - 1, lat, lon)
     private fun sinHoy(b: Bateria) = b.copy(resumen = ResumenBateria())
     private fun sinHoy(p: Pronostico) = p.copy(hoy = HoyPronostico())
 
@@ -127,6 +148,17 @@ interface Pide {
     /** Al abrir los paneles. */
     suspend fun strings(p: Pide) { conStrings = true; trae(p, Rutas.strings(id, diaDe(p.ahora(), zona)), StringsDia.serializer(), strings == null, 0) { strings = it } }
 
+    /** Un día de antes, para ir hacia atrás. Si se leyó ya acabado, no se vuelve a pedir. */
+    suspend fun pasado(p: Pide, f: LocalDate) = unaVez(p, Rutas.historia(id, "dia", f), f, Historia.serializer(), pasados) { enteroDe(it, f) }
+    suspend fun stringsPasado(p: Pide, f: LocalDate) = unaVez(p, Rutas.strings(id, f), f, StringsDia.serializer(), stringsPasados) { it }
+    private suspend fun <T, V> unaVez(p: Pide, ruta: String, f: LocalDate, de: KSerializer<T>, en: MutableMap<LocalDate, V>, haz: (T) -> V) {
+        // El servidor cierra el día unos minutos después de la medianoche.
+        if (f in en && (llego[ruta] ?: 0) > medianoche(f.plusDays(1), zona) + 10 * 60_000) return
+        trae(p, ruta, de, f !in en, 0) { en[f] = haz(it); if (en.size > DIAS_EN_MEMORIA) en.keys.maxByOrNull { x -> kotlin.math.abs(x.toEpochDay() - f.toEpochDay()) }?.let(en::remove) }
+    }
+    /** Mientras hoy no tiene qué enseñar, lo de ayer. */
+    private suspend fun ayer(p: Pide) { if (amanece && historia != null) return; val f = hoy.minusDays(1); pasado(p, f); if (sistema?.strings?.isNotEmpty() == true) stringsPasado(p, f) }
+
     /** De lo que se pide al llegar, lo que ya se pidió y cambia en el día. */
     suspend fun loVisto(p: Pide) { if (conSemana) semanaAlDia(p); if (conMes) mes(p); if (conCalle) calle(p); if (conStrings) strings(p) }
     /** Todo, con prisa: para las tarjetas. Falso si no dio tiempo; entonces vale lo guardado, mientras no sea viejo. */
@@ -135,11 +167,14 @@ interface Pide {
         return try { withTimeout(ms) { refresca(p, cada); vino = true; alDia(p, cada) }; true } catch (_: TimeoutCancellationException) { if (!vino) falla = Falla(Porque.SinRed); false } catch (e: Falla) { falla = e; throw e }
     }
 
+    /** Solo lo guardado, sin preguntar a nadie. */
+    suspend fun deAntes(p: Pide) { val solo = object : Pide by p { override suspend fun <T> pide(ruta: String, de: KSerializer<T>): Leido<T> = throw Falla(Porque.SinRed) }; if (sistema == null) { refresca(solo); alDia(solo); semana(solo) } }
+
     /** Con la pantalla encendida: el vivo si lo hay y, si no, preguntar de vez en cuando. Se cancela al salir. */
     suspend fun vive(p: Pide, escucha: suspend (String, (String, String) -> Unit) -> Boolean, cadaMs: Long) = coroutineScope {
         // Al volver a mirar en seguida, lo que cambia por minutos no se pide otra vez.
         refresca(p); alDia(p, 4 * 60_000)
-        async { while (true) { delay(5 * 60_000); alDia(p); loVisto(p) } }
+        async { ayer(p); while (true) { delay(5 * 60_000); alDia(p); loVisto(p); ayer(p) } }
         async { while (true) { delay(30_000); pasa(p.ahora()) } }
         // Se fue o volvió la luz: los cortes ya no son los que se pidieron.
         var luz = sistema?.situacion?.calle

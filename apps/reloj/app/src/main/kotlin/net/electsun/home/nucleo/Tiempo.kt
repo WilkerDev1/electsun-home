@@ -26,7 +26,7 @@ fun reloj(h: Double, minutos: Boolean = true): String {
     return "${if (H % 12 == 0) 12 else H % 12}${if (minutos || M > 0) ":" + M.toString().padStart(2, '0') else ""}\u00a0${if (H < 12) "am" else "pm"}"
 }
 /** «6:42 – 9:21 pm»: la mitad del día no se repite. */
-fun rango(a: Double, b: Double): String { val x = reloj(a); val y = reloj(b); return "${if (x.takeLast(2) == y.takeLast(2)) x.dropLast(3) else x} – $y" }
+fun rango(a: Double, b: Double, minutos: Boolean = true): String { val x = reloj(a, minutos); val y = reloj(b, minutos); return "${if (x.takeLast(2) == y.takeLast(2)) x.dropLast(3) else x} – $y" }
 fun relojMs(ms: Long, z: ZoneId) = reloj(horaDe(ms, z))
 fun corta(d: LocalDate) = "${d.dayOfMonth} ${MES[d.monthValue - 1]}"
 fun semana3(d: LocalDate) = DIA[d.dayOfWeek.value - 1]

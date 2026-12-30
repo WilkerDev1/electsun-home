@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,9 +81,11 @@ class Vira<T>(primero: T) { var de by mutableStateOf(primero); var a by mutableS
 @Composable fun Modifier.cede(s: InteractionSource, cuanto: Float = 0.05f): Modifier { val h = pulsado(s); return graphicsLayer { val e = 1 - cuanto * h.value; scaleX = e; scaleY = e } }
 /** El fondo de un botón: al pulsarlo pierde redondez, como en la app. */
 @Composable fun Modifier.fondoBoton(s: InteractionSource, color: Color, redondo: Dp = 24.dp): Modifier { val h = pulsado(s); return drawBehind { val r = minOf(redondo.toPx(), size.height / 2); val e = r + (r * 0.5f - r) * h.value.coerceIn(0f, 1.2f); drawRoundRect(color, cornerRadius = CornerRadius(e, e)) } }
+/** El reloj va justo ([net.electsun.home.fuera.Calma]): lo que se mueve porque sí, se queda quieto. Lo que responde al dedo o al bisel, no. */
+val LocalCalma = compositionLocalOf { false }
 /** Segundos que pasan solo mientras se mira: parado, no pide ni un cuadro. */
 @Composable fun segundos(corre: Boolean): () -> Float {
-    val t = remember { mutableFloatStateOf(0f) }; val va = corre && !LocalQuieto.current
+    val t = remember { mutableFloatStateOf(0f) }; val va = corre && !LocalQuieto.current && !LocalCalma.current
     LaunchedEffect(va) { if (va) { var antes = 0L; while (true) withFrameNanos { n -> if (antes != 0L) t.floatValue += ((n - antes) / 1e9f).coerceAtMost(0.1f); antes = n } } }
     return { t.floatValue }
 }
