@@ -121,7 +121,8 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
     // Con la pantalla apagada no se pregunta nada; en «siempre encendida», cada diez minutos.
     LaunchedEffect(cambio, dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.corre() } }
     LaunchedEffect(cambio, dormida, mirado) { if (mirado != null && !dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.vive(mirado) } }
-    LaunchedEffect(dormida, minuto / 10) { if (dormida && minuto >= 10 && mirado != null) try { v.casa(mirado).refresca(v.central) } catch (e: Falla) { v.perdio(mirado, e) } }
+    LaunchedEffect(dormida, minuto) { if (dormida && mirado != null) v.dormida(mirado) }
+    LaunchedEffect(dormida) { if (dormida) v.asienta() }
     LaunchedEffect(v.quitados) { if (v.quitados > 0) nav.popBackStack("raiz", false) }
     LaunchedEffect(dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { v.ahora = v.central.ahora(); delay(60_000 - v.ahora % 60_000) } } }
     LaunchedEffect(v.puerta) { if (v.puerta != null && en?.destination?.route !in listOf("codigo", "correo")) nav.popBackStack("raiz", false) }
@@ -157,7 +158,7 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
     when {
         puerta != null -> Falta(puerta, { abre("$WEB/") }, { a.launch { v.central.cambio.value++ } }) { nav.navigate("codigo") }
         filas?.size == 1 -> Sistema(v, filas[0].id, nav, false)
-        else -> Lista(filas, v.mio, v.buscado, v.falla, ahora, busca, { v.buscado = "" }, { nav.navigate("casa/$it") }) { nav.navigate("cuenta") }
+        else -> Lista(filas, v.mio, v.buscado, v.falla, ahora, busca, { v.buscado = "" }, { nav.navigate("casa/$it") }, if (v.aMano) ({ nav.navigate("cuenta") }) else null)
     }
 }
 
@@ -181,7 +182,7 @@ private fun lazo(a: Bloque?, b: Bloque?, q: Casa, c: Centro): Boolean {
  * vuelve el siguiente al paso del giro ([Paso]). El detalle se abre en el mismo sitio ([Abre]) y, mientras está abierto, el bisel recorre su gráfica.
  */
 @Composable private fun Sistema(v: Vista, id: String, nav: NavHostController, dormida: Boolean) {
-    val q = v.casa(id); val bloques = bloquesDe(q); val e = key(v.vez) { rememberPagerState { bloques.size } }; val a = rememberCoroutineScope(); val quieto = LocalQuieto.current; val vista = LocalView.current; val ahora = LocalAhora.current
+    val q = v.casa(id); val bloques = bloquesDe(q).filter { it != Bloque.Mas || v.aMano || (v.filas?.size ?: 0) > 1 }; val e = key(v.vez) { rememberPagerState { bloques.size } }; val a = rememberCoroutineScope(); val quieto = LocalQuieto.current; val vista = LocalView.current; val ahora = LocalAhora.current
     val sitios = remember { Sitios() }; val centro = centroDe(q, alturaSol(ahora, q.sistema?.latitud ?: LATITUD, q.sistema?.longitud ?: LONGITUD))
 
     // El arranque se quita cuando debajo ya está la portada; si se llegó navegando, al acabar de entrar.
@@ -281,7 +282,7 @@ private fun hayDetalle(q: Casa, b: Bloque) = when (b) {
     val varios = (v.filas?.size ?: 0) > 1
     PaginaMas(if (q != null) q.sistema?.nombre.orEmpty() else v.usuario?.nombre?.ifBlank { null } ?: "Cuenta", buildList {
         if (q != null && varios) { add(Accion(Iconos.Equipos, "Mis sistemas") { nav.popBackStack("raiz", false) }); add(if (v.mio == q.id) Accion(Iconos.Hecho, "En la esfera") { v.fija(null) } else Accion(Iconos.Chincheta, "Poner en la esfera") { v.fija(q.id) }) }
-        if (v.propia) add(Accion(Iconos.Salir, if (seguro) "Toca para salir" else "Salir") { if (seguro) a.launch { v.cierra() } else seguro = true }) else add(Accion(Iconos.Reloj, "Usar sin teléfono") { nav.navigate("codigo") })
+        if (v.aMano) add(Accion(Iconos.Salir, if (seguro) "Toca para salir" else "Salir") { if (seguro) a.launch { v.cierra() } else seguro = true })
     })
 }
 

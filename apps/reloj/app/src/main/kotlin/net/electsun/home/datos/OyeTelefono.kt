@@ -4,6 +4,7 @@ import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import net.electsun.home.fuera.Fuera
 
 /**
@@ -16,7 +17,7 @@ class OyeTelefono : WearableListenerService() {
             // Quitado del todo es que se desinstaló la app del teléfono: no se sabe quién hay y se deja lo guardado.
             if (x.type != DataEvent.TYPE_CHANGED) continue
             when (x.dataItem.uri.path) {
-                SESION -> { val s = x.dataItem.data?.let { runCatching { json.decodeFromString<SesionTelefono>(it.decodeToString()) }.getOrNull() } ?: continue; Central.de(this).avisa(s); Fuera.refresca(this) }
+                SESION -> { val s = x.dataItem.data?.let { runCatching { json.decodeFromString<SesionTelefono>(it.decodeToString()) }.getOrNull() } ?: continue; runBlocking { withTimeoutOrNull(20_000) { Central.de(applicationContext).avisa(s) } }; Fuera.refresca(this) }
                 CAMBIO -> runBlocking { Fuera.cambio(applicationContext) }
             }
         }

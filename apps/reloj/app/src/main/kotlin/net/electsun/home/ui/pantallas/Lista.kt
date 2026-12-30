@@ -51,9 +51,9 @@ private val ESTADOS = listOf("falla" to C.fallaViva, "aviso" to C.sol, "sin_cone
 private fun formaDe(e: String) = when (e) { "falla" -> Formas.estallido; "aviso" -> Formas.pentagono; "sin_conexion", "sin_datos" -> Formas.circulo; else -> Formas.galleta12 }
 
 /** Los sistemas: lo que pide ojo, primero. Con cientos, se busca por voz o escribiendo. */
-@Composable fun Lista(filas: List<Fila>?, mio: String?, texto: String, falla: Falla?, ahora: Long, buscar: () -> Unit, borrar: () -> Unit, abrir: (String) -> Unit, menu: () -> Unit) {
+@Composable fun Lista(filas: List<Fila>?, mio: String?, texto: String, falla: Falla?, ahora: Long, buscar: () -> Unit, borrar: () -> Unit, abrir: (String) -> Unit, menu: (() -> Unit)?) {
     if (filas == null) { Esfera { Carga(Modifier.en(120, 120)) }; return }
-    if (filas.isEmpty()) { Esfera { Column(Modifier.en(120, 112, 180), Arrangement.spacedBy(9.u), Alignment.CenterHorizontally) { Insignia(Iconos.Casa, Formas.pentagono, C.celda, C.tinta2, 78.u); Texto("Aún no hay sistemas en tu cuenta", letra(textoU(15), C.tinta, FontWeight.SemiBold), lineas = 2) }; Pildora("Cuenta", Modifier.en(120, 200), menu) }; return }
+    if (filas.isEmpty()) { Esfera { Column(Modifier.en(120, 112, 180), Arrangement.spacedBy(9.u), Alignment.CenterHorizontally) { Insignia(Iconos.Casa, Formas.pentagono, C.celda, C.tinta2, 78.u); Texto("Aún no hay sistemas en tu cuenta", letra(textoU(15), C.tinta, FontWeight.SemiBold), lineas = 2) }; if (menu != null) Pildora("Cuenta", Modifier.en(120, 200), menu) }; return }
     val s = rememberTransformingLazyColumnState(); val spec = rememberTransformationSpec()
     val ve = remember(filas, mio, texto) { ordena(busca(filas, texto), mio) }; val cuenta = remember(filas) { filas.groupingBy { it.estado }.eachCount() }
     ScreenScaffold(scrollState = s) { p ->
@@ -66,7 +66,7 @@ private fun formaDe(e: String) = when (e) { "falla" -> Formas.estallido; "aviso"
             } }
             items(ve, key = { it.id }) { f -> Renglon(f, f.id == mio, ahora, Modifier.fillMaxWidth().transformedHeight(this, spec).graphicsLayer { with(spec) { applyContainerTransformation(scrollProgress) } }) { abrir(f.id) } }
             if (ve.isEmpty()) item(key = "nada") { Texto("Nada con «$texto»", letra(14.sp, C.tinta2), Modifier.fillMaxWidth().padding(20.dp), 2) }
-            item(key = "cuenta") { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = menu).heightIn(min = 48.dp), Arrangement.Center, Alignment.CenterVertically) { Texto("Cuenta", letra(14.sp, C.tinta2, FontWeight.SemiBold)) } }
+            if (menu != null) item(key = "cuenta") { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = menu).heightIn(min = 48.dp), Arrangement.Center, Alignment.CenterVertically) { Texto("Cuenta", letra(14.sp, C.tinta2, FontWeight.SemiBold)) } }
         }
     }
 }

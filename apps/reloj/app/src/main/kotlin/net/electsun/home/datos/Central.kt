@@ -1,12 +1,19 @@
 package net.electsun.home.datos
 
 import android.content.Context
+import android.os.Build
+import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
 import net.electsun.home.fuenteDeMentira
+import net.electsun.home.nucleo.Espera
 import java.io.File
 import java.time.LocalDate
 
@@ -19,7 +26,7 @@ class Central private constructor(ctx: Context) : Pide {
     val cofre = Cofre(app)
     val servidor = Servidor(cofre)
     val telefono = Telefono(app)
-    private val guardado = Guardado(File(app.filesDir, "guardado"))
+    private val guardado = Guardado(File(app.filesDir, "guardado")) { cofre.mio }
     private val real = Real(telefono, servidor, conSesion = ::propia)
     @Volatile var fuente: Fuente = fuenteDeMentira(cofre.escena) ?: real; private set
     val deMentira get() = fuente !== real
@@ -30,20 +37,22 @@ class Central private constructor(ctx: Context) : Pide {
     fun despierta() = real.despierta()
 
     /** Lo guardado de esa ruta, sin salir a buscar nada. */
-    override suspend fun <T> deAntes(ruta: String, de: DeserializationStrategy<T>): Leido<T>? = if (deMentira) null else withContext(Dispatchers.IO) {
+    override suspend fun <T> deAntes(ruta: String, de: KSerializer<T>): Leido<T>? = if (deMentira) null else withContext(Dispatchers.IO) {
         guardado.lee(ruta)?.let { (t, ms) -> runCatching { Leido(json.decodeFromString(de, t), ms) }.getOrNull() }
     }
     /** Lo nuevo; si no se puede, lo guardado con su falla. Lanza [Falla] si no hay ninguno o si hay que volver a la entrada. */
-    override suspend fun <T> pide(ruta: String, de: DeserializationStrategy<T>): Leido<T> = try {
-        val t = fuente.lee(ruta); val ms = fuente.ahora()
+    override suspend fun <T> pide(ruta: String, de: KSerializer<T>): Leido<T> = try {
+        val vez = guardado.vez; val t = fuente.lee(ruta); val ms = fuente.ahora()
         withContext(Dispatchers.Default) {
             val v = json.decodeFromString(de, t)
-            if (!deMentira) guardado.escribe(ruta, t, ms)
+            // Solo lo que el reloj usa: ni series, ni teléfonos, ni direcciones.
+            if (!deMentira) guardado.escribe(ruta, json.encodeToString(de, v), ms, vez)
             Leido(v, ms)
         }
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         val f = e as? Falla ?: Falla(Porque.No)
-        if (f.porque == Porque.NadieDentro || f.porque == Porque.Vencida) throw f
+        if (f.porque == Porque.Quitado) fuera()
+        if (f.porque == Porque.Quitado || f.porque == Porque.NadieDentro || f.porque == Porque.Vencida) throw f
         if (f.sinAcceso && !deMentira) { withContext(Dispatchers.IO) { guardado.borra(ruta); Rutas.detalle(ruta)?.let(::pierde) }; throw f }
         deAntes(ruta, de)?.copy(falla = f) ?: throw f
     }
@@ -54,18 +63,51 @@ class Central private constructor(ctx: Context) : Pide {
     /** Este sistema ya no se puede ver: se borra lo suyo, las listas donde salía y su sitio en la esfera. */
     private fun pierde(id: String) { guardado.borraSistema(id); guardado.borra(Rutas.SISTEMAS); guardado.borra(Rutas.FLOTA); if (cofre.mio == id) cofre.mio = null }
     /** El teléfono avisa de quién está dentro. `dentro` sin usuario es que aún no lo sabe: no se toca nada. */
-    fun avisa(s: SesionTelefono) {
+    suspend fun avisa(s: SesionTelefono) {
         val u = s.usuario
-        if (s.dentro && u != null) entra(u) else if (!s.dentro && !propia()) olvida()
-        real.despierta(); cambio.value++
+        // La sesión que consiguió el teléfono se va con él; la que se abrió a mano en el reloj, no.
+        if (s.dentro && u != null) entra(u) else if (!s.dentro && (!propia() || cofre.delTelefono)) fuera()
+        real.despierta(); proxima = 0; espera.bien(); cambio.value++
+        if (s.dentro) entraSolo()
     }
+    /** Salieron en el teléfono, o quitaron el reloj: se cierra su sesión y no queda nada. */
+    private suspend fun fuera() { olvida(); servidor.sale() }
+
+    private val entrando = Mutex()
+    /** Desde cuándo se puede volver a intentar, en tiempo desde el arranque: a los 5 min, a los 10, a los 20… */
+    @Volatile private var proxima = 0L
+    private val espera = Espera(5 * 60_000, 6 * 3_600_000)
+    /**
+     * Con el teléfono cerca y sin sesión propia, el reloj consigue la suya: pide un código al servidor y el teléfono lo confirma. No hay nada que
+     * tocar. Desde entonces, sin el teléfono sigue por wifi ([Real]). Si no se puede ahora, otra vez será.
+     */
+    suspend fun entraSolo() {
+        if (deMentira || cofre.quien == null || propia() || !entrando.tryLock()) return
+        try {
+            if (SystemClock.elapsedRealtime() < proxima) return
+            proxima = SystemClock.elapsedRealtime() + espera.falla()
+            telefono.busca()
+            // La que hubiera es de otra persona.
+            servidor.sale()
+            val c = servidor.pideCodigo(Build.MODEL ?: "Reloj")
+            telefono.vincula(c.codigo)
+            repeat(4) {
+                val s = try { servidor.recoge(c.secreto).sesion } catch (e: Falla) { if (e.porque != Porque.SinRed) throw e; null }
+                if (s != null) { cofre.guarda(s, true); espera.bien(); if (cofre.quien?.id != s.usuario.id) servidor.sale(); return }
+                delay(2_000)
+            }
+        } catch (e: Falla) { if (e.porque == Porque.Quitado) { fuera(); cambio.value++ } } finally { entrando.unlock() }
+    }
+    /** Lo que sigue aunque se apague la pantalla. */
+    val aparte = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Sube cuando cambia quién está dentro: la app vuelve a empezar. */
     val cambio = MutableStateFlow(0)
     /** Sube cuando el teléfono avisa de que algo cambió: lo que está a la vista se vuelve a pedir. */
     val nuevo = MutableStateFlow(0)
     /** El reloj tiene su propia sesión y es de quien está dentro. */
     fun propia() = cofre.token() != null && cofre.quien.let { q -> q == null || cofre.quienReloj == q.id }
-    fun limpia() = guardado.limpia(System.currentTimeMillis())
+    /** Lo que llegó y aún está en memoria, al disco. */
+    suspend fun asienta() = withContext(Dispatchers.IO) { guardado.asienta() }
 
     companion object {
         @Volatile private var una: Central? = null

@@ -72,6 +72,7 @@ class TiempoTest {
     }
     @Test fun `un rango no repite la mitad del día`() { assertEquals("6:42 – 9:21\u00a0pm", rango(18.7, 21.35)); assertEquals("11:00\u00a0am – 1:00\u00a0pm", rango(11.0, 13.0)) }
     @Test fun `como mucho un refresco por minuto, y el último no se pierde`() { val f = Freno(60_000); assertEquals(0L, f.toca(1_000)); assertEquals(40_000L, f.toca(21_000)); assertNull(f.toca(30_000)); assertEquals(0L, f.toca(200_000)) }
+    @Test fun `tras cada fallo se espera el doble, con un tope, y al salir bien se empieza de nuevo`() { val e = Espera(5_000, 60_000); assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L), List(6) { e.falla() }); e.bien(); assertEquals(5_000L, e.falla()) }
     @Test fun `el sol de diciembre en Santo Domingo`() { val (sale, pone) = saleYPone(medianoche(LocalDate.of(2026, 12, 29), ZONA), LATITUD, LONGITUD); assertEquals(7.2, sale, 0.15); assertEquals(18.2, pone, 0.15); assertTrue(alturaSol(ms("2026-12-29T16:40:00Z")) > 45); assertTrue(alturaSol(ahora) < 0) }
 }
 

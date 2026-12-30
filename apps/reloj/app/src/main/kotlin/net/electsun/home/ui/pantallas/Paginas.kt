@@ -120,7 +120,7 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
     // El mes entra cuando ha llegado; mientras, las siete siguen ahí.
     val mes = q.mes?.takeIf { abre.monta && abre.mes && it.puntos.any { p -> p.pv != null || p.carga != null } }; val n = h.puntos.size
     val d = remember(h) { h.puntos.map { Par(it.pv, it.carga) } }; val m = remember(mes) { mes?.puntos?.map { Par(it.pv, it.carga) } }; val f = remember(h) { h.puntos.map { msDe(it.ts)?.let { t -> diaDe(t, q.zona) } } }
-    Dias(d, m, abre.sel, Modifier.lienzo().semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv, h.totales.pvEstimado)} kilovatios hora" }, abre); Titular("7 días", kwh(h.totales.pv, h.totales.pvEstimado), "kWh", Iconos.Sol, C.sol, abre)
+    Dias(d, m, abre.sel, Modifier.lienzo().semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv, h.totales.pvEstimado)} kilovatios hora" }, abre); Titular(f.lastOrNull()?.takeIf { it < diaDe(LocalAhora.current, q.zona) }?.let { "7 días, hasta ${diceDia(it, diaDe(LocalAhora.current, q.zona)).lowercase()}" } ?: "7 días", kwh(h.totales.pv, h.totales.pvEstimado), "kWh", Iconos.Sol, C.sol, abre)
     // Las letras van con sus barras, del pie al medio.
     val u = uPx(); val quedan = haciaF(if (abre.mes) 0f else 1f, Muelle.efecto()); val elegido = if (abre.monta) abre.sel ?: (n - 1) else n - 1
     f.forEachIndexed { i, x -> if (x != null) { val x0 = 31 + 178f / n * (i + 0.5f); val x1 = 120 + (i - (n - 1) / 2f) * 192f / n

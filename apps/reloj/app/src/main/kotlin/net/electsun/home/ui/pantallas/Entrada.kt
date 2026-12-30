@@ -62,6 +62,7 @@ import net.electsun.home.ui.graficas.arco
     Image(painterResource(R.drawable.simbolo), null, Modifier.en(120, 40).size(38.u))
     val (t, boton) = when (porque) {
         Porque.SinTelefono -> "No veo tu teléfono" to "Reintentar"; Porque.SinApp -> "Falta la app al día en tu teléfono" to "Abrir en el teléfono"
+        Porque.Quitado -> "Reloj quitado. Conéctalo en Ajustes" to "Abrir en el teléfono"
         Porque.Vencida -> "Se cerró la sesión del reloj" to "Reintentar"; Porque.NadieDentro -> "Entra en la app de tu teléfono" to "Abrir en el teléfono"; else -> "Sin internet" to "Reintentar"
     }
     TextoJusto(t, cifra(cifraU(20)).copy(lineHeight = androidx.compose.ui.unit.TextUnit(1.15f, androidx.compose.ui.unit.TextUnitType.Em)), Modifier.en(120, 88, 186), lineas = 2)
@@ -76,7 +77,7 @@ import net.electsun.home.ui.graficas.arco
     Spacer(Modifier.fillMaxSize().drawWithCache { val u = size.minDimension / 240; onDrawBehind { arco(C.celda3, 0f, 360f, 116.5f * u, 3.6f * u, StrokeCap.Butt); arco(C.bateria, 0f, -360f * queda().coerceIn(0f, 1f), 116.5f * u, 3.6f * u) } })
     if (qr) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) { qr = false }.semantics { contentDescription = "Código QR para abrir en el teléfono" }) { Qr(enlace, Modifier.en(120, 120).size(154.u)) }
     else {
-        Texto("En tu teléfono, Ajustes, Reloj", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 47, 130), 2)
+        Texto("Ábrelo en tu teléfono", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 47, 130), 2)
         Row(Modifier.en(120, 93, 220).clickable(remember { MutableInteractionSource() }, null) { qr = true }.semantics(mergeDescendants = true) { contentDescription = "Código ${codigo.toList().joinToString(" ")}. Toca para ver el QR" }, Arrangement.spacedBy(9.u)) { for (x in listOf(codigo.take(3), codigo.drop(3))) Texto(x, cifra(cifraU(49))) }
         Boton("Abrir en el teléfono", 147, C.primario, C.sobrePrimario, 178, toca = abrir)
         Row(Modifier.en(120, 195, 170), Arrangement.spacedBy(2.u)) { Pildora("QR", Modifier) { qr = true }; Pildora("Correo", Modifier, correo) }
