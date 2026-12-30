@@ -138,11 +138,14 @@ export function publicaPantallas(o: { dist: string; salida: string; canal: strin
 function miraApk(ruta: string): { versionCode: number; version: string; abi: string } {
   const sdk = process.env.ANDROID_HOME ?? join(process.env.HOME ?? '', 'Android/Sdk')
   const herramientas = readdirSync(join(sdk, 'build-tools')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  const t = execFileSync(join(sdk, 'build-tools', herramientas.at(-1)!, 'aapt2'), ['dump', 'badging', ruta], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+  const dice = (que: string) => execFileSync(join(sdk, 'build-tools', herramientas.at(-1)!, 'aapt2'), ['dump', que, ruta], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const t = dice('badging')
   const [, paquete, codigo, version] = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'/.exec(t) ?? []
   const abis = [...(/^native-code: (.*)$/m.exec(t)?.[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1]!)
   if (paquete !== APP) throw new Error(`${ruta}: no es ${APP}.`)
   if (abis.length !== 1) throw new Error(`${ruta}: un APK por arquitectura (${abis.join(', ') || 'ninguna'}).`)
+  // El recorte de recursos ya se lo llevó una vez, y sin eso ningún reloj encuentra al teléfono.
+  if (!/array\/android_wear_capabilities\b[^]{0,200}"electsun_telefono"/.test(dice('resources'))) throw new Error(`${ruta}: falta el nombre con el que lo encuentra el reloj.`)
   return { versionCode: Number(codigo), version: version!, abi: abis[0]! }
 }
 
