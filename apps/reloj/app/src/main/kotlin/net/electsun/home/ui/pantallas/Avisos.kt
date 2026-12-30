@@ -93,8 +93,9 @@ private fun Float.em() = androidx.compose.ui.unit.TextUnit(this, androidx.compos
     val s = rememberTransformingLazyColumnState(); val a = q.ahora; val v = inversorDe(q.lectura, q.sistema, a.vieja); val t = trabajoDe(a, q.sistema, v.estado); fun n(k: String) = if (a.vieja) null else q.lectura?.numero(k)
     class Renglon(val icono: ImageVector, val que: String, val valor: String?, val tinta: Color = C.tinta)
     val filas = buildList {
-        for (x in listOf(Nodo.Sol, Nodo.Bateria, Nodo.Calle)) t.de(x).let { if (it > 0) add(Renglon(iconoNodo(x), if (x == Nodo.Sol) "Entra del sol" else "Entra de la ${nombreNodo(x)}", "${kw(it)} kW", colorNodo(x))) }
-        for (x in listOf(Nodo.Casa, Nodo.Bateria, Nodo.Calle)) t.a(x).let { if (it > 0) add(Renglon(iconoNodo(x), "Sale a la ${nombreNodo(x)}", "${kw(it)} kW", colorNodo(x))) }
+        // Cuánto va de cada sitio a cada otro no se mide: se reparte.
+        for (x in listOf(Nodo.Sol, Nodo.Bateria, Nodo.Calle)) t.de(x).let { if (it > 0) add(Renglon(iconoNodo(x), if (x == Nodo.Sol) "Entra del sol" else "Entra de la ${nombreNodo(x)}", "${kw(it, true)} kW", colorNodo(x))) }
+        for (x in listOf(Nodo.Casa, Nodo.Bateria, Nodo.Calle)) t.a(x).let { if (it > 0) add(Renglon(iconoNodo(x), "Sale a la ${nombreNodo(x)}", "${kw(it, true)} kW", colorNodo(x))) }
         val tope = q.sistema?.potenciaInversorKw?.let { "${numero(it, if (it % 1 == 0.0) 0 else 1)} kW" }; if (tope != null) add(if (t.parte != null) Renglon(Iconos.Rayo, "de sus $tope", "${parte(t.parte)} %") else Renglon(Iconos.Inversor, "Tamaño", tope))
         add(Renglon(Iconos.Termometro, "Temperatura", v.grados?.let { "${numero(it, 0)} °C" })); n("inversor.disipador.temperatura")?.let { add(Renglon(Iconos.Termometro, "Disipador", "${numero(it, 0)} °C")) }
         add(Renglon(Iconos.Calle, "Tensión", v.voltios?.let { "${numero(it, 0)} V" })); add(Renglon(Iconos.Reloj, "Frecuencia", v.hz?.let { "${numero(it, 2)} Hz" })); v.horas?.let { add(Renglon(Iconos.Calendario, "En marcha", "${numero(it, 0)} h")) }
