@@ -18,7 +18,7 @@ fun ahoraDe(l: Lectura?, s: Sistema?): Ahora {
     fun v(k: String) = if (vieja) null else l.numero(k)
     return Ahora(
         ms = msDe(l?.ts ?: s?.monitoreo?.ultimaLectura),
-        sol = v("pv.potencia") ?: 0.0.takeIf { sit?.tono == "descanso" },
+        sol = v("pv.potencia"),
         casa = if (sit?.casa == "apagada") null else v("carga.potencia"),
         bateria = if (s?.tieneBateria == false) null else v("bateria.potencia"),
         calle = if (s?.tieneCalle == false) null else if (sit?.calle == "sin_luz") 0.0 else v("red.potencia"),

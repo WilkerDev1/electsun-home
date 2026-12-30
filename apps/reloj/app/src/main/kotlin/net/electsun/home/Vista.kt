@@ -42,7 +42,7 @@ class Vista(app: Application) : AndroidViewModel(app) {
     /** Tras un rato fuera se abre por la portada; si fue un momento, donde se dejó. */
     fun vuelve(): Boolean { val mucho = salida != 0L && SystemClock.elapsedRealtime() - salida > 3 * 60_000; salida = 0; if (mucho) { vez++; abierto = false }; return mucho }
     fun alInicio() { vez++; abierto = false; central.cambio.value++ }
-    private fun vacia() { vez++; usuario = central.cofre.quien; filas = null; falla = null; puerta = null; mio = central.cofre.mio; casas.clear(); abierto = false; ahora = central.ahora(); buscado = "" }
+    private fun vacia() { vez++; usuario = central.cofre.quien; filas = null; falla = null; puerta = null; mio = central.cofre.mio; casas.clear(); codigo = null; abierto = false; ahora = central.ahora(); buscado = "" }
 
     private suspend fun lista(u: Usuario): Leido<List<Fila>> {
         val c = u.rol != "cliente"
@@ -101,16 +101,17 @@ class Vista(app: Application) : AndroidViewModel(app) {
     /** Pide un código y espera a que lo escriban en el teléfono. Verdadero: ya está dentro. Falso: este servidor no da códigos. */
     suspend fun empareja(): Boolean {
         if (central.deMentira) { codigo = CodigoReloj("482913", "x", ""); pedido = SystemClock.elapsedRealtime() - 180_000; kotlinx.coroutines.awaitCancellation() }
-        codigo = null
         while (true) try {
-            val c = central.servidor.pideCodigo(Build.MODEL ?: "Reloj"); codigo = c; pedido = SystemClock.elapsedRealtime()
+            // Si la pantalla se apagó mientras lo confirmaban, se recoge el mismo: otro dejaría aquel sin dueño.
+            val c = codigo ?: central.servidor.pideCodigo(Build.MODEL ?: "Reloj").also { codigo = it; pedido = SystemClock.elapsedRealtime() }
             while (true) {
                 delay(3_000)
                 val r = try { central.servidor.recoge(c.secreto) } catch (e: Falla) { if (e.estado == 429) { delay(e.espera.coerceAtLeast(3) * 1000L); continue } else if (e.porque == Porque.SinRed) continue else throw e }
                 r.sesion?.let { entro(it); return true }
             }
         } catch (e: CancellationException) { throw e } catch (e: Falla) {
-            codigo = null
+            // Lo da por vencido el servidor; si no contesta, el margen que da para recoger el último ya pasó.
+            if (e.estado == 404 || e.estado == 410 || queda() < -0.2f) codigo = null
             when { e.estado == 404 -> return false; e.estado == 410 -> Unit; else -> delay(e.espera.coerceAtLeast(4) * 1000L) }
         }
     }

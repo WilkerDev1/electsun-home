@@ -36,6 +36,7 @@ class SignosTest {
     @Test fun `la calle también puede cargar la batería`() = assertTrue(Triple(Nodo.Calle, Nodo.Bateria, 1000.0) in de("pv.potencia" to 0, "carga.potencia" to 500, "bateria.potencia" to -1000, "red.potencia" to 1500))
     @Test fun `sin lectura no hay flujo, y lo que falta queda nulo`() { val a = ahoraDe(lectura("pv.potencia" to 3000), BIEN); assertNull(a.casa); assertNull(a.soc); assertEquals(3000.0, a.sol!!, 0.0); assertTrue(flujos(ahoraDe(null, null)).isEmpty()) }
     @Test fun `sin situación no se da nada por actual`() = assertNull(ahoraDe(lectura("pv.potencia" to 3000), Sistema("a")).sol)
+    @Test fun `en reposo, lo que no se leyó no es cero`() { val s = Sistema("a", situacion = Situacion(tono = "descanso")); assertNull(ahoraDe(null, s).sol); assertNull(ahoraDe(lectura("pv.potencia" to 0, antigua = true), s).sol); assertEquals(0.0, ahoraDe(lectura("pv.potencia" to 0), s).sol!!, 0.0) }
     @Test fun `una lectura antigua no pasa por la de ahora`() { val a = ahoraDe(lectura("pv.potencia" to 3000, antigua = true), BIEN); assertTrue(a.vieja); assertNull(a.sol); assertNotNull(a.ms) }
 }
 
