@@ -80,7 +80,7 @@ class Vista(app: Application) : AndroidViewModel(app) {
         val q = casa(id)
         while (true) try {
             coroutineScope {
-                launch { central.nuevo.drop(1).collect { q.refresca(central); q.alDia(central) } }
+                launch { central.nuevo.drop(1).collect { q.refresca(central); q.alDia(central); q.loVisto(central) } }
                 launch { delay(1_500); q.semana(central); if (q.sistema?.tieneCalle != false) q.calle(central) }
                 q.vive(central, central.fuente::escucha, central.fuente.cadaMs)
             }

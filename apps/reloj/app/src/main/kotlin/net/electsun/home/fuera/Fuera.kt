@@ -64,8 +64,8 @@ object Fuera {
         val q = casa?.takeIf { it.id == id && it.campo == campo } ?: Casa(id, campo).also { leido = 0 }
         if (System.currentTimeMillis() - leido > 60_000) {
             // Con la pantalla apagada la espera es corta: si no contesta nadie, vale lo guardado, que lleva su hora.
-            try { withTimeout(12_000) { q.refresca(c); q.alDia(c) }; leido = System.currentTimeMillis() }
-            catch (_: TimeoutCancellationException) { } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.sinAcceso || e.fuera && c.cofre.quien == null) { casa = null; return@withLock null } }
+            try { if (q.conPrisa(c, 12_000)) leido = System.currentTimeMillis() }
+            catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.sinAcceso || e.fuera && c.cofre.quien == null) { casa = null; return@withLock null } }
         }
         if (semana) try { withTimeout(8_000) { q.semanaAlDia(c) } } catch (_: TimeoutCancellationException) { } catch (e: Falla) { if (e.sinAcceso) { casa = null; return@withLock null } }
         if (q.sistema == null) return@withLock null

@@ -10,6 +10,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
@@ -111,15 +114,26 @@ interface Pide {
     suspend fun calle(p: Pide) { trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
     suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
 
+    /** De lo que se pide al llegar, lo que ya se pidió y cambia en el día. */
+    suspend fun loVisto(p: Pide) { if (semana != null) semanaAlDia(p); if (calle != null) calle(p) }
+    /** Todo, con prisa: para las tarjetas. Falso si no dio tiempo; entonces vale lo guardado, mientras no sea viejo. */
+    suspend fun conPrisa(p: Pide, ms: Long): Boolean {
+        var llego = false
+        return try { withTimeout(ms) { refresca(p); llego = true; alDia(p) }; true } catch (_: TimeoutCancellationException) { if (!llego) falla = Falla(Porque.SinRed); false }
+    }
+
     /** Con la pantalla encendida: el vivo si lo hay y, si no, preguntar de vez en cuando. Se cancela al salir. */
     suspend fun vive(p: Pide, escucha: suspend (String, (String, String) -> Unit) -> Boolean, cadaMs: Long) = coroutineScope {
         refresca(p); alDia(p)
-        async { while (true) { delay(5 * 60_000); alDia(p) } }
+        async { while (true) { delay(5 * 60_000); alDia(p); loVisto(p) } }
         async { while (true) { delay(30_000); pasa(p.ahora()) } }
+        // Se fue o volvió la luz: los cortes ya no son los que se pidieron.
+        var luz = sistema?.situacion?.calle
+        fun mira() { val l = sistema?.situacion?.calle; if (l != luz) { luz = l; if (calle != null) launch { calle(p) } } }
         while (true) {
-            val oye = try { escucha(id) { e, d -> llega(e, d) } } catch (e: Falla) { if (e.fuera) throw e; false }
+            val oye = try { escucha(id) { e, d -> llega(e, d); mira() } } catch (e: Falla) { if (e.fuera) throw e; false }
             // El vivo se cortó o no hay: se pregunta, y se vuelve a intentar.
-            repeat(if (oye) 1 else 6) { delay(cadaMs); refresca(p) }
+            repeat(if (oye) 1 else 6) { delay(cadaMs); refresca(p); mira() }
         }
     }
     private fun llega(evento: String, d: String) {

@@ -1,6 +1,8 @@
 package net.electsun.home
 
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.builtins.ListSerializer
 import net.electsun.home.datos.*
@@ -51,10 +53,10 @@ class CaminoTest {
 /** Lo que se ve de un sistema cuando algo falla. */
 class CasaTest {
     private class De(var hora: Long, var que: (String) -> String) : Pide {
-        private val inicio = hora
+        private val inicio = hora; var nunca = false
         override fun ahora() = hora
         override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = null
-        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>) = que(ruta).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
+        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T> = (if (nunca) awaitCancellation() else que(ruta)).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
     }
     private val inicio = java.time.Instant.parse("2026-12-29T16:00:00Z").toEpochMilli()
     private fun datos(r: String) = if (r.endsWith("/ahora")) """{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":3000,"bateria.soc":80}}""" else """{"id":"a","situacion":{"frase":"x","fraseCampo":"y","tono":"bien"}}"""
@@ -80,6 +82,16 @@ class CasaTest {
         val c = Casa("a", true); c.refresca(p); c.alDia(p); assertEquals(20.0, c.historia!!.totales.pv!!, 0.0); assertEquals(9.0, c.bateria!!.resumen.cargadoKwh.valor!!, 0.0)
         val antes = p.que; p.hora += 20 * 60_000; p.que = { r -> if ("/historia" in r) throw Falla(Porque.SinRed) else "!" + antes(r) }
         c.refresca(p); for (i in 1..2) { assertNull(c.historia); assertNull(c.dia); assertNull(c.bateria!!.resumen.cargadoKwh.valor); assertEquals(60.0, c.bateria!!.ahora.socPct.valor!!, 0.0); assertNull(c.pronostico!!.hoy.esperadoKwh.valor); assertEquals(1, c.pronostico!!.dias.size); c.alDia(p) }
+    }
+    @Test fun `si no contesta nadie, lo guardado también caduca`() = runBlocking {
+        val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); p.hora += 16 * 60_000; p.nunca = true
+        assertFalse(c.conPrisa(p, 50)); assertNotNull(c.falla); assertNull(c.ahora.sol); assertTrue(c.ahora.vieja)
+        p.nunca = false; c.refresca(p); assertNull(c.falla); assertEquals(3000.0, c.ahora.sol!!, 0.0)
+    }
+    @Test fun `al irse la luz se vuelven a pedir los cortes`() = runBlocking {
+        var cortes = 0; var luz = "con_luz"; val p = De(inicio) { r -> when { "/calle" in r -> """{"desde":"2026-12-01","hasta":"2026-12-29","apagones":{"valor":${cortes++}}}"""; "/sistemas/a" == r -> """{"id":"a","situacion":{"calle":"$luz","tono":"bien"}}"""; "/ahora" in r -> datos(r); else -> throw Falla(Porque.No, 500) } }
+        val c = Casa("a", true); c.calle(p); assertEquals(1, cortes)
+        val v = launch { c.vive(p, { _, _ -> false }, 5) }; delay(60); assertEquals(1, cortes); luz = "sin_luz"; delay(100); assertEquals(2, cortes); assertEquals(1.0, c.calle!!.apagones.valor!!, 0.0); v.cancel()
     }
     @Test fun `si quitan el permiso no queda nada a la vista`() = runBlocking {
         for (negada in listOf("/sistemas/a", "/sistemas/a/historia")) {
