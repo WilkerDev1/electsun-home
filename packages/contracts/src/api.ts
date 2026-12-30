@@ -36,6 +36,22 @@ export const Acceso = z.strictObject({ enlace: z.url(), vence: ts })
 export const MirarAcceso = z.strictObject({ codigo: z.string().min(1).max(200) })
 export const AccesoVale = z.strictObject({ nombre: z.string() })
 export const EntradaAcceso = z.strictObject({ codigo: z.string().min(1).max(200), clave: z.string().min(8).max(200) })
+// ── El reloj (Wear OS): entra con un código que su dueño confirma desde el teléfono. Su sesión solo lee ──
+/** El nombre con el que sale en la lista: sin saltos ni caracteres de control. */
+const nombreDeReloj = z.string().max(200).transform((x) => x.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim()).pipe(z.string().min(1).max(60))
+/** Las 6 cifras que enseña el reloj. */
+export const CodigoReloj = z.string().regex(/^[0-9]{6}$/)
+export const PideReloj = z.strictObject({ nombre: nombreDeReloj })
+/** `secreto`: solo lo sabe el reloj, y con él pregunta si ya lo confirmaron. */
+export const RelojPedido = z.strictObject({ codigo: CodigoReloj, secreto: z.string(), vence: ts })
+export const RecogeReloj = z.strictObject({ secreto: z.string().min(1).max(100) })
+export const RelojRecogido = z.discriminatedUnion('estado', [z.strictObject({ estado: z.literal('espera') }), z.strictObject({ estado: z.literal('listo'), sesion: Sesion })])
+export const EntradaCodigoReloj = z.strictObject({ codigo: CodigoReloj })
+/** Antes de vincular: qué reloj es el de ese código. */
+export const RelojPorVincular = z.strictObject({ nombre: z.string() })
+/** `visto`: el último uso, con una hora de margen. Nulo: aún no ha pedido nada. */
+export const Reloj = z.strictObject({ id, nombre: z.string(), desde: ts, visto: ts.nullable() })
+
 const numero = z.string().regex(/^[0-9]+$/).nullable()
 /** A dónde escribir y llamar: solo cifras, con código de país. Nulo si no está configurado. */
 export const Soporte = z.strictObject({ whatsapp: numero, telefono: numero, /** Si este servidor admite entrar como un rol de demostración. */ demo: z.boolean().optional(),
@@ -1264,6 +1280,10 @@ export type TipoSistema = S<typeof TipoSistema>
 export type Escena = S<typeof Escena>
 export type Usuario = S<typeof Usuario>
 export type Sesion = S<typeof Sesion>
+export type RelojPedido = S<typeof RelojPedido>
+export type RelojRecogido = S<typeof RelojRecogido>
+export type RelojPorVincular = S<typeof RelojPorVincular>
+export type Reloj = S<typeof Reloj>
 export type Soporte = S<typeof Soporte>
 export type AccesoVale = S<typeof AccesoVale>
 export type Preferencia = S<typeof Preferencia>

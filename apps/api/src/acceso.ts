@@ -8,6 +8,7 @@ import { huella } from './claves.ts'
 import { type Ctx, ErrorHttp, noExiste } from './contexto.ts'
 import { estuvo } from './consultas/instalacion.ts'
 import { dondeLee, puedeMandar, soloEscribe } from './consultas/quien-va.ts'
+import { esDeReloj, usoDelReloj } from './consultas/relojes.ts'
 import { type Cliente, puedeVer, puedeVerCliente, type Quien, type Sistema } from './consultas/sistemas.ts'
 import { visitaDelCambio } from './rutas/visitas.ts'
 import { mirandoComo, pedidoDe } from './mirar.ts'
@@ -28,7 +29,9 @@ export async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
       // Una sesión dura un mes: la última vez que la usó, no cuándo la abrió. Una escritura por hora como mucho.
       const vista = f.usuarios.ultimaEntrada, ahora = ctx.ahora()
       if (!vista || ahora.getTime() - vista.getTime() >= 3_600_000) await ctx.bd.update(usuarios).set({ ultimaEntrada: ahora }).where(eq(usuarios.id, f.usuarios.id))
-      return f.usuarios
+      if (!f.sesiones.reloj) return f.usuarios
+      await usoDelReloj(ctx, f.sesiones)
+      return { ...f.usuarios, reloj: true } as Quien
     }
   }
   throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión.')
@@ -37,7 +40,10 @@ export async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
 /** Quién pide: el de la sesión o, si pide mirar como otro, alguien con ese papel y ese único sistema. */
 export async function pide(ctx: Ctx, req: FastifyRequest, token: string | null): Promise<Quien> {
   const u = await quien(ctx, token), pedido = pedidoDe(req.headers, req.query)
-  return pedido === undefined ? u : mirandoComo(ctx, u, pedido)
+  if (pedido === undefined) return u
+  // Un reloj enseña lo suyo: desde él no se mira como nadie.
+  if (esDeReloj(token)) throw new ErrorHttp(403, 'no_puedes_ver_asi', 'No puedes verlo así.')
+  return mirandoComo(ctx, u, pedido)
 }
 
 /** De qué visita es, si es de una. Lo que se quitó sigue siendo de la suya: quitarlo dos veces no es un error. */

@@ -59,6 +59,13 @@ export const RUTAS = {
   yo: { metodo: 'GET', ruta: '/yo', resumen: 'Quién soy', roles: todos, salida: a.Usuario },
   preferencias: { metodo: 'GET', ruta: '/yo/preferencias', resumen: 'Todo lo que guardaron mis pantallas, por clave', roles: todos, salida: z.record(z.string(), a.Preferencia) },
   guardarPreferencia: { metodo: 'PUT', ruta: '/yo/preferencias/:clave', resumen: 'Guardar lo de una pantalla: un objeto de hasta 8 KB, que sustituye al anterior', roles: todos, entrada: a.Preferencia, salida: a.Preferencia },
+  // El reloj entra con un código que su dueño confirma desde el teléfono. Con su sesión solo valen los GET y `salir`: lo demás, 403 `solo_lectura`.
+  pedirReloj: { metodo: 'POST', ruta: '/reloj/pide', resumen: 'El reloj pide el código que va a enseñar. Sin sesión. Caduca a los 10 minutos', roles: 'publica', entrada: a.PideReloj, salida: a.RelojPedido },
+  recogerReloj: { metodo: 'POST', ruta: '/reloj/recoge', resumen: 'El reloj pregunta si ya lo confirmaron y, si sí, recibe su sesión. Sin sesión. 410 `codigo_vencido`', roles: 'publica', entrada: a.RecogeReloj, salida: a.RelojRecogido },
+  misRelojes: { metodo: 'GET', ruta: '/yo/relojes', resumen: 'Los relojes vinculados a mi cuenta', roles: todos, salida: z.array(a.Reloj) },
+  mirarReloj: { metodo: 'POST', ruta: '/yo/relojes/mirar', resumen: 'Qué reloj enseña ese código, sin gastarlo. 410 `codigo_vencido`', roles: todos, entrada: a.EntradaCodigoReloj, salida: a.RelojPorVincular },
+  vincularReloj: { metodo: 'POST', ruta: '/yo/relojes', resumen: 'Vincular el reloj que enseña ese código. 410 `codigo_vencido`', roles: todos, entrada: a.EntradaCodigoReloj, salida: a.Reloj },
+  quitarReloj: { metodo: 'DELETE', ruta: '/yo/relojes/:reloj', resumen: 'Quitar un reloj mío: su sesión se cierra', roles: todos, params: z.strictObject({ reloj: z.uuid() }), salida: nada },
   miVista: { metodo: 'GET', ruta: '/yo/vistas/:vista', resumen: 'Cómo tengo ordenada una vista, para todos los sistemas', roles: todos, salida: v.VistaGuardada },
   guardarMiVista: { metodo: 'PUT', ruta: '/yo/vistas/:vista', resumen: 'Guardar lo mío de una vista. 409 `version_vieja` con lo que hay si cambió desde otro aparato', roles: todos, entrada: v.EntradaCapa, salida: v.CapaGuardada },
   vistaSistema: { metodo: 'GET', ruta: '/sistemas/:id/vistas/:vista', resumen: 'Una vista de un sistema con sus capas: plantilla, ajustes de la oficina y lo mío', roles: todos, params: ID, salida: v.VistaGuardada },

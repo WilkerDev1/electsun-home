@@ -1,4 +1,5 @@
 /** Permisos de cada ruta por rol y por pertenencia. La tabla sale de RUTAS: una ruta nueva queda cubierta sola. */
+import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Api, RUTAS, type NombreApi, type Ruta } from '@electsun/contratos'
 import { and, eq } from 'drizzle-orm'
@@ -72,6 +73,13 @@ const grupoDe = async (token: string | undefined, quien: 'propio' | 'ajeno') => 
   const [g] = await e.ctx.bd.insert(t.avisosGrupos).values({ usuarioId: quien === 'propio' && de ? de.id : otro, nombre: 'Prueba', de: 'filtro', regla: { nivel: 'todo', cambios: {}, noche: false }, creado: e.ctx.ahora() }).returning()
   return g!.id
 }
+/** Un reloj es de una persona: el de quien llama. Quitar el de otro se prueba en `reloj.test.ts`. */
+const relojDe = async (token: string | undefined) => {
+  const [de] = await e.ctx.bd.select({ id: t.sesiones.usuarioId }).from(t.sesiones).where(eq(t.sesiones.tokenHash, huella(token ?? '')))
+  const reloj = randomUUID()
+  if (de) await e.ctx.bd.insert(t.sesiones).values({ tokenHash: reloj, usuarioId: de.id, vence: new Date(e.reloj.t + 3_600_000), reloj, relojNombre: 'Prueba', relojDesde: e.ctx.ahora() })
+  return reloj
+}
 /** Un documento en cada casa. La prueba de quitarlo se lo lleva. */
 const papeles = () => e.ctx.bd.insert(t.documentos).values((['propio', 'ajeno'] as const).map((quien) => ({
   id: ids[quien].documento, sistemaId: ids[quien].sistema, nombre: 'Prueba', tipo: 'otro' as const, ve: 'todos' as const, formato: 'pdf' as const, bytes: 1, sha256: '', archivo: `${quien}.pdf`, subido: e.ctx.ahora(), subidoPor: idDemo('tecnico'),
@@ -86,7 +94,7 @@ const rutas = Object.entries(RUTAS) as [NombreApi, Ruta][]
 const privadas = rutas.filter(([, r]) => r.roles !== 'publica')
 
 async function llamar(r: Ruta, quien: 'propio' | 'ajeno', token: string | undefined) {
-  const ruta = r.ruta === GRUPOS ? r.ruta.replace(':id', await grupoDe(token, quien)) : conId(r.ruta, quien)
+  const ruta = r.ruta === GRUPOS ? r.ruta.replace(':id', await grupoDe(token, quien)) : r.ruta.includes(':reloj') ? r.ruta.replace(':reloj', await relojDe(token)) : conId(r.ruta, quien)
   return (await e.pedir(r.metodo, ruta, { token, cuerpo: r.metodo === 'GET' || r.metodo === 'DELETE' ? undefined : {} })).estado
 }
 

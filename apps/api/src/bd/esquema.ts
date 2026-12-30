@@ -62,6 +62,32 @@ export const sesiones = pgTable('sesiones', {
   tokenHash: text().primaryKey(),
   usuarioId: uuid().notNull().references(() => usuarios.id, { onDelete: 'cascade' }),
   vence: ts().notNull(),
+  /**
+   * Con esto la sesión es de un reloj: solo lee, su token empieza por `DE_RELOJ` y dura mientras se use. Va en la misma fila
+   * para que muera con cualquiera de los caminos que cierran sesiones. Nulos en todas las demás.
+   */
+  reloj: uuid().unique(),
+  relojNombre: text(),
+  relojDesde: ts(),
+  relojVisto: ts(),
+})
+
+/**
+ * Un reloj que enseña su código y espera (`consultas/relojes.ts`). Del código y del secreto, solo la huella. `sal` es la mitad
+ * que falta para calcular el token a partir del secreto: se borra con la fila. `conSesion`: la huella de la sesión que lo
+ * confirmó, sin clave foránea como en `aparatos`; si esa se cierra antes de que el reloj recoja, ya no recoge.
+ */
+export const relojesPedidos = pgTable('relojes_pedidos', {
+  secretoHuella: text().primaryKey(),
+  codigoHuella: text().notNull().unique(),
+  sal: text().notNull(),
+  nombre: text().notNull(),
+  vence: ts().notNull(),
+  /** Nulos hasta que alguien lo confirma. */
+  usuarioId: uuid().references(() => usuarios.id, { onDelete: 'cascade' }),
+  conSesion: text(),
+  relojId: uuid(),
+  desde: ts(),
 })
 
 /** El enlace pendiente para que un cliente ponga su clave. Uno por cuenta; de él solo queda la huella. */
