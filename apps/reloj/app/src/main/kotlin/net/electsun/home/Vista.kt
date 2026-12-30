@@ -64,9 +64,17 @@ class Vista(app: Application) : AndroidViewModel(app) {
                 val l = lista(yo.v); filas = l.v; falla = l.falla ?: yo.falla; puerta = null
                 // Con uno solo no hay nada que elegir: es el suyo.
                 if (falla == null && !central.deMentira) l.v.singleOrNull()?.let { if (mio != it.id) fija(it.id) }
+                // El de la esfera no salió en la lista: se le pregunta a él, que es quien sabe si se lo quitaron.
+                if (falla == null) mio?.takeIf { m -> l.v.none { it.id == m } }?.let { m -> try { casa(m).refresca(central) } catch (e: Falla) { if (!perdio(m, e)) throw e } }
                 delay(60_000)
             } catch (e: Falla) { if (e.fuera || filas == null) puerta = e.porque; falla = e; central.despierta(); delay(5_000) }
         }
+    }
+    /** Sube cuando a esta persona le quitan un sistema: se vuelve a la lista. */ var quitados by mutableIntStateOf(0); private set
+    /** Verdadero si esa falla es que [id] ya no se puede ver: se va de la lista, de la esfera y de las tarjetas. */
+    fun perdio(id: String, e: Falla): Boolean {
+        if (!e.sinAcceso) return false
+        casas.remove("$id $campo"); mio = central.cofre.mio; filas = filas?.filter { it.id != id }; quitados++; Fuera.refresca(getApplication()); return true
     }
     suspend fun vive(id: String) {
         val q = casa(id)
@@ -76,7 +84,7 @@ class Vista(app: Application) : AndroidViewModel(app) {
                 launch { delay(1_500); q.semana(central); if (q.sistema?.tieneCalle != false) q.calle(central) }
                 q.vive(central, central.fuente::escucha, central.fuente.cadaMs)
             }
-        } catch (e: Falla) { puerta = e.porque; return }
+        } catch (e: Falla) { if (!perdio(id, e)) puerta = e.porque; return }
     }
     /** Al apagarse la pantalla o salir: lo que se estaba viendo pasa a las tarjetas y a la esfera. */
     fun sale() { salida = SystemClock.elapsedRealtime(); mio?.let { id -> casas["$id $campo"]?.takeIf { it.lectura != null && it.falla == null }?.let(Fuera::pon) }; Fuera.refresca(getApplication()); central.limpia() }

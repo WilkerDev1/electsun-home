@@ -55,16 +55,25 @@ interface Pide {
     /** El tope con el que se mide el sol: el inversor, o los paneles si no se sabe. */
     val topeSolW: Double get() = ((listOfNotNull(sistema?.potenciaInversorKw, sistema?.potenciaKwp).minOrNull() ?: 5.0) * 1000).coerceAtLeast(500.0)
 
+    /** Negaron una ruta: ¿es solo esa o el sistema entero? */
+    private suspend fun negado(p: Pide): Falla? = try { p.pide(Rutas.sistema(id), Sistema.serializer()); null } catch (e: Falla) { e.takeIf { it.sinAcceso || it.fuera } }
+    /** Ya no se puede ver: aquí no queda nada suyo. */
+    private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; visto = null }
+
     /** Una ruta: primero lo guardado, para no abrir en blanco, y luego lo nuevo. */
     private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, pon: (T) -> Unit): Falla? {
         if (vacia) p.deAntes(ruta, de)?.let { pon(it.v); if (visto == null) visto = it.ms }
         return try {
             val r = p.pide(ruta, de); pon(r.v); if (ruta in perdidas) perdidas -= ruta
             r.falla.also { if (it == null) visto = maxOf(visto ?: 0, r.ms) }
-        } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.fuera) throw e; perdidas += ruta; e }
+        } catch (e: CancellationException) { throw e } catch (e: Falla) {
+            if (e.fuera) throw e
+            if (e.sinAcceso) (if (ruta == Rutas.sistema(id)) e else negado(p))?.let { vacia(); throw it }
+            perdidas += ruta; e
+        }
     }
 
-    /** Lo que cambia por segundos. Lanza [Falla] si hay que volver a la entrada. */
+    /** Lo que cambia por segundos. Lanza [Falla] si hay que volver a la entrada o si este sistema ya no se puede ver. */
     suspend fun refresca(p: Pide) = coroutineScope {
         reloj = p.ahora()
         falla = listOf(

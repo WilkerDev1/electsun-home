@@ -44,12 +44,15 @@ class Central private constructor(ctx: Context) : Pide {
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         val f = e as? Falla ?: Falla(Porque.No)
         if (f.porque == Porque.NadieDentro || f.porque == Porque.Vencida) throw f
+        if (f.sinAcceso && !deMentira) { withContext(Dispatchers.IO) { guardado.borra(ruta); Rutas.detalle(ruta)?.let(::pierde) }; throw f }
         deAntes(ruta, de)?.copy(falla = f) ?: throw f
     }
 
     /** Entró esta persona, por el teléfono o con su código. Si es otra, lo de la anterior se borra. */
     fun entra(u: Usuario) { val q = cofre.quien; if (q != null && (q.id != u.id || q.rol != u.rol)) olvida(); cofre.quien = u }
     fun olvida() { guardado.borra(); cofre.quien = null; cofre.mio = null }
+    /** Este sistema ya no se puede ver: se borra lo suyo, las listas donde salía y su sitio en la esfera. */
+    private fun pierde(id: String) { guardado.borraSistema(id); guardado.borra(Rutas.SISTEMAS); guardado.borra(Rutas.FLOTA); if (cofre.mio == id) cofre.mio = null }
     /** El teléfono avisa de quién está dentro. `dentro` sin usuario es que aún no lo sabe: no se toca nada. */
     fun avisa(s: SesionTelefono) {
         val u = s.usuario
@@ -74,6 +77,8 @@ class Central private constructor(ctx: Context) : Pide {
 object Rutas {
     const val YO = "/yo"; const val SISTEMAS = "/sistemas"; const val FLOTA = "/flota"
     fun sistema(id: String) = "/sistemas/$id"
+    /** El sistema, si la ruta es su ficha: si esa se niega, se niega todo lo suyo. */
+    fun detalle(ruta: String) = ruta.removePrefix("/sistemas/").takeIf { it != ruta && it.none { c -> c == '/' || c == '?' } }
     fun ahora(id: String) = "/sistemas/$id/ahora"
     fun historia(id: String, periodo: String, fecha: LocalDate? = null, corridos: Boolean = false) = "/sistemas/$id/historia?periodo=$periodo${fecha?.let { "&fecha=$it" } ?: ""}${if (corridos) "&corridos=true" else ""}"
     fun bateria(id: String) = "/sistemas/$id/bateria?periodo=dia"

@@ -48,8 +48,8 @@ object Fuera {
     private suspend fun ya(ctx: Context) { leido = 0; Central.de(ctx).nuevo.value++; lee(ctx); refresca(ctx) }
     private val aparte = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** Aún no ha entrado nadie: no hay nada que enseñar. */
-    fun vacio(ctx: Context) = Central.de(ctx).let { !it.deMentira && it.cofre.quien == null }
+    /** Aún no ha entrado nadie, o no hay sistema elegido o ya no se puede ver: no hay nada que enseñar. */
+    fun vacio(ctx: Context) = Central.de(ctx).let { !it.deMentira && (it.cofre.quien == null || it.cofre.mio == null) }
 
     /** El sistema fijado o el único que hay. Nulo si no se sabe cuál. */
     private suspend fun cual(c: Central): String? {
@@ -65,9 +65,9 @@ object Fuera {
         if (System.currentTimeMillis() - leido > 60_000) {
             // Con la pantalla apagada la espera es corta: si no contesta nadie, vale lo guardado, que lleva su hora.
             try { withTimeout(12_000) { q.refresca(c); q.alDia(c) }; leido = System.currentTimeMillis() }
-            catch (_: TimeoutCancellationException) { } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.fuera && c.cofre.quien == null) { casa = null; return@withLock null } }
+            catch (_: TimeoutCancellationException) { } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.sinAcceso || e.fuera && c.cofre.quien == null) { casa = null; return@withLock null } }
         }
-        if (semana) try { withTimeout(8_000) { q.semanaAlDia(c) } } catch (_: TimeoutCancellationException) { } catch (_: Falla) { }
+        if (semana) try { withTimeout(8_000) { q.semanaAlDia(c) } } catch (_: TimeoutCancellationException) { } catch (e: Falla) { if (e.sinAcceso) { casa = null; return@withLock null } }
         if (q.sistema == null) return@withLock null
         casa = q; q
     }

@@ -71,5 +71,25 @@ class CasaTest {
         var veces = 0; val p = De(inicio) { veces++; """!{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", false); c.semanaAlDia(p); c.semanaAlDia(p); assertEquals(2, veces)
     }
     @Test fun `una sesión vencida sale hasta la entrada`() = falla(Porque.Vencida) { Casa("a", false).refresca(De(0) { throw Falla(Porque.Vencida, 401) }) }
+    @Test fun `si quitan el permiso no queda nada a la vista`() = runBlocking {
+        for (negada in listOf("/sistemas/a", "/sistemas/a/historia")) {
+            val p = De(inicio) { if ("/historia" in it) """{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" else if ("alertas" in it) "[]" else datos(it) }
+            val c = Casa("a", true); c.refresca(p); c.semana(p); assertNotNull(c.sistema); assertNotNull(c.semana)
+            p.que = { throw Falla(Porque.No, 404) }
+            try { if (negada == "/sistemas/a") c.refresca(p) else c.mes(p); fail("tenía que avisar") } catch (e: Falla) { assertTrue(e.sinAcceso) }
+            assertNull(c.sistema); assertNull(c.lectura); assertNull(c.semana); assertNull(c.ahora.sol)
+        }
+    }
+    @Test fun `que nieguen una sola ruta no quita el sistema`() = runBlocking {
+        val p = De(inicio) { if ("/calle" in it) throw Falla(Porque.No, 404) else datos(it) }; val c = Casa("a", true); c.refresca(p); c.calle(p); assertNotNull(c.sistema); assertEquals(1, c.perdidas.size)
+    }
+    @Test fun `lo guardado de un sistema se borra entero, y solo lo suyo`() {
+        val d = java.nio.file.Files.createTempDirectory("guardado").toFile(); val g = Guardado(d)
+        try {
+            val suyas = listOf(Rutas.sistema("a"), Rutas.ahora("a"), Rutas.calle("a")); for (r in suyas + Rutas.sistema("ab") + Rutas.SISTEMAS) g.escribe(r, r, 1_000)
+            g.borraSistema("a"); for (r in suyas) assertNull(g.lee(r)); assertEquals("/sistemas/ab", g.lee("/sistemas/ab")!!.first); assertNotNull(g.lee(Rutas.SISTEMAS))
+        } finally { d.deleteRecursively() }
+        assertEquals("a", Rutas.detalle("/sistemas/a")); for (r in listOf("/sistemas", "/sistemas/a/ahora", "/flota", "/sistemas/a?x=1")) assertNull(Rutas.detalle(r))
+    }
     @Test fun `una gráfica que no llega no tumba las demás`() = runBlocking { val c = Casa("a", false); c.alDia(De(inicio) { if ("alertas" in it) "[]" else throw Falla(Porque.No, 500) }); assertEquals(0, c.alertas!!.size); assertEquals(3, c.perdidas.size) }
 }

@@ -90,7 +90,8 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
     // Con la pantalla apagada no se pregunta nada; en «siempre encendida», cada diez minutos.
     LaunchedEffect(cambio, dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.corre() } }
     LaunchedEffect(cambio, dormida, mirado) { if (mirado != null && !dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.vive(mirado) } }
-    LaunchedEffect(dormida, minuto / 10) { if (dormida && minuto >= 10 && mirado != null) try { v.casa(mirado).refresca(v.central) } catch (_: Falla) { } }
+    LaunchedEffect(dormida, minuto / 10) { if (dormida && minuto >= 10 && mirado != null) try { v.casa(mirado).refresca(v.central) } catch (e: Falla) { v.perdio(mirado, e) } }
+    LaunchedEffect(v.quitados) { if (v.quitados > 0) nav.popBackStack("raiz", false) }
     LaunchedEffect(dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { v.ahora = v.central.ahora(); delay(60_000 - v.ahora % 60_000) } } }
     LaunchedEffect(v.puerta) { if (v.puerta != null && en?.destination?.route !in listOf("codigo", "correo")) nav.popBackStack("raiz", false) }
 
@@ -148,7 +149,7 @@ private fun hayDetalle(q: Casa, b: Bloque) = when (b) { Bloque.Dia, Bloque.Bater
 
 @Composable private fun Detalle(v: Vista, q: Casa, que: String) {
     var mes by rememberSaveable { mutableStateOf(false) }
-    if (mes) LaunchedEffect(Unit) { try { q.mes(v.central) } catch (_: Falla) { } }
+    if (mes) LaunchedEffect(Unit) { try { q.mes(v.central) } catch (e: Falla) { v.perdio(q.id, e) } }
     val g = when (que) { "origen" -> Grafica.Origen; "dia" -> Grafica.Dia; "carga" -> Grafica.Carga; "espera" -> Grafica.Dias; "calle" -> Grafica.Cortes; "dias" -> if (mes) Grafica.Mes else Grafica.Semana; else -> null }
     if (g == null) { if (que == "avisos") AvisosDetalle(q) else InversorDetalle(q); return }
     var i by rememberSaveable(mes) { mutableStateOf<Int?>(null) }; val p = pasosDe(g, q)

@@ -40,6 +40,7 @@ fun abreSobre(b: ByteArray): String {
         in 200..299 -> s.cuerpo.toString()
         0 -> throw Falla(Porque.SinRed)
         401 -> throw Falla(Porque.NadieDentro, 401)
+        404 -> throw Falla(if (s.cuerpo == JsonNull) Porque.SinRed else Porque.No, 404)
         in 502..504, in 520..530 -> throw Falla(Porque.SinRed, s.estado)
         else -> throw Falla(Porque.No, s.estado)
     }

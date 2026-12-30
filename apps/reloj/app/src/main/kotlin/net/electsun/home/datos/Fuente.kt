@@ -13,6 +13,8 @@ enum class Porque {
 class Falla(val porque: Porque, val estado: Int = 0, val espera: Int = 0) : Exception("$porque $estado") {
     /** Hay que volver a la entrada; lo demás se resuelve solo. */
     val fuera get() = porque == Porque.SinTelefono || porque == Porque.SinApp || porque == Porque.NadieDentro || porque == Porque.Vencida
+    /** El servidor contestó que no: lo ajeno y lo que no existe se contestan igual. Lo guardado de esa ruta ya no se enseña. */
+    val sinAcceso get() = porque == Porque.No && (estado == 403 || estado == 404)
 }
 
 /** De dónde salen los datos. La app, las tarjetas y las complicaciones solo conocen esto. Todo se lee; nada se manda a un equipo. */

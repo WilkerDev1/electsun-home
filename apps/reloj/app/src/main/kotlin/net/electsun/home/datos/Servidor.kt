@@ -43,6 +43,8 @@ class Servidor(private val cofre: Cofre, private val base: String = BuildConfig.
         when {
             r.isSuccessful -> if (r.header("content-type").orEmpty().contains("html")) throw Falla(Porque.SinRed, r.code) else cuerpo
             r.code == 401 && token != null -> { cofre.suelta(token); throw Falla(Porque.Vencida, 401) }
+            // Lo que niega la API viene en JSON; una página es de otro que está en medio.
+            r.header("content-type").orEmpty().contains("html") -> throw Falla(Porque.SinRed, r.code)
             r.code in 502..504 || r.code in 520..530 -> throw Falla(Porque.SinRed, r.code)
             else -> throw Falla(Porque.No, r.code, ESPERA.find(cuerpo)?.groupValues?.get(1)?.toIntOrNull() ?: 0)
         }
