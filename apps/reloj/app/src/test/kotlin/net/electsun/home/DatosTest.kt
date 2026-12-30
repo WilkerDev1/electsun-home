@@ -88,6 +88,14 @@ class CasaTest {
         assertFalse(c.conPrisa(p, 50)); assertNotNull(c.falla); assertNull(c.ahora.sol); assertTrue(c.ahora.vieja)
         p.nunca = false; c.refresca(p); assertNull(c.falla); assertEquals(3000.0, c.ahora.sol!!, 0.0)
     }
+    @Test fun `un error del servidor también caduca lo guardado`() = runBlocking {
+        val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); p.hora += 16 * 60_000; p.que = { r -> if ("/ahora" in r) throw Falla(Porque.No, 500) else datos(r) }
+        c.refresca(p); assertEquals(500, c.falla!!.estado); assertNull(c.ahora.sol); assertNotNull(c.sistema)
+    }
+    @Test fun `el mes que se abrió se renueva con lo demás`() = runBlocking {
+        val pedidas = mutableListOf<String>(); val p = De(inicio) { pedidas += it; """{"desde":"2026-12-01T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", true)
+        c.loVisto(p); assertTrue(pedidas.isEmpty()); c.mes(p); c.loVisto(p); assertEquals(2, pedidas.count { "periodo=mes" in it })
+    }
     @Test fun `al irse la luz se vuelven a pedir los cortes`() = runBlocking {
         var cortes = 0; var luz = "con_luz"; val p = De(inicio) { r -> when { "/calle" in r -> """{"desde":"2026-12-01","hasta":"2026-12-29","apagones":{"valor":${cortes++}}}"""; "/sistemas/a" == r -> """{"id":"a","situacion":{"calle":"$luz","tono":"bien"}}"""; "/ahora" in r -> datos(r); else -> throw Falla(Porque.No, 500) } }
         val c = Casa("a", true); c.calle(p); assertEquals(1, cortes)

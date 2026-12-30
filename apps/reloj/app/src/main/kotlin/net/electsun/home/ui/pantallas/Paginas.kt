@@ -82,7 +82,7 @@ fun Float.dato(): Double? = if (isNaN()) null else toDouble()
 }
 
 /** Lo que falta para tener datos nuevos. */
-fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfono cerca"; Porque.SinApp -> "Falta la app en tu teléfono"; else -> "Sin internet" }
+fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfono cerca"; Porque.SinApp -> "Falta la app en tu teléfono"; Porque.No -> "No se pudo leer"; else -> "Sin internet" }
 
 /** Una gráfica sin nada que dibujar todavía, dicho: cargando, sin red o sin datos. */
 @Composable fun BoxScope.Hueco(q: Casa, llego: Boolean, sinDatos: String, ruta: String? = null) {

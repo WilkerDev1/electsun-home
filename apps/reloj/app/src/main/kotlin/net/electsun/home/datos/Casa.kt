@@ -93,7 +93,7 @@ interface Pide {
         falla = listOf(
             async { trae(p, Rutas.sistema(id), Sistema.serializer(), sistema == null) { sistema = it } },
             async { trae(p, Rutas.ahora(id), Lectura.serializer().nullable, lectura == null) { lectura = it } },
-        ).awaitAll().firstOrNull { it != null && it.porque != Porque.No }
+        ).awaitAll().firstOrNull { it != null }
     }
     /** Lo que cambia por minutos: el día, los avisos y la batería. */
     suspend fun alDia(p: Pide) = coroutineScope {
@@ -115,7 +115,7 @@ interface Pide {
     suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
 
     /** De lo que se pide al llegar, lo que ya se pidió y cambia en el día. */
-    suspend fun loVisto(p: Pide) { if (semana != null) semanaAlDia(p); if (calle != null) calle(p) }
+    suspend fun loVisto(p: Pide) { if (semana != null) semanaAlDia(p); if (mes != null) mes(p); if (calle != null) calle(p) }
     /** Todo, con prisa: para las tarjetas. Falso si no dio tiempo; entonces vale lo guardado, mientras no sea viejo. */
     suspend fun conPrisa(p: Pide, ms: Long): Boolean {
         var llego = false
