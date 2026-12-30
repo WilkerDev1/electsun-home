@@ -26,6 +26,7 @@ class SobreTest {
     @Test fun `lo que contesta el teléfono`() {
         assertEquals("""[{"id":"á"}]""", abreSobre(sobre("""{"v":1,"estado":200,"cuerpo":[{"id":"á"}]}"""))); assertEquals("null", abreSobre(sobre("""{"v":1,"estado":200,"cuerpo":null}""")))
         falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":0,"cuerpo":null}""")) }; falla(Porque.NadieDentro) { abreSobre(sobre("""{"v":1,"estado":401,"cuerpo":null}""")) }; falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":503}""")) }; falla(Porque.No) { abreSobre(sobre("""{"v":1,"estado":403,"cuerpo":{"error":"x"}}""")) }
+        for (e in listOf(403, 404)) falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":$e,"cuerpo":null}""")) }
     }
     @Test fun `la petición lleva la ruta tal cual`() = assertEquals("""{"v":1,"ruta":"/sistemas/a/historia?periodo=dia&fecha=2026-12-29"}""", peticion("/sistemas/a/historia?periodo=dia&fecha=2026-12-29").decodeToString())
     @Test fun `las rutas solo llevan los signos que el teléfono deja pasar`() { val id = "11111111-1111-4111-8111-111111111111"; val f = java.time.LocalDate.of(2026, 12, 29); for (r in listOf(Rutas.YO, Rutas.SISTEMAS, Rutas.FLOTA, Rutas.sistema(id), Rutas.ahora(id), Rutas.historia(id, "mes", f, true), Rutas.bateria(id), Rutas.calle(id), Rutas.pronostico(id), Rutas.alertas(id))) { assertTrue(r, Regex("/[a-z0-9/-]+(\\?[A-Za-z0-9=&_.,-]+)?").matches(r)); assertTrue(r.length <= 256) } }
