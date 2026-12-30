@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Con este nombre nos encuentra nuestro reloj. Nadie lo nombra en el código: sin `tools:keep`, la versión recortada lo quitaría. -->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+<!-- Con este nombre nos encuentra nuestro reloj. Nadie lo nombra en el código: lo guarda `raw/electsun_guarda.xml`. -->
+<resources>
     <string-array name="android_wear_capabilities" translatable="false">
         <item>electsun_telefono</item>
     </string-array>
