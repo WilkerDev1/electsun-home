@@ -72,7 +72,8 @@ El binario lo pone en `window.electsunNativo`, con estos mismos nombres (`apps/m
 | `avisos.pide()` | Saca la pregunta del permiso (Android 13) y devuelve el estado. Nunca sale sola: solo cuando las pantallas la piden |
 | `avisos.ajustes(canal?)` | Abre los ajustes de Android de los avisos de la app, o de ese canal |
 | `avisos.mira()` | Pregunta ya. Contesta enseguida, sin esperar a que llegue |
-| `reloj.estado()` | Desde la 0.8.1. Los relojes de este teléfono que tienen la app: `[{ id, nombre, conectado }]`. Falla si el teléfono no tiene Wear OS |
+| `reloj.estado()` | Desde la 0.8.1. Los relojes de este teléfono que tienen la app: `[{ id, nombre, conectado, vinculo, quitado }]`. `vinculo`: su número en `/yo/relojes`, o nulo; este y `quitado`, desde la 0.8.2. Falla si el teléfono no tiene Wear OS |
+| `reloj.pon(id, si)` | Desde la 0.8.2. `false` lo quita: ni datos ni sesión hasta volver a ponerlo con `true` |
 | aviso `reloj` | Uno llegó o se fue: hay que volver a preguntar con `reloj.estado()` |
 | aviso `enlace` | Llegó un enlace con la app abierta: hay que recogerlo con `toma()` |
 | `actualiza.mira()` | `{ pantallas: { numero, version } \| null, apk: { version, bytes } \| null, fallo }`. Las pantallas ya vienen bajadas |
@@ -184,8 +185,10 @@ Desde la 0.8.0, sin subir `capa`. La app del reloj (`apps/reloj`) no entra con n
 - Los dos APK llevan el mismo `applicationId` y la misma firma: sin eso Android no los conecta. El `versionCode` del reloj va siempre por debajo del de aquí, para que abrir su APK en el teléfono por error no pise la app.
 - Va por la capa de datos de Wear OS (`play-services-wearable`, licencia del SDK de Android). Con Bluetooth, de aparato a aparato. Si no están cerca, Google puede pasar los mensajes por sus servidores, [cifrados de punta a punta](https://developer.android.com/training/wearables/data/overview): ahí van las respuestas y el nombre y papel de quien está dentro. Los avisos siguen como dice arriba: solo un número.
 - Cuando empieza o termina algo (lo que despierta Firebase), el teléfono le deja dicho al reloj que hay algo nuevo, sin decir qué, y este refresca la esfera al momento. El reloj no pone avisos propios: Android ya le pasa los de aquí.
-- Ajustes → Reloj enseña solo, sin código ni servidor, los relojes conectados a este teléfono (`reloj.estado()`).
-- Para usarlo sin el teléfono cerca, el reloj se vincula con un código en Ajustes → Reloj y tiene su propia sesión, que solo lee ([api-cambios-reloj.md](api-cambios-reloj.md)).
+- Ajustes → Reloj enseña cada reloj una vez: los de este teléfono (`reloj.estado()`) juntos con su sesión en la cuenta. Sin ninguno, no sale nada.
+- Sin el teléfono cerca sigue por wifi, con su propia sesión, que solo lee ([api-cambios-reloj.md](api-cambios-reloj.md)). La consigue solo: le pide un código al servidor, se lo pasa al teléfono (`/electsun/vincula`) y este lo confirma con quien está dentro. Es lo único que el teléfono hace por el reloj y no es leer.
+- Quitarlo en Ajustes cierra esa sesión y deja de contestarle. Si se quitó desde otro sitio, el teléfono lo nota al volver a pedirlo y tampoco lo deja entrar solo. Al salir de la cuenta en el teléfono, sale también el reloj.
+- El código escrito a mano queda para un reloj cuyo teléfono no tiene la app (`/reloj?c=…`).
 
 ## Lo que hay que decidir o traer
 
