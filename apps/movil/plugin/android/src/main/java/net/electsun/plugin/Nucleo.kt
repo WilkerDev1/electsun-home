@@ -12,6 +12,9 @@ internal object Nucleo {
     /** El sobre comprimido para el reloj (`nucleo::reloj`). `sesion` nula: nadie dentro; vacía: no se pudo leer. */
     @JvmStatic external fun reloj(pedido: ByteArray, sesion: String?): ByteArray
 
+    /** Confirma el código de un reloj con la sesión del teléfono; el sobre dice cómo fue. */
+    @JvmStatic external fun relojVincula(pedido: ByteArray, sesion: String?): ByteArray
+
     /** El JSON de `/electsun/sesion`, o vacío si lo que el reloj ya tiene sigue valiendo. */
     @JvmStatic external fun relojSesion(carpeta: String, sesion: String?): String
 }

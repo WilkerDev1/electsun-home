@@ -91,21 +91,20 @@ fn sobre(estado: u16, cuerpo: Option<&str>) -> Vec<u8> {
     if s.len() < MAX_SOBRE { s } else { comprime(413, None) }
 }
 
-/// `GET /api…` con la sesión. No sigue desvíos: la sesión no sale a ningún otro sitio. `Err`: sin red o sin respuesta.
-fn llama(s: Servidor, sesion: &str, ruta: &str) -> Result<(u16, Vec<u8>), ()> {
-    let r = agente(s.solo_https)
-        .max_redirects(0)
-        .http_status_as_error(false)
-        .proxy(None)
-        .timeout_global(Some(PLAZO))
-        .build()
-        .new_agent()
-        .get(format!("{}/api{ruta}", s.direccion))
-        .header("authorization", format!("Bearer {sesion}"))
-        // Lo verá el reloj, que no enseña cotizaciones: el servidor no las da por entregadas.
-        .header("para-reloj", "1")
-        .call()
-        .map_err(drop)?;
+/// `/api…` con la sesión: GET o, si lleva `manda`, POST con ese JSON. No sigue desvíos: la sesión no sale a ningún otro sitio.
+/// `Err`: sin red o sin respuesta.
+fn llama(s: Servidor, sesion: &str, ruta: &str, manda: Option<String>) -> Result<(u16, Vec<u8>), ()> {
+    let agente =
+        agente(s.solo_https).max_redirects(0).http_status_as_error(false).proxy(None).timeout_global(Some(PLAZO)).build().new_agent();
+    let (url, pase) = (format!("{}/api{ruta}", s.direccion), format!("Bearer {sesion}"));
+    // `para-reloj`: lo verá el reloj, que no enseña cotizaciones: el servidor no las da por entregadas.
+    let r = match manda {
+        None => agente.get(url).header("authorization", pase).header("para-reloj", "1").call(),
+        Some(j) => {
+            agente.post(url).header("authorization", pase).header("para-reloj", "1").header("content-type", "application/json").send(j)
+        }
+    }
+    .map_err(drop)?;
     let estado = r.status().as_u16();
     let mut b = Vec::new();
     // Uno de más: así se nota si es más largo.
@@ -114,8 +113,8 @@ fn llama(s: Servidor, sesion: &str, ruta: &str) -> Result<(u16, Vec<u8>), ()> {
 }
 
 /// Del servidor al sobre. Con el estado que va dentro.
-fn trae(s: Servidor, sesion: &str, ruta: &str) -> (u16, Vec<u8>) {
-    let Ok((estado, cuerpo)) = llama(s, sesion, ruta) else { return (0, sobre(0, None)) };
+fn trae(s: Servidor, sesion: &str, ruta: &str, manda: Option<String>) -> (u16, Vec<u8>) {
+    let Ok((estado, cuerpo)) = llama(s, sesion, ruta, manda) else { return (0, sobre(0, None)) };
     if cuerpo.len() as u64 > MAX_CUERPO {
         return (413, sobre(413, None));
     }
@@ -165,9 +164,29 @@ pub fn contesta(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
             return sobre.clone();
         }
     }
-    let (estado, sobre) = trae(s, sesion, &ruta);
+    let (estado, sobre) = trae(s, sesion, &ruta, None);
     *ultima = Some((Instant::now(), estado, sobre.clone()));
     sobre
+}
+
+/// El reloj quiere su propia sesión y enseña aquí el código que le dio el servidor: se confirma con la de este teléfono, como si
+/// la persona lo hubiera escrito en Ajustes. Es lo único que no es leer. La sesión del teléfono tampoco sale así: el reloj recoge
+/// la suya, que solo lee.
+pub fn vincula(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
+    #[derive(Deserialize)]
+    struct Codigo {
+        v: u32,
+        codigo: String,
+    }
+    let codigo = Some(pedido).filter(|p| p.len() <= MAX_PEDIDO).and_then(|p| serde_json::from_slice::<Codigo>(p).ok());
+    let Some(c) = codigo.filter(|c| c.v == 1 && c.codigo.len() == 6 && c.codigo.bytes().all(|b| b.is_ascii_digit())) else {
+        return sobre(403, None);
+    };
+    match sesion {
+        None => sobre(401, None),
+        Some("") => sobre(0, None),
+        Some(t) => trae(s, t, "/yo/relojes", Some(json!({ "codigo": c.codigo }).to_string())).1,
+    }
 }
 
 #[derive(Deserialize)]
@@ -203,7 +222,7 @@ pub fn sesion(s: Servidor, carpeta: &Path, sesion: Option<&str>) -> Option<Strin
     if !misma {
         olvida();
     }
-    match llama(s, t, "/yo") {
+    match llama(s, t, "/yo", None) {
         Ok((200, b)) if let Ok(yo) = serde_json::from_slice::<Yo>(&b) => {
             let _ = fs::write(&marca, mia);
             Some(dice(true, Some(json!({ "id": yo.id, "nombre": yo.nombre, "rol": yo.rol }))))

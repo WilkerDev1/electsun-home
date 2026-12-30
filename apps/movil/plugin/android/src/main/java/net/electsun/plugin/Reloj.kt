@@ -16,6 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val PIDE = "/electsun/pide"
+private const val VINCULA = "/electsun/vincula"
 private const val DICHO = "/electsun/sesion"
 private const val CAMBIO = "/electsun/cambio"
 /** Con este nombre dice un reloj que tiene la app (`apps/reloj`, `wear.xml`). */
@@ -100,6 +101,12 @@ object Reloj {
         return sobre
     }
 
+    /** El reloj quiere su propia sesión: la confirma quien está dentro aquí. */
+    internal fun vincula(c: Context, pedido: ByteArray): ByteArray {
+        val secreto = Secreto(c)
+        return Nucleo.relojVincula(pedido, secreto.lee(SESION) ?: if (secreto.tiene(SESION)) "" else null)
+    }
+
     private fun estado(sobre: ByteArray) =
         JSONObject(GZIPInputStream(sobre.inputStream()).bufferedReader().use { it.readText() }).optInt("estado")
 }
@@ -107,13 +114,13 @@ object Reloj {
 /** Funciona con la app cerrada: lo levantan los servicios de Google Play cuando el reloj pregunta. */
 class PuenteReloj : WearableListenerService() {
     override fun onRequest(nodeId: String, path: String, request: ByteArray): Task<ByteArray>? {
-        if (path != PIDE) return null
+        if (path != PIDE && path != VINCULA) return null
         val app = applicationContext
         val sobre = TaskCompletionSource<ByteArray>()
         // Aparte: el hilo del servicio atiende los mensajes de uno en uno.
         Reloj.pedidos.execute {
             try {
-                sobre.setResult(Reloj.contesta(app, request))
+                sobre.setResult(if (path == VINCULA) Reloj.vincula(app, request) else Reloj.contesta(app, request))
             } catch (e: Exception) {
                 // Cómo fue y nada más: ni qué pidió ni qué llevaba.
                 Log.w("electsun", "reloj: ${e.javaClass.simpleName}")

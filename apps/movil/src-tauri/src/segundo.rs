@@ -78,6 +78,16 @@ pub extern "system" fn Java_net_electsun_plugin_Nucleo_reloj(mut env: JNIEnv, _:
     env.byte_array_from_slice(&r).map_or(std::ptr::null_mut(), |a| a.into_raw())
 }
 
+/// El reloj pide entrar con su propia sesión (`nucleo::reloj::vincula`): el pedido lleva su código. No registra nada.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_electsun_plugin_Nucleo_relojVincula(mut env: JNIEnv, _: JClass, pedido: JByteArray, sesion: JString) -> jbyteArray {
+    let Ok(pedido) = env.convert_byte_array(pedido) else { return std::ptr::null_mut() };
+    let sesion = if sesion.is_null() { None } else { Some(texto(&mut env, &sesion).unwrap_or_default()) };
+    let a = crate::ajustes();
+    let r = reloj::vincula(avisos::Servidor { direccion: a.servidor, solo_https: !a.depurando }, sesion.as_deref(), &pedido);
+    env.byte_array_from_slice(&r).map_or(std::ptr::null_mut(), |a| a.into_raw())
+}
+
 /// Quién está dentro, para dejárselo dicho al reloj. Vacío: lo que ya tiene sigue valiendo.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_electsun_plugin_Nucleo_relojSesion(mut env: JNIEnv, _: JClass, carpeta: JString, sesion: JString) -> jstring {
