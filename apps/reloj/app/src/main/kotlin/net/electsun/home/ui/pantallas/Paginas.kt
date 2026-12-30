@@ -148,18 +148,18 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
 }
 /** La máquina por dentro: qué le entra, qué saca y cuánto se esfuerza. Lo demás que mide, en su detalle. */
 @Composable fun PaginaInversor(q: Casa, seVe: Boolean) = Esfera {
-    val a = q.ahora; val v = inversorDe(q.lectura, q.sistema, a.vieja); val t = trabajoDe(a, q.sistema, v.estado); val pulso = if (a.vieja) Pulso.Mudo else if (v.estado == "falla") Pulso.Falla else if (t.flujos.isEmpty()) Pulso.Reposa else Pulso.Trabaja
+    val a = q.ahora; val v = inversorDe(q.lectura, q.sistema, a.vieja); val t = trabajoDe(a, q.sistema, v.estado); val pulso = if (a.vieja) Pulso.Mudo else if (v.estado == "falla") Pulso.Falla else if (t.trabaja) Pulso.Trabaja else Pulso.Reposa
     val dice = if (a.vieja) "Sin lecturas" else t.dice ?: if (pulso == Pulso.Reposa) "En reposo" else NADA; val tope = (q.sistema?.potenciaInversorKw?.takeIf { it > 0 }?.times(1000) ?: t.w ?: 1.0).coerceAtLeast(1.0)
     val entran = cables(listOf(Nodo.Sol, Nodo.Bateria, Nodo.Calle), tope, t::de); val salen = cables(listOf(Nodo.Casa, Nodo.Bateria, Nodo.Calle), tope, t::a)
     fun dicho(l: List<Cable>, w: (Nodo) -> Double) = l.filter { w(it.n) > 0 }.joinToString { "${nombreNodo(it.n)} ${kw(w(it.n))}" }.ifEmpty { "nada" }
-    Maquina(t, pulso, entran, salen, seVe, Modifier.lienzo().semantics { contentDescription = "Inversor: $dice. " + (if (t.w == null) "" else "Pasan ${kw(t.w, true)} kilovatios. Entra: ${dicho(entran, t::de)}. Sale: ${dicho(salen, t::a)}. ") + (v.grados?.let { "${numero(it, 0)} grados" } ?: "") })
+    Maquina(t, pulso, entran, salen, seVe, Modifier.lienzo().semantics { contentDescription = "Inversor: $dice. " + (if (t.w == null) "" else "Pasan ${kw(t.w, t.casi)} kilovatios. Entra: ${dicho(entran, t::de)}. Sale: ${dicho(salen, t::a)}. ") + (v.grados?.let { "${numero(it, 0)} grados" } ?: "") })
     TextoJusto(dice, cifra(cifraU(19), if (pulso == Pulso.Falla) C.falla else C.tinta), Modifier.en(120, 38, 170).then(Modifier.hondo()))
     // Quién da, a la izquierda; quién recibe, a la derecha.
     for (l in 0..1) for (x in if (l == 0) entran else salen) key(l, x.n) { val u = uPx(); Icono(iconoNodo(x.n), colorNodo(x.n), 19.u, Modifier.en(120 + (if (l == 0) -PUNTA else PUNTA), MAQUINA_Y, 22).graphicsLayer { val h = x.hay.value; alpha = h.coerceIn(0f, 1f); translationY = (x.y.value - MAQUINA_Y) * u; val e = 0.6f + 0.4f * h; scaleX = e; scaleY = e }.then(Modifier.hondo())) }
-    val w = kw(t.w, t.w != null && t.flujos.isNotEmpty()); Column(Modifier.en(120, MAQUINA_PANTALLA, 66).then(Modifier.hondo(0f, 0.6f)), Arrangement.Center, Alignment.CenterHorizontally) { Rueda(w, cifra(cifraU(if (w.length > 5) 17 else if (w.length > 4) 20 else 25), if (t.w == null) C.tinta2 else C.tinta)); Texto("kW", cifra(cifraU(11), C.tinta2)) }
+    val w = kw(t.w, t.casi); Column(Modifier.en(120, MAQUINA_PANTALLA, 66).then(Modifier.hondo(0f, 0.6f)), Arrangement.Center, Alignment.CenterHorizontally) { Rueda(w, cifra(cifraU(if (w.length > 5) 17 else if (w.length > 4) 20 else 25), if (t.w == null) C.tinta2 else C.tinta)); Texto("kW", cifra(cifraU(11), C.tinta2)) }
     val pie = Modifier.en(120, 197, 160).then(Modifier.hondo())
     if (a.vieja) a.ms?.let { Texto("Leído: ${horaODia(it, LocalAhora.current, q.zona)}", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), pie) }
-    else if (v.grados != null || t.parte != null) Row(pie, Arrangement.spacedBy(12.u, Alignment.CenterHorizontally), Alignment.CenterVertically) { if (v.grados != null) DatoChico(Iconos.Termometro, if (v.grados > 70) C.aviso else C.tinta2, numero(v.grados, 0), "°C"); if (t.parte != null && t.parte >= 0.005 && pulso == Pulso.Trabaja) DatoChico(Iconos.Rayo, if (t.parte > 0.9) C.aviso else C.tinta2, parte(t.parte), "%") }
+    else if (v.grados != null || t.parte != null) Row(pie, Arrangement.spacedBy(12.u, Alignment.CenterHorizontally), Alignment.CenterVertically) { if (v.grados != null) DatoChico(Iconos.Termometro, if (v.grados > 70) C.aviso else C.tinta2, numero(v.grados, 0), "°C"); if (t.parte != null && t.parte >= 0.005 && pulso == Pulso.Trabaja) DatoChico(Iconos.Rayo, if (t.parte > 0.9) C.aviso else C.tinta2, (if (t.casi) "≈" else "") + parte(t.parte), "%") }
 }
 fun iconoNodo(n: Nodo) = when (n) { Nodo.Sol -> Iconos.Sol; Nodo.Casa -> Iconos.Casa; Nodo.Calle -> Iconos.Calle; Nodo.Bateria -> Iconos.Bateria }
 fun nombreNodo(n: Nodo) = when (n) { Nodo.Sol -> "sol"; Nodo.Casa -> "casa"; Nodo.Calle -> "calle"; Nodo.Bateria -> "batería" }

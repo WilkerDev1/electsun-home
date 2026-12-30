@@ -39,12 +39,14 @@ class SignosTest {
     private val dos = json.decodeFromString<Sistema>("""{"id":"a","strings":[{"id":"x","mppt":2,"nombre":"String 2","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":600}},{"id":"y","mppt":1,"nombre":"String 1","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":500}}]}""")
     private fun paso(tipo: String, estado: String?, vararg v: Pair<String, Any>) = Sistema("a", tipo = tipo, potenciaInversorKw = 10.0, situacion = Situacion(tono = "bien", bateria = if (tipo == "inyeccion") "no_tiene" else "en_uso", calle = "con_luz")).let { trabajoDe(ahoraDe(lectura(*v), it), it, estado) }
     @Test fun `de noche, por un híbrido pasa lo que gasta la casa`() {
-        val b = paso("hibrido", "en_red", "pv.potencia" to 0, "carga.potencia" to 2000, "bateria.potencia" to 2000, "red.potencia" to 0); assertEquals(2000.0, b.w!!, 0.0); assertEquals("Usando la batería", b.dice); assertEquals(0.2, b.parte!!, 1e-9); assertEquals(2000.0, b.a(Nodo.Casa), 0.0)
+        val b = paso("hibrido", "en_red", "pv.potencia" to 0, "carga.potencia" to 2000, "bateria.potencia" to 2000, "red.potencia" to 0); assertEquals(2000.0, b.w!!, 0.0); assertEquals("Usando la batería", b.dice); assertEquals(0.2, b.parte!!, 1e-9); assertEquals(2000.0, b.a(Nodo.Casa), 0.0); assertTrue(b.casi)
         val c = paso("hibrido", null, "pv.potencia" to 0, "carga.potencia" to 3000, "bateria.potencia" to 0, "red.potencia" to 3000); assertEquals(3000.0, c.w!!, 0.0); assertEquals("Pasando la calle a la casa", c.dice); assertEquals(0.0, c.parte!!, 0.0); assertEquals(3000.0, c.de(Nodo.Calle), 0.0)
     }
     @Test fun `por uno de inyección solo pasa el sol`() {
         val n = paso("inyeccion", "espera", "pv.potencia" to 0, "carga.potencia" to 3000, "red.potencia" to 3000); assertEquals(0.0, n.w!!, 0.0); assertEquals("En espera", n.dice); assertTrue(n.flujos.isEmpty())
-        val d = paso("inyeccion", "en_red", "pv.potencia" to 5000, "carga.potencia" to 3000, "red.potencia" to -2000); assertEquals(5000.0, d.w!!, 0.0); assertEquals(0.5, d.parte!!, 1e-9)
+        val d = paso("inyeccion", "en_red", "pv.potencia" to 5000, "carga.potencia" to 3000, "red.potencia" to -2000); assertEquals(5000.0, d.w!!, 0.0); assertEquals(0.5, d.parte!!, 1e-9); assertFalse(d.casi); assertFalse(n.trabaja)
+        // Sin saber a dónde va, produce igual.
+        val s = paso("inyeccion", "en_red", "pv.potencia" to 5000); assertTrue(s.trabaja); assertEquals("Produciendo", s.dice); assertEquals(5000.0, s.de(Nodo.Sol), 0.0); assertFalse(s.casi)
     }
     @Test fun `si falta una medida no se inventa lo que pasa, y una falla manda`() { assertNull(paso("hibrido", null, "pv.potencia" to 1000, "carga.potencia" to 900).w); assertEquals("En falla", paso("hibrido", "falla", "pv.potencia" to 0, "carga.potencia" to 900, "bateria.potencia" to 900, "red.potencia" to 0).dice) }
     @Test fun `solo los strings de la ficha, aunque el inversor informe de más entradas`() {

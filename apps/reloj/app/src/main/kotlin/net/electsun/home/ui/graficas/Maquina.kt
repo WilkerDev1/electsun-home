@@ -57,9 +57,9 @@ class Cable(val n: Nodo, val hay: State<Float>, val y: State<Float>, val grueso:
  */
 @Composable fun Maquina(t: Trabajo, pulso: Pulso, entran: List<Cable>, salen: List<Cable>, corre: Boolean, modifier: Modifier = Modifier) {
     val paso = LocalPaso.current; val sitios = LocalSitios.current; val k = entrada(); val trabaja = pulso == Pulso.Trabaja; val s = segundos(corre && trabaja)
-    val parte = haciaF(if (trabaja) (t.parte ?: 0.0).toFloat().coerceIn(0f, 1f) else 0f, Muelle.calmo()); val vivo = haciaF(if (t.flujos.isNotEmpty() && pulso != Pulso.Mudo) 1f else 0f)
+    val parte = haciaF(if (trabaja) (t.parte ?: 0.0).toFloat().coerceIn(0f, 1f) else 0f, Muelle.calmo()); val vivo = haciaF(if (t.trabaja && pulso != Pulso.Mudo) 1f else 0f)
     // La luz de la máquina es de quien más le da; la de la calle, que es gris, clara como la luna.
-    val manda = t.flujos.groupBy { it.de }.maxByOrNull { (_, f) -> f.sumOf { it.w } }?.key; val luz = if (pulso == Pulso.Falla) C.fallaViva else if (manda != null && manda != Nodo.Calle) colorNodo(manda) else C.luna; val apura = (t.parte ?: 0.0) > 0.9
+    val manda = t.flujos.groupBy { it.de }.maxByOrNull { (_, f) -> f.sumOf { it.w } }?.key ?: Nodo.Sol.takeIf { t.de(it) > 0 }; val luz = if (pulso == Pulso.Falla) C.fallaViva else if (manda != null && manda != Nodo.Calle) colorNodo(manda) else C.luna; val apura = (t.parte ?: 0.0) > 0.9
     Spacer(modifier.fillMaxSize().drawWithCache {
         val u = size.minDimension / 240; val c = Offset(size.width / 2, MAQUINA_Y * u); val medio = MEDIO * u; val alto = ALTO * u; val onda = Path(); val esquina = CornerRadius(15 * u, 15 * u)
         val cuerpo = Brush.verticalGradient(listOf(Color(0xFFF7FAFF), Color(0xFFC4D1E6)), c.y - alto, c.y + alto); val fondo = Color(0xFF0B1628)

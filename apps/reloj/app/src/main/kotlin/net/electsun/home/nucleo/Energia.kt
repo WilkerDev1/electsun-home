@@ -132,8 +132,9 @@ fun diaDe(h: Historia, p: Pronostico?, z: ZoneId, ahora: Long, lat: Double = LAT
 }
 
 /** Lo que pasa ahora por el inversor: de dónde le entra y a dónde sale. */
-class Trabajo(/** En W, sumado de los demás: va con «≈». Nulo: falta alguna medida. */ val w: Double?, val flujos: List<Flujo>, /** Lo que convierte, sin la calle que solo deja pasar, frente a su potencia. */ val parte: Double?, val dice: String?) {
-    fun de(n: Nodo) = flujos.filter { it.de == n }.sumOf { it.w }
+class Trabajo(/** En W. Nulo: falta alguna medida. */ val w: Double?, val flujos: List<Flujo>, /** Lo que convierte, sin la calle que solo deja pasar, frente a su potencia. */ val parte: Double?, val dice: String?, /** Lo suyo es calculado y va con «≈»: en un híbrido se suma de los demás; en uno de inyección es lo del sol, tal como venga. */ val casi: Boolean, private val soloSol: Boolean) {
+    /** Hace algo, se sepa o no a dónde va. */ val trabaja get() = flujos.isNotEmpty() || (w ?: 0.0) > RUIDO_W
+    fun de(n: Nodo) = if (soloSol && n == Nodo.Sol) (w ?: 0.0).takeIf { it > RUIDO_W } ?: 0.0 else flujos.filter { it.de == n }.sumOf { it.w }
     fun a(n: Nodo) = flujos.filter { it.a == n }.sumOf { it.w }
 }
 /**
@@ -155,7 +156,8 @@ fun trabajoDe(a: Ahora, s: Sistema?, estado: String? = null): Trabajo {
         hay(Nodo.Bateria, Nodo.Casa) -> "Usando la batería"
         hay(Nodo.Sol, Nodo.Calle) -> "Mandando a la calle"
         hay(Nodo.Calle, Nodo.Casa) -> "Pasando la calle a la casa"
+        soloSol && (w ?: 0.0) > RUIDO_W -> "Produciendo"
         else -> diceInversor(estado)
     }
-    return Trabajo(w, f, s?.potenciaInversorKw?.takeIf { it > 0 }?.let { k -> convierte?.let { it / 1000 / k } }, dice)
+    return Trabajo(w, f, s?.potenciaInversorKw?.takeIf { it > 0 }?.let { k -> convierte?.let { it / 1000 / k } }, dice, if (soloSol) a.solCasi else f.isNotEmpty(), soloSol)
 }
