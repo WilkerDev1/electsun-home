@@ -91,7 +91,7 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
 @Serializable data class Totales(
     val pv: Double? = null, val carga: Double? = null, val importada: Double? = null, val exportada: Double? = null,
     val cargaBateria: Double? = null, val descargaBateria: Double? = null, val autonomia: Double? = null,
-    val cargaCalculada: Boolean? = null, val pvEstimado: Boolean = false,
+    val cargaCalculada: Boolean? = null, val pvEstimado: Boolean = false, /** Varios inversores leen la misma batería: se contó una vez. */ val bateriaEstimada: Boolean = false,
 ) {
     /** Mientras no digan que la contó el equipo, es una cuenta. */ val cargaCasi get() = cargaCalculada != false
 }

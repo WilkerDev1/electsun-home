@@ -82,6 +82,10 @@ class DiaTest {
         val d = diaDe(historia("""{"ts":"2026-12-29T14:00:00Z","pv":1000,"carga":500},{"ts":"2026-12-29T14:05:00Z","pv":2000,"carga":null},{"ts":"2026-12-29T15:00:00Z","pv":3000,"sinLuzMin":5}"""), null, ZONA, ms("2026-12-29T15:04:00Z"))
         assertEquals(1500f, d.sol[60], 0f); assertEquals(500f, d.casa[60], 0f); assertTrue(d.sol[61].isNaN()); assertEquals(3000f, d.sol[66], 0f); assertTrue(d.casa[66].isNaN()); assertTrue(d.sinLuz[66]); assertEquals(67, d.hasta); assertEquals(listOf(60..60, 66..66), tramos(d.sol, d.hasta)); assertEquals(12.5, d.solKwh!!, 0.0); assertNull(d.casaKwh)
     }
+    @Test fun `una batería que leen varios inversores da totales con casi`() {
+        val h = historia(""); fun dia(casi: Boolean) = diaDe(h.copy(totales = h.totales.copy(cargaBateria = 4.2, bateriaEstimada = casi)), null, ZONA, ms("2026-12-29T15:04:00Z"))
+        assertEquals("≈4.2", dia(true).let { kwh(it.cargoKwh, it.bateriaCasi) }); assertEquals("4.2", dia(false).let { kwh(it.cargoKwh, it.bateriaCasi) })
+    }
     @Test fun `sin puntos no hay nada que dibujar`() = assertFalse(diaDe(historia(""), null, ZONA, ms("2026-12-29T15:04:00Z")).hayAlgo())
     @Test fun `lo que sale de una cuenta lleva ≈, y lo que falta no`() {
         val h = json.decodeFromString<Historia>("""{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z","puntos":[{"ts":"2026-12-29T04:00:00Z","pv":4,"carga":9,"cargaCalculada":true,"pvEstimado":true}],"totales":{"pv":12.5,"carga":8,"cargaCalculada":false}}""")
