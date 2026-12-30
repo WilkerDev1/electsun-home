@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -41,7 +42,8 @@ private const val GRUPO = "electsun.avisos"
 private const val RESUMEN = "electsun.resumen"
 /** Cada aviso se distingue por su etiqueta, que es su número. */
 private const val ID = 1
-private const val AGRUPA = 4
+/** Desde dos: si no los agrupa la app, los agrupa Android a su manera, y al tocar ese grupo los borra sin decirlo. */
+private const val AGRUPA = 2
 /** Android deja hasta 50 avisos por app: se ponen los más nuevos. */
 private const val TOPE = 24
 /** En el intent con el que un aviso abre la app. */
@@ -120,7 +122,10 @@ object Avisos {
      */
     fun cambia(c: Context, otra: Boolean) = synchronized(candado) {
         tanda++
-        if (otra) NotificationManagerCompat.from(c).cancelAll()
+        if (otra) {
+            NotificationManagerCompat.from(c).cancelAll()
+            caja(c).edit().remove("barra").commit()
+        }
     }
 
     /** Se salió: fuera los avisos puestos, la ficha y lo que quedara en marcha. */
@@ -232,7 +237,16 @@ object Avisos {
         mira(c, false)
     }
 
-    /** `{ pon, quita }` a la barra del teléfono. El que ya estaba y no cambió ni se toca ni vuelve a sonar. */
+    /** Cambia cuando el teléfono vacía la barra él solo: al reiniciarse y al actualizar la app. */
+    private fun barra(c: Context): String {
+        val arranques = Settings.Global.getInt(c.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        return "$arranques|${c.packageManager.getPackageInfo(c.packageName, 0).lastUpdateTime}"
+    }
+
+    /**
+     * `{ pon, quita }` a la barra del teléfono. El que ya estaba y no cambió ni se toca ni vuelve a sonar. El que falta solo se
+     * repone si lo quitó el teléfono o el cambio de sesión: si no, lo quitó quien lo tiene en la mano.
+     */
     @SuppressLint("MissingPermission")
     private fun pinta(c: Context, plan: JSONObject) {
         val nm = NotificationManagerCompat.from(c)
@@ -242,7 +256,10 @@ object Avisos {
         if (pon.length() == 0) return nm.cancel(RESUMEN, ID)
         if (!seVe(c)) return
         canales(c)
+        val esta = barra(c)
+        val repone = caja(c).getString("barra", null) != esta
         val puestos = c.getSystemService(NotificationManager::class.java).activeNotifications.mapNotNullTo(HashSet()) { it.tag }
+        val seVen = JSONArray()
         // Vienen del más nuevo al más viejo: se ponen al revés para que el último quede arriba.
         for (i in pon.length() - 1 downTo 0) {
             val a = pon.getJSONObject(i)
@@ -252,9 +269,12 @@ object Avisos {
                 continue
             }
             val nuevo = a.getBoolean("nuevo")
-            if (nuevo || numero.toString() !in puestos) nm.notify(numero.toString(), ID, aviso(c, numero, a, nuevo))
+            val puesto = numero.toString() in puestos
+            if (nuevo || (repone && !puesto)) nm.notify(numero.toString(), ID, aviso(c, numero, a, nuevo))
+            if (nuevo || repone || puesto) seVen.put(a)
         }
-        if (pon.length() >= AGRUPA || RESUMEN in puestos) nm.notify(RESUMEN, ID, resumen(c, pon))
+        if (repone) caja(c).edit().putString("barra", esta).commit()
+        if (seVen.length() >= AGRUPA) nm.notify(RESUMEN, ID, resumen(c, seVen)) else nm.cancel(RESUMEN, ID)
     }
 
     private fun base(c: Context, canal: String) = NotificationCompat.Builder(c, canal)
@@ -289,7 +309,7 @@ object Avisos {
         val canal = CANALES.firstOrNull { it.id in suyos }?.id ?: "aviso"
         val cuantos = pon.length()
         return base(c, canal)
-            .setContentTitle(if (cuantos == 1) "1 aviso" else "$cuantos avisos")
+            .setContentTitle("$cuantos avisos")
             .setGroupSummary(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(PendingIntent.getActivity(c, 0, c.packageManager.getLaunchIntentForPackage(c.packageName)!!, PendingIntent.FLAG_IMMUTABLE))

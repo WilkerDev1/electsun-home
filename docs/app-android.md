@@ -147,7 +147,7 @@ Desde la 0.7.0, sin subir `capa`. Qué llega y cuánto suena está en [avisos.md
 
 - **El que ya estaba** y dice lo mismo no vuelve a sonar. Tras reiniciar el teléfono vuelven a la barra, callados.
 - **Tocarlo** abre la app en su pantalla, como un enlace (`enlace.toma()`), y lo da por visto. **Descartarlo** también. Sin señal se apunta y se dice cuando vuelva.
-- **Agrupados** con cuatro o más. Como mucho 24 a la vista (Android no deja más de 50 por app).
+- **Agrupados** desde dos: con menos lo haría Android por su cuenta, y al tocar su grupo los borra sin avisar a la app. Uno que falta de la barra solo se repone, sin sonar, tras reiniciar, actualizar o cambiar de sesión. Como mucho 24 a la vista (Android no deja más de 50 por app).
 - **Pantalla bloqueada:** si el teléfono esconde lo delicado, solo dice «Aviso nuevo».
 - **Sin sesión o con un 401** se quitan todos, se olvida la ficha y el reloj se para hasta que alguien entre.
 - **Al salir** se quitan antes de que entre nadie más.
