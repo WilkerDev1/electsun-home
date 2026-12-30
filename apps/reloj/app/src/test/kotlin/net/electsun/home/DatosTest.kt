@@ -51,9 +51,10 @@ class CaminoTest {
 /** Lo que se ve de un sistema cuando algo falla. */
 class CasaTest {
     private class De(var hora: Long, var que: (String) -> String) : Pide {
+        private val inicio = hora
         override fun ahora() = hora
         override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = null
-        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>) = que(ruta).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), 0, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
+        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>) = que(ruta).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
     }
     private val inicio = java.time.Instant.parse("2026-12-29T16:00:00Z").toEpochMilli()
     private fun datos(r: String) = if (r.endsWith("/ahora")) """{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":3000,"bateria.soc":80}}""" else """{"id":"a","situacion":{"frase":"x","fraseCampo":"y","tono":"bien"}}"""
@@ -72,6 +73,14 @@ class CasaTest {
         var veces = 0; val p = De(inicio) { veces++; """!{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", false); c.semanaAlDia(p); c.semanaAlDia(p); assertEquals(2, veces)
     }
     @Test fun `una sesión vencida sale hasta la entrada`() = falla(Porque.Vencida) { Casa("a", false).refresca(De(0) { throw Falla(Porque.Vencida, 401) }) }
+    @Test fun `al cambiar el día sin red, lo de ayer no pasa por lo de hoy`() = runBlocking {
+        val p = De(java.time.Instant.parse("2026-12-30T03:50:00Z").toEpochMilli()) { r -> when {
+            "/historia" in r -> """{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z","totales":{"pv":20}}"""; "alertas" in r -> "[]"
+            "/bateria" in r -> """{"ahora":{"socPct":{"valor":60}},"resumen":{"cargadoKwh":{"valor":9}}}"""; "/pronostico" in r -> """{"hoy":{"esperadoKwh":{"valor":25}},"dias":[{"fecha":"2026-12-30"}]}"""; else -> datos(r) } }
+        val c = Casa("a", true); c.refresca(p); c.alDia(p); assertEquals(20.0, c.historia!!.totales.pv!!, 0.0); assertEquals(9.0, c.bateria!!.resumen.cargadoKwh.valor!!, 0.0)
+        val antes = p.que; p.hora += 20 * 60_000; p.que = { r -> if ("/historia" in r) throw Falla(Porque.SinRed) else "!" + antes(r) }
+        c.refresca(p); for (i in 1..2) { assertNull(c.historia); assertNull(c.dia); assertNull(c.bateria!!.resumen.cargadoKwh.valor); assertEquals(60.0, c.bateria!!.ahora.socPct.valor!!, 0.0); assertNull(c.pronostico!!.hoy.esperadoKwh.valor); assertEquals(1, c.pronostico!!.dias.size); c.alDia(p) }
+    }
     @Test fun `si quitan el permiso no queda nada a la vista`() = runBlocking {
         for (negada in listOf("/sistemas/a", "/sistemas/a/historia")) {
             val p = De(inicio) { if ("/historia" in it) """{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" else if ("alertas" in it) "[]" else datos(it) }

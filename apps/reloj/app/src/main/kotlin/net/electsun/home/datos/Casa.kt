@@ -19,6 +19,7 @@ import net.electsun.home.nucleo.LATITUD
 import net.electsun.home.nucleo.LONGITUD
 import net.electsun.home.nucleo.ahoraDe
 import net.electsun.home.nucleo.diaDe
+import net.electsun.home.nucleo.msDe
 import net.electsun.home.nucleo.zonaDe
 
 interface Pide {
@@ -60,11 +61,21 @@ interface Pide {
     /** Ya no se puede ver: aquí no queda nada suyo. */
     private fun vacia() { sistema = null; lectura = null; historia = null; pronostico = null; bateria = null; alertas = null; semana = null; mes = null; calle = null; visto = null }
 
+    /** Pasa el tiempo. Al cambiar el día, lo de ayer deja de ser «hoy» aunque lo nuevo no haya llegado. */
+    private fun pasa(ms: Long) {
+        val hoy = diaDe(ms, zona); val antes = if (reloj == 0L) hoy else diaDe(reloj, zona); reloj = ms
+        if (historia?.let { h -> msDe(h.desde)?.let { diaDe(it, zona) } != hoy } == true) historia = null
+        if (hoy != antes) { bateria = bateria?.let(::sinHoy); pronostico = pronostico?.let(::sinHoy) }
+    }
+    private fun sinHoy(b: Bateria) = b.copy(resumen = ResumenBateria())
+    private fun sinHoy(p: Pronostico) = p.copy(hoy = HoyPronostico())
+
     /** Una ruta: primero lo guardado, para no abrir en blanco, y luego lo nuevo. */
-    private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, pon: (T) -> Unit): Falla? {
-        if (vacia) p.deAntes(ruta, de)?.let { pon(it.v); if (visto == null) visto = it.ms }
+    private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, deOtroDia: (T) -> T = { it }, pon: (T) -> Unit): Falla? {
+        fun Leido<T>.hoy() = if (diaDe(ms, zona) == diaDe(p.ahora(), zona)) v else deOtroDia(v)
+        if (vacia) p.deAntes(ruta, de)?.let { pon(it.hoy()); if (visto == null) visto = it.ms }
         return try {
-            val r = p.pide(ruta, de); pon(r.v); if (ruta in perdidas) perdidas -= ruta
+            val r = p.pide(ruta, de); pon(r.hoy()); if (ruta in perdidas) perdidas -= ruta
             r.falla.also { if (it == null) visto = maxOf(visto ?: 0, r.ms) }
         } catch (e: CancellationException) { throw e } catch (e: Falla) {
             if (e.fuera) throw e
@@ -75,7 +86,7 @@ interface Pide {
 
     /** Lo que cambia por segundos. Lanza [Falla] si hay que volver a la entrada o si este sistema ya no se puede ver. */
     suspend fun refresca(p: Pide) = coroutineScope {
-        reloj = p.ahora()
+        pasa(p.ahora())
         falla = listOf(
             async { trae(p, Rutas.sistema(id), Sistema.serializer(), sistema == null) { sistema = it } },
             async { trae(p, Rutas.ahora(id), Lectura.serializer().nullable, lectura == null) { lectura = it } },
@@ -83,12 +94,12 @@ interface Pide {
     }
     /** Lo que cambia por minutos: el día, los avisos y la batería. */
     suspend fun alDia(p: Pide) = coroutineScope {
-        reloj = p.ahora()
+        pasa(p.ahora())
         listOf(
             async { trae(p, Rutas.historia(id, "dia", diaDe(p.ahora(), zona)), Historia.serializer(), historia == null) { historia = it } },
             async { trae(p, Rutas.alertas(id), ListSerializer(Alerta.serializer()), alertas == null) { alertas = it } },
-            async { if (sistema?.tieneBateria != false) trae(p, Rutas.bateria(id), Bateria.serializer(), bateria == null) { bateria = it } },
-            async { trae(p, Rutas.pronostico(id), Pronostico.serializer(), pronostico == null) { pronostico = it } },
+            async { if (sistema?.tieneBateria != false) trae(p, Rutas.bateria(id), Bateria.serializer(), bateria == null, ::sinHoy) { bateria = it } },
+            async { trae(p, Rutas.pronostico(id), Pronostico.serializer(), pronostico == null, ::sinHoy) { pronostico = it } },
         ).awaitAll()
     }
     /** Lo que se pide al llegar a cada gráfica. */
@@ -104,7 +115,7 @@ interface Pide {
     suspend fun vive(p: Pide, escucha: suspend (String, (String, String) -> Unit) -> Boolean, cadaMs: Long) = coroutineScope {
         refresca(p); alDia(p)
         async { while (true) { delay(5 * 60_000); alDia(p) } }
-        async { while (true) { delay(30_000); reloj = p.ahora() } }
+        async { while (true) { delay(30_000); pasa(p.ahora()) } }
         while (true) {
             val oye = try { escucha(id) { e, d -> llega(e, d) } } catch (e: Falla) { if (e.fuera) throw e; false }
             // El vivo se cortó o no hay: se pregunta, y se vuelve a intentar.
