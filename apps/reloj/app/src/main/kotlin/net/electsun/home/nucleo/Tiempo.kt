@@ -47,6 +47,13 @@ fun cuandoAviso(desde: Long, hasta: Long?, ahora: Long, z: ZoneId) = "${conHora(
 /** Solo la hora, para enseñarla junto a otras. */
 fun LocalTime.decimal() = toSecondOfDay() / 3600.0
 
+/** Cuánto esperar tras cada fallo seguido: el doble que la vez anterior, con un tope. Al salir bien vuelve a empezar. */
+class Espera(private val primera: Long, private val tope: Long) {
+    private var va = primera
+    @Synchronized fun falla(): Long = va.also { va = minOf(va * 2, tope) }
+    @Synchronized fun bien() { va = primera }
+}
+
 /** Como mucho una vez cada tanto. Dice cuánto hay que esperar (0, ya), o nulo si ya hay una esperando que servirá igual. */
 class Freno(private val cada: Long) {
     private var turno = Long.MIN_VALUE / 2

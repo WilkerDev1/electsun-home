@@ -60,8 +60,8 @@ class CasaTest {
     private class De(var hora: Long, var que: (String) -> String) : Pide {
         private val inicio = hora; var nunca = false; var guardado: (String) -> String? = { null }
         override fun ahora() = hora
-        override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = guardado(ruta)?.let { Leido(json.decodeFromString(de, it), inicio) }
-        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T> = (if (nunca) awaitCancellation() else que(ruta)).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
+        override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.KSerializer<T>): Leido<T>? = guardado(ruta)?.let { Leido(json.decodeFromString(de, it), inicio) }
+        override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.KSerializer<T>): Leido<T> = (if (nunca) awaitCancellation() else que(ruta)).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
     }
     private val inicio = java.time.Instant.parse("2026-12-29T16:00:00Z").toEpochMilli()
     private fun datos(r: String) = if (r.endsWith("/ahora")) """{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":3000,"bateria.soc":80}}""" else """{"id":"a","situacion":{"frase":"x","fraseCampo":"y","tono":"bien"}}"""
@@ -97,6 +97,10 @@ class CasaTest {
         val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); p.hora += 16 * 60_000; p.nunca = true
         assertFalse(c.conPrisa(p, 50)); assertNotNull(c.falla); assertNull(c.ahora.sol); assertTrue(c.ahora.vieja)
         p.nunca = false; c.refresca(p); assertNull(c.falla); assertEquals(3000.0, c.ahora.sol!!, 0.0)
+    }
+    @Test fun `con la sesión vencida, lo que enseñan las tarjetas también caduca`() = runBlocking {
+        val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); p.hora += 16 * 60_000; p.que = { throw Falla(Porque.Vencida, 401) }
+        try { c.conPrisa(p, 5_000, 12 * 60_000); fail("tenía que avisar") } catch (e: Falla) { assertEquals(Porque.Vencida, e.porque) }; assertNull(c.ahora.sol); assertTrue(c.ahora.vieja); assertEquals(inicio, c.ahora.ms)
     }
     @Test fun `un error del servidor también caduca lo guardado`() = runBlocking {
         val p = De(inicio) { datos(it) }; val c = Casa("a", true); c.refresca(p); p.hora += 16 * 60_000; p.que = { r -> if ("/ahora" in r) throw Falla(Porque.No, 500) else datos(r) }
@@ -141,6 +145,23 @@ class CasaTest {
             g.borraSistema("a"); for (r in suyas) assertNull(g.lee(r)); assertEquals("/sistemas/ab", g.lee("/sistemas/ab")!!.first); assertNotNull(g.lee(Rutas.SISTEMAS))
         } finally { d.deleteRecursively() }
         assertEquals("a", Rutas.detalle("/sistemas/a")); for (r in listOf("/sistemas", "/sistemas/a/ahora", "/flota", "/sistemas/a?x=1")) assertNull(Rutas.detalle(r))
+    }
+    @Test fun `lo que otro ya renovó no se vuelve a pedir, y lo que falló sí`() = runBlocking {
+        val pedidas = mutableListOf<String>(); var mala = ""
+        fun da(r: String) = if ("/historia" in r || "/calle" in r) """{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" else if ("/alertas" in r) "[]" else if ("/bateria" in r || "/pronostico" in r) "{}" else datos(r)
+        val p = De(inicio) { r -> pedidas += r; if (mala.isNotEmpty() && mala in r) throw Falla(Porque.SinRed); da(r) }; val doce = 12 * 60_000L; val tres = 3 * 3_600_000L; val c = Casa("a", true)
+        c.conPrisa(p, 5_000, doce); c.guarda(p, tres); assertEquals(9, pedidas.toSet().size); assertEquals(9, pedidas.size)
+        p.hora += 5 * 60_000; c.conPrisa(p, 5_000, doce); c.guarda(p, tres); assertEquals(9, pedidas.size)
+        p.hora += 8 * 60_000; mala = "/pronostico"; c.conPrisa(p, 5_000, doce); c.guarda(p, tres); assertEquals(15, pedidas.size)
+        pedidas.clear(); c.conPrisa(p, 5_000, doce); assertEquals(listOf(Rutas.pronostico("a")), pedidas)
+        // Otro proceso, con lo que quedó en el disco: vale su hora, y al día siguiente ya no.
+        pedidas.clear(); mala = ""; p.hora = inicio + 5 * 60_000; p.guardado = ::da; val d = Casa("a", true); d.conPrisa(p, 5_000, doce); d.guarda(p, tres); assertEquals(emptyList<String>(), pedidas); assertEquals(3000.0, d.ahora.sol!!, 0.0); assertEquals(inicio, d.visto)
+        p.hora = inicio + 13 * 60_000; d.conPrisa(p, 5_000, doce); assertEquals(6, pedidas.size)
+        pedidas.clear(); p.guardado = { null }; p.hora = java.time.Instant.parse("2026-12-30T03:58:00Z").toEpochMilli(); d.conPrisa(p, 5_000, doce); d.guarda(p, tres); pedidas.clear(); p.hora += 4 * 60_000; d.conPrisa(p, 5_000, doce); d.guarda(p, tres); assertEquals(9, pedidas.size)
+    }
+    @Test fun `sin red, el que mira pregunta cada vez más despacio`() = runBlocking {
+        var veces = 0; val p = De(inicio) { r -> if (r == "/sistemas/a") veces++; throw Falla(Porque.SinRed) }; val c = Casa("a", true)
+        val v = launch { c.vive(p, { _, _ -> false }, 20) }; delay(700); v.cancel(); assertTrue("$veces", veces in 3..9)
     }
     @Test fun `una gráfica que no llega no tumba las demás`() = runBlocking { val c = Casa("a", false); c.alDia(De(inicio) { if ("alertas" in it) "[]" else throw Falla(Porque.No, 500) }); assertEquals(0, c.alertas!!.size); assertEquals(3, c.perdidas.size) }
 }

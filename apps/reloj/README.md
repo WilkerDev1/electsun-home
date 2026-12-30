@@ -7,9 +7,35 @@ App nativa de Wear OS: Kotlin y Compose con Material 3 Expressive. Solo mira: no
 1. **El teléfono**, por la capa de datos de Wear OS. El reloj pide una ruta (`/electsun/pide`) y la app del teléfono la contesta con su sesión; el reloj no guarda ninguna.
 2. **El servidor**, directo, con la sesión propia del reloj, si el teléfono no está o no contesta en 4 s. La consigue solo la primera vez que habla con el teléfono (`Central.entraSolo`, `/electsun/vincula`) y se cierra cuando allí salen o lo quitan. El código, el QR y el correo quedan para un teléfono sin la app.
 
-Sin ninguna de las dos se ve lo último guardado. `fuera/Guarda.kt` guarda la semana cada tres horas, con red.
+Sin ninguna de las dos se ve lo último guardado, con su hora.
 
 El teléfono deja además dos avisos: `/electsun/sesion` (quién está dentro; si cambia la persona, se borra lo guardado) y `/electsun/cambio` (empezó o terminó algo: se vuelve a leer, como mucho una vez por minuto). El reloj no pone notificaciones: Android ya copia las del teléfono.
+
+## Qué guarda y cuánto gasta
+
+`datos/Guardado.kt`: un archivo comprimido por sistema y otro para la lista, solo con los campos que la app usa (ni series, ni teléfonos, ni direcciones). Con respuestas como las de la API (`PesoTest`):
+
+| | Tal como llega | Guardado |
+| --- | --- | --- |
+| Un sistema, con su semana y su mes | 109–125 KB | 7–10 KB |
+| La lista de la oficina, 14 sistemas | 28 KB | 2 KB |
+| La lista de la oficina, 300 sistemas | 589 KB | 28 KB |
+
+| Tope | |
+| --- | --- |
+| En disco | 512 KB |
+| Sistemas | 20: el fijado siempre y los últimos abiertos. Sale el que hace más que no se abre |
+| Lo que lleva fecha | Lo último de cada tipo: lo de hoy ocupa el sitio de lo de ayer |
+| Escribir | Cada 5 min con la app abierta, y al salir o apagarse la pantalla |
+
+Lo que corre solo pide únicamente el sistema fijado, y nada reintenta en segundo plano:
+
+| Qué | Cada cuánto |
+| --- | --- |
+| Tarjetas y esfera (`Fuera`) | Android las llama cada 15 min; entre todas, una lectura cada 12. Si falla, no antes de 5. La semana, cada media hora |
+| `Guarda` | 6 h, con red y batería: la semana, el mes y los cortes, si no llegaron en las últimas 3 |
+| Conseguir la sesión propia (`entraSolo`) | Con la app abierta o en `Guarda`: a los 5 min, 10, 20… hasta 6 h |
+| Siempre encendida | 10 min, y con el vivo cerrado |
 
 ## Cómo se recorre
 

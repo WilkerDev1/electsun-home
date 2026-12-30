@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
 import net.electsun.home.datos.Casa
 import net.electsun.home.datos.Leido
 import net.electsun.home.datos.Pide
@@ -32,13 +32,13 @@ import net.electsun.home.ui.pantallas.*
 /** Hojas de contacto: varias esferas en una sola imagen, para iterar el diseño sin emulador. */
 class PideMentira(val f: Mentira) : Pide {
     override fun ahora() = f.ahora()
-    override suspend fun <T> deAntes(ruta: String, de: DeserializationStrategy<T>): Leido<T>? = null
-    override suspend fun <T> pide(ruta: String, de: DeserializationStrategy<T>) = Leido(json.decodeFromString(de, f.lee(ruta)), f.ahora())
+    override suspend fun <T> deAntes(ruta: String, de: KSerializer<T>): Leido<T>? = null
+    override suspend fun <T> pide(ruta: String, de: KSerializer<T>) = Leido(json.decodeFromString(de, f.lee(ruta)), f.ahora())
 }
 private val hechas = HashMap<String, Pair<Casa, Long>>()
 fun casaDe(escena: String): Pair<Casa, Long> = hechas.getOrPut(escena) {
     val p = PideMentira(Mentira(escena).also { it.quieta = true })
-    Casa("11111111-1111-4111-8111-111111111111", false).also { c -> runBlocking { if (escena != "cargando") { c.refresca(p); c.alDia(p); c.periodos(p); c.strings(p) } } } to p.ahora()
+    Casa("11111111-1111-4111-8111-111111111111", false).also { c -> runBlocking { if (escena != "cargando") { c.refresca(p); c.alDia(p); c.guarda(p, 0); c.strings(p) } } } to p.ahora()
 }
 /** Una esfera de tantos dp con su escena. */
 @Composable fun Esferita(escena: String, dp: Int = 227, letra: Float = 1f, que: @Composable (Casa) -> Unit) {

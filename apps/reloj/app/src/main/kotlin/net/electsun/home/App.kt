@@ -121,7 +121,8 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
     // Con la pantalla apagada no se pregunta nada; en «siempre encendida», cada diez minutos.
     LaunchedEffect(cambio, dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.corre() } }
     LaunchedEffect(cambio, dormida, mirado) { if (mirado != null && !dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { v.vive(mirado) } }
-    LaunchedEffect(dormida, minuto / 10) { if (dormida && minuto >= 10 && mirado != null) try { v.casa(mirado).refresca(v.central) } catch (e: Falla) { v.perdio(mirado, e) } }
+    LaunchedEffect(dormida, minuto) { if (dormida && mirado != null) v.dormida(mirado) }
+    LaunchedEffect(dormida) { if (dormida) v.asienta() }
     LaunchedEffect(v.quitados) { if (v.quitados > 0) nav.popBackStack("raiz", false) }
     LaunchedEffect(dormida) { if (!dormida) vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { v.ahora = v.central.ahora(); delay(60_000 - v.ahora % 60_000) } } }
     LaunchedEffect(v.puerta) { if (v.puerta != null && en?.destination?.route !in listOf("codigo", "correo")) nav.popBackStack("raiz", false) }
