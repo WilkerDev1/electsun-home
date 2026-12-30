@@ -233,6 +233,8 @@ describe('solo lee', () => {
     const entregada = async () => (await e.ctx.bd.select().from(t.cotizaciones).where(eq(t.cotizaciones.id, q.id)))[0]!
     expect((await entregada()).estado).toBe('enviada')
     for (const ruta of ['/sistemas', `/sistemas/${casa}/cotizaciones`, `/sistemas/${casa}/historial`]) await e.ok('GET', ruta, { token })
+    // Tampoco si se lo trae el teléfono con su sesión.
+    for (const ruta of ['/sistemas', '/flota']) await e.ok('GET', ruta, { token: cliente, cabeceras: { 'para-reloj': '1' } })
     expect((await entregada()).entregada).toBeNull()
     await e.ok('GET', `/sistemas/${casa}/cotizaciones`, { token: cliente })
     expect((await entregada()).entregada).not.toBeNull()

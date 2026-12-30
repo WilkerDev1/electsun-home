@@ -26,7 +26,7 @@ Un reloj entra con un código de 6 cifras que su dueño confirma desde el teléf
 - Dura 90 días desde el último uso. La de los teléfonos sigue en 30 desde que se abre.
 - Muere al quitar el acceso, cambiar la clave o el papel, borrar la cuenta o quitar el reloj.
 - Cinco por cuenta: al vincular el sexto sale el que lleva más sin usarse.
-- Lo que lee no marca las cotizaciones como entregadas.
+- Lo que lee no marca las cotizaciones como entregadas. Tampoco cuando se lo trae el teléfono con su propia sesión: lo dice con la cabecera `para-reloj: 1`.
 
 ## Cómo entra, y la respuesta perdida
 

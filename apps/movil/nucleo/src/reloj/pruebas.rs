@@ -42,19 +42,24 @@ impl Mentira {
                     let mut lee = BufReader::new(c.try_clone().unwrap());
                     let mut primera = String::new();
                     lee.read_line(&mut primera).unwrap();
-                    let que = primera.split(' ').take(2).collect::<Vec<_>>().join(" ");
-                    let mut pase = String::new();
+                    let mut que = primera.split(' ').take(2).collect::<Vec<_>>().join(" ");
+                    let (mut pase, mut marcada) = (String::new(), false);
                     loop {
                         let mut l = String::new();
                         lee.read_line(&mut l).unwrap();
                         if l.trim().is_empty() {
                             break;
                         }
+                        marcada |= l.trim().eq_ignore_ascii_case("para-reloj: 1");
                         if let Some((n, v)) = l.split_once(':')
                             && n.eq_ignore_ascii_case("authorization")
                         {
                             pase = v.trim().to_owned();
                         }
+                    }
+                    // Sin decir para quién es, el servidor daría por entregado lo que el reloj no enseña.
+                    if !marcada {
+                        que.push_str(" sin marca");
                     }
                     suyo.pedido.lock().unwrap().push((que, pase));
                     thread::sleep(*suyo.tarda.lock().unwrap());

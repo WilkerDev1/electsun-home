@@ -101,6 +101,8 @@ fn llama(s: Servidor, sesion: &str, ruta: &str) -> Result<(u16, Vec<u8>), ()> {
         .new_agent()
         .get(format!("{}/api{ruta}", s.direccion))
         .header("authorization", format!("Bearer {sesion}"))
+        // Lo verá el reloj, que no enseña cotizaciones: el servidor no las da por entregadas.
+        .header("para-reloj", "1")
         .call()
         .map_err(drop)?;
     let estado = r.status().as_u16();

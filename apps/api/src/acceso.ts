@@ -14,6 +14,8 @@ import { visitaDelCambio } from './rutas/visitas.ts'
 import { mirandoComo, pedidoDe } from './mirar.ts'
 
 export const COOKIE = 'sesion'
+/** La cabecera con la que el teléfono dice que lo que pide es para su reloj (`apps/movil/nucleo/src/reloj.rs`). */
+export const PARA_RELOJ = 'para-reloj'
 
 export function tokenDe(req: FastifyRequest): string | null {
   const cabecera = req.headers.authorization
@@ -40,7 +42,8 @@ export async function quien(ctx: Ctx, token: string | null): Promise<Quien> {
 /** Quién pide: el de la sesión o, si pide mirar como otro, alguien con ese papel y ese único sistema. */
 export async function pide(ctx: Ctx, req: FastifyRequest, token: string | null): Promise<Quien> {
   const u = await quien(ctx, token), pedido = pedidoDe(req.headers, req.query)
-  if (pedido === undefined) return u
+  // El teléfono le trae algo a su reloj con la sesión de siempre: como si lo pidiera el reloj.
+  if (pedido === undefined) return req.headers[PARA_RELOJ] ? { ...u, reloj: true } : u
   // Un reloj enseña lo suyo: desde él no se mira como nadie.
   if (esDeReloj(token)) throw new ErrorHttp(403, 'no_puedes_ver_asi', 'No puedes verlo así.')
   return mirandoComo(ctx, u, pedido)
