@@ -38,12 +38,14 @@
         ajustes: function (canal) { return pide('avisos_ajustes', { canal: canal || null }) },
         mira: function () { return pide('avisos_mira') },
       }),
+      /** Los relojes de este teléfono que tienen la app, y si se llega a ellos. */
+      reloj: Object.freeze({ estado: function () { return pide('reloj_estado') } }),
       /** `abre`: un documento del servidor, por su ruta. `comparte`: algo hecho en las pantallas, en base64. */
       archivos: Object.freeze({
         abre: function (o) { return pide('archivo_abre', { ruta: o.ruta, para: o.para }) },
         comparte: function (o) { return pide('archivo_comparte', { nombre: o.nombre, tipo: o.tipo, datos: o.datos }) },
       }),
-      /** Avisos `atras`, `bordes`, `instala` y `enlace`. Devuelve cómo dejar de oír. */
+      /** Avisos `atras`, `bordes`, `instala`, `enlace` y `reloj`. Devuelve cómo dejar de oír. */
       al: function (nombre, f) {
         (oyentes[nombre] = oyentes[nombre] || []).push(f)
         if (nombre === 'bordes') pide('bordes').then(f, function () {})

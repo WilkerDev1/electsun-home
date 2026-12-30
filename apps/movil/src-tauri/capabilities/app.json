@@ -26,6 +26,7 @@
     "electsun:allow-avisos-estado",
     "electsun:allow-avisos-pide",
     "electsun:allow-avisos-ajustes",
-    "electsun:allow-avisos-mira"
+    "electsun:allow-avisos-mira",
+    "electsun:allow-reloj-estado"
   ]
 }

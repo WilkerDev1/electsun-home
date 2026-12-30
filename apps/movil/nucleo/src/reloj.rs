@@ -19,7 +19,7 @@ use sha2::{Digest, Sha256};
 use crate::{almacen::hex, avisos::Servidor, red::agente};
 
 /// Todo lo que el reloj puede pedir, siempre con GET. `:id` es un UUID. Nada más, aunque lo pida nuestro propio reloj.
-pub const RUTAS: [&str; 14] = [
+pub const RUTAS: [&str; 15] = [
     "/yo",
     "/sistemas",
     "/flota",
@@ -28,6 +28,7 @@ pub const RUTAS: [&str; 14] = [
     "/sistemas/:id/historia",
     "/sistemas/:id/bateria",
     "/sistemas/:id/calle",
+    "/sistemas/:id/strings",
     "/sistemas/:id/calor",
     "/sistemas/:id/pronostico",
     "/sistemas/:id/ahorro",
