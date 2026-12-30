@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,17 +77,24 @@ private fun formaDe(e: String) = when (e) { "falla" -> Formas.estallido; "aviso"
 })
 @Composable private fun Renglon(f: Fila, mio: Boolean, ahora: Long, modifier: Modifier, toca: () -> Unit) {
     val mal = f.estado != "bien"; val color = ESTADOS.first { it.first == f.estado || it.first == "bien" }.second; val callado = f.estado == "sin_conexion" || f.estado == "sin_datos"
-    val abajo = if (callado && f.ultima != null) "Leído: ${horaODia(f.ultima, ahora, ZONA)}" else if (mal) f.dice else listOfNotNull(f.solW?.let { "${kw(it)} kW" }, f.soc?.let { "${pct(it)} %" }).joinToString("  ").ifBlank { f.lugar }
+    val abajo = if (callado && f.ultima != null) "Leído: ${horaODia(f.ultima, ahora, ZONA)}" else if (mal) f.dice else f.lugar
+    val cifras = if (mal) emptyList() else vistazo(f); val conSol = (f.solW ?: 0.0) > RUIDO_W
     Row(modifier.clip(RoundedCornerShape(26.dp)).background(if (f.estado == "falla") Color(0xFF2B0F0C) else C.celda2).clickable(role = Role.Button, onClick = toca).heightIn(min = 56.dp).padding(start = 11.dp, end = 13.dp, top = 7.dp, bottom = 7.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
         Box(Modifier.size(24.dp).background(if (f.estado == "sin_datos") C.calle else color, ConForma(formaDe(f.estado))), Alignment.Center) { if (mio) Icono(Iconos.Chincheta, C.negro, 14.dp) }
         Column(Modifier.weight(1f)) {
             Texto(f.nombre, letra(15.sp, C.tinta, FontWeight.SemiBold), centro = false)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Texto(abajo, letra(12.5.sp, if (f.estado == "falla") C.falla else C.tinta2), Modifier.weight(1f), if (mal && !callado) 2 else 1, false)
-                if (f.estado == "bien" && f.chispa.size > 4) Chispa(f.chispa, Modifier.width(46.dp).height(16.dp))
+                if (cifras.isEmpty()) Texto(abajo, letra(12.5.sp, if (f.estado == "falla") C.falla else C.tinta2), Modifier.weight(1f), if (mal && !callado) 2 else 1, false)
+                else Row(Modifier.weight(1f), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { for (c in cifras) DeRenglon(c, f.bateria == "en_uso") }
+                // De noche el sitio es para las cifras: el día ya pasado solo sale si sobra.
+                if (!mal && f.chispa.size > 4 && (conSol || cifras.count { it.cifra.isNotEmpty() } < 2)) Chispa(f.chispa, Modifier.width(if (cifras.size > 1) 30.dp else 46.dp).height(16.dp))
             }
         }
     }
+}
+@Composable private fun DeRenglon(c: Cifra, usa: Boolean) = Row(Modifier.clearAndSetSemantics { contentDescription = when (c.que) { Que.Sol -> "Sol"; Que.Casa -> "Casa"; Que.Calle -> "Con la calle"; Que.Bateria -> "Batería"; Que.Cargando -> "Batería cargando" } + if (c.cifra.isEmpty()) "" else " ${c.cifra} ${c.unidad}" }, Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+    val (i, t) = when (c.que) { Que.Sol -> Iconos.Sol to C.sol; Que.Casa -> Iconos.Casa to C.casa; Que.Calle -> Iconos.Calle to C.calle; Que.Cargando -> Iconos.Rayo to C.bateriaTrazo; Que.Bateria -> Iconos.Bateria to if (usa) C.bateriaTrazo else C.tinta2 }
+    Icono(i, t, 12.dp); if (c.cifra.isNotEmpty()) CifraUnidad(c.cifra, c.unidad, 13.5.sp, C.tinta, tenue = C.tinta2, parte = 0.74f, rueda = false)
 }
 /** Sus últimas 24 horas de sol. */
 @Composable fun Chispa(v: List<Double?>, modifier: Modifier) = Spacer(modifier.drawWithCache {

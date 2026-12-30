@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -45,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
@@ -55,8 +52,9 @@ import net.electsun.home.ui.*
 import net.electsun.home.ui.graficas.arco
 
 /** Un botón ancho de la esfera, de 48 dp como poco. */
-@Composable fun BoxScope.Boton(t: String, y: Number, color: Color, tinta: Color, ancho: Number = 160, activo: Boolean = true, toca: () -> Unit) =
-    Box(Modifier.en(120, y, ancho).size(ancho.u, 48.dp.coerceAtLeast(42.u)).clickable(remember { MutableInteractionSource() }, null, activo, role = Role.Button, onClick = toca), Alignment.Center) { Box(Modifier.fillMaxWidth().background(color, RoundedCornerShape(24.dp)).heightIn(min = 40.u).padding(horizontal = 12.u), Alignment.Center) { TextoJusto(t, letra(textoU(14.5), tinta, FontWeight.SemiBold)) } }
+@Composable fun BoxScope.Boton(t: String, y: Number, color: Color, tinta: Color, ancho: Number = 160, activo: Boolean = true, toca: () -> Unit) { val s = remember { MutableInteractionSource() }
+    Box(Modifier.en(120, y, ancho).size(ancho.u, 48.dp.coerceAtLeast(42.u)).clickable(s, null, activo, role = Role.Button, onClick = toca), Alignment.Center) { Box(Modifier.cede(s).fillMaxWidth().fondoBoton(s, color).heightIn(min = 40.u).padding(horizontal = 12.u), Alignment.Center) { TextoJusto(t, letra(textoU(14.5), tinta, FontWeight.SemiBold)) } }
+}
 
 /** Qué falta para tener los datos, con lo que lo arregla y la otra puerta. */
 @Composable fun Falta(porque: Porque, abrir: () -> Unit, reintentar: () -> Unit, codigo: () -> Unit) = Esfera {
@@ -108,6 +106,7 @@ import net.electsun.home.ui.graficas.arco
 class Accion(val i: androidx.compose.ui.graphics.vector.ImageVector, val t: String, val hace: () -> Unit)
 @Composable fun PaginaMas(nombre: String, acciones: List<Accion>) = Esfera {
     val alto = 48f; val y0 = 128f - (acciones.size - 1) * alto / 2
-    TextoJusto(nombre, cifra(cifraU(20)), Modifier.en(120, (y0 - 46).coerceAtLeast(30f), 160))
-    acciones.forEachIndexed { i, a -> Row(Modifier.en(120, y0 + i * alto, 196).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = a.hace).heightIn(min = 46.u), Arrangement.spacedBy(8.u), Alignment.CenterVertically) { Row(Modifier.size(192.u, 42.u).background(C.celda, RoundedCornerShape(21.u)).padding(horizontal = 14.u), Arrangement.spacedBy(9.u), Alignment.CenterVertically) { Icono(a.i, C.primario, 19.u); TextoJusto(a.t, letra(textoU(14.5), C.tinta, FontWeight.SemiBold)) } } }
+    TextoJusto(nombre, cifra(cifraU(20)), Modifier.en(120, (y0 - 46).coerceAtLeast(30f), 160).then(Modifier.hondo()))
+    // Suben una detrás de otra, con el giro.
+    acciones.forEachIndexed { i, a -> val s = remember { MutableInteractionSource() }; Box(Modifier.en(120, y0 + i * alto, 196).then(Modifier.hondo(40f + 26f * i)).clickable(s, null, role = Role.Button, onClick = a.hace).heightIn(min = 46.u), Alignment.Center) { Row(Modifier.cede(s, 0.04f).size(192.u, 42.u).fondoBoton(s, C.celda, 21.u).padding(horizontal = 14.u), Arrangement.spacedBy(9.u), Alignment.CenterVertically) { Icono(a.i, C.primario, 19.u); TextoJusto(a.t, letra(textoU(14.5), C.tinta, FontWeight.SemiBold)) } } }
 }

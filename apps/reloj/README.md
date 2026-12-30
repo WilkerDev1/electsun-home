@@ -11,7 +11,22 @@ El teléfono deja además dos avisos: `/electsun/sesion` (quién está dentro; s
 
 ## Cómo se recorre
 
-De arriba abajo, un bloque por pantalla: portada, avisos si los hay, flujo, día, semana, batería, paneles, inversor, calle y más. El bisel siempre baja y sube, una muesca por bloque. Al tocar un bloque se abre su detalle, y solo ahí el bisel recorre la gráfica.
+De arriba abajo, un bloque por pantalla: portada, avisos si los hay, flujo, día, semana, batería, paneles, inversor, calle y más. El bisel siempre baja y sube, una muesca por bloque. Al tocar un bloque, su gráfica crece hasta ser la del detalle, y solo ahí el bisel la recorre. El Watch 6 Classic tiene muescas y no lo declara: se le reconoce por el nombre de su marco (`tieneMuescas`).
+
+## Cómo se mueve
+
+Todo es una sola pieza que se transforma. Los bloques no se deslizan: el paginador lleva la cuenta y cada uno se queda en su sitio y se dibuja según lo girado.
+
+| Pieza | Qué |
+| --- | --- |
+| `Paso` | Por dónde va un bloque: 1 por llegar, 0 en su sitio, −1 pasado. `entra` y `sale` son los vecinos con los que comparte pieza; los empareja `lazo()` |
+| `Banda` y `Contorno` | Cualquier forma contada con los mismos puntos, para que un sol se vuelva un trozo de anillo, un cerro o una barra sin retorcerse |
+| `Sitios`, `Modifier.viaja` | Las cifras y los iconos que están en dos bloques seguidos van de un sitio al otro |
+| `Abre` | El detalle, abierto sobre su bloque: de 0 a 1, y el dedo lo deja donde quiera |
+| `Vira` | De un estado al siguiente: se va la luz, anochece, empieza a cargar |
+| `Estreno` | Al abrir en frío, del icono de arranque a la portada |
+
+Las animaciones usan los muelles de `Muelle` y se leen al dibujar, nunca al componer. Con el movimiento reducido o en la siempre encendida (`LocalQuieto`) todo sale puesto y quieto.
 
 ## Dónde está cada cosa
 
@@ -33,6 +48,7 @@ Hace falta JDK 21 y el SDK con `android-37.0`.
 export JAVA_HOME=~/.jdks/temurin-21 ANDROID_HOME=~/Android/Sdk
 ./gradlew assembleDebug        # habla con http://10.0.2.2:8150
 ./gradlew assembleRelease      # habla con https://app.electsun.net
+./gradlew assembleMedida       # la de reparto, con escenas: solo para medir
 ./gradlew testDebugUnitTest
 ```
 
@@ -45,13 +61,15 @@ Tiene que ir firmada con la misma clave que la app del teléfono: si no, la capa
 
 ## Escenas
 
-En depuración, datos inventados y sin red:
+En depuración y en `medida`, datos inventados y sin red (`src/mentira`; la de reparto no los lleva):
 
 ```sh
 adb shell am start -S -n net.electsun.home/.Principal --es escena apagon   # `no` vuelve a los de verdad
 ```
 
-`dia amanecer tarde noche madrugada apagon apagon-sol apagon-oscuras sin-bateria sin-calle sin-conexion sin-internet ausente grande nuevo cargando varios cero sin-telefono sin-app nadie vencida codigo`
+`dia nublado amanecer tarde noche madrugada apagon apagon-sol apagon-oscuras sin-bateria sin-calle sin-conexion sin-internet ausente grande nuevo cargando varios cero sin-telefono sin-app nadie vencida codigo desiguales sin-leer tres noche-calle inyeccion-noche falla huecos`
+
+Las que cambian solas: `se-va` y `se-va-con-sol` (un apagón y su vuelta, cada 12 s), `recorrido` (23 s de tarde y 8 de apagón, para grabarla), `carga` (9 s) y `anochece` (se pone el sol al minuto).
 
 El bisel, en el emulador (negativo baja): `adb shell input rotaryencoder scroll --axis SCROLL,-1`
 

@@ -37,6 +37,16 @@ class SignosTest {
     @Test fun `sin lectura no hay flujo, y lo que falta queda nulo`() { val a = ahoraDe(lectura("pv.potencia" to 3000), BIEN); assertNull(a.casa); assertNull(a.soc); assertEquals(3000.0, a.sol!!, 0.0); assertTrue(flujos(ahoraDe(null, null)).isEmpty()) }
     @Test fun `sin situación no se da nada por actual`() = assertNull(ahoraDe(lectura("pv.potencia" to 3000), Sistema("a")).sol)
     private val dos = json.decodeFromString<Sistema>("""{"id":"a","strings":[{"id":"x","mppt":2,"nombre":"String 2","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":600}},{"id":"y","mppt":1,"nombre":"String 1","enSerie":6,"panel":{"marca":"","modelo":"","potenciaW":500}}]}""")
+    private fun paso(tipo: String, estado: String?, vararg v: Pair<String, Any>) = Sistema("a", tipo = tipo, potenciaInversorKw = 10.0, situacion = Situacion(tono = "bien", bateria = if (tipo == "inyeccion") "no_tiene" else "en_uso", calle = "con_luz")).let { trabajoDe(ahoraDe(lectura(*v), it), it, estado) }
+    @Test fun `de noche, por un híbrido pasa lo que gasta la casa`() {
+        val b = paso("hibrido", "en_red", "pv.potencia" to 0, "carga.potencia" to 2000, "bateria.potencia" to 2000, "red.potencia" to 0); assertEquals(2000.0, b.w!!, 0.0); assertEquals("Usando la batería", b.dice); assertEquals(0.2, b.parte!!, 1e-9); assertEquals(2000.0, b.a(Nodo.Casa), 0.0)
+        val c = paso("hibrido", null, "pv.potencia" to 0, "carga.potencia" to 3000, "bateria.potencia" to 0, "red.potencia" to 3000); assertEquals(3000.0, c.w!!, 0.0); assertEquals("Pasando la calle a la casa", c.dice); assertEquals(0.0, c.parte!!, 0.0); assertEquals(3000.0, c.de(Nodo.Calle), 0.0)
+    }
+    @Test fun `por uno de inyección solo pasa el sol`() {
+        val n = paso("inyeccion", "espera", "pv.potencia" to 0, "carga.potencia" to 3000, "red.potencia" to 3000); assertEquals(0.0, n.w!!, 0.0); assertEquals("En espera", n.dice); assertTrue(n.flujos.isEmpty())
+        val d = paso("inyeccion", "en_red", "pv.potencia" to 5000, "carga.potencia" to 3000, "red.potencia" to -2000); assertEquals(5000.0, d.w!!, 0.0); assertEquals(0.5, d.parte!!, 1e-9)
+    }
+    @Test fun `si falta una medida no se inventa lo que pasa, y una falla manda`() { assertNull(paso("hibrido", null, "pv.potencia" to 1000, "carga.potencia" to 900).w); assertEquals("En falla", paso("hibrido", "falla", "pv.potencia" to 0, "carga.potencia" to 900, "bateria.potencia" to 900, "red.potencia" to 0).dice) }
     @Test fun `solo los strings de la ficha, aunque el inversor informe de más entradas`() {
         val l = lectura("pv.1.potencia" to 1500, "pv.2.tension" to 300, "pv.2.corriente" to 6, "pv.3.potencia" to 0, "pv.4.tension" to 0, "pv.7.potencia" to 0)
         val e = entradasDe(l, dos); assertEquals(listOf("String 1", "String 2"), e.map { it.nombre }); assertEquals(listOf(1500.0, 1800.0), e.map { it.w }); assertEquals(listOf(false, true), e.map { it.calculada }); assertEquals(listOf(0.5, 0.5), e.map { it.parte })
@@ -101,6 +111,13 @@ class GeometriaTest {
 }
 
 class OrdenTest {
+    private fun v(sol: Double?, casa: Double?, soc: Double?, bateria: String = "en_reposo", vararg de: String, hoy: Double? = 24.8) = vistazo(Fila("a", "A", "", null, "bien", "", sol, casa, soc, emptyList(), null, 0, hoyKwh = hoy, bateria = bateria, fuentes = de.toList())).map { it.que to it.cifra }
+    @Test fun `de día el sol, y de noche lo que gasta la casa y de dónde`() {
+        assertEquals(listOf(Que.Sol to "6.4", Que.Cargando to "80"), v(6400.0, 2000.0, 80.0, "cargando", "sol"))
+        assertEquals(listOf(Que.Casa to "2.0", Que.Bateria to "77"), v(0.0, 2000.0, 77.0, "en_uso", "bateria"))
+        assertEquals(listOf(Que.Calle to "", Que.Casa to "7.0", Que.Bateria to "99"), v(0.0, 7000.0, 99.0, "en_reposo", "calle"))
+        assertEquals(listOf(Que.Sol to "24.8"), v(0.0, null, null)); assertEquals(listOf(Que.Sol to "0.0"), v(0.0, null, null, hoy = null)); assertTrue(v(null, null, null, hoy = null).isEmpty())
+    }
     private fun f(id: String, nombre: String, estado: String, cliente: String? = null) = Fila(id, nombre, "Naco", cliente, estado, "", null, null, null, emptyList(), null, 0)
     private val l = listOf(f("1", "Ágora", "bien"), f("2", "Zorzal", "falla"), f("3", "Beta", "bien", "José Demo"), f("4", "Alba", "sin_conexion"), f("5", "Brisa", "falla"), f("6", "Cayena", "estado_nuevo"))
     @Test fun `el mío primero, después lo que falla, y por nombre sin tildes`() { assertEquals(listOf("3", "5", "2", "4", "6", "1"), ordena(l, "3").map { it.id }); assertEquals(listOf("5", "2", "4", "6", "1", "3"), ordena(l, null).map { it.id }) }

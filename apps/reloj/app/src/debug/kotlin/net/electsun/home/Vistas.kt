@@ -23,6 +23,7 @@ import net.electsun.home.datos.Casa
 import net.electsun.home.datos.Leido
 import net.electsun.home.datos.Pide
 import net.electsun.home.datos.json
+import net.electsun.home.ui.Abre
 import net.electsun.home.ui.LocalAhora
 import net.electsun.home.ui.LocalQuieto
 import net.electsun.home.ui.Tema
@@ -37,7 +38,7 @@ class PideMentira(val f: Mentira) : Pide {
 private val hechas = HashMap<String, Pair<Casa, Long>>()
 fun casaDe(escena: String): Pair<Casa, Long> = hechas.getOrPut(escena) {
     val p = PideMentira(Mentira(escena).also { it.quieta = true })
-    Casa("11111111-1111-4111-8111-111111111111", false).also { c -> runBlocking { if (escena != "cargando") { c.refresca(p); c.alDia(p); c.periodos(p) } } } to p.ahora()
+    Casa("11111111-1111-4111-8111-111111111111", false).also { c -> runBlocking { if (escena != "cargando") { c.refresca(p); c.alDia(p); c.periodos(p); c.strings(p) } } } to p.ahora()
 }
 /** Una esfera de tantos dp con su escena. */
 @Composable fun Esferita(escena: String, dp: Int = 227, letra: Float = 1f, que: @Composable (Casa) -> Unit) {
@@ -46,6 +47,8 @@ fun casaDe(escena: String): Pair<Casa, Long> = hechas.getOrPut(escena) {
 }
 @Composable fun Hoja(vararg filas: List<@Composable () -> Unit>) = Column(Modifier.background(Color(0xFF3A3F47)).padding(8.dp), Arrangement.spacedBy(8.dp)) { for (f in filas) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (x in f) x() } }
 
+/** Un detalle abierto del todo, con lo que se haya elegido. */
+private fun abierta(sel: Int?, mes: Boolean = false) = Abre({ 1f }, true, sel, sel?.let { { it + 0.5f } }, mes)
 private const val D = "spec:width=960dp,height=730dp,dpi=320"
 private fun fila(vararg e: String, dp: Int = 227, letra: Float = 1f, que: @Composable (Casa) -> Unit): List<@Composable () -> Unit> = e.map { x -> { Esferita(x, dp, letra, que) } }
 @Preview(device = D) @Composable fun HojaInicio() = Hoja(fila("dia", "amanecer", "tarde", "noche") { Inicio(it, true) {} }, fila("apagon", "apagon-sol", "apagon-oscuras", "sin-conexion") { Inicio(it, true) {} }, fila("sin-bateria", "sin-calle", "ausente", "grande") { Inicio(it, true) {} })
@@ -55,9 +58,22 @@ private fun fila(vararg e: String, dp: Int = 227, letra: Float = 1f, que: @Compo
     fila("dia", "noche") { PaginaInversor(it, true) } + fila("dia", "apagon") { PaginaCalle(it) },
 )
 @Preview(device = D) @Composable fun HojaDetalles() = Hoja(
-    fila("tarde") { DiaPantalla(it, 72) } + fila("noche") { OrigenPantalla(it, null) } + fila("dia") { DiasAtras(it, 3, false) {} } + fila("dia") { DiasAtras(it, 20, true) {} },
-    fila("apagon") { CargaPantalla(it, 60) } + fila("dia") { DiasPantalla(it, 1) } + fila("dia") { CallePantalla(it, null) } + fila("apagon") { CallePantalla(it, 29) },
-    fila("noche") { PaginaPaneles(it, true) } + fila("sin-conexion") { PaginaInversor(it, true) } + fila("apagon") { PaginaInversor(it, true) } + fila("noche") { OrigenPantalla(it, 1) },
+    fila("tarde") { PaginaDia(it, abierta(72)) } + fila("noche") { Flujo(it, true, abierta(null)) } + fila("dia") { PaginaSemana(it, abierta(3, false)) } + fila("dia") { PaginaSemana(it, abierta(20, true)) },
+    fila("apagon") { BateriaTanque(it, true, abierta(60)) } + fila("dia") { PaginaPaneles(it, true, abierta(1)) } + fila("dia") { PaginaCalle(it, abierta(null)) } + fila("apagon") { PaginaCalle(it, abierta(29)) },
+    fila("noche") { PaginaPaneles(it, true) } + fila("sin-conexion") { PaginaInversor(it, true) } + fila("apagon") { PaginaInversor(it, true) } + fila("noche") { Flujo(it, true, abierta(1)) },
+)
+@Preview(device = D) @Composable fun HojaMaquina() = Hoja(
+    fila("noche", "noche-calle", "dia", "inyeccion-noche") { PaginaInversor(it, true) }, fila("falla", "sin-conexion", "apagon", "tarde") { PaginaInversor(it, true) },
+    fila("grande", "amanecer") { PaginaInversor(it, true) } + fila("noche", "noche-calle") { InversorDetalle(it) },
+)
+@Preview(device = D) @Composable fun HojaStrings() = Hoja(
+    fila("dia", "desiguales", "huecos", "noche") { PaginaPaneles(it, true, abierta(null)) },
+    fila("tres", "sin-bateria", "grande") { PaginaPaneles(it, true, abierta(4)) } + fila("dia") { PaginaPaneles(it, true, abierta(1, true)) },
+    fila("sin-leer", "sin-calle") { PaginaPaneles(it, true, abierta(null)) } + fila("dia", "desiguales") { PaginaPaneles(it, true) },
+)
+@Preview(device = D) @Composable fun HojaTecho() = Hoja(
+    fila("dia", "desiguales", "sin-leer", "tres") { PaginaPaneles(it, true) }, fila("sin-bateria", "grande", "sin-calle", "noche") { PaginaPaneles(it, true) },
+    fila("noche", "sin-bateria") { PaginaDia(it) } + fila("apagon") { PaginaDia(it, abierta(123)) } + fila("tarde") { PaginaDia(it, abierta(66)) },
 )
 private fun filasDe(n: Int): List<net.electsun.home.nucleo.Fila> = runBlocking { val f = Mentira("varios").also { it.quieta = true }; json.decodeFromString<net.electsun.home.datos.Flota>(f.lee("/flota")).sistemas.take(n).map { net.electsun.home.nucleo.filaDe(it, true) } }
 @Preview(device = D) @Composable fun HojaResto() = Hoja(
@@ -71,8 +87,8 @@ private fun filasDe(n: Int): List<net.electsun.home.nucleo.Fila> = runBlocking {
     Hoja(
     f("noche", "apagon-sol", "sin-conexion", "grande") { Inicio(it, true) {} } + f("grande") { Flujo(it, true) },
     f("tarde") { PaginaDia(it) } + f("grande") { PaginaSemana(it) } + f("noche") { BateriaTanque(it, true) } + f("sin-bateria") { PaginaPaneles(it, true) } + f("dia") { PaginaInversor(it, true) },
-    f("dia") { PaginaCalle(it) } + f("apagon") { PaginaAvisos(it) } + f("tarde") { DiaPantalla(it, 72) } + f("apagon") { CargaPantalla(it, 60) } + f("noche") { OrigenPantalla(it, 1) },
-    f("grande") { DiasAtras(it, 3, false) {} } + f("dia") { DiasPantalla(it, 1) } + f("apagon") { CallePantalla(it, 29) } + f("dia") { Codigo("482913", "x", { 0.7f }, {}, {}) } + f("dia") { Falta(net.electsun.home.datos.Porque.SinApp, {}, {}, {}) },
+    f("dia") { PaginaCalle(it) } + f("apagon") { PaginaAvisos(it) } + f("tarde") { PaginaDia(it, abierta(72)) } + f("apagon") { BateriaTanque(it, true, abierta(60)) } + f("noche") { Flujo(it, true, abierta(1)) },
+    f("grande") { PaginaSemana(it, abierta(3, false)) } + f("dia") { PaginaPaneles(it, true, abierta(1)) } + f("apagon") { PaginaCalle(it, abierta(29)) } + f("dia") { Codigo("482913", "x", { 0.7f }, {}, {}) } + f("dia") { Falta(net.electsun.home.datos.Porque.SinApp, {}, {}, {}) },
     f("dia") { Correo("persona@demo.electsun.test", "", null, false, {}, {}, {}) } + f("dia") { PaginaMas("Casa Demo", listOf(Accion(net.electsun.home.ui.Iconos.Equipos, "Mis sistemas") {}, Accion(net.electsun.home.ui.Iconos.Chincheta, "Poner en la esfera") {}, Accion(net.electsun.home.ui.Iconos.Reloj, "Usar sin teléfono") {})) } + f("noche") { Siempre(it, 0) } + f("cargando") { Inicio(it, true) {} } + f("nuevo") { PaginaDia(it) },
     )
 }

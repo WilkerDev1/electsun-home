@@ -83,6 +83,7 @@ object Rutas {
     fun historia(id: String, periodo: String, fecha: LocalDate? = null, corridos: Boolean = false) = "/sistemas/$id/historia?periodo=$periodo${fecha?.let { "&fecha=$it" } ?: ""}${if (corridos) "&corridos=true" else ""}"
     fun bateria(id: String) = "/sistemas/$id/bateria?periodo=dia"
     fun calle(id: String) = "/sistemas/$id/calle?periodo=mes&corridos=true"
+    fun strings(id: String, fecha: LocalDate) = "/sistemas/$id/strings?periodo=dia&fecha=$fecha"
     fun pronostico(id: String) = "/sistemas/$id/pronostico"
     fun alertas(id: String) = "/sistemas/$id/alertas?activas=true"
 }

@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // Siempre por debajo de 7000: si alguien abre este APK en el teléfono, Android lo rechaza en vez de pisar la app.
-        versionCode = 101
-        versionName = "0.1.1"
+        versionCode = 102
+        versionName = "0.2.0"
         androidResources.localeFilters += listOf("es")
     }
     signingConfigs {
@@ -33,6 +33,7 @@ android {
         debug {
             buildConfigField("String", "SERVIDOR", "\"${servidor("http://10.0.2.2:8150")}\"")
             manifestPlaceholders["textoClaro"] = "true"
+            buildConfigField("boolean", "ESCENAS", "true")
         }
         release {
             buildConfigField("String", "SERVIDOR", "\"${servidor("https://app.electsun.net")}\"")
@@ -42,7 +43,18 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "reglas.pro")
             signingConfig = signingConfigs.getByName("prueba")
+            buildConfigField("boolean", "ESCENAS", "false")
         }
+        // La de reparto con las escenas de mentira: solo para medir la fluidez. No se reparte.
+        create("medida") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "ESCENAS", "true")
+        }
+    }
+    sourceSets {
+        getByName("debug") { kotlin.directories += "src/mentira/kotlin" }
+        getByName("medida") { kotlin.directories += "src/mentira/kotlin" }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

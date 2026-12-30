@@ -30,7 +30,7 @@ fun ahoraDe(l: Lectura?, s: Sistema?): Ahora {
 }
 
 /** Lo que mide el inversor de los paneles: una entrada, con su string o los que cuelguen de ella. `w`, lo que da; nulo: no se leyó. */
-class Entrada(val nombre: String, val w: Double?, /** Sale de voltios por amperios: el equipo no da los vatios. */ val calculada: Boolean, val paneles: Int, /** Lo que dan sus paneles a pleno sol, en W. Nulo: no se sabe qué panel es. */ val placaW: Double?) {
+class Entrada(val nombre: String, val w: Double?, /** Sale de voltios por amperios: el equipo no da los vatios. */ val calculada: Boolean, val paneles: Int, /** Lo que dan sus paneles a pleno sol, en W. Nulo: no se sabe qué panel es. */ val placaW: Double?, val mppt: Int = 0, val inversorId: String? = null) {
     /** De 0 a 1, cuánto está dando de lo que puede. */ val parte: Double? get() = if (w == null || placaW == null || placaW <= 0) null else (w / placaW).coerceIn(0.0, 1.0)
 }
 /**
@@ -41,8 +41,11 @@ fun entradasDe(l: Lectura?, s: Sistema?): List<Entrada> = s?.strings.orEmpty().g
     val (id, n) = k; val v = l?.takeIf { !it.antigua }?.let { if (id != null && it.porInversor != null) it.porInversor[id]?.takeIf { x -> !x.antigua }?.valores else it.valores }
     fun lee(q: String) = v?.get("pv.$n.$q")?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
     val w = lee("potencia"); val va = lee("tension"); val a = lee("corriente"); val placas = S.map { x -> x.panel?.potenciaW?.let { it * x.enSerie } }
-    Entrada(S.joinToString(" y ") { it.nombre }, w ?: if (va != null && a != null) va * a else null, w == null && va != null && a != null, S.sumOf { it.enSerie }, if (placas.any { it == null }) null else placas.sumOf { it!! })
+    Entrada(S.joinToString(" y ") { it.nombre }, w ?: if (va != null && a != null) va * a else null, w == null && va != null && a != null, S.sumOf { it.enSerie }, if (placas.any { it == null }) null else placas.sumOf { it!! }, n, id)
 }
+
+/** El número que se le pone a cada mesa: el de su nombre («String 2»; «1·2» si van juntos) o, si no lo lleva, el de su sitio. */
+fun numeroDe(nombre: String, sitio: Int): String = Regex("\\d+").findAll(nombre).map { it.value }.toList().let { if (it.size in 1..2 && it.all { x -> x.length < 3 }) it.joinToString("·") else "${sitio + 1}" }
 
 /** Lo que dice el inversor de sí mismo. */
 class Inversor(val estado: String?, val w: Double?, val grados: Double?, val parte: Double?, val voltios: Double?, val hz: Double?, val horas: Double?, val modelo: String?) { val hay get() = estado != null || w != null || grados != null }
@@ -91,6 +94,8 @@ class Dia(
     val sale: Double, val pone: Double, val solKwh: Double?, val casaKwh: Double?, val solCasi: Boolean, val casaCasi: Boolean,
 ) {
     fun hayAlgo() = (0 until hasta).any { !sol[it].isNaN() || !casa[it].isNaN() }
+    /** Lo que la batería le dio a la casa en cada tramo, en W; lo que no se leyó sigue sin saberse. Nulo: ese día no dio nada. */
+    fun deBateria(): FloatArray? = if ((0 until hasta).none { bateria[it] > RUIDO_W }) null else FloatArray(TRAMOS) { val b = bateria[it]; if (b.isNaN()) b else if (b <= RUIDO_W) 0f else if (casa[it].isNaN()) minOf(b, tope) else minOf(b, casa[it]) }
     val tope: Float by lazy { max(500f, (sol.asSequence() + casa.asSequence() + previsto.asSequence()).filterNot { it.isNaN() }.maxOrNull() ?: 0f) }
 }
 private fun nada() = FloatArray(TRAMOS) { Float.NaN }
@@ -120,4 +125,33 @@ fun diaDe(h: Historia, p: Pronostico?, z: ZoneId, ahora: Long, lat: Double = LAT
     }
     val (sale, pone) = saleYPone(ini, lat, lon)
     return Dia(fecha, c[0], c[1], c[2], c[3], c[4], previsto, quien, sinLuz, hasta, sale, pone, h.totales.pv, h.totales.carga, h.totales.pvEstimado, h.totales.cargaCasi)
+}
+
+/** Lo que pasa ahora por el inversor: de dónde le entra y a dónde sale. */
+class Trabajo(/** En W, sumado de los demás: va con «≈». Nulo: falta alguna medida. */ val w: Double?, val flujos: List<Flujo>, /** Lo que convierte, sin la calle que solo deja pasar, frente a su potencia. */ val parte: Double?, val dice: String?) {
+    fun de(n: Nodo) = flujos.filter { it.de == n }.sumOf { it.w }
+    fun a(n: Nodo) = flujos.filter { it.a == n }.sumOf { it.w }
+}
+/**
+ * Un híbrido trabaja también de noche: la batería y la calle llegan a la casa a través de él, aunque no produzca nada. Uno de inyección solo lleva
+ * lo del sol; la calle va por fuera.
+ */
+fun trabajoDe(a: Ahora, s: Sistema?, estado: String? = null): Trabajo {
+    val soloSol = s?.tipo == "inyeccion"; val f = flujos(a).filter { !soloSol || it.de == Nodo.Sol }
+    val sabe = !a.vieja && a.sol != null && (soloSol || (a.casa != null && (s?.tieneBateria == false || a.bateria != null) && (s?.tieneCalle == false || a.calle != null)))
+    // En uno de inyección, todo lo del sol pasa por él, se sepa o no a dónde va.
+    val w = if (!sabe) null else if (soloSol) a.sol else f.sumOf { it.w }
+    val convierte = if (soloSol) w else w?.minus(f.filter { it.de == Nodo.Calle && it.a == Nodo.Casa }.sumOf { it.w })
+    fun hay(de: Nodo, x: Nodo) = f.any { it.de == de && it.a == x }
+    // «En espera» y «en marcha» no dicen nada de esto; una falla o un respaldo sí mandan.
+    val dice = diceInversor(estado).takeIf { estado !in listOf(null, "espera", "en_red") } ?: when {
+        a.vieja -> null
+        hay(Nodo.Sol, Nodo.Bateria) || hay(Nodo.Calle, Nodo.Bateria) -> "Cargando la batería"
+        hay(Nodo.Sol, Nodo.Casa) -> "Alimentando la casa"
+        hay(Nodo.Bateria, Nodo.Casa) -> "Usando la batería"
+        hay(Nodo.Sol, Nodo.Calle) -> "Mandando a la calle"
+        hay(Nodo.Calle, Nodo.Casa) -> "Pasando la calle a la casa"
+        else -> diceInversor(estado)
+    }
+    return Trabajo(w, f, s?.potenciaInversorKw?.takeIf { it > 0 }?.let { k -> convierte?.let { it / 1000 / k } }, dice)
 }
