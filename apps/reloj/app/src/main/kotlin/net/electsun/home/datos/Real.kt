@@ -16,6 +16,7 @@ class Real(private val telefono: Fuente, private val servidor: Fuente, private v
         if (!propia || reloj() >= descansa) try {
             return withTimeout(if (propia) 4_000 else 20_000) { telefono.lee(ruta) }.also { porServidor = false; descansa = 0 }
         } catch (_: TimeoutCancellationException) { falla = Falla(Porque.SinRed) } catch (e: Falla) {
+            if (e.porque == Porque.Quitado) throw e
             // Lo que contestó el servidor por boca del teléfono vale igual; solo lo que no cupo se pide por la otra puerta.
             if (e.porque == Porque.No && !(propia && e.estado == 413)) throw e
             falla = e

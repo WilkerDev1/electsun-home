@@ -34,13 +34,14 @@ class Cofre(ctx: Context) {
             c.doFinal(b, 12, b.size - 12).decodeToString().also { abierta = it }
         }.getOrElse { p.edit { remove(TOKEN) }; null }
     }
-    @Synchronized fun guarda(s: Sesion) {
+    /** [delTelefono]: se la consiguió el teléfono, y se cierra cuando allí salgan. */
+    @Synchronized fun guarda(s: Sesion, delTelefono: Boolean = false) {
         val c = Cipher.getInstance(MODO).apply { init(Cipher.ENCRYPT_MODE, clave()) }
-        p.edit { putString(TOKEN, Base64.encodeToString(c.iv + c.doFinal(s.token.toByteArray()), Base64.NO_WRAP)); putString(QUIEN_RELOJ, s.usuario.id) }
+        p.edit { putString(TOKEN, Base64.encodeToString(c.iv + c.doFinal(s.token.toByteArray()), Base64.NO_WRAP)); putString(QUIEN_RELOJ, s.usuario.id); putBoolean(DEL_TELEFONO, delTelefono) }
         abierta = s.token
     }
     /** Solo si sigue siendo esa: la que venció puede haberse cambiado ya por otra. */
-    @Synchronized fun suelta(token: String) { if (token() == token) { abierta = null; p.edit { remove(TOKEN); remove(QUIEN_RELOJ) } } }
+    @Synchronized fun suelta(token: String) { if (token() == token) { abierta = null; p.edit { remove(TOKEN); remove(QUIEN_RELOJ); remove(DEL_TELEFONO) } } }
 
     /** De quién es lo guardado. */
     var quien: Usuario?
@@ -48,9 +49,10 @@ class Cofre(ctx: Context) {
         set(u) = p.edit { if (u == null) remove(QUIEN) else putString(QUIEN, json.encodeToString(u)) }
     /** De quién es la sesión propia: si en el teléfono hay otra persona, no se mezclan. */
     val quienReloj: String? get() = p.getString(QUIEN_RELOJ, null)
+    val delTelefono get() = p.getBoolean(DEL_TELEFONO, false)
     /** El sistema de las tarjetas y la esfera. Se queda aunque venza la sesión. */
     var mio: String? get() = p.getString(MIO, null); set(v) = p.edit { putString(MIO, v) }
     var escena: String? get() = p.getString(ESCENA, null); set(v) = p.edit { putString(ESCENA, v) }
 
-    private companion object { const val ALIAS = "electsun.sesion"; const val MODO = "AES/GCM/NoPadding"; const val TOKEN = "t"; const val QUIEN = "q"; const val QUIEN_RELOJ = "qr"; const val MIO = "m"; const val ESCENA = "e" }
+    private companion object { const val ALIAS = "electsun.sesion"; const val MODO = "AES/GCM/NoPadding"; const val TOKEN = "t"; const val QUIEN = "q"; const val QUIEN_RELOJ = "qr"; const val DEL_TELEFONO = "dt"; const val MIO = "m"; const val ESCENA = "e" }
 }

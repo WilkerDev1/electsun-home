@@ -58,6 +58,12 @@ object Fuera {
         val l = c.deAntes(Rutas.SISTEMAS, de) ?: try { withTimeout(8_000) { c.pide(Rutas.SISTEMAS, de) } } catch (_: TimeoutCancellationException) { null } catch (_: Falla) { null }
         return l?.v?.singleOrNull()?.id
     }
+    /** Lo de una semana, para cuando no haya ni teléfono ni wifi. */
+    suspend fun guarda(ctx: Context) {
+        val c = Central.de(ctx); if (c.deMentira) return
+        val q = lee(ctx) ?: return
+        try { withTimeout(60_000) { q.guarda(c) } } catch (_: TimeoutCancellationException) { } catch (_: Falla) { }
+    }
     /** Nulo si no se pudo saber nada: ni nuevo ni guardado. */
     suspend fun lee(ctx: Context, semana: Boolean = false): Casa? = turno.withLock {
         val c = Central.de(ctx); val id = cual(c) ?: return@withLock null; val campo = c.cofre.quien?.rol.let { it != null && it != "cliente" }

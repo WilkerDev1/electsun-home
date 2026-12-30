@@ -76,9 +76,10 @@ interface Pide {
     private fun sinHoy(p: Pronostico) = p.copy(hoy = HoyPronostico())
 
     /** Una ruta: primero lo guardado, para no abrir en blanco, y luego lo nuevo. */
-    private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, deOtroDia: (T) -> T = { it }, pon: (T) -> Unit): Falla? {
+    private suspend fun <T> trae(p: Pide, ruta: String, de: DeserializationStrategy<T>, vacia: Boolean, deOtroDia: (T) -> T = { it }, antes: List<String> = emptyList(), pon: (T) -> Unit): Falla? {
         fun Leido<T>.hoy() = if (diaDe(ms, zona) == diaDe(p.ahora(), zona)) v else deOtroDia(v)
-        if (vacia) p.deAntes(ruta, de)?.let { pon(it.hoy()); if (visto == null) visto = it.ms }
+        // Lo que se pidió otro día vale mientras no llegue lo de hoy: lleva sus fechas.
+        if (vacia) (listOf(ruta) + antes).firstNotNullOfOrNull { p.deAntes(it, de) }?.let { pon(it.hoy()); if (visto == null) visto = it.ms }
         return try {
             val r = p.pide(ruta, de); pon(r.hoy()); if (ruta in perdidas) perdidas -= ruta
             r.falla.also { if (it == null) visto = maxOf(visto ?: 0, r.ms) }
@@ -107,13 +108,18 @@ interface Pide {
             async { trae(p, Rutas.pronostico(id), Pronostico.serializer(), pronostico == null, ::sinHoy) { pronostico = it } },
         ).awaitAll()
     }
+    private fun periodo(que: String, p: Pide, atras: Long = 0) = Rutas.historia(id, que, diaDe(p.ahora(), zona).minusDays(atras), true)
+    /** Las mismas de los días de antes, de la más nueva a la más vieja: sin conexión se enseña la última que se guardó. */
+    private fun antes(que: String, p: Pide) = (1L..7L).map { periodo(que, p, it) }
+    /** Lo que hace falta para seguir viendo la semana sin conexión. */
+    suspend fun guarda(p: Pide) { refresca(p); alDia(p); semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }
     /** Lo que se pide al llegar a cada gráfica. */
-    suspend fun semana(p: Pide) { conSemana = true; if (trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } == null) semanaDe = p.ahora() }
+    suspend fun semana(p: Pide) { conSemana = true; if (trae(p, periodo("semana", p), Historia.serializer(), semana == null, antes = antes("semana", p)) { semana = it } == null) semanaDe = p.ahora() }
     private var semanaDe = 0L
     /** Lo que ya se pidió alguna vez, llegara o no: si falló, también se reintenta. */ private var conSemana = false; private var conMes = false; private var conCalle = false; private var conStrings = false
     /** La semana para la tarjeta: se vuelve a pedir pasados diez minutos o al cambiar el día. */
     suspend fun semanaAlDia(p: Pide) { val a = p.ahora(); if (semana == null || a - semanaDe > 10 * 60_000 || diaDe(a, zona) != diaDe(semanaDe, zona)) semana(p) }
-    suspend fun mes(p: Pide) { conMes = true; trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
+    suspend fun mes(p: Pide) { conMes = true; trae(p, periodo("mes", p), Historia.serializer(), mes == null, antes = antes("mes", p)) { mes = it } }
     suspend fun calle(p: Pide) { conCalle = true; trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
     /** Al abrir los paneles. */
     suspend fun strings(p: Pide) { conStrings = true; trae(p, Rutas.strings(id, diaDe(p.ahora(), zona)), StringsDia.serializer(), strings == null) { strings = it } }

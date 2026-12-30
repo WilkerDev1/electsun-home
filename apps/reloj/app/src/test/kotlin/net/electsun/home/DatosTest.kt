@@ -30,6 +30,10 @@ class SobreTest {
         falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":0,"cuerpo":null}""")) }; falla(Porque.NadieDentro) { abreSobre(sobre("""{"v":1,"estado":401,"cuerpo":null}""")) }; falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":503}""")) }; falla(Porque.No) { abreSobre(sobre("""{"v":1,"estado":403,"cuerpo":{"error":"x"}}""")) }
         for (e in listOf(403, 404)) falla(Porque.SinRed) { abreSobre(sobre("""{"v":1,"estado":$e,"cuerpo":null}""")) }
     }
+    @Test fun `el teléfono dice que lo quitaron, y no se pregunta por otro lado`() {
+        falla(Porque.Quitado) { abreSobre(sobre("""{"v":1,"estado":403,"cuerpo":{"codigo":"quitado"}}""")) }; assertTrue(Falla(Porque.Quitado).fuera)
+        assertEquals("""{"v":1,"codigo":"482137"}""", paraVincular("482137").decodeToString())
+    }
     @Test fun `la petición lleva la ruta tal cual`() = assertEquals("""{"v":1,"ruta":"/sistemas/a/historia?periodo=dia&fecha=2026-12-29"}""", peticion("/sistemas/a/historia?periodo=dia&fecha=2026-12-29").decodeToString())
     @Test fun `las rutas solo llevan los signos que el teléfono deja pasar`() { val id = "11111111-1111-4111-8111-111111111111"; val f = java.time.LocalDate.of(2026, 12, 29); for (r in listOf(Rutas.YO, Rutas.SISTEMAS, Rutas.FLOTA, Rutas.sistema(id), Rutas.ahora(id), Rutas.historia(id, "mes", f, true), Rutas.bateria(id), Rutas.calle(id), Rutas.strings(id, f), Rutas.pronostico(id), Rutas.alertas(id))) { assertTrue(r, Regex("/[a-z0-9/-]+(\\?[A-Za-z0-9=&_.,-]+)?").matches(r)); assertTrue(r.length <= 256) } }
     @Test fun `quién hay dentro, y cuándo no se sabe`() { val s = json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":true,"usuario":null,"cuando":1}"""); assertTrue(s.dentro); assertNull(s.usuario); assertFalse(json.decodeFromString<SesionTelefono>("""{"v":1,"dentro":false}""").dentro) }
@@ -47,15 +51,16 @@ class CaminoTest {
     }
     @Test fun `sin sesión propia, se dice qué falta`() { for (p in listOf(Porque.SinTelefono, Porque.SinApp, Porque.NadieDentro)) falla(p) { real(De("t") { throw Falla(p) }, De("s") { "s" }, false).lee("/yo") } }
     @Test fun `un teléfono que no contesta deja paso a los cuatro segundos`() { val a = System.nanoTime(); assertEquals("s", runBlocking { real(De("t") { "nunca" }, De("s") { "s" }, true).lee("/yo") }); assertEquals(4.0, (System.nanoTime() - a) / 1e9, 0.7) }
+    @Test fun `quitado en el teléfono, su sesión tampoco vale`() { val s = De("s") { "s" }; falla(Porque.Quitado) { real(De("t") { throw Falla(Porque.Quitado, 403) }, s, true).lee("/yo") }; assertEquals(0, s.veces) }
     @Test fun `lo que no deja el servidor por el teléfono tampoco se pide por la otra puerta`() { val s = De("s") { "s" }; falla(Porque.No) { real(De("t") { throw Falla(Porque.No, 403) }, s, true).lee("/flota") }; assertEquals(0, s.veces); assertEquals("s", runBlocking { real(De("t") { throw Falla(Porque.No, 413) }, s, true).lee("/flota") }) }
 }
 
 /** Lo que se ve de un sistema cuando algo falla. */
 class CasaTest {
     private class De(var hora: Long, var que: (String) -> String) : Pide {
-        private val inicio = hora; var nunca = false
+        private val inicio = hora; var nunca = false; var guardado: (String) -> String? = { null }
         override fun ahora() = hora
-        override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = null
+        override suspend fun <T> deAntes(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T>? = guardado(ruta)?.let { Leido(json.decodeFromString(de, it), inicio) }
         override suspend fun <T> pide(ruta: String, de: kotlinx.serialization.DeserializationStrategy<T>): Leido<T> = (if (nunca) awaitCancellation() else que(ruta)).let { t -> if (t.startsWith("!")) Leido(json.decodeFromString(de, t.drop(1)), inicio, Falla(Porque.SinRed)) else Leido(json.decodeFromString(de, t), hora) }
     }
     private val inicio = java.time.Instant.parse("2026-12-29T16:00:00Z").toEpochMilli()
@@ -70,6 +75,11 @@ class CasaTest {
         c.semanaAlDia(p); p.hora += 60_000; c.semanaAlDia(p); assertEquals(1, veces)
         p.hora += 15 * 60_000; c.semanaAlDia(p); assertEquals(2, veces); assertEquals(2.0, c.semana!!.totales.pv!!, 0.0)
         p.hora = java.time.Instant.parse("2026-12-30T03:58:00Z").toEpochMilli(); c.semanaAlDia(p); p.hora += 4 * 60_000; c.semanaAlDia(p); assertEquals(4, veces)
+    }
+    @Test fun `sin conexión, la semana que se guardó otro día sigue a la vista`() = runBlocking {
+        val p = De(inicio) { throw Falla(Porque.SinRed) }; p.guardado = { r -> if ("semana" in r && ("2026-12-27" in r || "2026-12-25" in r)) """{"desde":"${if ("12-27" in r) "2026-12-21" else "2026-12-19"}T04:00:00Z","hasta":"2026-12-28T04:00:00Z","totales":{"pv":9}}""" else null }
+        val c = Casa("a", false); c.semana(p); assertEquals("2026-12-21T04:00:00Z", c.semana!!.desde)
+        p.que = { """{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; c.semana(p); assertEquals("2026-12-23T04:00:00Z", c.semana!!.desde)
     }
     @Test fun `una semana que no llegó se vuelve a pedir`() = runBlocking {
         var veces = 0; val p = De(inicio) { veces++; """!{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", false); c.semanaAlDia(p); c.semanaAlDia(p); assertEquals(2, veces)

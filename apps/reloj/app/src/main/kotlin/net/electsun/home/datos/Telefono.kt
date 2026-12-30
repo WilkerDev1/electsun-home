@@ -9,6 +9,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayInputStream
@@ -18,6 +20,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 const val PIDE = "/electsun/pide"
+const val VINCULA = "/electsun/vincula"
 const val SESION = "/electsun/sesion"
 const val CAMBIO = "/electsun/cambio"
 private const val CAPACIDAD = "electsun_telefono"
@@ -26,6 +29,8 @@ private const val CAPACIDAD = "electsun_telefono"
 /** Lo que el teléfono deja dicho de quién está dentro. */
 @Serializable data class SesionTelefono(val v: Int = 1, val dentro: Boolean = false, val usuario: Usuario? = null)
 
+/** El código que dio el servidor, para que lo confirme el teléfono. */
+fun paraVincular(codigo: String): ByteArray = buildJsonObject { put("v", 1); put("codigo", codigo) }.toString().toByteArray()
 fun peticion(ruta: String): ByteArray = buildJsonObject { put("v", 1); put("ruta", ruta) }.toString().toByteArray()
 /** Una respuesta normal pesa menos de 1 MB abierta; más no es nuestra. */
 private const val TOPE = 4 * 1024 * 1024
@@ -41,7 +46,7 @@ fun abreSobre(b: ByteArray): String {
         0 -> throw Falla(Porque.SinRed)
         401 -> throw Falla(Porque.NadieDentro, 401)
         // Lo que niega la API trae su porqué. Sin él, lo negó otro por el camino y no se pierde nada de lo guardado.
-        403, 404 -> throw if (s.cuerpo == JsonNull) Falla(Porque.SinRed) else Falla(Porque.No, s.estado)
+        403, 404 -> throw if ((s.cuerpo as? JsonObject)?.get("codigo")?.let { it is JsonPrimitive && it.content == "quitado" } == true) Falla(Porque.Quitado, s.estado) else if (s.cuerpo == JsonNull) Falla(Porque.SinRed) else Falla(Porque.No, s.estado)
         in 502..504, in 520..530 -> throw Falla(Porque.SinRed, s.estado)
         else -> throw Falla(Porque.No, s.estado)
     }
@@ -60,9 +65,12 @@ class Telefono(ctx: Context) : Fuente {
         if (n != null) return n.id.also { nodo = it }
         throw Falla(if (espera(Wearable.getNodeClient(app).connectedNodes).isEmpty()) Porque.SinTelefono else Porque.SinApp)
     }
-    override suspend fun lee(ruta: String): String {
+    override suspend fun lee(ruta: String) = manda(PIDE, peticion(ruta))
+    /** Quien está dentro en el teléfono da por suyo este reloj. Un teléfono con la app de antes no lo entiende y no contesta. */
+    suspend fun vincula(codigo: String) { manda(VINCULA, paraVincular(codigo)) }
+    private suspend fun manda(donde: String, que: ByteArray): String {
         val n = busca()
-        return try { abreSobre(espera(Wearable.getMessageClient(app).sendRequest(n, PIDE, peticion(ruta)))) }
+        return try { abreSobre(espera(Wearable.getMessageClient(app).sendRequest(n, donde, que))) }
         catch (e: Falla) { if (e.porque == Porque.SinTelefono) nodo = null; throw e }
     }
     /** Sin Google Play Services, o con el teléfono fuera de alcance, es lo mismo: no hay teléfono. */

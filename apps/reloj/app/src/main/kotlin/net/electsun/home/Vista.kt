@@ -65,7 +65,7 @@ class Vista(app: Application) : AndroidViewModel(app) {
         while (true) {
             ahora = central.ahora()
             try {
-                val yo = central.pide(Rutas.YO, Usuario.serializer()); if (yo.falla == null && !central.deMentira) central.entra(yo.v)
+                val yo = central.pide(Rutas.YO, Usuario.serializer()); if (yo.falla == null && !central.deMentira) { central.entra(yo.v); central.aparte.launch { central.entraSolo() } }
                 usuario = yo.v; if (!central.deMentira) mio = central.cofre.mio
                 val l = lista(yo.v); filas = l.v; falla = l.falla ?: yo.falla; puerta = null
                 // Con uno solo no hay nada que elegir: es el suyo.
@@ -99,7 +99,8 @@ class Vista(app: Application) : AndroidViewModel(app) {
     fun otraVez() { if (usuario?.id != central.cofre.quien?.id || puerta != null) vacia() }
 
     // ── La sesión propia del reloj ──
-    val propia get() = !central.deMentira && central.propia()
+    /** La abrieron a mano en el reloj: es la única que se cierra aquí. La del teléfono entra y sale con él. */
+    val aMano get() = !central.deMentira && central.propia() && !central.cofre.delTelefono
     var codigo by mutableStateOf<CodigoReloj?>(null); private set
     private var pedido = 0L
     /** De 1 a 0 en los diez minutos que vale. Solo es un dibujo: quien decide si venció es el servidor. */

@@ -6,13 +6,14 @@ enum class Porque {
     /** El teléfono no está cerca y el reloj no tiene sesión propia. */ SinTelefono,
     /** Hay teléfono, pero sin la app o con una de antes. */ SinApp,
     /** En la app del teléfono no hay nadie dentro. */ NadieDentro,
+    /** Lo quitaron en Ajustes, en el teléfono: aquí no queda nada. */ Quitado,
     /** La sesión del reloj venció o la cerraron. */ Vencida,
     /** El servidor no tiene esa ruta, no la deja o dio otro error. */ No,
 }
 /** [espera]: los segundos que pide el servidor antes de volver a intentarlo. */
 class Falla(val porque: Porque, val estado: Int = 0, val espera: Int = 0) : Exception("$porque $estado") {
     /** Hay que volver a la entrada; lo demás se resuelve solo. */
-    val fuera get() = porque == Porque.SinTelefono || porque == Porque.SinApp || porque == Porque.NadieDentro || porque == Porque.Vencida
+    val fuera get() = porque == Porque.SinTelefono || porque == Porque.SinApp || porque == Porque.NadieDentro || porque == Porque.Quitado || porque == Porque.Vencida
     /** El servidor contestó que no: lo ajeno y lo que no existe se contestan igual. Lo guardado de esa ruta ya no se enseña. */
     val sinAcceso get() = porque == Porque.No && (estado == 403 || estado == 404)
 }

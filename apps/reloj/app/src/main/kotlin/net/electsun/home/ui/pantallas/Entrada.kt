@@ -62,6 +62,7 @@ import net.electsun.home.ui.graficas.arco
     Image(painterResource(R.drawable.simbolo), null, Modifier.en(120, 40).size(38.u))
     val (t, boton) = when (porque) {
         Porque.SinTelefono -> "No veo tu teléfono" to "Reintentar"; Porque.SinApp -> "Falta la app al día en tu teléfono" to "Abrir en el teléfono"
+        Porque.Quitado -> "Reloj quitado. Conéctalo en Ajustes" to "Abrir en el teléfono"
         Porque.Vencida -> "Se cerró la sesión del reloj" to "Reintentar"; Porque.NadieDentro -> "Entra en la app de tu teléfono" to "Abrir en el teléfono"; else -> "Sin internet" to "Reintentar"
     }
     TextoJusto(t, cifra(cifraU(20)).copy(lineHeight = androidx.compose.ui.unit.TextUnit(1.15f, androidx.compose.ui.unit.TextUnitType.Em)), Modifier.en(120, 88, 186), lineas = 2)
