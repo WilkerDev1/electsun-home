@@ -60,7 +60,7 @@ private class Reparto(val x0: Float, val paso: Float, val w: Float, val suelo: F
  * Los días. Cerrado, siete barras del sol. Abierto, el sol hacia arriba y la casa hacia abajo en la misma escala; con el [mes], las siete se juntan y
  * por la izquierda entran las demás. Hoy, a rayas: aún no termina, y es donde acaba el cerro del día.
  */
-@Composable fun Dias(semana: List<Par>, mes: List<Par>?, sel: Int?, modifier: Modifier = Modifier, abre: Abre = Cerrado) {
+@Composable fun Dias(semana: List<Par>, mes: List<Par>?, sel: Int?, modifier: Modifier = Modifier, abre: Abre = Cerrado, /** La barra del día que se venía viendo, contando desde hoy hacia atrás. */ cae: Int = 0) {
     val k = entrada(); val paso = LocalPaso.current; val sitios = LocalSitios.current; val d = mes ?: semana; val foco by haciaF((sel?.let { d.lastIndex - it } ?: 0).toFloat(), Muelle.normal())
     val zoom by haciaF(if (mes != null) 1f else 0f, Muelle.normal()); val ultimas = remember { arrayOf<List<Par>?>(null) }; if (mes != null) ultimas[0] = mes
     // El mes que se cerró solo dura lo que tarda en irse: después mandan los siete días de ahora.
@@ -81,7 +81,7 @@ private class Reparto(val x0: Float, val paso: Float, val w: Float, val suelo: F
         val luz = Brush.verticalGradient(0f to C.sol.copy(alpha = 0.88f), 0.55f to C.sol.copy(alpha = 0.42f), 1f to C.sol.copy(alpha = 0.04f), startY = 90 * u, endY = 194 * u)
         val rayas = Path().apply { var x = -size.width; while (x < size.width) { moveTo(x, size.height); lineTo(x + size.height, 0f); x += 5.6f * u } }; val raya = Stroke(2.7f * u); val filo = Stroke(1.5f * u)
         val punteado = Stroke(1.1f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f * u, 2.5f * u)))
-        val hoy = h.firstOrNull()?.sol; val barraHoy = Banda().also { b -> val a = ((hoy ?: 0.0) * g0.sol).toFloat().coerceAtLeast(g0.w * 0.5f); b.barra(g0.x(0), g0.suelo - a, g0.w, a, g0.w * 0.42f) }
+        val barraCae = Banda().also { b -> val a = ((h.getOrNull(cae)?.sol ?: 0.0) * g0.sol).toFloat().coerceAtLeast(g0.w * 0.5f); b.barra(g0.x(cae), g0.suelo - a, g0.w, a, g0.w * 0.42f) }
         fun DrawScope.aRayas(p: Path, caja: Float, a: Float) { drawPath(p, C.solCaja, caja * a); clipPath(p) { drawPath(rayas, C.sol, caja * a, raya) }; drawPath(p, C.solClaro, caja * a, filo) }
         onDrawBehind {
             val e = k(); val o = abre.a(); val z = zoom.coerceIn(-0.05f, 1.05f); val oo = o.coerceIn(0f, 1f); val tt = paso.t; val viene = tt > 0 && paso.entra != null && sitios.hayCerro; val p = if (viene) paso.llega else 1f; val n = semana.size
@@ -95,10 +95,9 @@ private class Reparto(val x0: Float, val paso: Float, val w: Float, val suelo: F
                 val f = if (viene) tramo(p, 0.15f + 0.08f * i, 0.6f + 0.06f * i) else (e * 1.5f - (n - 1 - minOf(i, n - 1)) * 0.5f / n).coerceIn(0f, 1.1f)
                 val cerca = (1 - kotlin.math.abs(foco - i)).coerceIn(0f, 1f); val a = hay * mezcla(1f, 0.42f + 0.58f * cerca, oo) * (if (i >= n) z.coerceIn(0f, 1f) else 1f); val menor = w * mezcla(0.5f, 0.4f, oo)
                 if (q.sol == null) { if (oo < 1f) drawCircle(C.tinta2, 2 * u, Offset(x + w / 2, suelo - 3 * u), 0.6f * a * (1 - oo)); if (oo > 0f) drawRoundRect(C.tinta2, Offset(x + u, suelo - aire - 12 * u), Size((w - 2 * u).coerceAtLeast(0f), 12 * u), rad, punteado, 0.6f * oo * hay) }
-                else if (i == 0) {
-                    if (viene && p < 1f) { hoyTrazo.mezcla(sitios.cerro, barraHoy, p); drawPath(hoyTrazo, luz, 1 - p); aRayas(hoyTrazo, p, a) }
-                    else { val s = ((q.sol * es).toFloat() * f).coerceAtLeast(menor); val r = rad.x; hoyTrazo.rewind(); hoyTrazo.asAndroidPath().addRoundRect(x, suelo - aire - s, x + w, suelo - aire, r, r, android.graphics.Path.Direction.CW); aRayas(hoyTrazo, 1f, a) }
-                } else { val s = ((q.sol * es).toFloat() * f).coerceAtLeast(menor * f.coerceAtMost(1f)); if (oo < 1f) drawRoundRect(oro0, Offset(x, suelo - aire - s), Size(w, s), rad, alpha = a); if (oo > 0f) drawRoundRect(oro1, Offset(x, suelo - aire - s), Size(w, s), rad, alpha = a * oo) }
+                else if (i == cae && viene && p < 1f) { hoyTrazo.mezcla(sitios.cerro, barraCae, p); drawPath(hoyTrazo, luz, 1 - p); if (i == 0) aRayas(hoyTrazo, p, a) else drawPath(hoyTrazo, oro0, p * a) }
+                else if (i == 0) { val s = ((q.sol * es).toFloat() * f).coerceAtLeast(menor); val r = rad.x; hoyTrazo.rewind(); hoyTrazo.asAndroidPath().addRoundRect(x, suelo - aire - s, x + w, suelo - aire, r, r, android.graphics.Path.Direction.CW); aRayas(hoyTrazo, 1f, a) }
+                else { val s = ((q.sol * es).toFloat() * f).coerceAtLeast(menor * f.coerceAtMost(1f)); if (oo < 1f) drawRoundRect(oro0, Offset(x, suelo - aire - s), Size(w, s), rad, alpha = a); if (oo > 0f) drawRoundRect(oro1, Offset(x, suelo - aire - s), Size(w, s), rad, alpha = a * oo) }
                 if (oo > 0f && q.casa != null) { val s = (q.casa * ec).toFloat().coerceAtLeast(w * 0.4f) * oo; drawRoundRect(C.casa, Offset(x, suelo + aire), Size(w, s), rad, alpha = a * 0.92f * oo) }
             }
         }

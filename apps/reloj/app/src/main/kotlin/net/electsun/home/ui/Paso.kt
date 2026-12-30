@@ -1,8 +1,15 @@
 package net.electsun.home.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -18,7 +25,10 @@ import net.electsun.home.nucleo.Banda
 import net.electsun.home.nucleo.mezcla
 import net.electsun.home.nucleo.suave
 import net.electsun.home.nucleo.tramo
+import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.sign
 
 /**
@@ -34,8 +44,30 @@ import kotlin.math.sign
 val LocalPaso = compositionLocalOf { Paso(null, null, null) { 0f } }
 
 /** El detalle de un bloque, abierto sobre él mismo: 0 es el bloque y 1 el detalle, y el dedo lo deja donde quiera. */
-@Stable class Abre(val a: () -> Float, /** Hay que dibujar lo del detalle. */ val monta: Boolean, val sel: Int? = null, val cursor: (() -> Float)? = null, val mes: Boolean = false, val cambia: () -> Unit = {})
+@Stable class Abre(val a: () -> Float, /** Hay que dibujar lo del detalle. */ val monta: Boolean, val sel: Int? = null, val cursor: (() -> Float)? = null, val mes: Boolean = false, val cambia: () -> Unit = {}, val carril: Carril? = null) {
+    /** Lo mismo, con el cursor puesto en ese día, que tiene [n] pasos. */
+    fun para(f: LocalDate, n: Int) = carril?.let { Abre(a, monta, sel, it.cursor(f, n), mes, cambia, it) } ?: this
+}
 val Cerrado = Abre({ 0f }, false)
+
+/**
+ * Los días, uno al lado del otro: al pasar de la medianoche se corre todo y el cursor va con lo suyo. [ve] es el que se mira. [donde], por cuál va, y
+ * [momento], lo que se señala, en días desde [base]. [salta]: al de al lado, a la misma hora.
+ */
+@Stable class Carril(val base: LocalDate, val ve: LocalDate, val donde: () -> Float, private val momento: () -> Float, val hayMas: Boolean, val salta: (Int) -> Unit) {
+    private fun dias(f: LocalDate) = (f.toEpochDay() - base.toEpochDay()).toFloat()
+    /** A cuánto está del centro, en anchos: los de antes, a la izquierda. */ fun x(f: LocalDate) = dias(f) - donde()
+    fun cursor(f: LocalDate, n: Int): () -> Float { val d = dias(f); return { ((momento() - d) * n).coerceIn(0f, n.toFloat()) } }
+}
+/** El sitio de un día en el carril. [ancho]: lo que mide la gráfica, en doscientos cuarentavos, para que la medianoche de uno toque la del otro. */
+@Composable fun Modifier.enCarril(c: Carril?, f: LocalDate, ancho: Float): Modifier { val u = uPx(); return if (c == null) this else graphicsLayer { val x = c.x(f); translationX = x * ancho * u; alpha = (1 - abs(x)).coerceIn(0f, 1f) } }
+/** Los días que asoman además de [suyo], el del bloque: uno, o dos mientras se corre. Llegan ya hechos y sin tocar lo que viaja entre bloques. */
+@Composable fun BoxScope.OtrosDias(x: Abre, suyo: LocalDate, ancho: Float, dia: @Composable BoxScope.(LocalDate) -> Unit) {
+    val c = x.carril ?: return; val cual by remember(c.base) { derivedStateOf { val d = c.donde(); floor(d + 0.004f).toLong() to ceil(d - 0.004f).toLong() } }; val nada = remember { Paso(null, null, null) { 0f } }
+    CompositionLocalProvider(LocalQuieto provides true, LocalPaso provides nada) {
+        for (d in cual.first..cual.second) { val f = c.base.plusDays(d); if (f != suyo) key(d) { CompositionLocalProvider(LocalSitios provides remember { Sitios() }) { Box(Modifier.fillMaxSize().seAbre(x).enCarril(c, f, ancho)) { dia(f) } } } }
+    }
+}
 
 /** Dónde está cada cosa que viaja de un bloque a otro. No es estado: se apunta al colocar y se lee al dibujar. */
 class Sitios {

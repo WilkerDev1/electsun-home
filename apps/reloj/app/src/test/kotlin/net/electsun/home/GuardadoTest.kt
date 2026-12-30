@@ -42,9 +42,15 @@ class GuardadoTest {
         g.escribe(Rutas.FLOTA, ruido(400), hora); g.asienta(); assertTrue(peso() <= Guardado.TOTAL); assertEquals(ruido(200), nuevo().lee(Rutas.FLOTA)!!.first)
     }
     @Test fun `de lo que lleva fecha queda solo lo último de cada tipo`() {
-        val g = nuevo(); for (i in 0L..9) { val f = hoy.plusDays(i); for (r in listOf(semana("a", f), Rutas.historia("a", "mes", f, true), Rutas.historia("a", "dia", f), Rutas.strings("a", f))) g.escribe(r, "$i", hora); hora += 86_400_000; g.asienta() }
-        val n = nuevo(); for (r in listOf<(LocalDate) -> String>({ semana("a", it) }, { Rutas.historia("a", "mes", it, true) }, { Rutas.historia("a", "dia", it) }, { Rutas.strings("a", it) })) { assertEquals("9", n.lee(r(hoy.plusDays(9)))!!.first); assertNull(n.lee(r(hoy.plusDays(8)))); assertNull(n.lee(r(hoy.plusDays(10)))) }
+        val g = nuevo(); for (i in 0L..9) { val f = hoy.plusDays(i); for (r in listOf(semana("a", f), Rutas.historia("a", "mes", f, true))) g.escribe(r, "$i", hora); hora += 86_400_000; g.asienta() }
+        val n = nuevo(); for (r in listOf<(LocalDate) -> String>({ semana("a", it) }, { Rutas.historia("a", "mes", it, true) })) { assertEquals("9", n.lee(r(hoy.plusDays(9)))!!.first); assertNull(n.lee(r(hoy.plusDays(8)))); assertNull(n.lee(r(hoy.plusDays(10)))) }
         assertEquals(1, archivos().size)
+    }
+    @Test fun `de los días sueltos quedan los dos últimos, y mirar uno más viejo no los echa`() {
+        for (r in listOf<(LocalDate) -> String>({ Rutas.historia("a", "dia", it) }, { Rutas.strings("a", it) })) {
+            val g = nuevo(); for (i in 0L..5) { g.escribe(r(hoy.plusDays(i)), "$i", hora); hora += 1000 }; g.escribe(r(hoy.minusDays(3)), "viejo", hora); g.asienta()
+            val n = nuevo(); assertEquals("5", n.lee(r(hoy.plusDays(5)))!!.first); assertEquals("4", n.lee(r(hoy.plusDays(4)))!!.first); assertNull(n.lee(r(hoy.plusDays(3)))); assertNull(n.lee(r(hoy.minusDays(3))))
+        }
     }
     @Test fun `con la app abierta se escribe cada cinco minutos, no cada diez segundos`() {
         val g = nuevo(); var veces = 0; var antes = 0L; val f = { archivos().firstOrNull()?.lastModified() ?: 0L }

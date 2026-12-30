@@ -1,7 +1,6 @@
 package net.electsun.home
 
-import kotlinx.coroutines.launch
-import net.electsun.home.fuera.Guarda
+import net.electsun.home.fuera.Calma
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,7 +17,7 @@ import net.electsun.home.ui.graficas.Estreno
 class Principal : ComponentActivity() {
     private val v by viewModels<Vista>()
     override fun onCreate(b: Bundle?) {
-        val icono = installSplashScreen(); super.onCreate(b); if (!v.central.deMentira) v.central.aparte.launch { Guarda.pon(applicationContext) }; if (b == null) { escena(intent); v.estreno = Estreno(alturaSol(v.central.ahora()).toFloat()) }
+        val icono = installSplashScreen(); super.onCreate(b); if (b == null) { escena(intent); if (!Calma.hace(this)) v.estreno = Estreno(alturaSol(v.central.ahora()).toFloat()) }
         // El icono del sistema se quita de golpe: debajo ya está el mismo, dibujado por la app, y de ahí sale la portada.
         icono.setOnExitAnimationListener { s -> v.estreno?.let { e -> val lado = runCatching { s.iconView.width }.getOrDefault(0); if (lado > 0) e.logo = lado / resources.displayMetrics.density; e.anda = true }; s.remove() }
         setContent { CompositionLocalProvider(LocalAmbientModeManager provides rememberAmbientModeManager()) { Tema { App(v) } } }

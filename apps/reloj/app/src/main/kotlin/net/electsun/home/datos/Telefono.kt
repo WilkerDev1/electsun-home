@@ -5,6 +5,8 @@ import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -64,6 +66,12 @@ class Telefono(ctx: Context) : Fuente {
         val n = con.firstOrNull { it.isNearby } ?: con.firstOrNull()
         if (n != null) return n.id.also { nodo = it }
         throw Falla(if (espera(Wearable.getNodeClient(app).connectedNodes).isEmpty()) Porque.SinTelefono else Porque.SinApp)
+    }
+    /** Vuelve cuando el teléfono se pone al alcance: tras encender el reloj tarda un rato en conectarse. Si no se puede saber, no vuelve. */
+    suspend fun aparece() {
+        val c = runCatching { Wearable.getCapabilityClient(app) }.getOrNull() ?: awaitCancellation(); val hay = CompletableDeferred<Unit>()
+        val oye = CapabilityClient.OnCapabilityChangedListener { i -> if (i.nodes.isNotEmpty()) hay.complete(Unit) }
+        try { c.addListener(oye, CAPACIDAD); hay.await(); nodo = null } finally { c.removeListener(oye) }
     }
     override suspend fun lee(ruta: String) = manda(PIDE, peticion(ruta))
     /** Quien está dentro en el teléfono da por suyo este reloj. Un teléfono con la app de antes no lo entiende y no contesta. */

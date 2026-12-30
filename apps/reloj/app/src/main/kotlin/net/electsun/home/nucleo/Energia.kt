@@ -92,6 +92,7 @@ class Dia(
     val quien: ByteArray, val sinLuz: BooleanArray,
     /** Hasta dónde llega el día, en tramos: hoy, hasta ahora. */ val hasta: Int,
     val sale: Double, val pone: Double, val solKwh: Double?, val casaKwh: Double?, val solCasi: Boolean, val casaCasi: Boolean,
+    /** Lo que entró y salió de la batería en todo el día. */ val cargoKwh: Double? = null, val dioKwh: Double? = null, val bateriaCasi: Boolean = false,
 ) {
     fun hayAlgo() = (0 until hasta).any { !sol[it].isNaN() || !casa[it].isNaN() }
     /** Lo que la batería le dio a la casa en cada tramo, en W; lo que no se leyó sigue sin saberse. Nulo: ese día no dio nada. */
@@ -128,7 +129,7 @@ fun diaDe(h: Historia, p: Pronostico?, z: ZoneId, ahora: Long, lat: Double = LAT
         }
     }
     val (sale, pone) = saleYPone(ini, lat, lon)
-    return Dia(fecha, c[0], c[1], c[2], c[3], c[4], previsto, quien, sinLuz, hasta, sale, pone, h.totales.pv, h.totales.carga, h.totales.pvEstimado, h.totales.cargaCasi)
+    return Dia(fecha, c[0], c[1], c[2], c[3], c[4], previsto, quien, sinLuz, hasta, sale, pone, h.totales.pv, h.totales.carga, h.totales.pvEstimado, h.totales.cargaCasi, h.totales.cargaBateria, h.totales.descargaBateria, h.totales.bateriaEstimada)
 }
 
 /** Lo que pasa ahora por el inversor: de dónde le entra y a dónde sale. */

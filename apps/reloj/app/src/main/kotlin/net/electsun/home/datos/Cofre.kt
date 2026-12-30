@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
+import net.electsun.home.fuera.Calma
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -28,11 +29,14 @@ class Cofre(ctx: Context) {
     @Synchronized fun token(): String? {
         abierta?.let { return it }
         val g = p.getString(TOKEN, null) ?: return null
-        return runCatching {
+        return try {
             val b = Base64.decode(g, Base64.NO_WRAP)
             val c = Cipher.getInstance(MODO).apply { init(Cipher.DECRYPT_MODE, clave(), GCMParameterSpec(128, b, 0, 12)) }
             c.doFinal(b, 12, b.size - 12).decodeToString().also { abierta = it }
-        }.getOrElse { p.edit { remove(TOKEN) }; null }
+        } catch (e: Exception) {
+            // Recién encendido el reloj, el almacén de claves puede fallar un momento: la sesión se conserva y se vuelve a intentar.
+            if (!Calma.recienEncendido()) p.edit { remove(TOKEN) }; null
+        }
     }
     /** [delTelefono]: se la consiguió el teléfono, y se cierra cuando allí salgan. */
     @Synchronized fun guarda(s: Sesion, delTelefono: Boolean = false) {

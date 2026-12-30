@@ -30,8 +30,13 @@ import net.electsun.home.nucleo.LONGITUD
 import net.electsun.home.nucleo.Nodo
 import net.electsun.home.nucleo.RUIDO_W
 import net.electsun.home.nucleo.alturaSol
+import net.electsun.home.nucleo.DIAS_ATRAS
+import net.electsun.home.nucleo.Momento
+import net.electsun.home.nucleo.TRAMOS
+import net.electsun.home.nucleo.diaDeStrings
 import net.electsun.home.nucleo.stringsDe
 import net.electsun.home.ui.graficas.*
+import java.time.LocalDate
 import kotlin.math.abs
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,6 +99,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import net.electsun.home.datos.Casa
 import net.electsun.home.datos.Falla
+import net.electsun.home.fuera.Calma
 import net.electsun.home.nucleo.Muescas
 import net.electsun.home.ui.*
 import net.electsun.home.ui.pantallas.*
@@ -134,7 +140,10 @@ fun bloquesDe(q: Casa): List<Bloque> = Bloque.entries.filter {
     LaunchedEffect(es, es?.sobra) { if (es?.sobra == true) { if (es.tapa) velo.animateTo(0f, Muelle.lento()); v.finEstreno() } }
     LaunchedEffect(v.nacido) { if (v.nacido != null) { delay(2_000); v.nacido = null } }
 
-    CompositionLocalProvider(LocalAhora provides v.ahora, LocalQuieto provides (dormida || sinMover), LocalEstreno provides es, LocalNacido provides v.nacido) {
+    // El reloj va justo, recién encendido o sin memoria: se mira cada poco hasta que pasa.
+    var calma by remember { mutableStateOf(Calma.hace(ctx)) }; LaunchedEffect(Unit) { vida.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { calma = Calma.hace(ctx); if (!calma) break; delay(20_000) } } }
+
+    CompositionLocalProvider(LocalCalma provides calma, LocalAhora provides v.ahora, LocalQuieto provides (dormida || sinMover), LocalEstreno provides es, LocalNacido provides v.nacido) {
         AppScaffold(timeText = { }) {
             SwipeDismissableNavHost(nav, "raiz") {
                 composable("raiz") { Raiz(v, nav) }
@@ -168,8 +177,8 @@ private fun lazo(a: Bloque?, b: Bloque?, q: Casa, c: Centro): Boolean {
     return when (a) {
         Bloque.Portada -> when (b) { Bloque.Flujo -> nodoDe(c, q).let { it != null && (it != Nodo.Bateria || s.tieneBateria) }; Bloque.Urge -> c.cual != Cual.Mudo && fuera?.gravedad == "critica"; else -> false }
         Bloque.Urge -> b == Bloque.Flujo && fuera?.asunto == "apagon" && fuera.gravedad == "critica" && s.situacion.calle == "sin_luz"
-        Bloque.Flujo -> b == Bloque.Dia && q.dia?.hayAlgo() == true
-        Bloque.Dia -> b == Bloque.Semana && q.dia?.hayAlgo() == true && q.semana?.puntos?.lastOrNull()?.pv != null
+        Bloque.Flujo -> b == Bloque.Dia && q.diaAbre?.hayAlgo() == true
+        Bloque.Dia -> b == Bloque.Semana && q.diaAbre?.hayAlgo() == true && q.semana?.puntos?.lastOrNull()?.pv != null
         Bloque.Semana -> b == Bloque.Bateria && hay && q.semana?.puntos?.any { it.pv != null } == true
         Bloque.Bateria -> b == Bloque.Paneles && hay
         Bloque.Paneles -> b == Bloque.Inversor && !h.vieja && (h.sol ?: 0.0) > RUIDO_W
@@ -196,22 +205,39 @@ private fun lazo(a: Bloque?, b: Bloque?, q: Casa, c: Centro): Boolean {
 
     // ── El detalle ──
     var abierto by rememberSaveable(v.vez) { mutableStateOf<Bloque?>(null) }; var mes by rememberSaveable(v.vez) { mutableStateOf(false) }; var i by rememberSaveable(v.vez, abierto, mes) { mutableStateOf<Int?>(null) }
-    val o = remember(v.vez) { Animatable(if (abierto != null) 1f else 0f) }; val g = graficaDe(abierto, mes); val p = if (g == null) null else pasosDe(g, q)
+    // El día que se mira en las gráficas que siguen de un día al otro; los paneles pueden abrir en otro que lo demás.
+    var dia by rememberSaveable(v.vez, abierto) { mutableStateOf<Long?>(null) }; val hoy = q.hoy; fun suDia(b: Bloque?) = (if (b == Bloque.Paneles) diaDeStrings(q) else null) ?: if (b == Bloque.Paneles) hoy else q.abreEn
+    val gd = graficaDe(abierto, false)?.takeIf { it.porDias }; val ve = (dia?.let(LocalDate::ofEpochDay) ?: suDia(abierto)).coerceIn(hoy.minusDays(DIAS_ATRAS), hoy)
+    val o = remember(v.vez) { Animatable(if (abierto != null) 1f else 0f) }; val g = graficaDe(abierto, mes); val p = if (g == null) null else pasosDe(g, q, if (g.porDias) ve else hoy)
     if (mes && abierto == Bloque.Semana) LaunchedEffect(Unit) { try { q.mes(v.central) } catch (e: Falla) { v.perdio(q.id, e) } }
     // Los strings de hoy se piden al llegar a los paneles, para que al tocar ya estén.
     val enPaneles = !dormida && q.sistema?.strings?.isNotEmpty() == true && bloques.getOrNull(e.settledPage) == Bloque.Paneles
-    if (enPaneles) LaunchedEffect(Unit) { try { q.strings(v.central) } catch (x: Falla) { v.perdio(q.id, x) } }
+    if (enPaneles) LaunchedEffect(hoy) { try { q.strings(v.central); if (stringsDe(q) == null) q.stringsPasado(v.central, hoy.minusDays(1)) } catch (x: Falla) { v.perdio(q.id, x) } }
+    // El día que se mira y el de antes, para que al girar ya esté.
+    if (gd != null && !mes && !dormida) LaunchedEffect(gd, ve, hoy) { try { for (f in listOf(ve, ve.minusDays(1))) if (f < hoy && f >= hoy.minusDays(DIAS_ATRAS)) { if (gd == Grafica.Strings) q.stringsPasado(v.central, f) else q.pasado(v.central, f) } } catch (x: Falla) { v.perdio(q.id, x) } }
     // Mientras se cierra, el bisel ya es otra vez del paginador, y un toque lo vuelve a abrir desde donde esté.
     var cerrando by remember(v.vez) { mutableStateOf(false) }; val va = remember(v.vez) { arrayOf<Job?>(null) }
     fun mueve(hasta: Float, luego: () -> Unit = {}) { va[0]?.cancel(); va[0] = a.launch { if (quieto) o.snapTo(hasta) else o.animateTo(hasta, Muelle.normal()); luego() } }
-    fun cierra() { cerrando = true; mueve(0f) { abierto = null; mes = false; cerrando = false } }
-    fun abre(b: Bloque) { if (abierto != b) { va[0]?.cancel(); a.launch { o.snapTo(0f) }; /* Sin lo de los strings, los paneles abren en lo previsto. */ mes = b == Bloque.Paneles && stringsDe(q) == null }; cerrando = false; abierto = b; mueve(1f) }
+    fun cierra() { cerrando = true; /* Vuelve al día que enseña el bloque mientras se cierra. */ suDia(abierto).let { if (gd != null && ve != it) { dia = it.toEpochDay(); i = null } }; mueve(0f) { abierto = null; mes = false; cerrando = false } }
+    fun abre(b: Bloque) { if (abierto != b) { va[0]?.cancel(); a.launch { o.snapTo(0f) }; /* Sin lo de los strings, los paneles abren en lo previsto. */ mes = b == Bloque.Paneles && diaDeStrings(q) == null }; cerrando = false; abierto = b; mueve(1f) }
     fun pulsa(b: Bloque) { val que = b.detalle?.takeIf { hayDetalle(q, b) } ?: return; if (graficaDe(b, false) != null) abre(b) else nav.navigate("ver/$id/$que") }
     fun suelta() = mueve(1f)
     // El día se recorre de veinte en veinte minutos: tres vueltas del bisel.
     val salto = if (g == Grafica.Dia || g == Grafica.Carga) 2 else 1
-    fun gira(n: Int): Boolean { val x = i; val b = (p ?: return false).mueve(x, n * salto); i = b; return b != x }
-    val cursor = key(abierto, mes) { haciaF((i ?: p?.abre ?: 0) + 0.5f, Muelle.rapido()) }; val m = remember { Muescas(1f) }; val pasoDedo = with(LocalDensity.current) { 14.dp.toPx() }
+    fun gira(n: Int): Boolean {
+        val x = i; val s = p ?: return false
+        if (g?.porDias != true) { val b = s.mueve(x, n * salto); i = b; return b != x }
+        // Mientras llega, se espera en él: al llegar se abre por donde se entró.
+        if (cuantosDe(g, q, ve) == null) return false
+        val antes = Momento(ve, (x ?: s.abre).coerceIn(0, s.n - 1)); val b = antes.gira(n * salto, hoy) { cuantosDe(g, q, it) }; dia = b.dia.toEpochDay(); i = b.i; return b != antes
+    }
+    val cursor = key(abierto, mes) { haciaF((i ?: p?.abre ?: 0) + 0.5f, Muelle.rapido()) }
+    // Al pasar de la medianoche se corre el día entero. En ciento cuarentaicuatroavos: el muelle se para donde ya no se nota.
+    val carril = if (gd == null) null else key(abierto) {
+        val base = remember { ve }; val d = (ve.toEpochDay() - base.toEpochDay()) * 144f; val s = pasosDe(gd, q, ve); val pasa = haciaF(d, Muelle.bloque()); val mira = haciaF(d + (((i.takeIf { !mes } ?: s.abre) + 0.5f) / (if (gd == Grafica.Strings) s.n else TRAMOS)).coerceAtMost(1f) * 144f, Muelle.rapido())
+        Carril(base, ve, { pasa.value / 144 }, { mira.value / 144 }, ve < hoy.minusDays(1) || (ve < hoy && (cuantosDe(gd, q, hoy) ?: 0) > 0)) { n -> if (i == null) i = s.abre; dia = ve.plusDays(n.toLong()).toEpochDay() }
+    }
+    val m = remember { Muescas(1f) }; val pasoDedo = with(LocalDensity.current) { 14.dp.toPx() }
     LaunchedEffect(e, abierto) { if (abierto != null) snapshotFlow { bloques.getOrNull(e.currentPage) }.first { it != abierto }.let { cierra() } }
     // El dedo hacia la derecha lo va cerrando, y lo deja donde quiera. En Wear OS 6 lo cuenta el sistema; antes, se mide aquí.
     val porSistema = Build.VERSION.SDK_INT > Build.VERSION_CODES.VANILLA_ICE_CREAM
@@ -253,7 +279,7 @@ private fun lazo(a: Bloque?, b: Bloque?, q: Casa, c: Centro): Boolean {
                         if (x != 0f && abs(t) < 0.5f) { transformOrigin = TransformOrigin(0.5f, if (x > 0) 0f else 1f); scaleY = h * (1 + abs(x) * 0.7f); scaleX = h * (1 - abs(x) * 0.12f); translationY += x * 0.35f * size.height }
                     }) {
                         val detalle = b.detalle?.takeIf { hayDetalle(q, b) }; val suyo = abierto == b
-                        val x = if (suyo) Abre({ o.value }, true, i, { cursor.value }, mes) { mes = !mes } else Cerrado
+                        val x = if (suyo) Abre({ o.value }, true, i, { cursor.value }, mes, { mes = !mes }, carril) else Cerrado
                         Box(Modifier.fillMaxSize().then(if (suyo) Modifier.draggable(rememberDraggableState { d -> val k = m.gira(-d / pasoDedo, SystemClock.uptimeMillis()); if (k != 0 && gira(k)) vista.paso() }, Orientation.Vertical) else if (detalle == null) Modifier else Modifier.clickable(toca, null, onClickLabel = "Ver más", role = Role.Button) { pulsa(b) })) {
                             when (b) {
                                 Bloque.Portada -> Inicio(q, seVe) { nav.navigate("ver/$id/avisos") }
@@ -273,8 +299,8 @@ private fun lazo(a: Bloque?, b: Bloque?, q: Casa, c: Centro): Boolean {
 private fun graficaDe(b: Bloque?, mes: Boolean) = when (b) { Bloque.Flujo -> Grafica.Origen; Bloque.Dia -> Grafica.Dia; Bloque.Semana -> if (mes) Grafica.Mes else Grafica.Semana; Bloque.Bateria -> Grafica.Carga; Bloque.Paneles -> if (mes) Grafica.Dias else Grafica.Strings; Bloque.Calle -> Grafica.Cortes; else -> null }
 /** Sin nada dentro, el bloque no se abre. */
 private fun hayDetalle(q: Casa, b: Bloque) = when (b) {
-    Bloque.Dia -> q.dia?.hayAlgo() == true; Bloque.Bateria -> q.ahora.soc != null && q.dia?.soc?.any { !it.isNaN() } == true; Bloque.Flujo -> q.historia?.origenConsumo?.let { it.solar + it.bateria + it.red + it.generador + it.sinOrigen > 0.05 } == true
-    Bloque.Semana -> q.semana?.puntos?.any { it.pv != null } == true; Bloque.Paneles -> hayEspera(q) || stringsDe(q) != null; Bloque.Calle -> q.calle?.let { it.motivo == null && it.puntos.isNotEmpty() } == true; Bloque.Inversor -> q.lectura != null; else -> true
+    Bloque.Dia -> q.diaAbre?.hayAlgo() == true; Bloque.Bateria -> q.ahora.soc != null && q.diaAbre?.soc?.any { !it.isNaN() } == true; Bloque.Flujo -> q.historia?.origenConsumo?.let { it.solar + it.bateria + it.red + it.generador + it.sinOrigen > 0.05 } == true
+    Bloque.Semana -> q.semana?.puntos?.any { it.pv != null } == true; Bloque.Paneles -> hayEspera(q) || diaDeStrings(q) != null; Bloque.Calle -> q.calle?.let { it.motivo == null && it.puntos.isNotEmpty() } == true; Bloque.Inversor -> q.lectura != null; else -> true
 }
 
 @Composable private fun Mas(v: Vista, q: Casa?, nav: NavHostController) {

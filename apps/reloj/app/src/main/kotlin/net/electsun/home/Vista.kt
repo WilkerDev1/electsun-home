@@ -19,7 +19,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import net.electsun.home.datos.*
+import net.electsun.home.fuera.Calma
 import net.electsun.home.fuera.Fuera
+import net.electsun.home.fuera.Guarda
 import net.electsun.home.nucleo.Espera
 import net.electsun.home.nucleo.Fila
 import net.electsun.home.nucleo.filaDe
@@ -69,7 +71,7 @@ class Vista(app: Application) : AndroidViewModel(app) {
         while (true) {
             ahora = central.ahora()
             try {
-                val yo = central.pide(Rutas.YO, Usuario.serializer()); if (yo.falla == null && !central.deMentira) { central.entra(yo.v); central.aparte.launch { central.entraSolo() } }
+                val yo = central.pide(Rutas.YO, Usuario.serializer()); if (yo.falla == null && !central.deMentira) { central.entra(yo.v); alFondo() }
                 usuario = yo.v; if (!central.deMentira) mio = central.cofre.mio
                 val l = lista(yo.v); filas = l.v; falla = l.falla ?: yo.falla; puerta = null
                 // Con uno solo no hay nada que elegir: es el suyo.
@@ -79,9 +81,11 @@ class Vista(app: Application) : AndroidViewModel(app) {
                 espera.bien(); delay(60_000)
                 // Mirando un sistema, la lista no se ve: se renueva cada cinco minutos o al volver a ella.
                 withTimeoutOrNull(4 * 60_000) { snapshotFlow { mirando }.first { it == 0 } }
-            } catch (e: Falla) { if (e.fuera || filas == null) puerta = e.porque; falla = e; central.despierta(); delay(espera.falla()) }
+            } catch (e: Falla) { if (e.fuera || filas == null) puerta = e.porque; falla = e; central.despierta(); /* Si aparece el teléfono, sin esperar más. */ withTimeoutOrNull(espera.falla()) { central.telefono.aparece() } }
         }
     }
+    /** Lo que no corre prisa: conseguir la sesión propia y dejar apuntado lo de guardar la semana. Con el reloj apurado, a la siguiente vuelta. */
+    private fun alFondo() { if (!Calma.hace(getApplication())) central.aparte.launch { Guarda.pon(getApplication()); central.entraSolo() } }
     /** Sube cuando a esta persona le quitan un sistema: se vuelve a la lista. */ var quitados by mutableIntStateOf(0); private set
     /** Verdadero si esa falla es que [id] ya no se puede ver: se va de la lista, de la esfera y de las tarjetas. */
     fun perdio(id: String, e: Falla): Boolean {

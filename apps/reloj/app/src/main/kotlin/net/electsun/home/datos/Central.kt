@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import net.electsun.home.fuenteDeMentira
+import net.electsun.home.fuera.Calma
 import net.electsun.home.nucleo.Espera
 import java.io.File
 import java.time.LocalDate
@@ -82,7 +83,7 @@ class Central private constructor(ctx: Context) : Pide {
      * tocar. Desde entonces, sin el teléfono sigue por wifi ([Real]). Si no se puede ahora, otra vez será.
      */
     suspend fun entraSolo() {
-        if (deMentira || cofre.quien == null || propia() || !entrando.tryLock()) return
+        if (deMentira || Calma.recienEncendido() || cofre.quien == null || propia() || !entrando.tryLock()) return
         try {
             if (SystemClock.elapsedRealtime() < proxima) return
             proxima = SystemClock.elapsedRealtime() + espera.falla()

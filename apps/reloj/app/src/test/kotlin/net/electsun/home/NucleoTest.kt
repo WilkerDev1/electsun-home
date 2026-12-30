@@ -82,6 +82,10 @@ class DiaTest {
         val d = diaDe(historia("""{"ts":"2026-12-29T14:00:00Z","pv":1000,"carga":500},{"ts":"2026-12-29T14:05:00Z","pv":2000,"carga":null},{"ts":"2026-12-29T15:00:00Z","pv":3000,"sinLuzMin":5}"""), null, ZONA, ms("2026-12-29T15:04:00Z"))
         assertEquals(1500f, d.sol[60], 0f); assertEquals(500f, d.casa[60], 0f); assertTrue(d.sol[61].isNaN()); assertEquals(3000f, d.sol[66], 0f); assertTrue(d.casa[66].isNaN()); assertTrue(d.sinLuz[66]); assertEquals(67, d.hasta); assertEquals(listOf(60..60, 66..66), tramos(d.sol, d.hasta)); assertEquals(12.5, d.solKwh!!, 0.0); assertNull(d.casaKwh)
     }
+    @Test fun `una batería que leen varios inversores da totales con casi`() {
+        val h = historia(""); fun dia(casi: Boolean) = diaDe(h.copy(totales = h.totales.copy(cargaBateria = 4.2, bateriaEstimada = casi)), null, ZONA, ms("2026-12-29T15:04:00Z"))
+        assertEquals("≈4.2", dia(true).let { kwh(it.cargoKwh, it.bateriaCasi) }); assertEquals("4.2", dia(false).let { kwh(it.cargoKwh, it.bateriaCasi) })
+    }
     @Test fun `sin puntos no hay nada que dibujar`() = assertFalse(diaDe(historia(""), null, ZONA, ms("2026-12-29T15:04:00Z")).hayAlgo())
     @Test fun `lo que sale de una cuenta lleva ≈, y lo que falta no`() {
         val h = json.decodeFromString<Historia>("""{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z","puntos":[{"ts":"2026-12-29T04:00:00Z","pv":4,"carga":9,"cargaCalculada":true,"pvEstimado":true}],"totales":{"pv":12.5,"carga":8,"cargaCalculada":false}}""")
@@ -110,6 +114,18 @@ class GeometriaTest {
     @Test fun `recorrer una gráfica se para en los extremos`() {
         val p = Pasos(7, 6); assertEquals(6, p.mueve(null, 1)); assertEquals(5, p.mueve(null, -1)); assertEquals(0, p.mueve(1, -5))
         val l = Pasos(3, 0, libre = true); assertEquals(0, l.mueve(null, 1)); assertNull(l.mueve(0, -1)); assertEquals(2, l.mueve(null, -1)); val v = Pasos(7, 0, vuelta = true); assertEquals(6, v.mueve(null, -1)); assertEquals(0, v.mueve(6, 1))
+    }
+}
+
+class MomentoTest {
+    private val hoy = LocalDate.of(2026, 12, 30); private fun f(n: Long) = hoy.minusDays(n)
+    private fun va(d: Long, i: Int, n: Int, cuantos: (Long) -> Int? = { if (it == 0L) 8 else 144 }) = Momento(f(d), i).gira(n, hoy) { cuantos(hoy.toEpochDay() - it.toEpochDay()) }
+    @Test fun `pasada la medianoche sigue en el día de al lado`() { assertEquals(Momento(f(0), 5), va(0, 7, -2)); assertEquals(Momento(f(1), 143), va(0, 1, -2)); assertEquals(Momento(f(0), 1), va(1, 143, 2)); assertEquals(Momento(f(2), 140), va(1, 0, -4)) }
+    @Test fun `de hoy no se pasa, ni de treinta días atrás`() { assertEquals(Momento(f(0), 7), va(0, 6, 4)); assertEquals(Momento(f(30), 0), va(30, 1, -4)) }
+    @Test fun `a hoy no se vuelve si aún no tiene nada`() { assertEquals(Momento(f(1), 143), va(1, 142, 6) { if (it == 0L) 0 else 144 }) }
+    @Test fun `un día sin lecturas se cruza en un paso, y por uno que no ha llegado no se pasa de largo`() {
+        val c = { d: Long -> when (d) { 2L -> 0; 3L -> null; else -> 144 } }; assertEquals(Momento(f(2), 0), va(1, 0, -2, c)); assertEquals(Momento(f(1), 1), va(2, 0, 2, c))
+        assertEquals(Momento(f(3), AL_FINAL), va(2, 0, -2, c)); assertEquals(Momento(f(3), AL_FINAL), va(3, AL_FINAL, -2, c)); assertEquals(Momento(f(3), 142), va(3, AL_FINAL, -1) { 144 })
     }
 }
 

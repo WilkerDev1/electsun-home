@@ -17,8 +17,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // Siempre por debajo de 7000: si alguien abre este APK en el teléfono, Android lo rechaza en vez de pisar la app.
-        versionCode = 103
-        versionName = "0.3.0"
+        versionCode = 104
+        versionName = "0.3.1"
         androidResources.localeFilters += listOf("es")
     }
     signingConfigs {
@@ -90,7 +90,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.zxing)
     implementation(libs.wearable)
-    implementation(libs.work)
     debugImplementation(libs.compose.tooling)
     debugImplementation(libs.tiles.preview)
     debugImplementation(libs.tiles.tooling)
