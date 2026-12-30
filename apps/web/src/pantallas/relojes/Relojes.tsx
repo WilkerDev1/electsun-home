@@ -1,5 +1,5 @@
 /** Los relojes de quien está dentro: la celda de Ajustes y la hoja donde se escribe el código que enseña el reloj. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usar } from '../../contexto'
 import { emparejaReloj, miraReloj, misRelojes, ponReloj, quitaReloj, usePedidoReloj, type MiReloj, type PedidoReloj } from '../../datos/relojes.ts'
 import { Icono } from '../../iconos'
@@ -29,20 +29,21 @@ export function EmparejaReloj() {
 }
 const N = 6
 function Hoja({ p, cerrar }: { p: PedidoReloj; cerrar: () => void }) {
-  const [codigo, poner] = useState(p.codigo ?? ''), [de, ponDe] = useState<string | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [hecho, listo] = useState(false), campo = useRef<HTMLInputElement>(null), vivo = useRef(codigo)
-  const escribe = (t: string) => { const c = t.replace(/\D/g, '').slice(0, N); vivo.current = c; poner(c); ponDe(null); fallar(null) }
+  const [codigo, poner] = useState(p.codigo ?? ''), [de, ponDe] = useState<string | null>(null), [mal, fallar] = useState<string | null>(null), [va, ir] = useState(false), [hecho, listo] = useState(false)
+  const escribe = (t: string) => { const c = t.replace(/\D/g, '').slice(0, N); poner(c); ponDe(null); fallar(null) }
   // Con las seis cifras se pregunta de qué reloj son; lo que llegue de un código que ya no está escrito no cuenta.
   useEffect(() => {
     if (codigo.length < N) return
-    void miraReloj(codigo).then((r) => { if (vivo.current !== codigo) return; if ('mal' in r) fallar(r.mal); else ponDe(r.nombre) })
-    return () => { if (vivo.current === codigo) vivo.current = '' }
+    let sigue = true
+    void miraReloj(codigo).then((r) => { if (!sigue) return; if ('mal' in r) fallar(r.mal); else ponDe(r.nombre) })
+    return () => { sigue = false }
   }, [codigo])
   const manda = async () => { if (va || !de) return; ir(true); const m = await emparejaReloj(codigo); ir(false); if (m) { ponDe(null); fallar(m) } else listo(true) }
   return <form className="cl-h vi-hoja rj-h" noValidate onSubmit={(e) => { e.preventDefault(); void (hecho ? cerrar() : manda()) }}>
     <h2 className="titular">{hecho ? 'Listo' : 'Vincular un reloj'}</h2>
     <div className="rj-esfera" data-paso={hecho ? 'listo' : de ? 'visto' : mal ? 'mal' : 'escribe'}>
       <svg viewBox="0 0 200 200" aria-hidden="true">{Array.from({ length: N }, (_, i) => <path key={i} pathLength={1} className={i < codigo.length ? 'on' : ''} d={arco(i)} />)}</svg>
-      {hecho ? <span className="rj-in"><Icono n="hecho" t={52} /></span> : <label className="rj-in"><span className="oculto">Código de 6 números</span><input ref={campo} name="codigo" inputMode="numeric" autoComplete="off" autoFocus={!p.codigo} maxLength={N} placeholder="000000" value={codigo} aria-invalid={!!mal} onChange={(e) => escribe(e.target.value)} /></label>}
+      {hecho ? <span className="rj-in"><Icono n="hecho" t={52} /></span> : <label className="rj-in"><span className="oculto">Código de 6 números</span><input name="codigo" inputMode="numeric" autoComplete="off" autoFocus={!p.codigo} maxLength={N} placeholder="000000" value={codigo} aria-invalid={!!mal} onChange={(e) => escribe(e.target.value)} /></label>}
     </div>
     <p className={`rj-q ${mal ? 'mal' : ''}`} role="status" aria-live="polite">{mal ?? (hecho ? <>{de} entra solo en unos segundos</> : de ? <b>{de}</b> : codigo.length === N ? 'Buscando el reloj' : 'El número que sale en tu reloj')}</p>
     <div className="vi-hb">{hecho ? <button type="submit" className="bt en-sol crece">Cerrar</button> : <><button type="button" className="bt tono" onClick={cerrar}>Cancelar</button><button type="submit" className="bt en-sol crece" disabled={!de || va}>{va ? 'Vinculando' : 'Vincular'}</button></>}</div>
