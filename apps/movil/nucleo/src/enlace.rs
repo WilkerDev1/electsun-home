@@ -15,7 +15,7 @@ pub fn pantallas() -> Vec<String> {
     serde_json::from_str(LISTA).expect("apps/movil/enlaces.json")
 }
 
-/// La ruta dentro de la app, o nada. Solo `/vincular` y `/acceso` conservan lo que va detrás: es lo que leen.
+/// La ruta dentro de la app, o nada. Solo `/vincular`, `/acceso` y `/reloj` conservan lo que va detrás: es lo que leen.
 pub fn ruta(enlace: &str, servidor: &str) -> Option<String> {
     if enlace.len() > MAX {
         return None;
@@ -40,7 +40,7 @@ pub fn ruta(enlace: &str, servidor: &str) -> Option<String> {
         return None;
     }
     let mut ruta = if camino.is_empty() { "/".to_owned() } else { camino.to_owned() };
-    if primero == "vincular" || primero == "acceso" {
+    if ["vincular", "acceso", "reloj"].contains(&primero) {
         if !resto.is_empty() {
             return None;
         }
@@ -82,6 +82,7 @@ mod pruebas {
     fn vincular_y_acceso_conservan_su_codigo() {
         assert_eq!(ruta("https://app.electsun.net/vincular?l=EL-AAAA-BBBB#c=123456", S).as_deref(), Some("/vincular?l=EL-AAAA-BBBB#c=123456"));
         assert_eq!(ruta("https://app.electsun.net/acceso?c=abc", S).as_deref(), Some("/acceso?c=abc"));
+        assert_eq!(ruta("https://app.electsun.net/reloj?c=123456", S).as_deref(), Some("/reloj?c=123456"));
         assert_eq!(ruta("https://app.electsun.net/acceso/otra", S), None);
     }
 

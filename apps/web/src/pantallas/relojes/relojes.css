@@ -1,0 +1,12 @@
+/* Vincular un reloj: la esfera se enciende un sexto por cada cifra. Lo demás son las piezas de Ajustes y de las hojas. */
+.rj .corta { display: block; }
+.rj-h { justify-items: center; } .rj-h > .titular { justify-self: start; }
+.rj-esfera { position: relative; width: min(236px, 62vw); aspect-ratio: 1; justify-self: center; margin: 4px auto; border-radius: 50%; background: #05070d; color: #fff; }
+.rj-esfera > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: rgb(255 255 255 / .16); stroke-width: 8; stroke-linecap: round; } .rj-esfera > svg path { transition: stroke .3s; } .rj-esfera > svg path.on { stroke: #F7A230; }
+.rj-esfera[data-paso=visto] > svg path.on { stroke: #31B6EF; } .rj-esfera[data-paso=listo] > svg path.on { stroke: #6FD6A8; } .rj-esfera[data-paso=mal] > svg path.on { stroke: #FF8A7A; }
+.rj-in { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; }
+.rj-in input { width: 78%; padding: 10px 0; border: 0; outline: 0; background: none; color: inherit; caret-color: #F7A230; text-align: center; font: 650 38px/44px 'Electsun Cifra'; font-variant-numeric: tabular-nums; letter-spacing: .06em; } .rj-in input::placeholder { color: rgb(255 255 255 / .26); }
+.rj-in:focus-within { box-shadow: 0 0 0 2.5px var(--celda), 0 0 0 5px var(--foco); }
+.rj-q { min-height: 22px; margin: 0; text-align: center; font: 500 15px/22px 'Electsun Sans'; color: var(--tinta2); } .rj-q b { color: var(--tinta); font-weight: 600; } .rj-q.mal { color: var(--falla); }
+.rj-h .vi-hb { justify-self: stretch; }
+@media (prefers-reduced-motion: reduce) { .rj-esfera > svg path { transition: none; } }

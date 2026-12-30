@@ -13,6 +13,7 @@ import { olvidaErrores } from '../../ui/errores.ts'
 import { crearAvisos } from './problemas.ts'
 import { abrirSesion, cerrarPendientes, dejarSesion, limpiar, mismoAcceso, recuperarSesion, reentrar, soltarSesion } from './sesion.ts'
 import { crearSubidas } from './subidas.ts'
+import { ponReloj } from './relojes.ts'
 import { ponPedido } from './vinculo.ts'
 import { alPublicar, arrancar, parar, publicar, red } from './tienda.ts'
 import { conArchivos } from '../../nativo/archivos.ts'
@@ -109,7 +110,7 @@ const deQuien = async (e: unknown): Promise<Mal> => (e instanceof ErrorDatos && 
 /** Devuelve el motivo si no se pudo. */
 export async function entrar(correo: string, clave: string): Promise<Mal | null> {
   try {
-    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (mismoAcceso(u, E.usuario)) { pon({ usuario: u, vencida: false, bloqueada: false, sinAcceso: null }); publicar() } else { ponPedido(null); parar(); dentro(u) } return null }
+    if (E.vencida && E.usuario) { const u = await reentrar(partes, correo, clave); if (mismoAcceso(u, E.usuario)) { pon({ usuario: u, vencida: false, bloqueada: false, sinAcceso: null }); publicar() } else { ponPedido(null); ponReloj(null); parar(); dentro(u) } return null }
     const s = await fuente.pedir('entrar', { entrada: { correo, clave }, senal: limite() }); await abrirSesion(partes, s); dentro(s.usuario); return null
   } catch (e) {
     // Le quitaron el acceso: lo que quedaba a la vista ya no es suyo. Lo que tenía por subir se guarda, por si se lo devuelven.
@@ -152,6 +153,6 @@ export async function entrarDemo(rol: Api.Rol): Promise<Mal | null> {
     return null
   } catch (e) { return malDe(e) }
 }
-export async function salir() { if (mirando) return negar(); ponPedido(null); siguePor(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function salir() { if (mirando) return negar(); ponPedido(null); ponReloj(null); siguePor(null); parar(); olvidaErrores(); await dejarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
 /** Desde la sesión vencida: entrar con otra cuenta. */
-export async function otraCuenta() { if (mirando) return negar(); ponPedido(null); siguePor(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }
+export async function otraCuenta() { if (mirando) return negar(); ponPedido(null); ponReloj(null); siguePor(null); parar(); olvidaErrores(); await soltarSesion(partes); pon({ fase: 'fuera', usuario: null, vencida: false, bloqueada: false, sinAcceso: null }) }

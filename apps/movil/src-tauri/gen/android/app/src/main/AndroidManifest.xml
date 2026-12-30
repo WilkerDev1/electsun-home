@@ -77,6 +77,8 @@
                 <data android:pathPrefix="/momento/" />
                 <data android:path="/problemas" />
                 <data android:pathPrefix="/problemas/" />
+                <data android:path="/reloj" />
+                <data android:pathPrefix="/reloj/" />
                 <data android:path="/rendimiento" />
                 <data android:pathPrefix="/rendimiento/" />
                 <data android:path="/sistemas" />
