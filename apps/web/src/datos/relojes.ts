@@ -15,6 +15,8 @@ export function misRelojes(): MiReloj[] | string | null {
   const L = leer('misRelojes', {}, 60_000); if (!L) return falloDe('misRelojes')?.message ?? null
   return L.map((r) => ({ id: r.id, nombre: r.nombre, visto: !r.visto ? 'Sin usar todavía' : ahoraMs() - Date.parse(r.visto) < 7_200_000 ? 'En uso' : conHora(deTs(r.visto), hora.dia) }))
 }
+/** Vuelve a pedir los de la cuenta. */
+export const refrescaRelojes = () => caduca('misRelojes')
 /** De qué reloj es ese código, sin gastarlo. */
 export async function miraReloj(codigo: string): Promise<{ nombre: string } | { mal: string }> {
   try { return { nombre: (await mandar('mirarReloj', { entrada: { codigo } })).nombre } } catch (e) { return { mal: porque(e) } }

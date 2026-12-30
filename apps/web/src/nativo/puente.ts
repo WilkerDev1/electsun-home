@@ -24,12 +24,12 @@ export type PermisoCamara = 'dado' | 'no' | 'nunca'
 export type CanalAvisos = 'mio' | 'grave' | 'aviso' | 'trabajo' | 'silencio'
 export interface EstadoAvisos { permiso: PermisoCamara; canales: Partial<Record<CanalAvisos, boolean>>; despierta: boolean }
 
-/** Un reloj de este teléfono con la app puesta. `conectado`: ahora mismo se llega a él. */
-export interface RelojPuesto { id: string; nombre: string; conectado: boolean }
+/** Un reloj de este teléfono con la app puesta. `conectado`: ahora mismo se llega a él. `vinculo`: su número en la cuenta, si ya entró. Los dos últimos, desde la 0.8.2. */
+export interface RelojPuesto { id: string; nombre: string; conectado: boolean; vinculo?: string | null; quitado?: boolean }
 
 interface Nativo {
   /** Desde la 0.8.1. */
-  reloj?: { estado: () => Promise<RelojPuesto[]> }
+  reloj?: { estado: () => Promise<RelojPuesto[]>; /** Desde la 0.8.2. */ pon?: (id: string, si: boolean) => Promise<unknown> }
   avisos?: { estado: () => Promise<EstadoAvisos>; pide: () => Promise<unknown>; ajustes: (canal?: CanalAvisos) => Promise<unknown>; mira: () => Promise<unknown> }
   /** Desde la app 0.4.0: con un binario de antes no están. */
   camara?: { estado: () => Promise<PermisoCamara>; ajustes: () => Promise<unknown> }
@@ -88,6 +88,10 @@ export const subeCerrada = !!N?.subida
 export const quedaPorSubir = (si: boolean) => pide<unknown>((n) => n.subida!.pendiente(si), null)
 /** Los relojes que se conectan solos con este teléfono. Nulo: no se sabe (el navegador, una app de antes o un teléfono sin Wear OS). */
 export const relojesPuestos = () => pide<RelojPuesto[] | null>((n) => n.reloj!.estado(), null)
+/** El binario sabe quitar un reloj y volver a conectarlo. */
+export const quitaRelojes = !!N?.reloj?.pon
+/** Verdadero si quedó hecho. */
+export const ponRelojPuesto = (id: string, si: boolean) => pide<boolean>(async (n) => { await n.reloj!.pon!(id, si); return true }, false)
 /** Uno llegó o se fue: hay que volver a preguntar. */
 export const alReloj = (f: () => void) => oye('reloj', f)
 export const alEnlace = (f: () => void) => oye('enlace', f)

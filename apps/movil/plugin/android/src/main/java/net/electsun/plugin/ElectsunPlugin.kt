@@ -459,6 +459,15 @@ class ElectsunPlugin(private val activity: Activity) : Plugin(activity) {
         }.start()
     }
 
+    /** Quita un reloj de este teléfono o lo vuelve a conectar. `clave`: el suyo de `relojEstado`. */
+    @Command
+    fun relojPon(invoke: Invoke) {
+        val a = datos(invoke)
+        if (a.clave.isEmpty()) return invoke.reject("reloj")
+        Reloj.pon(activity, a.clave, a.si)
+        invoke.resolve()
+    }
+
     /** Lo que hace falta para saber si un APK es más nuevo. */
     @Command
     fun info(invoke: Invoke) {

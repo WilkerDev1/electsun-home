@@ -91,16 +91,23 @@ fn sobre(estado: u16, cuerpo: Option<&str>) -> Vec<u8> {
     if s.len() < MAX_SOBRE { s } else { comprime(413, None) }
 }
 
-/// `/api…` con la sesión: GET o, si lleva `manda`, POST con ese JSON. No sigue desvíos: la sesión no sale a ningún otro sitio.
+enum Que {
+    Lee,
+    Manda(String),
+    Borra,
+}
+
+/// `/api…` con la sesión: leer, mandar ese JSON o borrar. No sigue desvíos: la sesión no sale a ningún otro sitio.
 /// `Err`: sin red o sin respuesta.
-fn llama(s: Servidor, sesion: &str, ruta: &str, manda: Option<String>) -> Result<(u16, Vec<u8>), ()> {
+fn llama(s: Servidor, sesion: &str, ruta: &str, que: Que) -> Result<(u16, Vec<u8>), ()> {
     let agente =
         agente(s.solo_https).max_redirects(0).http_status_as_error(false).proxy(None).timeout_global(Some(PLAZO)).build().new_agent();
     let (url, pase) = (format!("{}/api{ruta}", s.direccion), format!("Bearer {sesion}"));
     // `para-reloj`: lo verá el reloj, que no enseña cotizaciones: el servidor no las da por entregadas.
-    let r = match manda {
-        None => agente.get(url).header("authorization", pase).header("para-reloj", "1").call(),
-        Some(j) => {
+    let r = match que {
+        Que::Lee => agente.get(url).header("authorization", pase).header("para-reloj", "1").call(),
+        Que::Borra => agente.delete(url).header("authorization", pase).header("para-reloj", "1").call(),
+        Que::Manda(j) => {
             agente.post(url).header("authorization", pase).header("para-reloj", "1").header("content-type", "application/json").send(j)
         }
     }
@@ -113,8 +120,8 @@ fn llama(s: Servidor, sesion: &str, ruta: &str, manda: Option<String>) -> Result
 }
 
 /// Del servidor al sobre. Con el estado que va dentro.
-fn trae(s: Servidor, sesion: &str, ruta: &str, manda: Option<String>) -> (u16, Vec<u8>) {
-    let Ok((estado, cuerpo)) = llama(s, sesion, ruta, manda) else { return (0, sobre(0, None)) };
+fn trae(s: Servidor, sesion: &str, ruta: &str, que: Que) -> (u16, Vec<u8>) {
+    let Ok((estado, cuerpo)) = llama(s, sesion, ruta, que) else { return (0, sobre(0, None)) };
     if cuerpo.len() as u64 > MAX_CUERPO {
         return (413, sobre(413, None));
     }
@@ -164,7 +171,7 @@ pub fn contesta(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
             return sobre.clone();
         }
     }
-    let (estado, sobre) = trae(s, sesion, &ruta, None);
+    let (estado, sobre) = trae(s, sesion, &ruta, Que::Lee);
     *ultima = Some((Instant::now(), estado, sobre.clone()));
     sobre
 }
@@ -172,7 +179,10 @@ pub fn contesta(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
 /// El reloj quiere su propia sesión y enseña aquí el código que le dio el servidor: se confirma con la de este teléfono, como si
 /// la persona lo hubiera escrito en Ajustes. Es lo único que no es leer. La sesión del teléfono tampoco sale así: el reloj recoge
 /// la suya, que solo lee.
-pub fn vincula(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
+///
+/// `anterior`: con qué número entró la última vez este mismo reloj, y si fue con esta misma sesión. Si entonces ya no está en la
+/// cuenta, es que lo quitaron desde otro sitio y no vuelve solo (403, `quitado`). Si está, el nuevo ocupa su puesto.
+pub fn vincula(s: Servidor, sesion: Option<&str>, pedido: &[u8], anterior: Option<(&str, bool)>) -> Vec<u8> {
     #[derive(Deserialize)]
     struct Codigo {
         v: u32,
@@ -185,8 +195,38 @@ pub fn vincula(s: Servidor, sesion: Option<&str>, pedido: &[u8]) -> Vec<u8> {
     match sesion {
         None => sobre(401, None),
         Some("") => sobre(0, None),
-        Some(t) => trae(s, t, "/yo/relojes", Some(json!({ "codigo": c.codigo }).to_string())).1,
+        Some(t) => {
+            let anterior = anterior.filter(|(id, _)| es_uuid(id));
+            if let Some((id, true)) = anterior {
+                match esta(s, t, id) {
+                    Some(true) => {}
+                    Some(false) => return quitado(),
+                    None => return sobre(0, None),
+                }
+            }
+            let (estado, sobre) = trae(s, t, "/yo/relojes", Que::Manda(json!({ "codigo": c.codigo }).to_string()));
+            if let (200, Some((id, _))) = (estado, anterior) {
+                // Si ya no estaba o no hay red, no pasa nada: el servidor también jubila los que sobran.
+                let _ = llama(s, t, &format!("/yo/relojes/{id}"), Que::Borra);
+            }
+            sobre
+        }
     }
+}
+
+/// Lo que se le contesta a un reloj que quitaron en Ajustes: que olvide lo que tenga.
+pub fn quitado() -> Vec<u8> {
+    sobre(403, Some(r#"{"codigo":"quitado"}"#))
+}
+
+/// Si ese reloj sigue en la cuenta. `None`: no se pudo saber.
+fn esta(s: Servidor, sesion: &str, id: &str) -> Option<bool> {
+    #[derive(Deserialize)]
+    struct Fila {
+        id: String,
+    }
+    let (200, b) = llama(s, sesion, "/yo/relojes", Que::Lee).ok()? else { return None };
+    Some(serde_json::from_slice::<Vec<Fila>>(&b).ok()?.iter().any(|f| f.id == id))
 }
 
 #[derive(Deserialize)]
@@ -222,7 +262,7 @@ pub fn sesion(s: Servidor, carpeta: &Path, sesion: Option<&str>) -> Option<Strin
     if !misma {
         olvida();
     }
-    match llama(s, t, "/yo", None) {
+    match llama(s, t, "/yo", Que::Lee) {
         Ok((200, b)) if let Ok(yo) = serde_json::from_slice::<Yo>(&b) => {
             let _ = fs::write(&marca, mia);
             Some(dice(true, Some(json!({ "id": yo.id, "nombre": yo.nombre, "rol": yo.rol }))))

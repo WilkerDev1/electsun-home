@@ -2,6 +2,7 @@ package net.electsun.plugin
 
 import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
@@ -9,6 +10,7 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
@@ -77,7 +79,10 @@ object Reloj {
         val llega = Tasks.await(ahora, 5, TimeUnit.SECONDS).nodes.map { it.id }.toSet()
         val lista = JSONArray()
         Tasks.await(todos, 5, TimeUnit.SECONDS).nodes.sortedBy { it.id }
-            .forEach { lista.put(JSONObject().put("id", it.id).put("nombre", it.displayName).put("conectado", it.id in llega)) }
+            .forEach {
+                val p = Puesto(c, it.id)
+                lista.put(JSONObject().put("id", it.id).put("nombre", it.displayName).put("conectado", it.id in llega).put("vinculo", p.vinculo ?: JSONObject.NULL).put("quitado", p.quitado))
+            }
         return lista
     }
 
@@ -89,7 +94,8 @@ object Reloj {
         return { capas.removeListener(oye, LA_TIENE) }
     }
 
-    internal fun contesta(c: Context, pedido: ByteArray): ByteArray {
+    internal fun contesta(c: Context, nodo: String, pedido: ByteArray): ByteArray {
+        if (Puesto(c, nodo).quitado) return Nucleo.relojQuitado()
         val secreto = Secreto(c)
         val guardada = secreto.lee(SESION)
         val sesion = guardada ?: if (secreto.tiene(SESION)) "" else null
@@ -101,14 +107,51 @@ object Reloj {
         return sobre
     }
 
-    /** El reloj quiere su propia sesión: la confirma quien está dentro aquí. */
-    internal fun vincula(c: Context, pedido: ByteArray): ByteArray {
-        val secreto = Secreto(c)
-        return Nucleo.relojVincula(pedido, secreto.lee(SESION) ?: if (secreto.tiene(SESION)) "" else null)
+    /** El reloj quiere su propia sesión: la confirma quien está dentro aquí. Así sigue por wifi cuando el teléfono no está. */
+    internal fun vincula(c: Context, nodo: String, pedido: ByteArray): ByteArray {
+        synchronized(vinculando) {
+            val secreto = Secreto(c)
+            val sesion = secreto.lee(SESION) ?: if (secreto.tiene(SESION)) "" else null
+            val puesto = Puesto(c, nodo)
+            if (puesto.quitado) return Nucleo.relojQuitado()
+            val mia = sesion?.let(::huella)
+            val sobre = Nucleo.relojVincula(pedido, sesion, puesto.vinculo, mia != null && mia == puesto.con)
+            val dice = abre(sobre)
+            when (dice.optInt("estado")) {
+                200 -> dice.optJSONObject("cuerpo")?.optString("id")?.takeIf { it.isNotEmpty() }?.let { puesto.entra(it, mia!!) }
+                403 -> if (dice.optJSONObject("cuerpo")?.optString("codigo") == "quitado") puesto.quitado = true
+            }
+            return sobre
+        }
+    }
+    private val vinculando = Any()
+
+    /** Quitarlo o volver a conectarlo, desde Ajustes. Conectarlo le avisa: entra solo. */
+    fun pon(c: Context, nodo: String, si: Boolean) {
+        Puesto(c, nodo).quitado = !si
+        publica(c)
     }
 
-    private fun estado(sobre: ByteArray) =
-        JSONObject(GZIPInputStream(sobre.inputStream()).bufferedReader().use { it.readText() }).optInt("estado")
+    private fun huella(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
+    private fun abre(sobre: ByteArray) = JSONObject(GZIPInputStream(sobre.inputStream()).bufferedReader().use { it.readText() })
+
+    private fun estado(sobre: ByteArray) = abre(sobre).optInt("estado")
+}
+
+/** Lo que se recuerda de un reloj de este teléfono. Nada secreto: su número en la cuenta y si se quitó. */
+private class Puesto(c: Context, private val nodo: String) {
+    private val p = c.applicationContext.getSharedPreferences("electsun-relojes", Context.MODE_PRIVATE)
+    /** Con qué número está en la cuenta (`/yo/relojes`). */
+    val vinculo: String? get() = p.getString("v:$nodo", null)
+    /** Con qué sesión entró: una huella. */
+    val con: String? get() = p.getString("s:$nodo", null)
+    /** Lo quitaron: ni datos ni sesión hasta que lo vuelvan a conectar. Al conectarlo empieza de cero. */
+    var quitado: Boolean
+        get() = p.getBoolean("f:$nodo", false)
+        set(si) = p.edit(commit = true) { if (si) putBoolean("f:$nodo", true) else remove("f:$nodo"); remove("v:$nodo"); remove("s:$nodo") }
+
+    fun entra(id: String, sesion: String) = p.edit(commit = true) { putString("v:$nodo", id); putString("s:$nodo", sesion) }
 }
 
 /** Funciona con la app cerrada: lo levantan los servicios de Google Play cuando el reloj pregunta. */
@@ -120,7 +163,7 @@ class PuenteReloj : WearableListenerService() {
         // Aparte: el hilo del servicio atiende los mensajes de uno en uno.
         Reloj.pedidos.execute {
             try {
-                sobre.setResult(if (path == VINCULA) Reloj.vincula(app, request) else Reloj.contesta(app, request))
+                sobre.setResult(if (path == VINCULA) Reloj.vincula(app, nodeId, request) else Reloj.contesta(app, nodeId, request))
             } catch (e: Exception) {
                 // Cómo fue y nada más: ni qué pidió ni qué llevaba.
                 Log.w("electsun", "reloj: ${e.javaClass.simpleName}")

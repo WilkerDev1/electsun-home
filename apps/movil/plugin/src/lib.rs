@@ -86,7 +86,7 @@ pub fn monta<R: Runtime>(contexto: &mut Context<R>, ajustes: Ajustes) -> TauriPl
         .invoke_handler(tauri::generate_handler![
             capa, listo, barras, tema, vibra, atras, bordes, secreto_lee, secreto_guarda, secreto_borra, actualiza_mira, actualiza_instala,
             archivo_abre, archivo_comparte, camara_estado, camara_ajustes, enlace_toma, subida_pendiente, avisos_estado, avisos_pide, avisos_ajustes,
-            avisos_mira, reloj_estado
+            avisos_mira, reloj_estado, reloj_pon
         ])
         .on_navigation(|webview, url| {
             if de_la_app(url) {
@@ -337,11 +337,17 @@ async fn avisos_mira<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     en_android(app, "avisosMira", json!({})).await.map(drop)
 }
 
-/// Los relojes de este teléfono que tienen la app: `[{ id, nombre, conectado }]`.
+/// Los relojes de este teléfono que tienen la app: `[{ id, nombre, conectado, vinculo, quitado }]`.
 #[tauri::command]
 async fn reloj_estado<R: Runtime>(app: AppHandle<R>) -> Result<Value, String> {
     let r = en_android(app, "relojEstado", json!({})).await?;
     r.get("relojes").cloned().ok_or_else(|| "reloj".into())
+}
+
+/// Quita un reloj de este teléfono, o lo vuelve a conectar.
+#[tauri::command]
+async fn reloj_pon<R: Runtime>(app: AppHandle<R>, id: String, si: bool) -> Result<(), String> {
+    en_android(app, "relojPon", json!({ "clave": id, "si": si })).await.map(drop)
 }
 
 /// Nombres cortos y valores chicos: es para la sesión, no un almacén.
