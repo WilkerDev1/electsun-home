@@ -45,10 +45,10 @@ abstract class Complicacion(private val hueco: (Casa) -> Hueco, private val mues
 }
 
 fun deBateria(q: Casa): Hueco { val s = q.ahora.soc; val carga = q.sistema?.situacion?.bateria == "cargando"; return if (q.sistema?.tieneBateria == false) Hueco(R.drawable.ic_bateria, NADA, null, "Sin batería") else Hueco(if (carga) R.drawable.ic_rayo else R.drawable.ic_bateria, if (s == null) NADA else "${pct(s)}%", null, "Batería ${pct(s)} por ciento, ${sentidoBateria(q.ahora.bateria, q.sistema?.situacion?.bateria)}", s?.let { (it / 100).toFloat().coerceIn(0f, 1f) }) }
-fun deSol(q: Casa) = Hueco(R.drawable.ic_sol, kw(q.ahora.sol), "kW", "El sol da ${kw(q.ahora.sol)} kilovatios")
-fun deCasa(q: Casa) = Hueco(R.drawable.ic_casa, kw(q.ahora.casa), "kW", "La casa gasta ${kw(q.ahora.casa)} kilovatios")
+fun deSol(q: Casa) = Hueco(R.drawable.ic_sol, kw(q.ahora.sol, q.ahora.solCasi), "kW", "El sol da ${kw(q.ahora.sol, q.ahora.solCasi)} kilovatios")
+fun deCasa(q: Casa) = Hueco(R.drawable.ic_casa, kw(q.ahora.casa, q.ahora.casaCasi), "kW", "La casa gasta ${kw(q.ahora.casa, q.ahora.casaCasi)} kilovatios")
 /** Lo producido hoy contra lo que se esperaba. Sin pronóstico, sin arco. */
-fun deHoy(q: Casa): Hueco { val v = q.historia?.totales?.pv; val e = q.pronostico?.hoy?.esperadoKwh?.valor; return Hueco(R.drawable.ic_sol, kwh(v), "kWh", "Hoy el sol dio ${kwh(v)} kilovatios hora", if (v != null && e != null && e > 0) (v / e).toFloat().coerceIn(0f, 1f) else null) }
+fun deHoy(q: Casa): Hueco { val v = q.historia?.totales?.pv; val casi = q.historia?.totales?.pvEstimado; val e = q.pronostico?.hoy?.esperadoKwh?.valor; return Hueco(R.drawable.ic_sol, kwh(v, casi), "kWh", "Hoy el sol dio ${kwh(v, casi)} kilovatios hora", if (v != null && e != null && e > 0) (v / e).toFloat().coerceIn(0f, 1f) else null) }
 fun deFrase(q: Casa): Hueco { val s = q.sistema?.situacion; val vieja = q.ahora.vieja; return Hueco(if (s?.calle == "sin_luz") R.drawable.ic_sin_luz else if (vieja) R.drawable.ic_sin_datos else R.drawable.ic_sol, q.frase.ifBlank { NADA }, q.ahora.ms?.takeIf { vieja }?.let { "Leído: ${relojMs(it, q.zona)}" }, q.frase) }
 
 class DeBateria : Complicacion(::deBateria, Hueco(R.drawable.ic_bateria, "87%", null, "Batería 87 por ciento", 0.87f))

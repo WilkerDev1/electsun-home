@@ -68,7 +68,7 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
     val tieneCalle get() = situacion.calle != "no_tiene"
 }
 
-@Serializable data class Lectura(val ts: String, val valores: Map<String, JsonPrimitive> = emptyMap(), val antigua: Boolean = false) {
+@Serializable data class Lectura(val ts: String, val valores: Map<String, JsonPrimitive> = emptyMap(), val antigua: Boolean = false, val cargaCalculada: Boolean = false, val pvEstimado: Boolean = false) {
     fun texto(clave: String): String? = valores[clave]?.contentOrNull
     fun numero(clave: String): Double? = valores[clave]?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
 }
@@ -79,11 +79,17 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
     val pv: Double? = null, val carga: Double? = null, val red: Double? = null, val bateria: Double? = null,
     val importada: Double? = null, val exportada: Double? = null, val cargaBateria: Double? = null, val descargaBateria: Double? = null,
     val soc: Double? = null, val origen: OrigenConsumo? = null, val sinLuzMin: Int? = null,
-)
+    /** No lo contó un equipo: sale de los demás, y se escribe con «≈». */ val cargaCalculada: Boolean? = null, val pvEstimado: Boolean = false,
+) {
+    /** Mientras no digan que la contó el equipo, es una cuenta. */ val cargaCasi get() = cargaCalculada != false
+}
 @Serializable data class Totales(
     val pv: Double? = null, val carga: Double? = null, val importada: Double? = null, val exportada: Double? = null,
     val cargaBateria: Double? = null, val descargaBateria: Double? = null, val autonomia: Double? = null,
-)
+    val cargaCalculada: Boolean? = null, val pvEstimado: Boolean = false,
+) {
+    /** Mientras no digan que la contó el equipo, es una cuenta. */ val cargaCasi get() = cargaCalculada != false
+}
 @Serializable data class Historia(
     val periodo: String = "dia", val desde: String, val hasta: String, val unidad: String = "W",
     val puntos: List<Punto> = emptyList(), val totales: Totales = Totales(), val origenConsumo: OrigenConsumo? = null, val cobertura: Double = 1.0,
@@ -101,7 +107,9 @@ val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient 
 
 @Serializable data class Corte(val desde: String, val hasta: String? = null, val minutos: Int = 0, val cubrio: String? = null)
 @Serializable data class Tramo(val desde: String, val hasta: String)
-@Serializable data class DiaCalle(val fecha: String, val minutosSinLuz: Int? = null, val cortes: Int? = null, val leido: List<Tramo>? = null)
+@Serializable data class DiaCalle(val fecha: String, val minutosSinLuz: Int? = null, val cortes: Int? = null, val leido: List<Tramo>? = null) {
+    /** Sin una lectura ese día no se puede decir que no hubo cortes. */ val seSabe get() = minutosSinLuz != null || !leido.isNullOrEmpty()
+}
 @Serializable data class Calle(
     val desde: String, val hasta: String, val motivo: String? = null, val horasSinLuz: Dato = Dato(), val apagones: Dato = Dato(), val masLargoMin: Dato = Dato(),
     val cortes: List<Corte> = emptyList(), val puntos: List<DiaCalle> = emptyList(),

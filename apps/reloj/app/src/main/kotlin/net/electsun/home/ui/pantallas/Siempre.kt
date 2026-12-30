@@ -31,7 +31,7 @@ import net.electsun.home.ui.graficas.Cual
         Spacer(Modifier.fillMaxSize().drawWithCache { val u = size.minDimension / 240; onDrawBehind { withTransform({ translate(120 * u, 104 * u); scale(54 * u, 54 * u, Offset.Zero) }) { drawPath(forma, when (c.cual) { Cual.Sol -> C.sol; Cual.Bateria -> C.bateria; Cual.Oscuro -> C.fallaViva; else -> tenue }, 0.8f, Stroke(1.6f / 54)) } } })
         Texto(relojMs(ahora, q.zona), letra(cifraU(15), gris, FontWeight.Medium), Modifier.en(120, 26))
         Column(Modifier.en(120, 104, 100), horizontalAlignment = Alignment.CenterHorizontally) { if (c.cual == Cual.Oscuro) Icono(Iconos.SinLuz, gris, 40.u) else { Texto(c.cifra, cifra(cifraU(if (c.cifra.length > 4) 28 else 38), gris).copy(fontWeight = FontWeight.Medium)); if (c.nota.isNotEmpty()) Texto(c.nota, letra(cifraU(12), tenue)) } }
-        Row(Modifier.en(120, 181, 170), Arrangement.spacedBy(14.u)) { if (s?.tieneBateria != false) Texto("${pct(a.soc)} %", cifra(cifraU(18), gris).copy(fontWeight = FontWeight.Medium)); if (c.cual != Cual.Luna || s?.situacion?.autonomiaMin != null) Texto("${kw(a.casa)} kW", cifra(cifraU(18), gris).copy(fontWeight = FontWeight.Medium)) }
+        Row(Modifier.en(120, 181, 170), Arrangement.spacedBy(14.u)) { if (s?.tieneBateria != false) Texto("${pct(a.soc)} %", cifra(cifraU(18), gris).copy(fontWeight = FontWeight.Medium)); if (c.cual != Cual.Luna || s?.situacion?.autonomiaMin != null) Texto("${kw(a.casa, a.casaCasi)} kW", cifra(cifraU(18), gris).copy(fontWeight = FontWeight.Medium)) }
         if (a.ms != null) Texto("Leído: ${horaODia(a.ms, ahora, q.zona)}", letra(cifraU(12), tenue), Modifier.en(120, 205))
     }
 }

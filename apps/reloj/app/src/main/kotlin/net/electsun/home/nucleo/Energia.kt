@@ -10,7 +10,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Lo de ahora, en W. Batería positiva al entregar; calle positiva al comprar. Nulo: no se leyó. */
-data class Ahora(val ms: Long?, val sol: Double?, val casa: Double?, val bateria: Double?, val calle: Double?, val soc: Double?, val vieja: Boolean)
+data class Ahora(val ms: Long?, val sol: Double?, val casa: Double?, val bateria: Double?, val calle: Double?, val soc: Double?, val vieja: Boolean, /** No lo midió un equipo: lleva «≈». */ val solCasi: Boolean = false, val casaCasi: Boolean = false)
 
 /** Lo que se puede enseñar como de ahora: con la casa apagada en un apagón no hay consumo que decir, y una lectura vieja no es de ahora. */
 fun ahoraDe(l: Lectura?, s: Sistema?): Ahora {
@@ -23,7 +23,7 @@ fun ahoraDe(l: Lectura?, s: Sistema?): Ahora {
         bateria = if (s?.tieneBateria == false) null else v("bateria.potencia"),
         calle = if (s?.tieneCalle == false) null else if (sit?.calle == "sin_luz") 0.0 else v("red.potencia"),
         soc = if (s?.tieneBateria == false) null else v("bateria.soc"),
-        vieja = vieja,
+        vieja = vieja, solCasi = l?.pvEstimado == true, casaCasi = l?.cargaCalculada == true,
     )
 }
 
@@ -82,7 +82,7 @@ class Dia(
     /** Quién alimentó más a la casa: 0 nadie que se sepa, 1 el sol, 2 la batería, 3 la calle. */
     val quien: ByteArray, val sinLuz: BooleanArray,
     /** Hasta dónde llega el día, en tramos: hoy, hasta ahora. */ val hasta: Int,
-    val sale: Double, val pone: Double, val solKwh: Double?, val casaKwh: Double?,
+    val sale: Double, val pone: Double, val solKwh: Double?, val casaKwh: Double?, val solCasi: Boolean, val casaCasi: Boolean,
 ) {
     fun hayAlgo() = (0 until hasta).any { !sol[it].isNaN() || !casa[it].isNaN() }
     val tope: Float by lazy { max(500f, (sol.asSequence() + casa.asSequence() + previsto.asSequence()).filterNot { it.isNaN() }.maxOrNull() ?: 0f) }
@@ -113,5 +113,5 @@ fun diaDe(h: Historia, p: Pronostico?, z: ZoneId, ahora: Long, lat: Double = LAT
         }
     }
     val (sale, pone) = saleYPone(ini, lat, lon)
-    return Dia(fecha, c[0], c[1], c[2], c[3], c[4], previsto, quien, sinLuz, hasta, sale, pone, h.totales.pv, h.totales.carga)
+    return Dia(fecha, c[0], c[1], c[2], c[3], c[4], previsto, quien, sinLuz, hasta, sale, pone, h.totales.pv, h.totales.carga, h.totales.pvEstimado, h.totales.cargaCasi)
 }

@@ -58,6 +58,17 @@ class DiaTest {
         assertEquals(1500f, d.sol[60], 0f); assertEquals(500f, d.casa[60], 0f); assertTrue(d.sol[61].isNaN()); assertEquals(3000f, d.sol[66], 0f); assertTrue(d.casa[66].isNaN()); assertTrue(d.sinLuz[66]); assertEquals(67, d.hasta); assertEquals(listOf(60..60, 66..66), tramos(d.sol, d.hasta)); assertEquals(12.5, d.solKwh!!, 0.0); assertNull(d.casaKwh)
     }
     @Test fun `sin puntos no hay nada que dibujar`() = assertFalse(diaDe(historia(""), null, ZONA, ms("2026-12-29T15:04:00Z")).hayAlgo())
+    @Test fun `lo que sale de una cuenta lleva ≈, y lo que falta no`() {
+        val h = json.decodeFromString<Historia>("""{"desde":"2026-12-29T04:00:00Z","hasta":"2026-12-30T04:00:00Z","puntos":[{"ts":"2026-12-29T04:00:00Z","pv":4,"carga":9,"cargaCalculada":true,"pvEstimado":true}],"totales":{"pv":12.5,"carga":8,"cargaCalculada":false}}""")
+        val p = h.puntos[0]; assertEquals("≈4.0", kwh(p.pv, p.pvEstimado)); assertEquals("≈9.0", kwh(p.carga, p.cargaCasi))
+        val t = h.totales; assertEquals("12.5", kwh(t.pv, t.pvEstimado)); assertEquals("8.0", kwh(t.carga, t.cargaCasi)); assertEquals(NADA, kwh(null, true)); assertTrue(historia("").totales.cargaCasi)
+        assertEquals("≈3.0", kwhDe(Dato(3.0, "estimado"))); assertEquals("3.0", kwhDe(Dato(3.0, "medido"))); assertEquals(NADA, kwhDe(null))
+        val a = ahoraDe(json.decodeFromString("""{"ts":"2026-12-29T16:00:00Z","valores":{"pv.potencia":3000,"carga.potencia":1200},"cargaCalculada":true}"""), BIEN); assertEquals("≈1.2", kw(a.casa, a.casaCasi)); assertEquals("3.0", kw(a.sol, a.solCasi))
+    }
+    @Test fun `sin lecturas no se dice que no hubo cortes`() {
+        assertEquals("Cortes: sin lecturas", sinCortes(7, 0, 0, 0)); assertEquals("Sin cortes en 5 de 7 días", sinCortes(7, 5, 0, 0)); assertEquals("7 días sin cortes", sinCortes(7, 7, 0, 0)); assertEquals("menos de 1 min sin luz en 7 días", sinCortes(7, 7, 1, 0))
+        assertFalse(DiaCalle("2026-12-28", leido = emptyList()).seSabe); assertFalse(DiaCalle("2026-12-28").seSabe); assertTrue(DiaCalle("2026-12-28", minutosSinLuz = 0).seSabe)
+    }
     @Test fun `un corte que cruza la medianoche sale en los dos días`() {
         val c = json.decodeFromString<Calle>("""{"desde":"2026-12-28","hasta":"2026-12-29","cortes":[{"desde":"2026-12-29T03:00:00Z","hasta":"2026-12-29T05:00:00Z","minutos":120}],"puntos":[{"fecha":"2026-12-28"},{"fecha":"2026-12-29"}]}""")
         val d = diasDeCalle(c, ms("2026-12-29T15:00:00Z"), ZONA); assertEquals(listOf(23.0..24.0), d[0].cortes); assertEquals(listOf(0.0..1.0), d[1].cortes); assertTrue(d[0].leido.isEmpty())

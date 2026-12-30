@@ -52,13 +52,13 @@ private fun fechaDe(p: Punto, z: ZoneId): LocalDate? = msDe(p.ts)?.let { diaDe(i
 @Composable fun OrigenPantalla(q: Casa, sel: Int?) = Esfera {
     val o = q.historia?.origenConsumo; val total = o?.let { it.solar + it.bateria + it.red + it.generador + it.sinOrigen } ?: 0.0
     if (o == null || total < 0.05) { Hueco(q, q.historia != null, "Aún no se sabe de dónde salió", "periodo=dia"); return@Esfera }
-    val propia = q.historia?.totales?.autonomia; val P = listOf(Triple("del sol", C.sol, o.solar), Triple("de la batería", C.bateria, o.bateria), Triple("de la calle", C.calle, o.red))
+    val propia = q.historia?.totales?.autonomia; val casi = q.historia?.totales?.cargaCasi; val P = listOf(Triple("del sol", C.sol, o.solar), Triple("de la batería", C.bateria, o.bateria), Triple("de la calle", C.calle, o.red))
     val que = sel?.let { P[it.coerceIn(0, 2)] }
-    Anillos(P.map { it.second to it.third / total }, sel, Modifier.semantics { contentDescription = "Hoy la casa gastó ${kwh(total)} kilovatios hora: " + P.joinToString { "${parte(it.third / total)} por ciento ${it.first}" } })
+    Anillos(P.map { it.second to it.third / total }, sel, Modifier.semantics { contentDescription = "Hoy la casa gastó ${kwh(total, casi)} kilovatios hora: " + P.joinToString { "${parte(it.third / total)} por ciento ${it.first}" } })
     for ((i, x) in listOf(Iconos.Sol to C.sobreSol, Iconos.Bateria to C.sobreBateria, Iconos.Calle to C.negro).withIndex()) if (P[i].third / total > 0.03) Icono(x.first, x.second, 13.u, Modifier.en(121.5f, 11f + i * 20.5f))
     Column(Modifier.en(120, 121, 96), Arrangement.spacedBy(1.u), Alignment.CenterHorizontally) {
         if (que == null) { CifraUnidad(parte(propia), "%", cifraU(35), C.tinta, tenue = C.tinta2); Texto("sin la calle", letra(textoU(12), C.tinta2, FontWeight.SemiBold)) }
-        else { CifraUnidad(parte(que.third / total), "%", cifraU(31), C.tinta, tenue = C.tinta2); Texto(que.first, letra(textoU(12), que.second, FontWeight.SemiBold)); Texto("${kwh(que.third)} kWh", cifra(cifraU(12.5), C.tinta2)) }
+        else { CifraUnidad(parte(que.third / total), "%", cifraU(31), C.tinta, tenue = C.tinta2); Texto(que.first, letra(textoU(12), que.second, FontWeight.SemiBold)); Texto("${kwh(que.third, casi)} kWh", cifra(cifraU(12.5), C.tinta2)) }
     }
 }
 
@@ -68,10 +68,10 @@ private fun fechaDe(p: Punto, z: ZoneId): LocalDate? = msDe(p.ts)?.let { diaDe(i
     if (h == null || h.puntos.none { it.pv != null || it.carga != null }) { Hueco(q, h != null, "Sin lecturas estos días", g.ruta); return@Esfera }
     val z = q.zona; val hoy = diaDe(LocalAhora.current, z); val i = (sel ?: h.puntos.lastIndex).coerceIn(0, h.puntos.lastIndex); val p = h.puntos[i]
     val d = remember(h) { h.puntos.map { Par(it.pv, it.carga) } }; val f = remember(h) { h.puntos.map { fechaDe(it, z) } }
-    Doble(d, i, Modifier.semantics { contentDescription = "${f[i]?.let { diceDia(it, hoy) }}: el sol dio ${kwh(p.pv)} kilovatios hora y la casa gastó ${kwh(p.carga)}" })
+    Doble(d, i, Modifier.semantics { contentDescription = "${f[i]?.let { diceDia(it, hoy) }}: el sol dio ${kwh(p.pv, p.pvEstimado)} kilovatios hora y la casa gastó ${kwh(p.carga, p.cargaCasi)}" })
     if (!mes) f.forEachIndexed { k, x -> if (x != null) Texto(letraDia(x), letra(cifraU(11.5), if (k == i) C.tinta else C.tinta2, FontWeight.Bold), Modifier.en(120 + (k - (f.size - 1) / 2f) * 192f / f.size, 141)) }
     Cabeza(22, f[i]?.let { diceDia(it, hoy) } ?: NADA, C.tinta)
-    Row(Modifier.en(120, 45, 190), Arrangement.spacedBy(9.u), Alignment.CenterVertically) { Dice(Iconos.Sol, C.sol, kwh(p.pv), "kWh", 20); Dice(Iconos.Casa, C.casa, kwh(p.carga), "", 20) }
+    Row(Modifier.en(120, 45, 190), Arrangement.spacedBy(9.u), Alignment.CenterVertically) { Dice(Iconos.Sol, C.sol, kwh(p.pv, p.pvEstimado), "kWh", 20); Dice(Iconos.Casa, C.casa, kwh(p.carga, p.cargaCasi), "", 20) }
     Pildora(if (mes) "7 días" else "30 días", Modifier.en(120, 218), cambia)
 }
 
@@ -124,5 +124,5 @@ fun diasDeCalle(c: Calle, ahora: Long, z: ZoneId): List<DiaCortes> {
     Cabeza(24, reloj((i + 0.5) / 6), if (d.sinLuz[i]) C.falla else C.tinta)
     CifraUnidad(pct(d.soc[i].dato()), "%", cifraU(37), C.tinta, Modifier.en(120, 51), tenue = C.tinta2, rueda = false)
     Texto(sentidoBateria(w) + if (w != null && kotlin.math.abs(w) > RUIDO_W) " ${kw(w)} kW" else "", letra(textoU(12.5), if ((w ?: 0.0) < -RUIDO_W) C.bateriaTrazo else C.tinta2, FontWeight.SemiBold), Modifier.en(120, 76))
-    Row(Modifier.en(120, 215, 110), Arrangement.spacedBy(8.u), Alignment.CenterVertically) { val r = q.bateria?.resumen; Dice(Iconos.Sube, C.bateria, kwh(r?.cargadoKwh?.valor), "", 14); Dice(Iconos.Baja, C.casa, kwh(r?.usadoKwh?.valor), "", 14) }
+    Row(Modifier.en(120, 215, 110), Arrangement.spacedBy(8.u), Alignment.CenterVertically) { val r = q.bateria?.resumen; Dice(Iconos.Sube, C.bateria, kwhDe(r?.cargadoKwh), "", 14); Dice(Iconos.Baja, C.casa, kwhDe(r?.usadoKwh), "", 14) }
 }

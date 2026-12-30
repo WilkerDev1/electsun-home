@@ -20,6 +20,9 @@ import kotlin.coroutines.resumeWithException
 
 private val ESPERA = Regex("\"espera\"\\s*:\\s*(\\d+)")
 
+/** Leer desde el reloj no es que el cliente haya visto la cotización: con esto el servidor no la da por entregada. */
+private const val PARA_RELOJ = "para-reloj"
+
 /** Directo al servidor, con la sesión propia del reloj. */
 class Servidor(private val cofre: Cofre, private val base: String = BuildConfig.SERVIDOR) : Fuente {
     private val cliente by lazy { OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).followRedirects(false).build() }
@@ -47,12 +50,12 @@ class Servidor(private val cofre: Cofre, private val base: String = BuildConfig.
 
     override suspend fun lee(ruta: String): String {
         val t = cofre.token() ?: throw Falla(Porque.Vencida)
-        return texto(Request.Builder().url("$base/api$ruta").header("authorization", "Bearer $t").build(), t)
+        return texto(Request.Builder().url("$base/api$ruta").header("authorization", "Bearer $t").header(PARA_RELOJ, "1").build(), t)
     }
 
     override suspend fun escucha(id: String, llega: (String, String) -> Unit): Boolean {
         val t = cofre.token() ?: return false
-        val p = Request.Builder().url("$base/api/sistemas/$id/vivo").header("authorization", "Bearer $t").header("accept", "text/event-stream").build()
+        val p = Request.Builder().url("$base/api/sistemas/$id/vivo").header("authorization", "Bearer $t").header(PARA_RELOJ, "1").header("accept", "text/event-stream").build()
         val llamada = oyente.newCall(p)
         try {
             runInterruptible(Dispatchers.IO) {

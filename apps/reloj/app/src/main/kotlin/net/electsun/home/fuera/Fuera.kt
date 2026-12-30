@@ -67,7 +67,7 @@ object Fuera {
             try { withTimeout(12_000) { q.refresca(c); q.alDia(c) }; leido = System.currentTimeMillis() }
             catch (_: TimeoutCancellationException) { } catch (e: CancellationException) { throw e } catch (e: Falla) { if (e.fuera && c.cofre.quien == null) { casa = null; return@withLock null } }
         }
-        if (semana && q.semana == null) try { withTimeout(8_000) { q.semana(c) } } catch (_: TimeoutCancellationException) { } catch (_: Falla) { }
+        if (semana) try { withTimeout(8_000) { q.semanaAlDia(c) } } catch (_: TimeoutCancellationException) { } catch (_: Falla) { }
         if (q.sistema == null) return@withLock null
         casa = q; q
     }

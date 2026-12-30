@@ -83,7 +83,10 @@ interface Pide {
         ).awaitAll()
     }
     /** Lo que se pide al llegar a cada gráfica. */
-    suspend fun semana(p: Pide) { trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } }
+    suspend fun semana(p: Pide) { if (trae(p, Rutas.historia(id, "semana", diaDe(p.ahora(), zona), true), Historia.serializer(), semana == null) { semana = it } == null) semanaDe = p.ahora() }
+    private var semanaDe = 0L
+    /** La semana para la tarjeta: se vuelve a pedir pasados diez minutos o al cambiar el día. */
+    suspend fun semanaAlDia(p: Pide) { val a = p.ahora(); if (semana == null || a - semanaDe > 10 * 60_000 || diaDe(a, zona) != diaDe(semanaDe, zona)) semana(p) }
     suspend fun mes(p: Pide) { trae(p, Rutas.historia(id, "mes", diaDe(p.ahora(), zona), true), Historia.serializer(), mes == null) { mes = it } }
     suspend fun calle(p: Pide) { trae(p, Rutas.calle(id), Calle.serializer(), calle == null) { calle = it } }
     suspend fun periodos(p: Pide) { semana(p); mes(p); if (sistema?.tieneCalle != false) calle(p) }

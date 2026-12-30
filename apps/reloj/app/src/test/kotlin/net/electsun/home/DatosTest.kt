@@ -61,6 +61,15 @@ class CasaTest {
         p.que = { "!" + datos(it) }; p.hora = inicio + 10 * 60_000; c.refresca(p); assertNotNull(c.falla); assertEquals(3000.0, c.ahora.sol!!, 0.0)
         p.hora = inicio + 16 * 60_000; c.refresca(p); assertNull(c.ahora.sol); assertNull(c.ahora.soc); assertTrue(c.ahora.vieja); assertEquals(inicio, c.ahora.ms)
     }
+    @Test fun `la semana de la tarjeta se renueva a los diez minutos y al cambiar el día`() = runBlocking {
+        var veces = 0; val p = De(inicio) { veces++; """{"periodo":"semana","desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z","totales":{"pv":$veces}}""" }; val c = Casa("a", false)
+        c.semanaAlDia(p); p.hora += 60_000; c.semanaAlDia(p); assertEquals(1, veces)
+        p.hora += 15 * 60_000; c.semanaAlDia(p); assertEquals(2, veces); assertEquals(2.0, c.semana!!.totales.pv!!, 0.0)
+        p.hora = java.time.Instant.parse("2026-12-30T03:58:00Z").toEpochMilli(); c.semanaAlDia(p); p.hora += 4 * 60_000; c.semanaAlDia(p); assertEquals(4, veces)
+    }
+    @Test fun `una semana que no llegó se vuelve a pedir`() = runBlocking {
+        var veces = 0; val p = De(inicio) { veces++; """!{"desde":"2026-12-23T04:00:00Z","hasta":"2026-12-30T04:00:00Z"}""" }; val c = Casa("a", false); c.semanaAlDia(p); c.semanaAlDia(p); assertEquals(2, veces)
+    }
     @Test fun `una sesión vencida sale hasta la entrada`() = falla(Porque.Vencida) { Casa("a", false).refresca(De(0) { throw Falla(Porque.Vencida, 401) }) }
     @Test fun `una gráfica que no llega no tumba las demás`() = runBlocking { val c = Casa("a", false); c.alDia(De(inicio) { if ("alertas" in it) "[]" else throw Falla(Porque.No, 500) }); assertEquals(0, c.alertas!!.size); assertEquals(3, c.perdidas.size) }
 }

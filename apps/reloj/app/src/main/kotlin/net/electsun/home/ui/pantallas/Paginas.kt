@@ -38,12 +38,12 @@ import kotlin.math.abs
     val s = q.sistema; val a = q.ahora; val sit = s?.situacion; val corte = sit?.calle == "sin_luz"; val apagada = sit?.casa == "apagada"
     val f = if (a.vieja) emptyList() else flujos(a); val hay = buildSet { add(Nodo.Sol); add(Nodo.Casa); if (s?.tieneCalle != false) add(Nodo.Calle); if (s?.tieneBateria != false) add(Nodo.Bateria) }
     val activos = buildSet { for (x in f) { add(x.de); add(x.a) }; if ((a.sol ?: 0.0) > RUIDO_W) add(Nodo.Sol); if ((a.casa ?: 0.0) > RUIDO_W) add(Nodo.Casa) }
-    val habla = "Flujo de energía. Sol ${kw(a.sol)} kilovatios. Casa ${kw(a.casa)}. " + (if (Nodo.Bateria in hay) "Batería ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. " else "") + if (Nodo.Calle in hay) "Calle ${if (corte) "sin luz" else sentidoCalle(a.calle)}." else ""
+    val habla = "Flujo de energía. Sol ${kw(a.sol, a.solCasi)} kilovatios. Casa ${kw(a.casa, a.casaCasi)}. " + (if (Nodo.Bateria in hay) "Batería ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. " else "") + if (Nodo.Calle in hay) "Calle ${if (corte) "sin luz" else sentidoCalle(a.calle)}." else ""
     AnilloFlujo(f, hay, a.soc, activos, corte, apagada, seVe, Modifier.semantics { contentDescription = habla })
     val sol = Nodo.Sol in activos; val casa = Nodo.Casa in activos && !apagada
-    Tumbado(120, 21.5f, Iconos.Sol, kw(a.sol), "kW", if (sol) C.sobreSol else C.sobreSolCaja)
+    Tumbado(120, 21.5f, Iconos.Sol, kw(a.sol, a.solCasi), "kW", if (sol) C.sobreSol else C.sobreSolCaja)
     if (Nodo.Calle in hay) Tumbado(120, 218.5f, if (corte) Iconos.SinLuz else Iconos.Calle, if (corte) "sin luz" else kw(a.calle), if (corte) "" else "kW", if (corte) C.sobreFalla else C.sobreCalle)
-    DePie(218.2f, if (apagada) Iconos.SinLuz else Iconos.Casa, if (apagada) NADA else kw(a.casa), "kW", if (casa) C.sobreCasa else C.tinta2)
+    DePie(218.2f, if (apagada) Iconos.SinLuz else Iconos.Casa, if (apagada) NADA else kw(a.casa, a.casaCasi), "kW", if (casa) C.sobreCasa else C.tinta2)
     if (Nodo.Bateria in hay) {
         // Cada mitad en el color que se lee sobre el agua o fuera de ella.
         val corta = aguaPieza(((a.soc ?: 0.0) / 100).toFloat()) / 240; val i = if (sit?.bateria == "cargando") Iconos.Rayo else Iconos.Bateria
@@ -70,8 +70,8 @@ fun Float.dato(): Double? = if (isNaN()) null else toDouble()
         siSeVa != null -> "≈ ${autonomia((siSeVa * 60).toInt())}" to "si se va la luz"
         else -> "" to ""
     }
-    val cargo = b?.resumen?.cargadoKwh?.valor; val uso = b?.resumen?.usadoKwh?.valor
-    Tanque(a.soc, a.bateria, reserva?.pct ?: q.sistema?.reservaPct, seVe, Modifier.semantics { contentDescription = "Batería al ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. $grande $chico. Hoy cargó ${kwh(cargo)} y dio ${kwh(uso)} kilovatios hora" }) { mojado ->
+    val cargo = b?.resumen?.cargadoKwh; val uso = b?.resumen?.usadoKwh
+    Tanque(a.soc, a.bateria, reserva?.pct ?: q.sistema?.reservaPct, seVe, Modifier.semantics { contentDescription = "Batería al ${pct(a.soc)} por ciento, ${sentidoBateria(a.bateria)}. $grande $chico. Hoy cargó ${kwhDe(cargo)} y dio ${kwhDe(uso)} kilovatios hora" }) { mojado ->
         Esfera(fondo = Color.Transparent) {
             val t = if (mojado) C.sobreBateria else C.tinta; val t2 = if (mojado) Color(0xFF06364F) else C.sobreBateriaCaja
             Row(Modifier.en(120, 200, 140), Arrangement.spacedBy(3.u), Alignment.CenterVertically) { val w = a.bateria; Icono(if ((w ?: 0.0) < -RUIDO_W) Iconos.Rayo else Iconos.Bateria, t2, 16.u); Texto(sentidoBateria(w, sit?.bateria) + if (w != null && abs(w) > RUIDO_W) " ${kw(w)} kW" else "", letra(textoU(13), t2, FontWeight.SemiBold)) }
@@ -101,19 +101,19 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
 
 @Composable fun PaginaDia(q: Casa) = Esfera {
     val d = q.dia; if (d == null || !d.hayAlgo()) { Hueco(q, d != null, "Hoy, sin lecturas", "periodo=dia"); return@Esfera }
-    LineaDia(d, null, Modifier.semantics { contentDescription = "Hoy el sol dio ${kwh(d.solKwh)} kilovatios hora y la casa gastó ${kwh(d.casaKwh)}" }); Titular("Hoy", kwh(d.solKwh), "kWh", Iconos.Sol, C.sol)
+    LineaDia(d, null, Modifier.semantics { contentDescription = "Hoy el sol dio ${kwh(d.solKwh, d.solCasi)} kilovatios hora y la casa gastó ${kwh(d.casaKwh, d.casaCasi)}" }); Titular("Hoy", kwh(d.solKwh, d.solCasi), "kWh", Iconos.Sol, C.sol)
 }
 @Composable fun PaginaSemana(q: Casa) = Esfera {
     val h = q.semana; if (h == null || h.puntos.all { it.pv == null }) { Hueco(q, h != null, "Sin lecturas estos días", "periodo=semana"); return@Esfera }
-    Barras(h.puntos.map { it.pv }, Modifier.semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv)} kilovatios hora" }); Titular("7 días", kwh(h.totales.pv), "kWh", Iconos.Sol, C.sol)
+    Barras(h.puntos.map { it.pv }, Modifier.semantics { contentDescription = "En siete días el sol dio ${kwh(h.totales.pv, h.totales.pvEstimado)} kilovatios hora" }); Titular("7 días", kwh(h.totales.pv, h.totales.pvEstimado), "kWh", Iconos.Sol, C.sol)
     h.puntos.forEachIndexed { i, p -> msDe(p.ts)?.let { Texto(letraDia(diaDe(it, q.zona)), letra(cifraU(12), if (i == h.puntos.lastIndex) C.tinta else C.tinta2, FontWeight.Bold), Modifier.en(31 + 178f / h.puntos.size * (i + 0.5f), 196)) } }
 }
 @Composable fun PaginaPaneles(q: Casa, seVe: Boolean) = Esfera {
     val a = q.ahora; val e = if (a.vieja) emptyList() else entradasDe(q.lectura); val mejor = e.maxOfOrNull { it.w ?: 0.0 } ?: 0.0; val total = ((a.sol ?: 0.0) / q.topeSolW).toFloat().coerceIn(0f, 1f)
     // La columna que más da llena hasta donde va la planta; las demás, en proporción a ella.
     val partes = if (e.size > 1) e.map { x -> x.w?.let { if (mejor > RUIDO_W) (it / mejor).toFloat() * total.coerceAtLeast(0.25f) else 0f } } else listOf(if (a.sol == null) null else total)
-    Paneles(partes, seVe, Modifier.semantics { contentDescription = "Paneles: ${kw(a.sol)} kilovatios. " + e.joinToString { "entrada ${it.n}, ${kw(it.w)}" } })
-    Titular("Paneles", kw(a.sol), "kW")
+    Paneles(partes, seVe, Modifier.semantics { contentDescription = "Paneles: ${kw(a.sol, a.solCasi)} kilovatios. " + e.joinToString { "entrada ${it.n}, ${kw(it.w)}" } })
+    Titular("Paneles", kw(a.sol, a.solCasi), "kW")
     if ((a.sol ?: 0.0) < RUIDO_W && !a.vieja) { val h = horaDe(LocalAhora.current, q.zona); q.dia?.let { d -> if (h > d.pone || h < d.sale) Texto("El sol sale a las ${reloj(d.sale)}", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 205)) } }
     else if (e.size in 2..4) e.forEachIndexed { i, x -> Texto((if (x.calculada) "≈" else "") + kw(x.w), cifra(cifraU(17), C.tinta), Modifier.en(120 + ((i + 0.5f) / e.size * 2 - 1) * (if (e.size > 3) 76 else 88), 203)) }
     else if (e.size > 4) Texto("${e.count { (it.w ?: 0.0) > RUIDO_W }} de ${e.size} entradas", letra(textoU(12.5), C.tinta2, FontWeight.SemiBold), Modifier.en(120, 205))
@@ -131,7 +131,7 @@ fun sinQue(f: Falla?) = when (f?.porque) { Porque.SinTelefono -> "Sin el teléfo
 @Composable fun PaginaCalle(q: Casa) = Esfera {
     val c = q.calle; if (c == null || c.motivo != null || c.puntos.isEmpty()) { Hueco(q, c != null, "Sin conexión a la calle", "/calle"); return@Esfera }
     val z = q.zona; val ahora = LocalAhora.current; val d = remember(c) { diasDeCalle(c, ahora, z).takeLast(7) }; val sit = q.sistema?.situacion; val corte = sit?.calle == "sin_luz"; val min = d.sumOf { x -> x.cortes.sumOf { (it.endInclusive - it.start) * 60 } }.toInt(); val desde = c.cortes.firstOrNull { it.hasta == null }?.let { msDe(it.desde) }
-    val chico = if (corte) desde?.let { "desde las ${relojMs(it, z)}" } ?: "" else if (min == 0) "7 días sin cortes" else "${duracion(min)} sin luz en 7 días"
+    val chico = if (corte) desde?.let { "desde las ${relojMs(it, z)}" } ?: "" else sinCortes(d.size, c.puntos.takeLast(7).count { it.seSabe }, d.sumOf { it.cortes.size }, min)
     val grande = when (sit?.calle) { "sin_luz" -> "Sin luz"; "con_luz" -> "Con luz"; else -> NADA }
     Cortes(d, null, Modifier.semantics { contentDescription = "La calle: $grande. $chico" })
     Column(Modifier.en(120, 47, 180), Arrangement.spacedBy(2.u), Alignment.CenterHorizontally) { Row(horizontalArrangement = Arrangement.spacedBy(5.u), verticalAlignment = Alignment.CenterVertically) { Icono(if (corte) Iconos.SinLuz else Iconos.Calle, if (corte) C.fallaViva else C.calle, 22.u); Texto(grande, cifra(cifraU(27), if (corte) C.falla else C.tinta)) }; TextoJusto(chico, letra(textoU(12.5), C.tinta2, FontWeight.SemiBold)) }

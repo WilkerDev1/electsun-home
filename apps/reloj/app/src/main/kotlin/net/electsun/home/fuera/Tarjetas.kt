@@ -76,7 +76,7 @@ class TarjetaAhora : Tarjeta(false) {
     override fun MaterialScope.dibuja(q: Casa): L.LayoutElement {
         val s = q.sistema!!; val a = q.ahora; val ahora = q.reloj; val c = centroDe(q, alturaSol(ahora, s.latitud ?: LATITUD, s.longitud ?: LONGITUD)); val u = lado / 240; val corte = s.situacion.calle == "sin_luz"; val tinta = if (c.cual == Cual.Mudo) C.tinta2 else c.color
         val fondo = when (c.cual) { Cual.Sol -> R.drawable.tarjeta_sol; Cual.Luna -> R.drawable.tarjeta_luna; Cual.Bateria -> R.drawable.tarjeta_bateria; Cual.Oscuro -> R.drawable.tarjeta_oscuro; Cual.Mudo -> null }
-        return esfera("${q.frase}. Sol ${kw(a.sol)} kilovatios, batería ${pct(a.soc)} por ciento, casa ${kw(a.casa)} kilovatios") {
+        return esfera("${q.frase}. Sol ${kw(a.sol, a.solCasi)} kilovatios, batería ${pct(a.soc)} por ciento, casa ${kw(a.casa, a.casaCasi)} kilovatios") {
             if (s.tieneBateria && a.soc != null) addContent(arco((a.soc / 100).toFloat().coerceIn(0f, 1f), 9 * u))
             addContent(columna {
                 addContent(L.Box.Builder().setWidth(dp(118 * u)).setHeight(dp(118 * u)).apply {
@@ -85,7 +85,7 @@ class TarjetaAhora : Tarjeta(false) {
                 }.build())
                 addContent(aire(9 * u))
                 if (corte || c.cual == Cual.Mudo) { addContent(L.Box.Builder().setWidth(dp(166 * u)).addContent(letra(q.frase, if (corte) C.sobreFalla else C.tinta, Typography.LABEL_MEDIUM, 2)).build()) }
-                else addContent(fila { if (s.tieneBateria) { addContent(dato(if (s.situacion.bateria == "cargando") R.drawable.ic_rayo else R.drawable.ic_bateria, C.bateriaTrazo, pct(a.soc), "%")); addContent(aire(ancho = 14 * u)) }; addContent(dato(R.drawable.ic_casa, C.casa, kw(a.casa), "kW")) })
+                else addContent(fila { if (s.tieneBateria) { addContent(dato(if (s.situacion.bateria == "cargando") R.drawable.ic_rayo else R.drawable.ic_bateria, C.bateriaTrazo, pct(a.soc), "%")); addContent(aire(ancho = 14 * u)) }; addContent(dato(R.drawable.ic_casa, C.casa, kw(a.casa, a.casaCasi), "kW")) })
                 a.ms?.let { addContent(aire(3 * u)); addContent(letra(relojMs(it, q.zona), C.tinta2, Typography.LABEL_SMALL)) }
                 addContent(aire(14 * u))
             })
@@ -104,9 +104,9 @@ class TarjetaAhora : Tarjeta(false) {
 class TarjetaSemana : Tarjeta(true) {
     override fun MaterialScope.dibuja(q: Casa): L.LayoutElement {
         val h = q.semana; val u = lado / 240; val p = h?.puntos.orEmpty(); val tope = p.maxOfOrNull { it.pv ?: 0.0 } ?: 0.0
-        return esfera("En siete días el sol dio ${kwh(h?.totales?.pv)} kilovatios hora") {
+        return esfera("En siete días el sol dio ${kwh(h?.totales?.pv, h?.totales?.pvEstimado)} kilovatios hora") {
             addContent(columna {
-                addContent(letra("7 días", C.tinta2, Typography.LABEL_MEDIUM)); addContent(numero(if (h?.totales?.pv == null) NADA else "${kwh(h.totales.pv)} kWh", C.tinta, 25 * u)); addContent(aire(10 * u))
+                addContent(letra("7 días", C.tinta2, Typography.LABEL_MEDIUM)); addContent(numero(if (h?.totales?.pv == null) NADA else "${kwh(h.totales.pv, h.totales.pvEstimado)} kWh", C.tinta, 25 * u)); addContent(aire(10 * u))
                 if (tope > 0) addContent(L.Row.Builder().setVerticalAlignment(L.VERTICAL_ALIGN_BOTTOM).apply {
                     p.forEachIndexed { i, x ->
                         val hoy = i == p.lastIndex; val alto = (96 * u * (x.pv ?: 0.0) / tope).toFloat().coerceAtLeast(if (x.pv == null) 0f else 6 * u); if (i > 0) addContent(aire(ancho = 6 * u))

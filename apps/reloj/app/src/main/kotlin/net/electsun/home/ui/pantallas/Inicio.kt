@@ -30,9 +30,9 @@ fun centroDe(q: Casa, altura: Double): Centro {
         sit?.casa == "apagada" -> Centro(Cual.Oscuro, "", "", C.falla)
         a.vieja && sit?.tono != "descanso" -> Centro(Cual.Mudo, NADA, "", C.tinta2)
         sit?.calle == "sin_luz" && s.tieneBateria && !haySol -> if (aguanta != null) Centro(Cual.Bateria, autonomia(aguanta), nota, C.sobreBateria) else Centro(Cual.Bateria, pct(a.soc), "%", C.sobreBateria)
-        haySol || altura > 4 -> Centro(Cual.Sol, kw(a.sol), "kW", C.sobreSol)
+        haySol || altura > 4 -> Centro(Cual.Sol, kw(a.sol, a.solCasi), "kW", C.sobreSol)
         aguanta != null -> Centro(Cual.Luna, autonomia(aguanta), nota, C.sobreCasa)
-        else -> Centro(Cual.Luna, kw(a.casa), "kW en casa", C.sobreCasa)
+        else -> Centro(Cual.Luna, kw(a.casa, a.casaCasi), "kW en casa", C.sobreCasa)
     }
 }
 
@@ -61,7 +61,7 @@ fun centroDe(q: Casa, altura: Double): Centro {
     } else Row(Modifier.en(120, 185, 190), Arrangement.spacedBy(14.u), Alignment.CenterVertically) {
         if (s.tieneBateria) Dato(if (sit?.bateria == "cargando") Iconos.Rayo else Iconos.Bateria, C.bateriaTrazo, pct(a.soc), "%")
         // De noche sin autonomía el centro ya es la casa: aquí va la calle, si la hay.
-        if (c.cual != Cual.Luna || sit?.autonomiaMin != null) Dato(Iconos.Casa, C.casa, kw(a.casa), "kW") else if (s.tieneCalle) Dato(Iconos.Calle, C.calle, kw(a.calle), "kW")
+        if (c.cual != Cual.Luna || sit?.autonomiaMin != null) Dato(Iconos.Casa, C.casa, kw(a.casa, a.casaCasi), "kW") else if (s.tieneCalle) Dato(Iconos.Calle, C.calle, kw(a.calle), "kW")
     }
 }
 @Composable private fun Dato(i: ImageVector, color: Color, t: String, unidad: String) = Row(horizontalArrangement = Arrangement.spacedBy(4.u), verticalAlignment = Alignment.CenterVertically) { Icono(i, color, 18.u); CifraUnidad(t, unidad, cifraU(22), C.tinta, tenue = C.tinta2, parte = 0.52f) }
